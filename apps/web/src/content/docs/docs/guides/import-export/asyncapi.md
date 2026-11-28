@@ -38,7 +38,7 @@ Each producer is ready to send:
 
 Servers with the `kafka` or `kafka-secure` protocol become a `brokers` collection variable, and every request connects to `{{brokers}}`. The first server is switched on; the others are switched-off rows named after their server, so you can switch clusters in the collection's **Vars**. Server variables use their defaults. A document without servers gets `localhost:9092`.
 
-When a document has several Kafka servers and a channel lists the servers it lives on, that channel's requests connect to the first of them through its own variable, such as `{{brokers_east}}` for a server named `east`, and take TLS and sign-in from that server. Channels that list no servers keep `{{brokers}}`.
+When a document has several Kafka servers and a channel lists the servers it lives on, that channel's requests connect to the first of them through its own variable, such as `{{brokers_east}}` for a server named `east`, and take TLS and sign-in from that server. When two server names give the same variable, such as `qa-east` and `qa_east`, the second gets a number: `{{brokers_qa_east_2}}`. Channels that list no servers keep `{{brokers}}`.
 
 `kafka-secure` and X.509 security turn on TLS. SASL schemes become auth on each request: `plain` and `userPassword` use PLAIN, `scramSha256` and `scramSha512` use SCRAM, both reading `{{kafkaUsername}}` and `{{kafkaPassword}}`; `oauth2` sends `{{kafkaToken}}` as an OAUTHBEARER token. Fill these collection variables in before sending.
 

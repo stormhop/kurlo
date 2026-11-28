@@ -349,7 +349,17 @@ function kafkaRequests(doc: Doc, found: Operation[], kafkaServers: Server[], col
   const primary = kafkaServers[0];
   const byName = new Map(kafkaServers.map(server => [server.name, server]));
   const pinnedServer = (operation: Operation) => (kafkaServers.length > 1 ? operation.channel.servers.map(name => byName.get(name)).find(Boolean) : undefined);
-  const brokerVariable = (server: Server) => `brokers_${server.name.replace(/[^A-Za-z0-9_]+/g, '_')}`;
+  const brokerNames = new Map<Server, string>();
+  const brokerVariable = (server: Server) => {
+    const known = brokerNames.get(server);
+    if (known) return known;
+    const base = `brokers_${server.name.replace(/[^A-Za-z0-9_]+/g, '_')}`;
+    const taken = (name: string) => variables.some(item => item.key === name) || [...brokerNames.values()].includes(name);
+    let name = base;
+    for (let n = 2; taken(name); n++) name = `${base}_${n}`;
+    brokerNames.set(server, name);
+    return name;
+  };
   const connections = new Map<Server | undefined, { url: string; auth: AuthState; config: KafkaConfig }>();
   const connectionFor = (server: Server | undefined) => {
     const existing = connections.get(server);

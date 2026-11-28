@@ -242,6 +242,34 @@ describe('AsyncAPI import', () => {
     expect(variables.map(row => row.key)).toEqual(['brokers', 'mqttBroker']);
   });
 
+  it('keeps clusters apart when server names differ only in punctuation', () => {
+    const spec = {
+      asyncapi: '3.0.0',
+      info: { title: 'Clusters' },
+      servers: {
+        'qa-east': { host: 'one:9092', protocol: 'kafka' },
+        qa_east: { host: 'two:9092', protocol: 'kafka' },
+      },
+      channels: {
+        orders: { address: 'orders', servers: [{ $ref: '#/servers/qa-east' }] },
+        payments: { address: 'payments', servers: [{ $ref: '#/servers/qa_east' }] },
+      },
+      operations: {
+        placeOrder: { action: 'send', channel: { $ref: '#/channels/orders' } },
+        pay: { action: 'send', channel: { $ref: '#/channels/payments' } },
+      },
+    };
+    const { requests, variables } = asyncApiImport(spec, 'col', 'Clusters');
+    expect(requests.map(request => [request.name, request.url])).toEqual([
+      ['placeOrder', '{{brokers_qa_east}}'],
+      ['pay', '{{brokers_qa_east_2}}'],
+    ]);
+    expect(variables.filter(row => row.key.startsWith('brokers_')).map(row => [row.key, row.value])).toEqual([
+      ['brokers_qa_east', 'one:9092'],
+      ['brokers_qa_east_2', 'two:9092'],
+    ]);
+  });
+
   it('points each Kafka request at the cluster its channel names', () => {
     const spec = {
       asyncapi: '3.0.0',
