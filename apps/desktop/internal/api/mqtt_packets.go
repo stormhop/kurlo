@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 )
 
 const (
@@ -147,23 +148,35 @@ func (w *mqttWriter) string(s string) { w.binary([]byte(s)) }
 func (w *mqttWriter) props(props mqttProps) {
 	var body mqttWriter
 	for _, prop := range props {
-		body.byte(prop.ID)
 		switch mqttPropKinds[prop.ID] {
 		case mqttPropByte:
-			body.byte(byte(prop.Num))
+			if prop.Num <= math.MaxUint8 {
+				body.byte(prop.ID)
+				body.byte(byte(prop.Num))
+			}
 		case mqttPropUint16:
-			body.uint16(uint16(prop.Num))
+			if prop.Num <= math.MaxUint16 {
+				body.byte(prop.ID)
+				body.uint16(uint16(prop.Num))
+			}
 		case mqttPropUint32:
+			body.byte(prop.ID)
 			body.uint32(prop.Num)
 		case mqttPropVarint:
+			body.byte(prop.ID)
 			body.varint(prop.Num)
 		case mqttPropString:
+			body.byte(prop.ID)
 			body.string(prop.Str)
 		case mqttPropBinary:
+			body.byte(prop.ID)
 			body.binary(prop.Bin)
 		case mqttPropPair:
+			body.byte(prop.ID)
 			body.string(prop.Str)
 			body.string(prop.Value)
+		default:
+			body.byte(prop.ID)
 		}
 	}
 	w.varint(uint32(len(body.buf)))

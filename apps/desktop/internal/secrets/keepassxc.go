@@ -177,6 +177,9 @@ func (s *keepassxcSession) write(message map[string]any) error {
 	if err != nil {
 		return err
 	}
+	if len(payload) > keepassxcMaxMessage {
+		return newError(KindUnavailable, s.provider, "the request to keepassxc-proxy is too large")
+	}
 	frame := make([]byte, 4+len(payload))
 	binary.LittleEndian.PutUint32(frame, uint32(len(payload)))
 	copy(frame[4:], payload)

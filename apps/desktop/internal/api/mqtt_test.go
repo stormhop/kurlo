@@ -2,6 +2,7 @@ package api
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -766,5 +767,25 @@ func TestMqttPublishFailsAtOnceWhenTheConnectionDrops(t *testing.T) {
 		if res.OK || time.Since(started) > 2*time.Second {
 			t.Fatalf("QoS %d publish after a dropped connection: %+v in %s", qos, res, time.Since(started))
 		}
+	}
+}
+
+func TestMqttWriterSkipsPropertiesOutsideTheirWidth(t *testing.T) {
+	var w mqttWriter
+	w.props(mqttProps{
+		{ID: mqttPropPayloadFormat, Num: 1},
+		{ID: mqttPropPayloadFormat, Num: 256},
+		{ID: mqttPropServerKeepAlive, Num: 65535},
+		{ID: mqttPropServerKeepAlive, Num: 65536},
+		{ID: mqttPropMessageExpiry, Num: 70000},
+	})
+	want := []byte{
+		10,
+		mqttPropPayloadFormat, 1,
+		mqttPropServerKeepAlive, 0xff, 0xff,
+		mqttPropMessageExpiry, 0x00, 0x01, 0x11, 0x70,
+	}
+	if !bytes.Equal(w.buf, want) {
+		t.Fatalf("props = % x, want % x", w.buf, want)
 	}
 }
