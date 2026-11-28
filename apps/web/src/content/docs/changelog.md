@@ -32,7 +32,7 @@ attached to every published tag, use the [Kurlo releases page](https://github.co
 - **Select several requests.** Cmd/Ctrl-click, Shift-click or Cmd/Ctrl+A in the sidebar, then drag the selection into another folder or collection, or duplicate, star or delete it together. [Working with several requests](/docs/guides/workspaces/requests/#working-with-several-requests).
 
 - **Saved messages for gRPC and Kafka**, and **Beautify** for Kafka values. [gRPC](/docs/guides/request-types/grpc/), [Kafka](/docs/guides/request-types/kafka/).
-- **Bulk edit in every key-value table**, including request, collection and environment variables; secret and linked variables stay out of the text.
+- **Bulk edit in every key-value table**, including request, collection and environment variables; secret and linked variables stay out of the text, and lines you leave as they are keep their rows exactly. [Bulk edit](/docs/getting-started/first-request/#bulk-edit).
 - **GraphQL request settings** in a **Settings** tab, the same as for HTTP requests. [GraphQL](/docs/guides/request-types/graphql/).
 
 ### Changed

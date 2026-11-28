@@ -9,9 +9,15 @@ export function bulkHiddenRow(row: KVRow, hideSecrets: boolean): boolean {
 export function rowsToBulkText(rows: KVRow[], hideSecrets = false): string {
   return rows
     .filter(row => rowHasContent(row) && !bulkHiddenRow(row, hideSecrets))
-    .map(row => `${row.enabled ? '' : '//'}${row.key}:${row.value}`)
+    .map(bulkLine)
     .join('\n');
 }
+
+function bulkLine(row: KVRow): string {
+  return `${row.enabled ? '' : '//'}${row.key}:${row.value}`;
+}
+
+const LINE_BREAK = /\r\n|\r|\n/;
 
 export function bulkTextToRows(text: string, previous: KVRow[] = [], hideSecrets = false): KVRow[] {
   const hidden = previous.filter(row => bulkHiddenRow(row, hideSecrets));
@@ -22,9 +28,21 @@ export function bulkTextToRows(text: string, previous: KVRow[] = [], hideSecrets
     if (key && !carried.has(key) && !bulkHiddenRow(row, hideSecrets)) carried.set(key, row);
   }
 
+  const untouched = previous
+    .filter(row => rowHasContent(row) && !bulkHiddenRow(row, hideSecrets))
+    .map(row => ({ row, lines: bulkLine(row).split(LINE_BREAK) }))
+    .sort((a, b) => b.lines.length - a.lines.length);
+  const lines = text.split(LINE_BREAK);
   const rows: KVRow[] = [...hidden];
-  for (const rawLine of text.split(/\r\n|\r|\n/)) {
-    const line = rawLine.trim();
+  for (let index = 0; index < lines.length; index++) {
+    const match = untouched.findIndex(candidate => candidate.lines.every((line, offset) => lines[index + offset] === line));
+    if (match >= 0) {
+      const [{ row, lines: matched }] = untouched.splice(match, 1);
+      rows.push(row);
+      index += matched.length - 1;
+      continue;
+    }
+    const line = lines[index].trim();
     if (!line) continue;
     const disabled = line.startsWith('//');
     const body = disabled ? line.slice(2).trimStart() : line;

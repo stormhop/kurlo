@@ -46,7 +46,7 @@ Authorization:Bearer {{token}}
 //X-Debug:1
 ```
 
-It is the quickest way to paste a block of headers from somewhere else, or to add and reorder a dozen rows at once. Switching back rebuilds the table. Descriptions and attached files stay with their key, so a round trip through bulk edit does not lose them.
+It is the quickest way to paste a block of headers from somewhere else, or to add and reorder a dozen rows at once. Switching back rebuilds the table. Descriptions and attached files stay with their key, so a round trip through bulk edit does not lose them. A line you leave as it is keeps its row exactly, even when the key holds a colon or the value spans several lines.
 
 ## 3. Save it to a collection
 
