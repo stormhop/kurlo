@@ -296,7 +296,7 @@ for (const source of ['file', 'URL']) {
     await chooseRequestSection(page, 'Vars');
     const servers = page.locator('.request-vars-table').first().locator('.kv-row');
     await expect(servers).toHaveCount(3);
-    await expect(servers.nth(0).getByPlaceholder('userId')).toHaveValue('baseUrl');
+    await expect(servers.nth(0).getByPlaceholder('Name', { exact: true })).toHaveValue('baseUrl');
     await expect(servers.nth(0).getByRole('textbox', { name: 'Value' })).toHaveValue('https://production.kurlo.test/api');
     await expect(servers.nth(0).getByPlaceholder('Description')).toHaveValue('Production server from the spec');
     await expect(servers.nth(1).getByRole('textbox', { name: 'Value' })).toHaveValue('https://sandbox.kurlo.test/secured');

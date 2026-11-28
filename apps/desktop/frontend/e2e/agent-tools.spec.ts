@@ -578,7 +578,7 @@ test.describe("Agent", () => {
     const menuBox = await pickerPanel.boundingBox();
     expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) - 4);
     expect(menuBox!.y).toBeGreaterThanOrEqual(0);
-    await pickerPanel.getByRole('searchbox', { name: 'Search Anthropic models' }).fill('opus');
+    await pickerPanel.getByRole('searchbox', { name: 'Filter Anthropic models' }).fill('opus');
     await expect(models.getByRole('radio')).toHaveCount(1);
     await models.getByRole('radio', { name: /Claude Opus 4\.1/ }).click();
     await expect(pickerPanel).toHaveCount(0);
@@ -659,7 +659,14 @@ test.describe("Agent", () => {
     const menuBoxInRow = (await chatMenu.boundingBox())!;
     expect(menuBoxInRow.x + menuBoxInRow.width).toBeLessThanOrEqual(rowBox.x + rowBox.width - 3);
     expect(Math.abs(menuBoxInRow.y + menuBoxInRow.height / 2 - rowBox.y - rowBox.height / 2)).toBeLessThan(1);
-    await expect(entry).toHaveCSS('box-shadow', /inset/);
+    expect(await entry.evaluate(node => {
+      const probe = document.createElement('span');
+      probe.style.background = 'var(--selected)';
+      document.body.append(probe);
+      const selected = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return getComputedStyle(node).backgroundColor === selected;
+    })).toBe(true);
     await chatMenu.click();
     await expect(chatMenu).toHaveAttribute('aria-expanded', 'true');
     await composer.click();
@@ -726,7 +733,7 @@ test.describe("Agent", () => {
 
     const filter = page.getByRole('textbox', { name: 'Filter chats' });
     await filter.fill('nothing like it');
-    await expect(page.locator('.agent-sidebar')).toContainText('No chat matches this filter.');
+    await expect(page.locator('.agent-sidebar')).toContainText('No chat matches this filter');
     await filter.fill('checks');
     await expect(chatRow).toHaveCount(1);
     const headEdges = () => page.locator('.agent-sidebar').evaluate(panel => {

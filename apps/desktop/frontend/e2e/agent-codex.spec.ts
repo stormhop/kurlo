@@ -84,7 +84,7 @@ test.describe('Codex agent connection', () => {
     const codexModels = agentPanel.getByRole('radiogroup', { name: 'Codex model' });
     await expect(codexModels.getByRole('radio', { name: /Codex test/ })).toBeFocused();
     const listTop = await codexModels.evaluate(element => element.getBoundingClientRect().top);
-    const modelSearch = agentPanel.getByRole('searchbox', { name: 'Search Codex models' });
+    const modelSearch = agentPanel.getByRole('searchbox', { name: 'Filter Codex models' });
     await modelSearch.fill('small');
     await expect(codexModels.getByRole('radio')).toHaveCount(1);
     expect(Math.abs(await codexModels.evaluate(element => element.getBoundingClientRect().top) - listTop)).toBeLessThanOrEqual(1);

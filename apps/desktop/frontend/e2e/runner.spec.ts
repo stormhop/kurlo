@@ -264,9 +264,9 @@ test.describe("Kurlo desktop browser E2E", () => {
     await runner.locator('.runner-select .app-select-trigger').click();
     await runner.getByRole('option', { name: 'Filter API' }).click();
     await expect(runner.locator('.runner-folder')).toHaveText(['Health', 'Orders']);
-    await expect(runner.locator('.runner-page-title p')).toContainText('2 of 2 requests × 1 iteration = 2 calls · one by one');
+    await expect(runner.locator('.runner-page-head .page-header-title p')).toContainText('2 of 2 requests × 1 iteration = 2 calls · one by one');
     await runner.getByRole('radio', { name: 'In parallel' }).click();
-    await expect(runner.locator('.runner-page-title p')).toContainText('in parallel');
+    await expect(runner.locator('.runner-page-head .page-header-title p')).toContainText('in parallel');
     await runner.getByRole('radio', { name: 'One by one' }).click();
     await runner.getByRole('button', { name: 'Run 2 requests' }).click();
     await expect(runner.getByTestId('runner-result-row')).toHaveCount(2);

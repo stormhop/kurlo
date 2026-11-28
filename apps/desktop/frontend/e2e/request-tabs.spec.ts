@@ -47,7 +47,7 @@ test('switches preview tabs in General and filters the setting through search', 
   await page.getByLabel('Settings', { exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(settings.getByRole('radiogroup', { name: 'Script engine' })).toHaveCount(0);
-  const toggle = settings.getByRole('checkbox', { name: 'Preview tabs', exact: true });
+  const toggle = settings.getByRole('switch', { name: 'Preview tabs', exact: true });
   await expect(toggle).not.toBeChecked();
   await toggle.locator('..').click();
   await expect(toggle).toBeChecked();
@@ -167,7 +167,115 @@ for (const protocol of ['http', 'grpc', 'kafka']) {
     await expect(requestTabs(page)).toHaveText(['One', 'Two', 'Three']);
     await page.evaluate(() => window.__kurloE2E.responseGate?.release());
     await openRequest(page, 'Two');
-    await expect(page.locator(protocol === 'kafka' ? '.kafka-status' : '.response-status-bar .status-badge')).toContainText(protocol === 'grpc' ? 'OK' : '200');
+    await expect(page.locator(protocol === 'kafka' ? '.kafka-status' : protocol === 'grpc' ? '.stream-header .status-badge' : '.response-status-bar .status-badge')).toContainText(protocol === 'grpc' ? 'OK' : '200');
+  });
+}
+
+test('reorders request tabs by dragging and keeps the order after a restart', async ({ page, browserName }) => {
+  await start(page, false);
+  await page.addInitScript(() => {
+    const snapshot = sessionStorage.getItem('tab-order-restart');
+    if (snapshot) window.__kurloE2E.store = JSON.parse(snapshot);
+  });
+  await openRequest(page, 'Two');
+  await openRequest(page, 'Three');
+  await expect(requestTabs(page)).toHaveText(['One', 'Two', 'Three']);
+  const tab = (id: string) => page.locator(`.saved-request-tab[data-request-tab-id="${id}"]`);
+
+  const source = await tab('three').boundingBox();
+  const target = await tab('one').boundingBox();
+  await page.mouse.move(source!.x + source!.width / 2, source!.y + source!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target!.x + 8, target!.y + target!.height / 2, { steps: 8 });
+  await expect(tab('three')).toHaveClass(/dragging/);
+  if (browserName === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument');
+    await tab('three').evaluate(element => element.setAttribute('data-sticky-hover', 'dragged'));
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-sticky-hover="dragged"]' });
+    await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
+  }
+  await expect.poll(() => tab('one').evaluate(node => new DOMMatrix(getComputedStyle(node).transform).m41)).toBeCloseTo(source!.width, 0);
+  await expect(requestTabs(page)).toHaveText(['One', 'Two', 'Three']);
+  await page.mouse.up();
+  await expect(requestTabs(page)).toHaveText(['Three', 'One', 'Two']);
+  await expect(page.locator('.saved-request-tab.active .tab-title')).toHaveText('Three');
+  await expect(page.locator('.saved-request-tab.dragging')).toHaveCount(0);
+  await expect(tab('one')).not.toHaveAttribute('style', /transform/);
+  if (browserName === 'chromium') await expect(page.locator('[data-sticky-hover="dragged"] .tab-title')).toHaveText('Three');
+
+  const last = await tab('two').boundingBox();
+  await tab('three').dragTo(tab('two'), { targetPosition: { x: last!.width - 8, y: last!.height / 2 } });
+  await expect(requestTabs(page)).toHaveText(['One', 'Two', 'Three']);
+  await tab('one').dragTo(tab('two'), { targetPosition: { x: last!.width - 8, y: last!.height / 2 } });
+  await expect(requestTabs(page)).toHaveText(['Two', 'One', 'Three']);
+  await expect(page.locator('.saved-request-tab.active .tab-title')).toHaveText('Three');
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.openIds)).toEqual(['two', 'one', 'three']);
+
+  await page.evaluate(() => sessionStorage.setItem('tab-order-restart', JSON.stringify(window.__kurloE2E.store)));
+  await page.reload();
+  await expect(requestTabs(page)).toHaveText(['Two', 'One', 'Three']);
+});
+
+for (const platform of ['darwin', 'windows', 'linux']) {
+  test(`scrolls overflowing tabs with arrow buttons on ${platform}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await installKurloBridge(page, '', `${platform}/e2e`);
+    await page.goto('/');
+    await expect(page.getByPlaceholder('Enter request URL or paste cURL…')).toBeVisible();
+    const prev = page.getByRole('button', { name: 'Scroll tabs left' });
+    const next = page.getByRole('button', { name: 'Scroll tabs right' });
+    await expect(prev).toHaveCount(0);
+    await expect(next).toHaveCount(0);
+    const newTab = page.getByRole('button', { name: 'New unsaved request' });
+    for (let i = 0; i < 12; i += 1) await newTab.click();
+    const list = page.locator('.saved-request-tabs');
+    await list.evaluate(element => { element.scrollLeft = 0; });
+    await expect(prev).toHaveAttribute('aria-disabled', 'true');
+    await expect(prev).toHaveCSS('cursor', 'default');
+    await prev.click({ force: true });
+    await expect.poll(() => list.evaluate(element => element.scrollLeft)).toBe(0);
+    await expect(next).toHaveAttribute('aria-disabled', 'false');
+    const switcher = await page.locator('.workspace-switcher-trigger').boundingBox();
+    const prevBox = await prev.boundingBox();
+    if (switcher && switcher.y < prevBox!.y + prevBox!.height) expect(prevBox!.x).toBeGreaterThanOrEqual(switcher.x + switcher.width + 8);
+    await next.click();
+    await expect.poll(() => list.evaluate(element => element.scrollLeft)).toBeGreaterThan(100);
+    await expect(prev).toHaveAttribute('aria-disabled', 'false');
+    for (let i = 0; i < 20 && await next.getAttribute('aria-disabled') === 'false'; i += 1) {
+      const at = await list.evaluate(element => element.scrollLeft);
+      await next.click();
+      await expect.poll(() => list.evaluate(element => element.scrollLeft)).toBeGreaterThan(at);
+      await list.evaluate(element => new Promise<void>(resolve => {
+        let last = -1;
+        let still = 0;
+        const tick = () => {
+          still = element.scrollLeft === last ? still + 1 : 0;
+          last = element.scrollLeft;
+          if (still >= 5) resolve();
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      }));
+    }
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await expect(next).toHaveCSS('cursor', 'default');
+    await expect.poll(() => list.evaluate(element => element.scrollLeft + element.clientWidth >= element.scrollWidth - 1)).toBe(true);
+    const before = await list.evaluate(element => element.scrollLeft);
+    await prev.click();
+    await expect.poll(() => list.evaluate(element => element.scrollLeft)).toBeLessThan(before);
+    await expect(page.locator('.workspace-switcher-trigger')).toBeVisible();
+    for (const width of [960, 820, 740, 640]) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect.poll(async () => {
+        const room = await list.evaluate(element => element.clientWidth);
+        return await prev.count() === 0 || room >= 136;
+      }).toBe(true);
+    }
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await expect(next).toBeVisible();
   });
 }
 

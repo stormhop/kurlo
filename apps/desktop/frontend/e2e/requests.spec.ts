@@ -131,9 +131,9 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByLabel('Request URL').fill('https://api.example.test/users/{{userId}}');
     await chooseRequestSection(page, 'Vars');
     const tables = page.locator('.request-vars-table');
-    await tables.nth(0).getByPlaceholder('userId').first().fill('userId');
+    await tables.nth(0).getByPlaceholder('Name', { exact: true }).first().fill('userId');
     await tables.nth(0).getByPlaceholder('Value').first().fill('42');
-    await tables.nth(1).getByPlaceholder('token').first().fill('token');
+    await tables.nth(1).getByPlaceholder('Name', { exact: true }).first().fill('token');
     await tables.nth(1).getByPlaceholder('res.body.token').first().fill('res.body.token');
     await expect(page.locator('.request-editor-tabs-shell').getByRole('tab', { name: /Vars/ })).toContainText('2');
     await captureDocsScreenshot(page, 'request-vars');
@@ -209,7 +209,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.goto('/');
     await collectionRow(page, 'Clean API').getByLabel('Collection menu').click();
     await collectionRow(page, 'Clean API').locator('.collection-menu').getByRole('button', { name: 'Settings' }).click();
-    await page.locator('.overview-actions').getByRole('button', { name: 'New request' }).click();
+    await page.locator('.page-header-actions').getByRole('button', { name: 'New request' }).click();
     const url = page.getByLabel('Request URL');
     await expect(url).toBeVisible();
     const tab = page.locator('.saved-request-tab.active');
@@ -287,7 +287,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.locator('.saved-request-tab.runner-tab .tab-title').last()).toHaveText('Orders');
 
     const content = page.locator('.collection-settings-content');
-    await content.getByPlaceholder('Header').first().fill('X-Scope');
+    await content.getByPlaceholder('Key', { exact: true }).first().fill('X-Scope');
     await content.getByPlaceholder('Value').first().fill('orders');
     await tabs.filter({ hasText: 'Auth' }).click();
     await expect(page.getByRole('button', { name: 'Auth type' })).toHaveText('Inherit from parent');
@@ -1034,6 +1034,31 @@ test.describe('Variable hover card', () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window.__kurloE2E.sentRequests.at(-1) as { body?: string } | undefined)?.body ?? ''))
       .toBe('{"region":"ap"}');
+  });
+
+  test('keeps the value field and a long Add to button inside the card', async ({ page }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeEnvironmentId: 'env-2',
+      environments: [{ id: 'env-2', workspaceId: 'workspace-e2e', name: 'Environment 2', values: [{ key: 'host', value: 'https://x.test', enabled: true }] }],
+      collections: [{ id: 'card-col', workspaceId: 'workspace-e2e', name: 'Shop' }],
+      activeId: 'card', openIds: ['card'],
+      requests: [{ id: 'card', name: 'Users', collectionId: 'card-col', collection: 'Shop', requestType: 'http', method: 'GET', url: '{{host}}/users?ts={{ts}}', auth: { type: 'none' } }],
+    });
+    await page.setViewportSize({ width: 1400, height: 820 });
+    await page.goto('/');
+    const card = await hoverVariable(page, 'ts');
+    const outer = (await card.boundingBox())!;
+    for (const part of [card.getByLabel('Value of ts'), card.getByRole('button', { name: 'Add to Environment 2' }), card.getByText('Not defined')]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(outer.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
+    }
+    const add = card.getByRole('button', { name: 'Add to Environment 2' });
+    const label = (await add.locator('span').boundingBox())!;
+    const button = (await add.boundingBox())!;
+    const padding = await add.evaluate(node => parseFloat(getComputedStyle(node).paddingLeft));
+    expect(label.x - button.x).toBeGreaterThanOrEqual(padding - 0.5);
+    expect(button.x + button.width - (label.x + label.width)).toBeGreaterThanOrEqual(padding - 0.5);
   });
 
   test('offers Add to for an undefined name with a colon', async ({ page }) => {

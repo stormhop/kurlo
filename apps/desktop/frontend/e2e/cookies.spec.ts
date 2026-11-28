@@ -25,7 +25,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders');
     await page.getByRole('button', { name: 'Cookies', exact: true }).click();
 
-    const modal = page.locator('.cookie-workspace');
+    const modal = page.locator('.cookie-main');
     const panel = page.locator('.cookie-panel');
     await panel.getByRole('button', { name: /^Browser sync/ }).click();
     await expect(modal.getByText('Cookie sync is off')).toBeVisible();
@@ -151,7 +151,7 @@ test.describe('Cookie sync extension', () => {
     });
     await page.goto('/');
     await page.getByRole('button', { name: 'Cookies', exact: true }).click();
-    const modal = page.locator('.cookie-workspace');
+    const modal = page.locator('.cookie-main');
     await page.locator('.cookie-panel').getByRole('button', { name: /^Browser sync/ }).click();
 
     await modal.getByRole('button', { name: 'Chrome, Edge, Brave' }).click();
@@ -181,32 +181,69 @@ test.describe('Cookie sync extension', () => {
 });
 
 test.describe('Cookie jar', () => {
-  test('opens cookies as a sidebar section beside the other workspace screens', async ({ page }) => {
+  test('opens cookies as a page in its own tab, like the runner and mock', async ({ page }) => {
     await installKurloBridge(page);
     await page.goto('/');
     await page.getByLabel('New unsaved request').click();
     await chooseRequestType(page, 'HTTP Request');
     await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders');
+    await page.getByRole('button', { name: 'Environments', exact: true }).click();
     await page.getByRole('button', { name: 'Cookies', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Cookies', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const rail = page.getByRole('button', { name: 'Cookies', exact: true });
+    await expect(rail).toHaveClass(/\bactive\b/);
+    await expect(page.getByRole('button', { name: 'Environments', exact: true })).toHaveClass(/panel-open/);
+    await expect(page.locator('aside.sidebar')).toContainText('Environments');
+    const tab = page.getByRole('tab', { name: 'Cookies' });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    const cookiesTab = page.locator('.saved-request-tab.cookies-tab');
+    await cookiesTab.hover();
+    await expect(cookiesTab.locator('.tab-close')).toHaveCSS('opacity', '1');
+    const title = (await cookiesTab.locator('.tab-title').boundingBox())!;
+    const close = (await cookiesTab.locator('.tab-close').boundingBox())!;
+    expect(title.x + title.width).toBeLessThanOrEqual(close.x);
+    expect((await cookiesTab.boundingBox())!.width).toBeGreaterThanOrEqual((await page.locator('.saved-request-tab:not(.runner-tab):not(.overview-request-tab)').first().boundingBox())!.width - 1);
     await expect(page.locator('.cookie-panel')).toBeVisible();
-    await expect(page.locator('.cookie-workspace')).toBeVisible();
+    await expect(page.locator('aside.sidebar .cookie-panel')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const main = page.locator('.cookie-workspace');
+    const main = page.locator('.cookie-main');
     await main.getByRole('button', { name: 'Add cookie for api.kurlo.test' }).click();
     const editor = main.getByRole('form', { name: 'Cookie editor' });
     await editor.getByLabel('Name').press('Escape');
     await expect(editor).toHaveCount(0);
-    await expect(main).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Cookies' })).toHaveCount(0);
     await page.getByRole('tab', { name: /New Request/ }).last().click();
     await expect(main).toHaveCount(0);
+    await expect(rail).not.toHaveClass(/\bactive\b/);
     await expect(page.getByLabel('Request URL')).toHaveValue('https://api.kurlo.test/orders');
-    await page.getByRole('button', { name: 'Environments', exact: true }).click();
-    await expect(page.locator('.cookie-panel')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Cookies', exact: true }).click();
-    await expect(page.locator('.cookie-panel')).toBeVisible();
+    await tab.click();
     await expect(main).toBeVisible();
+    await page.getByRole('button', { name: 'Close Cookies tab' }).click();
+    await expect(tab).toHaveCount(0);
+    await expect(main).toHaveCount(0);
+    await expect(page.getByLabel('Request URL')).toHaveValue('https://api.kurlo.test/orders');
+  });
+
+  test('lists many cookie domains without a show-more button', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.evaluate(() => {
+      const now = Date.now();
+      (window.__kurloE2E as any).cookies['workspace-e2e'] = Array.from({ length: 400 }, (_, index) => ({
+        name: 'id', value: String(index), domain: `host-${String(index).padStart(3, '0')}.kurlo.test`, path: '/', expiresAt: 0, session: true,
+        secure: false, httpOnly: false, sameSite: '', hostOnly: true, createdAt: now, updatedAt: now,
+      }));
+    });
+    await page.getByRole('button', { name: 'Cookies', exact: true }).click();
+    const panel = page.locator('.cookie-panel');
+    const list = panel.locator('.cookie-domain-list');
+    await expect(panel.getByRole('button', { name: /^host-000\.kurlo\.test/ })).toBeVisible();
+    await expect(panel.locator('.show-more')).toHaveCount(0);
+    expect(await panel.locator('.cookie-domain-item').count()).toBeLessThan(120);
+    await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await expect(panel.getByRole('button', { name: /^host-399\.kurlo\.test/ })).toBeVisible();
+    await panel.getByRole('button', { name: /^host-399\.kurlo\.test/ }).click();
+    await expect(page.locator('.cookie-main .page-header h1')).toHaveText('host-399.kurlo.test');
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-cookies-page.png'), animations: 'disabled' });
   });
 
   test('keeps the cookie table header at the top edge while the list scrolls', async ({ page }) => {
@@ -219,7 +256,7 @@ test.describe('Cookie jar', () => {
       }));
     });
     await page.getByRole('button', { name: 'Cookies', exact: true }).click();
-    const main = page.locator('.cookie-workspace');
+    const main = page.locator('.cookie-main');
     await main.getByRole('button', { name: 'More cookie actions' }).click();
     await page.getByRole('menuitem', { name: 'Reload from disk' }).click();
     await expect(main.locator('.cookie-row')).toHaveCount(50);
@@ -238,7 +275,7 @@ test.describe('Cookie jar', () => {
     await chooseRequestType(page, 'HTTP Request');
     await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders');
     await page.getByRole('button', { name: 'Cookies', exact: true }).click();
-    const main = page.locator('.cookie-workspace');
+    const main = page.locator('.cookie-main');
     const stored = () => page.evaluate(() => (window.__kurloE2E as any).cookies['workspace-e2e'] ?? []);
     await main.getByRole('button', { name: 'Add cookie for api.kurlo.test' }).click();
     const editor = main.getByRole('form', { name: 'Cookie editor' });
@@ -291,7 +328,7 @@ test.describe('Cookie jar', () => {
     await chooseRequestType(page, 'HTTP Request');
     await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders');
     await page.getByRole('button', { name: 'Cookies', exact: true }).click();
-    const modal = page.locator('.cookie-workspace');
+    const modal = page.locator('.cookie-main');
     const panel = page.locator('.cookie-panel');
     const stored = () => page.evaluate(() => (window.__kurloE2E as any).cookies['workspace-e2e'] ?? []);
 

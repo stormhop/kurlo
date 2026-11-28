@@ -270,7 +270,7 @@ test.describe('Collection overview', () => {
     await collectionRow(page, 'Docs API').locator('.collection-menu').getByRole('button', { name: 'Settings' }).click();
     const docs = page.getByRole('region', { name: 'Documentation' });
     const stored = () => page.evaluate(() => (window.__kurloE2E.store.collections as Array<{ id: string; description: string }>).find(item => item.id === 'col-docs')?.description);
-    const save = page.locator('.overview-actions').getByRole('button', { name: 'Save', exact: true });
+    const save = page.locator('.page-header-actions').getByRole('button', { name: 'Save', exact: true });
 
     await docs.getByRole('button', { name: 'Write documentation' }).click();
     const input = docs.getByRole('textbox', { name: 'Documentation' });
@@ -298,9 +298,9 @@ test.describe('Collection overview', () => {
     await input.fill('\n\n   \n');
     await save.click();
     await expect.poll(stored).toBe('');
-    await expect(page.locator('.overview-actions')).not.toContainText('Updated elsewhere');
+    await expect(page.locator('.page-header-actions')).not.toContainText('Updated elsewhere');
     await page.waitForTimeout(1500);
-    await expect(page.locator('.overview-actions')).not.toContainText('Updated elsewhere');
+    await expect(page.locator('.page-header-actions')).not.toContainText('Updated elsewhere');
   });
 
   test('Reset defaults clears JavaScript scripts and leaves the form clean', async ({ page }) => {
@@ -331,7 +331,7 @@ test.describe('Collection overview', () => {
     await expect(page.getByRole('complementary', { name: 'Applied to every request' }).locator('.collection-default-row')).toHaveText([
       /Headers\s*None/, /Variables\s*None/, /Auth\s*None/, /Pre-request script\s*None/, /Tests\s*None/, /Proxy and settings\s*Defaults/,
     ]);
-    await expect(page.locator('.overview-actions').getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
+    await expect(page.locator('.page-header-actions').getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
     await expect.poll(() => page.evaluate(() => {
       const collection = (window.__kurloE2E.store.collections as Array<Record<string, any>>).find(item => item.id === 'col-reset');
       return {
@@ -359,7 +359,7 @@ test.describe('Collection overview', () => {
     await collectionRow(page, 'Autosave API').getByLabel('Collection menu').click();
     await collectionRow(page, 'Autosave API').locator('.collection-menu').getByRole('button', { name: 'Settings' }).click();
     await page.locator('.collection-tabs').getByRole('tab', { name: /^Headers/ }).click();
-    await page.locator('.collection-kv-table .kv-row').nth(0).locator('input[placeholder="Header"]').fill('X-Autosaved');
+    await page.locator('.collection-kv-table .kv-row').nth(0).locator('input[placeholder="Key"]').fill('X-Autosaved');
     await clickTabClose(page.getByRole('button', { name: 'Close collection settings' }));
     await expect.poll(() => page.evaluate(() => {
       const collection = (window.__kurloE2E.store.collections as Array<Record<string, any>>).find(item => item.id === 'col-autosave');
@@ -387,7 +387,7 @@ test.describe('Collection overview', () => {
     await collectionRow(page, 'Switch A').getByLabel('Collection menu').click();
     await collectionRow(page, 'Switch A').locator('.collection-menu').getByRole('button', { name: 'Settings' }).click();
     await page.locator('.collection-tabs').getByRole('tab', { name: /^Headers/ }).click();
-    await page.locator('.collection-kv-table .kv-row').nth(0).locator('input[placeholder="Header"]').fill('X-Switch');
+    await page.locator('.collection-kv-table .kv-row').nth(0).locator('input[placeholder="Key"]').fill('X-Switch');
     await collectionRow(page, 'Switch B').getByLabel('Collection menu').click();
     await collectionRow(page, 'Switch B').locator('.collection-menu').getByRole('button', { name: 'Settings' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Switch B');
@@ -850,7 +850,7 @@ test('moves requests into empty and nested folders and back to the collection ro
   await folder('Archive').locator('.folder-title').dblclick();
   await folderInput.fill('Parent');
   await folderInput.press('Enter');
-  await expect(page.getByRole('dialog')).toContainText('This level already has a folder named "Parent".');
+  await expect(page.getByRole('dialog')).toContainText('This level already has a folder named “Parent”.');
   await page.getByRole('dialog').getByRole('button').first().click();
   await expect(folder('Archive')).toBeVisible();
   await expect.poll(savedPath).toEqual(['Archive']);

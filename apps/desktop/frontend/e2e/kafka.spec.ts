@@ -95,14 +95,15 @@ test('keeps thousands of topics and records responsive and selectable', async ({
   await page.getByRole('checkbox', { name: 'topic.2999' }).check();
   await expect(page.getByLabel('Consume settings')).toContainText('topic.2999');
   await page.locator('.btn-send').click();
-  await expect(page.getByLabel('Kafka response')).toContainText('10000 records');
+  await expect(page.getByLabel('Kafka response')).toContainText('10,000 messages');
   expect(await page.locator('.kafka-record').count()).toBeLessThan(400);
   await page.locator('.record-rows').evaluate(node => { node.scrollTop = node.scrollHeight; });
   await page.locator('.kafka-record').filter({ hasText: 'key-9998' }).click();
   await expect(page.locator('.kafka-record[aria-pressed="true"]')).toContainText('key-9998');
   await page.getByRole('tab', { name: 'Metadata', exact: true }).click();
   await expect(page.getByLabel('Selected Kafka record')).toContainText('"offset": "1009998"');
-  await page.getByLabel('Search records').fill('key-42');
+  await page.getByRole('button', { name: 'Search response' }).click();
+  await page.getByLabel('Search messages').fill('key-42');
   await expect(page.locator('.kafka-record').first()).toContainText('key-42');
 });
 
@@ -118,7 +119,7 @@ test('lays out Kafka broker settings like other request settings', async ({ page
   await expect(settings.locator('.settings-title')).toHaveText('Broker connection');
   await expect(settings.getByRole('button', { name: 'Save as default' })).toBeVisible();
   for (const name of ['Secure connection (TLS)', 'Compression', 'Request timeout']) {
-    await expect(settings.locator('.postman-setting > .setting-copy > strong', { hasText: name })).toBeVisible();
+    await expect(settings.locator('.settings-row-title', { hasText: name })).toBeVisible();
   }
   const timeout = settings.locator('.setting-inline-number input.setting-number');
   await timeout.fill('5000');

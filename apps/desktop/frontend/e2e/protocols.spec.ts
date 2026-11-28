@@ -97,7 +97,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect.poll(async () => page.evaluate(() => {
       const store = window.__kurloE2E.store as { requests?: Array<{ url?: string; savedMessages?: unknown }> };
       return store.requests?.find(request => request.url === 'wss://ws.kurlo.test/socket')?.savedMessages ?? null;
-    })).toEqual([{ id: expect.any(String), name: 'Subscribe orders', content: '{"op":"subscribe","channel":"orders"}', bodyType: 'text' }]);
+    })).toEqual([{ id: expect.any(String), name: 'Subscribe orders', content: '{"op":"subscribe","channel":"orders"}', bodyType: 'json' }]);
   });
 
   test('saves a Socket.IO event with its arguments and ack and loads it back', async ({ page }) => {
@@ -131,7 +131,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.locator('.sio-panel')).toContainText('Connected');
     await page.getByRole('button', { name: /^Saved messages/ }).click();
     await menu.getByRole('button', { name: 'Send room:join' }).click();
-    await expect(page.locator('.sio-panel .ws-message-list')).toContainText('ack for "room:join"');
+    await expect(page.locator('.sio-panel .ws-message-list')).toContainText('ack for “room:join”');
   });
 
   for (const scale of [1, 1.5]) {
@@ -165,15 +165,15 @@ test.describe("Kurlo desktop browser E2E", () => {
       await expect.poll(() => list.evaluate(node => Math.ceil(node.scrollTop + node.clientHeight) >= node.scrollHeight)).toBe(true);
       await expect.poll(() => visibleAt(last)).toBe(true);
       expect(await trigger.evaluate(node => node.getBoundingClientRect().top)).toBe(triggerTop);
-      expect(await visibleAt(menu.getByRole('searchbox', { name: 'Search saved messages' }))).toBe(true);
+      expect(await visibleAt(menu.getByRole('searchbox', { name: 'Filter saved messages' }))).toBe(true);
       await reviewShot(page, { path: join(tmpdir(), `kurlo-saved-messages-100-${scale}-${testInfo.project.name}.png`), animations: 'disabled' });
 
-      await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('orders-42"');
+      await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('orders-42"');
       await expect(list.getByRole('listitem')).toHaveCount(1);
       await expect(menu.getByRole('button', { name: 'Load Message 42', exact: true })).toBeVisible();
-      await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('nothing-like-this');
-      await expect(menu).toContainText('No saved message matches “nothing-like-this”.');
-      await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('');
+      await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('nothing-like-this');
+      await expect(menu).toContainText('No saved message matches “nothing-like-this”');
+      await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('');
 
       await menu.getByRole('button', { name: 'Delete Message 7', exact: true }).click();
       await expect(menu.getByRole('button', { name: 'Save current' })).toBeEnabled();
@@ -213,7 +213,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       return { sideways: node.scrollWidth > node.clientWidth, rows: rows.every(row => row.textInside && row.actionsAfter) };
     });
     expect(layout).toEqual({ sideways: false, rows: true });
-    await expect(menu.getByRole('button', { name: /^Load Echo order 1 for the warehouse/ })).toHaveAttribute('title', /northern distribution region/);
+    await expect(menu.getByRole('button', { name: /^Load Echo order 1 for the warehouse/ })).toHaveAttribute('aria-label', /northern distribution region/);
     await reviewShot(page, { path: join(tmpdir(), `kurlo-saved-messages-long-${testInfo.project.name}.png`), animations: 'disabled' });
   });
 
@@ -222,7 +222,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     const list = menu.getByRole('list', { name: 'Saved messages list' });
     await expect(list.getByRole('listitem')).toHaveCount(100);
     await expect(menu).toContainText('20 more not shown. Search to find them.');
-    await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('orders-115"');
+    await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('orders-115"');
     await expect(menu.getByRole('button', { name: 'Load Message 115', exact: true })).toBeVisible();
   });
 
@@ -259,10 +259,50 @@ test.describe("Kurlo desktop browser E2E", () => {
     });
     await page.getByRole('button', { name: 'Invoke', exact: true }).click();
     await expect(page.locator('.status-badge')).toHaveText('SKIPPED');
-    await expect(page.locator('.response-status-bar')).toContainText('Skipped by pre-request script');
+    await expect(page.getByTestId('stream-header')).toContainText('Skipped by pre-request script');
     await expect(page.getByText('Request skipped before sending', { exact: true })).toBeVisible();
     await reviewShot(page, { path: join(tmpdir(), 'kurlo-grpc-skipped.png'), animations: 'disabled' });
     await expect.poll(() => page.evaluate(() => (window.__kurloE2E.store.history as Array<{ status: string }>)[0]?.status)).toBe('SKIPPED');
+  });
+
+  test('pages a long gRPC stream and filters, clears and restores its messages', async ({ page }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeId: 'grpc-long', openIds: ['grpc-long'],
+      requests: [{ id: 'grpc-long', collectionId: '', name: 'Long stream', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'greeter.Greeter/Hello' }],
+    });
+    await page.setViewportSize({ width: 1400, height: 860 });
+    await page.goto('/');
+    await page.evaluate(() => {
+      const messages = Array.from({ length: 450 }, (_, index) => ({ index, direction: index % 3 === 0 ? 'outgoing' : 'incoming', body: JSON.stringify({ n: index }), size: 8, timestamp: 1_767_225_600_000 + index }));
+      (window as E2EWindow).go.api.App.SendGrpcRequest = async () => ({
+        grpcCode: 'OK', grpcMessage: '', status: 'OK', headers: [], trailers: [], messages, body: '', duration: 40, size: 3600, timestamp: 1_767_225_601_000,
+      });
+    });
+    await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+    const header = page.getByTestId('stream-header');
+    const rows = page.locator('.grpc-message-list .sse-event-row');
+    await expect(header.locator('.stream-count')).toHaveText('450 messages');
+    await expect(rows).toHaveCount(200);
+    await expect(page.locator('.grpc-message-list .show-more')).toContainText('Showing 200 of 450');
+    await expect(rows.first()).toContainText('{"n":449}');
+    await page.getByRole('button', { name: 'Show 200 older' }).click();
+    await expect(rows).toHaveCount(400);
+    await page.getByRole('button', { name: 'Show 50 older' }).click();
+    await expect(rows).toHaveCount(450);
+    await expect(page.locator('.grpc-message-list .show-more')).toHaveCount(0);
+
+    await header.getByRole('button', { name: 'Message filter: All messages' }).click();
+    await page.getByRole('option', { name: 'Sent', exact: true }).click();
+    await expect(rows).toHaveCount(150);
+    await header.getByRole('button', { name: 'Message filter: Sent' }).click();
+    await page.getByRole('option', { name: 'All messages', exact: true }).click();
+
+    await header.getByRole('button', { name: 'Clear messages' }).click();
+    await expect(header.locator('.stream-count')).toHaveText('0 messages');
+    await expect(page.getByText('No response messages', { exact: true })).toBeVisible();
+    await header.getByRole('button', { name: 'Restore' }).click();
+    await expect(header.locator('.stream-count')).toHaveText('450 messages');
+    await expect(rows).toHaveCount(200);
   });
 
   test('shows HTTP methods and other protocols side by side in the method menu', async ({ page }) => {
@@ -610,7 +650,7 @@ test('streams gRPC messages one at a time on a bidirectional call', async ({ pag
   await captureDocsScreenshot(page, 'request-grpc-stream');
 
   await end.click();
-  await expect(page.locator('.response-status-bar')).toContainText('OK');
+  await expect(page.getByTestId('stream-header')).toContainText('OK');
   await expect(send).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Invoke', exact: true })).toBeVisible();
   await expect(page.locator('.grpc-message-list')).toContainText('sku-2');

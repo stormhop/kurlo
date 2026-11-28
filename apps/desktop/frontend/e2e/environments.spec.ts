@@ -64,7 +64,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await picker.click();
     const menu = block.getByRole('dialog', { name: 'Pin environment' });
-    const search = menu.getByRole('textbox', { name: 'Search environments' });
+    const search = menu.getByRole('textbox', { name: 'Filter environments' });
     await expect(search).toBeFocused();
     await expect(menu.getByRole('option')).toHaveCount(30);
     await expect(menu.getByRole('option').first()).toContainText('0 variables');
@@ -123,7 +123,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(menu).toHaveCount(0);
     await reviewShot(page, { path: join(tmpdir(), 'kurlo-collection-environment-picker.png'), animations: 'disabled' });
 
-    const save = page.locator('.overview-actions').getByRole('button', { name: 'Save', exact: true });
+    const save = page.locator('.page-header-actions').getByRole('button', { name: 'Save', exact: true });
     await save.click();
     const savedPins = () => page.evaluate(() => {
       const store = window.__kurloE2E.store as { collections?: Array<{ id: string; environmentIds?: string[]; defaultEnvironmentId?: string }> };
@@ -149,7 +149,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     const list = menu.locator('.environment-menu-list');
     await trigger.click();
     await expect(menu).toBeVisible();
-    const search = menu.getByRole('searchbox', { name: 'Search environments' });
+    const search = menu.getByRole('searchbox', { name: 'Filter environments' });
     await expect(search).toBeVisible();
     const box = (await menu.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(640);
@@ -162,18 +162,18 @@ test.describe("Kurlo desktop browser E2E", () => {
     await search.fill('27');
     await expect(list.locator('.environment-menu-name')).toHaveText(['env-27']);
     await search.fill('nothing like this');
-    await expect(list).toContainText('No environment matches.');
+    await expect(list).toContainText('No environment matches');
     await search.fill('env-27');
     await search.press('Enter');
     await expect(menu).toHaveCount(0);
     await expect(trigger).toContainText('env-27');
 
     await trigger.click();
-    await expect(menu.getByRole('searchbox', { name: 'Search environments' })).toHaveValue('');
+    await expect(menu.getByRole('searchbox', { name: 'Filter environments' })).toHaveValue('');
     await expect(list.locator('.menu-item.active')).toBeInViewport();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+Alt+E');
-    await expect(menu.getByRole('searchbox', { name: 'Search environments' })).toBeFocused();
+    await expect(menu.getByRole('searchbox', { name: 'Filter environments' })).toBeFocused();
     await reviewShot(page, { path: join(tmpdir(), 'kurlo-environment-switcher-active.png'), animations: 'disabled' });
   });
 
@@ -193,7 +193,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(menu).toBeVisible();
     const search = menu.getByRole('searchbox');
     await expect(search).toBeFocused();
-    await expect(search).toHaveAttribute('placeholder', 'Search environments');
+    await expect(search).toHaveAttribute('placeholder', 'Filter environments…');
     const sizes = await menu.evaluate((node) => {
       const input = node.querySelector('input') as HTMLElement;
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -214,12 +214,12 @@ test.describe("Kurlo desktop browser E2E", () => {
     const columnsButton = page.getByRole('button', { name: 'Environments 5 of 30' });
     await columnsButton.click();
     const picker = page.getByRole('dialog', { name: 'Environments in the matrix' });
-    await expect(picker.getByLabel('Find environment')).toBeFocused();
+    await expect(picker.getByLabel('Filter environments')).toBeFocused();
     await expect(columnHeads.last()).toContainText('env-30');
-    await picker.getByLabel('Find environment').fill('30');
+    await picker.getByLabel('Filter environments').fill('30');
     await expect(picker.getByRole('checkbox', { name: 'env-30' })).toBeChecked();
     await expect(picker.getByRole('checkbox', { name: 'env-30' })).toBeDisabled();
-    await picker.getByLabel('Find environment').fill('17');
+    await picker.getByLabel('Filter environments').fill('17');
     await picker.getByRole('checkbox', { name: 'env-17' }).check();
     await expect(columnHeads).toHaveCount(6);
     await expect(columnHeads.nth(4)).toContainText('env-17');
@@ -294,7 +294,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(values.nth(0)).toHaveValue('https://api.kurlo.test');
     await expect(page.getByTestId('environment-variable-row').getByLabel('Environment variable key').nth(1)).toHaveValue('token');
     await expect(values.nth(1)).toHaveValue('abc');
-    await page.locator('.environment-workspace-head').getByRole('button', { name: 'Save', exact: true }).click();
+    await page.locator('.environment-page-head').getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(() => page.evaluate(() => {
       const store = (window as any).__kurloE2E.store as { environments?: Array<{ id: string; envFile?: string; values?: Array<{ key: string; value: string }> }> };
       const dev = store.environments?.find(environment => environment.id === 'env-dev');
@@ -688,7 +688,7 @@ test('colors an environment and shows it in the switcher, sidebar and matrix', a
   await reviewShot(page, { path: join(tmpdir(), `kurlo-environment-parent-${testInfo.project.name}.png`), animations: 'disabled' });
 });
 
-test('keeps a later environment page while editing a variable there', async ({ page }) => {
+test('shows more environment variables instead of paging them', async ({ page }) => {
   const values = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, key: `v${index + 1}`, value: `val${index + 1}`, enabled: true }));
   await installKurloBridge(page, '', 'browser/e2e', false, {
     environments: [{ id: 'env-pages', workspaceId: 'workspace-e2e', name: 'Pages', values }],
@@ -697,15 +697,18 @@ test('keeps a later environment page while editing a variable there', async ({ p
   await page.goto('/');
   await page.getByRole('button', { name: 'Environments', exact: true }).click();
   await page.locator('.environment-item-main').filter({ hasText: 'Pages' }).click();
-  await expect(page.locator('.environment-pagination')).toContainText('Variables 1-100 of 120');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.locator('.environment-pagination')).toContainText('Variables 101-120 of 120');
+  const more = page.locator('.environment-show-more');
+  await expect(more).toContainText('Showing 100 of 120');
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
   const rows = page.getByTestId('environment-variable-row');
-  await expect(rows.first().getByLabel('Environment variable key')).toHaveValue('v101');
-  await rows.first().getByLabel('Environment variable value').fill('changed-101');
-  await expect(page.locator('.environment-pagination')).toContainText('Variables 101-120 of 120');
-  await expect(rows.first().getByLabel('Environment variable key')).toHaveValue('v101');
-  await rows.nth(19).getByLabel('Environment variable value').fill('changed-120');
+  await expect(rows).toHaveCount(100);
+  await more.getByRole('button', { name: 'Show 20 more' }).click();
+  await expect(more).toHaveCount(0);
+  await expect(rows).toHaveCount(121);
+  await expect(rows.first().getByLabel('Environment variable key')).toHaveValue('v1');
+  await rows.nth(100).getByLabel('Environment variable value').fill('changed-101');
+  await expect(rows.nth(100).getByLabel('Environment variable key')).toHaveValue('v101');
+  await rows.nth(119).getByLabel('Environment variable value').fill('changed-120');
   await page.locator('.environment-workspace').getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => page.evaluate(() => {
     const store = window.__kurloE2E.store as { environments: Array<{ id: string; values: Array<{ key: string; value: string }> }> };
@@ -714,7 +717,7 @@ test('keeps a later environment page while editing a variable there', async ({ p
   })).toEqual({ first: 'changed-101', last: 'changed-120' });
 });
 
-test('shows one hundred variables with the add row and no empty page', async ({ page }) => {
+test('keeps the variable being added in view past one hundred', async ({ page }) => {
   const values = Array.from({ length: 100 }, (_, index) => ({ id: index + 1, key: `v${index + 1}`, value: `val${index + 1}`, enabled: true }));
   await installKurloBridge(page, '', 'browser/e2e', false, {
     environments: [{ id: 'env-hundred', workspaceId: 'workspace-e2e', name: 'Hundred', values }],
@@ -723,14 +726,16 @@ test('shows one hundred variables with the add row and no empty page', async ({ 
   await page.goto('/');
   await page.getByRole('button', { name: 'Environments', exact: true }).click();
   await page.locator('.environment-item-main').filter({ hasText: 'Hundred' }).click();
-  await expect(page.locator('.environment-pagination')).toHaveCount(0);
+  await expect(page.locator('.environment-show-more')).toHaveCount(0);
   const rows = page.getByTestId('environment-variable-row');
   await expect(rows).toHaveCount(101);
   const addRow = rows.last().getByLabel('Environment variable key');
   await expect(addRow).toHaveValue('');
   await addRow.fill('v101');
-  await expect(page.locator('.environment-pagination')).toContainText('Variables 101-101 of 101');
-  await expect(page.getByTestId('environment-variable-row').first().getByLabel('Environment variable key')).toHaveValue('v101');
+  await expect(page.locator('.environment-show-more')).toHaveCount(0);
+  await expect(rows.nth(100).getByLabel('Environment variable key')).toHaveValue('v101');
+  await expect(rows.nth(100).getByLabel('Environment variable key')).toBeFocused();
+  await expect(rows).toHaveCount(102);
   await page.locator('.environment-workspace').getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => page.evaluate(() => {
     const store = window.__kurloE2E.store as { environments: Array<{ id: string; values: Array<{ key: string }> }> };

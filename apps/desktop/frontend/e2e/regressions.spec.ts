@@ -271,9 +271,9 @@ test.describe('Audit regressions', () => {
     const subtitle = await page.locator('.collection-workspace-head p').evaluate(node => node.getBoundingClientRect().height);
     expect(subtitle).toBeLessThan(80);
     await notes.fill('Collection notes at 150%');
-    await page.locator('.overview-actions').getByRole('button', { name: 'Save', exact: true }).click();
+    await page.locator('.page-header-actions').getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.collections.find(item => item.id === 'audit-c')?.description)).toBe('Collection notes at 150%');
-    await expect(page.locator('.overview-actions').getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
+    await expect(page.locator('.page-header-actions').getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Revert unsaved changes', exact: true })).toBeDisabled();
     await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'audit-collection-scaled.png'), animations: 'disabled' });
   });

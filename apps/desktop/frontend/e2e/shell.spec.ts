@@ -550,12 +550,12 @@ test.describe('Startup screen', () => {
     await form.getByRole('button', { name: 'Test' }).click();
     await expect(form.getByText('The key works. 2 models available.')).toBeVisible();
     await form.getByRole('button', { name: 'Model' }).click();
-    await page.getByRole('textbox', { name: 'Search models' }).fill('haiku');
+    await page.getByRole('textbox', { name: 'Filter models' }).fill('haiku');
     await expect(page.getByRole('option')).toHaveCount(1);
     await page.getByRole('option', { name: /Claude 3 Haiku/ }).click();
     await expect(form.getByRole('button', { name: 'Model' })).toContainText('Claude 3 Haiku');
     await form.getByRole('button', { name: 'Model' }).click();
-    await page.getByRole('textbox', { name: 'Search models' }).fill('sonnet');
+    await page.getByRole('textbox', { name: 'Filter models' }).fill('sonnet');
     await page.keyboard.press('Enter');
     await expect(form.getByRole('button', { name: 'Model' })).toContainText('Claude Sonnet 4.5');
     await form.getByRole('button', { name: 'Save' }).click();
@@ -582,7 +582,7 @@ test.describe('Startup screen', () => {
     await panel.getByRole('region', { name: 'Claude Code connection' }).evaluate(node => node.scrollIntoView({ block: 'start' }));
     await captureDocsScreenshot(page, 'settings-ai');
     await anthropic.getByRole('button', { name: /Model for/ }).click();
-    await expect(page.getByRole('textbox', { name: 'Search models' })).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Filter models' })).toBeFocused();
     const placement = await page.evaluate(() => {
       const menu = document.querySelector('.ai-combo-menu')!.getBoundingClientRect();
       const body = document.querySelector('#settings-panel-ai')!;
@@ -624,7 +624,7 @@ test.describe('Empty states', () => {
     const filter = page.locator('.history-status-filter');
     await filter.getByRole('radio', { name: '5xx', exact: true }).click();
     const empty = page.locator('.history-empty');
-    await expect(empty.getByText('Nothing matches this filter.')).toBeVisible();
+    await expect(empty.getByText('Nothing matches this filter')).toBeVisible();
     const gap = await empty.evaluate(el => el.querySelector('.btn')!.getBoundingClientRect().top - el.querySelector('.empty-state-title')!.getBoundingClientRect().bottom);
     expect(gap).toBeGreaterThanOrEqual(8);
     const widths = await filter.evaluate(el => ({ filter: el.getBoundingClientRect().width, search: el.parentElement!.querySelector('.sidebar-search')!.getBoundingClientRect().width }));
@@ -666,7 +666,8 @@ test.describe('Window title bar', () => {
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       return { width: box.width, hit: hit === el, drag: getComputedStyle(el).getPropertyValue('--wails-draggable').trim() };
     });
-    expect(spot.width).toBeGreaterThanOrEqual(48);
+    expect(spot.width).toBeGreaterThanOrEqual(24);
+    expect(spot.width).toBeLessThan(32);
     expect(spot).toMatchObject({ hit: true, drag: 'drag' });
     await reviewShot(page, { path: join(tmpdir(), `kurlo-titlebar-grab-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 1100, height: 60 }, animations: 'disabled' });
   });

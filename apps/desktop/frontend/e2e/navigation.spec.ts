@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 test.describe("Kurlo desktop browser E2E", () => {
-  test('narrows the sidebar and clips its content while the main area follows', async ({ page }) => {
-    await installKurloBridge(page, '', 'darwin/e2e');
+  for (const platform of ['darwin', 'windows', 'linux']) test(`narrows the sidebar and clips its content while the main area follows on ${platform}`, async ({ page }) => {
+    await installKurloBridge(page, '', `${platform}/e2e`);
     await page.goto('/');
     const sidebar = page.locator('.shell > .sidebar');
     await expect(sidebar).toBeVisible();
@@ -74,6 +74,37 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByRole('button', { name: 'Toggle sidebar' }).click();
     await expect(sidebar).toBeHidden();
     await expect(switcher).not.toHaveClass(/(^|\s)docked(\s|$)/);
+  });
+
+  for (const platform of ['windows', 'linux']) test(`docks the workspace switcher above the collections on ${platform} and leaves the rail in place`, async ({ page }) => {
+    const railTop = async (runtime: string) => {
+      await installKurloBridge(page, '', runtime);
+      await page.goto('/');
+      await expect(page.getByPlaceholder('Enter request URL or paste cURL…')).toBeVisible();
+      return (await page.locator('.activity-rail-btn').first().boundingBox())!.y;
+    };
+    const browserRailTop = await railTop('browser/e2e');
+    expect(await railTop(`${platform}/e2e`)).toBe(browserRailTop);
+    const switcher = page.locator('.shell > .workspace-switcher.docked');
+    await expect(switcher).toBeVisible();
+    await expect(page.locator('.workspace-searchbar-left')).toBeHidden();
+    const switcherBox = (await switcher.boundingBox())!;
+    const sidebarBox = (await page.locator('.shell > .sidebar').boundingBox())!;
+    const filterBox = (await page.locator('.sidebar-search').boundingBox())!;
+    expect(switcherBox.x).toBeGreaterThanOrEqual(sidebarBox.x);
+    expect(switcherBox.x + switcherBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
+    expect(switcherBox.y + switcherBox.height).toBeLessThanOrEqual(filterBox.y);
+    expect(await switcher.evaluate(element => getComputedStyle(element).getPropertyValue('--wails-draggable').trim())).toBe('no-drag');
+    expect(await page.locator('.sidebar-titlebar').evaluate(element => getComputedStyle(element).getPropertyValue('--wails-draggable').trim())).toBe('drag');
+    await switcher.getByRole('button', { name: 'Workspace switcher' }).click();
+    await expect(page.locator('.workspace-menu')).toBeVisible();
+    await switcher.getByRole('button', { name: 'Workspace switcher' }).click();
+    await expect(page.locator('.workspace-menu')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    await expect(page.locator('.workspace-searchbar-left .workspace-switcher')).toBeVisible();
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    await expect(switcher).toBeVisible();
+    expect((await page.locator('.activity-rail-btn').first().boundingBox())!.y).toBe(browserRailTop);
   });
 
   test('offers the Kurlo docs in the search palette and opens them in the browser', async ({ page }) => {

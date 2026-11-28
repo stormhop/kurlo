@@ -459,7 +459,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(editor.getByLabel('Load test name')).toHaveValue('Draft check');
     await tab.getByRole('button', { name: 'Close load test tab' }).click();
     const dialog = page.getByRole('dialog', { name: 'Unsaved changes' });
-    await expect(dialog).toContainText('Save changes to "Draft check"?');
+    await expect(dialog).toContainText('Save changes to “Draft check”?');
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(tab).toBeVisible();
     await tab.getByRole('button', { name: 'Close load test tab' }).click();

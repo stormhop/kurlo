@@ -72,8 +72,7 @@ test('connects to an MQTT broker, subscribes, publishes and saves the request', 
   await page.getByLabel('Publish topic').fill('devices/kitchen/commands');
   await page.getByRole('button', { name: /^Publish QoS/ }).click();
   await page.getByRole('option', { name: /QoS 1/ }).click();
-  await page.getByRole('button', { name: 'Message type: Text' }).click();
-  await page.getByRole('option', { name: 'JSON', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Message type: JSON' })).toBeVisible();
   await fillCodeEditor(page, 'mqtt-message-editor', '{"op":"set","target":22}');
   await expect(page.getByTestId('mqtt-send')).toBeDisabled();
 
@@ -108,13 +107,13 @@ test('connects to an MQTT broker, subscribes, publishes and saves the request', 
   await captureDocsScreenshot(page, 'request-mqtt');
 
   await page.getByRole('tab', { name: 'Topics' }).click();
-  await page.getByRole('checkbox', { name: 'Subscribe to devices/+/ack' }).locator('..').click();
+  await page.getByRole('switch', { name: 'Subscribe to devices/+/ack' }).locator('..').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as MqttWindow).__mqttCalls.find(c => c.name === 'unsubscribe')?.args[1])).toBe('devices/+/ack');
   await expect(page.getByLabel('Subscribed', { exact: true })).toHaveCount(1);
   await captureDocsScreenshot(page, 'request-mqtt-topics');
 
   await page.getByRole('tab', { name: 'Last Will' }).click();
-  await page.getByRole('checkbox', { name: 'Send a last will' }).locator('..').click();
+  await page.getByRole('switch', { name: 'Send a last will' }).locator('..').click();
   await page.getByLabel('Last will topic').fill('devices/kitchen/status');
   await fillCodeEditor(page, 'mqtt-will-editor', 'offline');
 
@@ -278,11 +277,11 @@ test('sends and keeps every MQTT connection setting', async ({ page }) => {
 
   await page.getByRole('tab', { name: /^Settings/ }).click();
   await page.getByLabel('Client ID').fill('sensor-{{device}}');
-  await page.getByRole('checkbox', { name: 'Clean session' }).locator('..').click();
-  await page.locator('.postman-setting').filter({ hasText: 'Keep alive' }).locator('input').fill('15');
-  await page.locator('.postman-setting').filter({ hasText: 'Connection timeout' }).locator('input').fill('5000');
-  await page.getByRole('checkbox', { name: 'Auto reconnect' }).locator('..').click();
-  await page.locator('.postman-setting').filter({ hasText: 'Verify server certificate' }).locator('.switch-control').click();
+  await page.getByRole('switch', { name: 'Clean session' }).locator('..').click();
+  await page.locator('.settings-row').filter({ hasText: 'Keep alive' }).locator('input').fill('15');
+  await page.locator('.settings-row').filter({ hasText: 'Connection timeout' }).locator('input').fill('5000');
+  await page.getByRole('switch', { name: 'Auto reconnect' }).locator('..').click();
+  await page.locator('.settings-row').filter({ hasText: 'Verify server certificate' }).locator('.switch-control').click();
   const certSetting = page.locator('.client-cert-setting');
   await certSetting.getByRole('button', { name: 'Choose file…' }).first().click();
   await certSetting.getByRole('button', { name: 'Choose file…' }).nth(1).click();
@@ -299,12 +298,11 @@ test('sends and keeps every MQTT connection setting', async ({ page }) => {
   await page.getByRole('tab', { name: /^Properties/ }).click();
   await page.getByLabel('Session expiry interval').fill('120');
   await page.getByLabel('Receive maximum').fill('50');
-  await page.getByRole('button', { name: 'Add user property' }).click();
   await page.getByLabel('Connect user properties key 1').fill('region');
   await page.getByLabel('Connect user properties value 1').fill('eu');
 
   await page.getByRole('tab', { name: /^Last Will/ }).click();
-  await page.getByRole('checkbox', { name: 'Send a last will' }).locator('..').click();
+  await page.getByRole('switch', { name: 'Send a last will' }).locator('..').click();
   await page.getByLabel('Last will topic').fill('devices/7/status');
   await page.getByLabel('Will delay interval').fill('10');
   await fillCodeEditor(page, 'mqtt-will-editor', 'offline');
@@ -334,8 +332,8 @@ test('sends and keeps every MQTT connection setting', async ({ page }) => {
   await page.locator('.collection-request').filter({ hasText: 'Sensor' }).first().click();
   await page.getByRole('tab', { name: /^Settings/ }).click();
   await expect(page.getByLabel('Client ID')).toHaveValue('sensor-{{device}}');
-  await expect(page.getByRole('checkbox', { name: 'Clean session' })).not.toBeChecked();
-  await expect(page.getByRole('checkbox', { name: 'Auto reconnect' })).toBeChecked();
-  await expect(page.locator('.postman-setting').filter({ hasText: 'Keep alive' }).locator('input')).toHaveValue('15');
+  await expect(page.getByRole('switch', { name: 'Clean session' })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Auto reconnect' })).toBeChecked();
+  await expect(page.locator('.settings-row').filter({ hasText: 'Keep alive' }).locator('input')).toHaveValue('15');
   await expect(certSetting.getByRole('textbox', { name: 'Client certificate path' })).toHaveValue('/certs/device.crt');
 });

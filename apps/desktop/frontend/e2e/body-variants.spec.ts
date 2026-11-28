@@ -86,7 +86,7 @@ test('edits, sends and reopens named bodies of one HTTP request', async ({ page,
   await expect(menu.getByRole('button', { name: 'Save current' })).toBeDisabled();
   await expect(menu.getByRole('status')).toContainText('up to 5');
   const longRow = menu.getByRole('button', { name: `Load ${longName}` });
-  await expect(longRow).toHaveAttribute('title', longName);
+  await expect(longRow).toHaveAttribute('aria-label', `Load ${longName}`);
   expect(await longRow.locator('.saved-messages-item-name').evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
   expect(await menu.evaluate(node => {
     const rect = node.getBoundingClientRect();

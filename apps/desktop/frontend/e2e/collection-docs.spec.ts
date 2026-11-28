@@ -58,7 +58,7 @@ test('builds documentation from both collection menus and reports export errors'
   await expect(documentationURL).toHaveCount(0);
   const folderPicker = dialog.getByRole('button', { name: /^Filter by folder/ });
   const folderList = dialog.getByRole('listbox', { name: 'Filter by folder' });
-  const folderSearch = dialog.getByRole('searchbox', { name: 'Search Filter by folder' });
+  const folderSearch = dialog.getByRole('searchbox', { name: 'Filter folders' });
   const layout = await dialog.locator('.app-select').evaluateHandle(picker => {
     const body = picker.closest('.docs-body')!;
     const bounds = picker.getBoundingClientRect;

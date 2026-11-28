@@ -147,7 +147,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await panel.getByRole('button', { name: 'New chat' }).click();
     await expect(page.locator('.ai-user')).toHaveCount(0);
-    await expect(panel).toContainText('Send the prompt to start a conversation.');
+    await expect(panel).toContainText('Send the prompt to see the reply');
   });
 
   test('sends an AI request through the Kurlo connection from settings', async ({ page }) => {
@@ -362,7 +362,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await page.getByRole('button', { name: 'Request section' }).click();
     await page.getByRole('option', { name: 'Settings' }).click();
-    const fits = await page.locator('.request-editor .postman-setting input.setting-number').evaluateAll(inputs => inputs.every(input => {
+    const fits = await page.locator('.request-editor .settings-row input.setting-number').evaluateAll(inputs => inputs.every(input => {
       const rect = input.getBoundingClientRect();
       const panel = input.closest('.request-editor')!.getBoundingClientRect();
       return rect.right <= panel.right + 0.5 && rect.width > 40;
@@ -371,7 +371,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     const rowOffset = () => page.locator('#ai-temperature').evaluate(input => {
       const rect = input.getBoundingClientRect();
-      const row = input.closest('.postman-setting')!.getBoundingClientRect();
+      const row = input.closest('.settings-row')!.getBoundingClientRect();
       return { top: Math.round(rect.top - row.top), right: Math.round(row.right - rect.right) };
     });
     const offsetBefore = await rowOffset();
