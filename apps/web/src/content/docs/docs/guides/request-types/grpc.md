@@ -30,7 +30,7 @@ The Collection Runner is not interactive: it sends every JSON object in the mess
 
 ## Long streams
 
-**Messages** has the same header as the WebSocket [message log](/docs/guides/request-types/websocket/#the-message-log): filter **Received** or **Sent** messages, search them, or clear the list and **Restore** it. The list shows the newest 200 messages; **Show 200 older** adds the next ones. A long server stream keeps its latest 500 messages in the Messages list and the response body. Messages keep their numbers, so the list then starts at the first one still kept; the response size still counts every message received.
+**Messages** has the same header as the WebSocket [message log](/docs/guides/request-types/websocket/#the-message-log): filter **Received** or **Sent** messages, search them, or clear the list and **Restore** it. After a clear, only messages that arrive later are shown while the stream goes on. The list shows the newest 200 messages; **Show 200 older** adds the next ones, and they stay shown as new messages arrive. A long server stream keeps its latest 500 messages in the Messages list and the response body. Messages keep their numbers, so the list then starts at the first one still kept; the response size still counts every message received.
 
 For servers that require mutual TLS, set a **Client certificate (mTLS)** in the gRPC **Settings** tab. It works the same way as for HTTP — see [Client certificate](/docs/guides/request-settings/client-certificates/#client-certificate-mutual-tls) — and is sent whenever the call uses TLS (**Use TLS** on, or a `grpcs://` target). Reflection uses the same connection, so it works against mTLS servers too.
 

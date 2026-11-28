@@ -656,6 +656,53 @@ test('streams gRPC messages one at a time on a bidirectional call', async ({ pag
   await expect(page.locator('.grpc-message-list')).toContainText('sku-2');
 });
 
+test('keeps a cleared live gRPC log clear when the stream goes on', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-bidi', collectionId: '', name: 'Watch stock', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock', bodyContent: '{"sku":"first-item"}' }],
+    activeId: 'grpc-bidi', openIds: ['grpc-bidi'],
+  });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await page.getByTestId('grpc-stream-send').click();
+  const header = page.getByTestId('stream-header');
+  await expect(header.locator('.stream-count')).toHaveText('2 messages');
+  await header.getByRole('button', { name: 'Clear messages' }).click();
+  await expect(header.locator('.stream-count')).toHaveText('0 messages');
+  await fillCodeEditor(page, 'grpc-message-editor', '{"sku":"second-item"}');
+  await page.getByTestId('grpc-stream-send').click();
+  const list = page.locator('.grpc-message-list');
+  await expect(list).toContainText('second-item');
+  await expect(header.locator('.stream-count')).toHaveText('2 messages');
+  await expect(list).not.toContainText('first-item');
+});
+
+test('keeps older live gRPC messages open when a new one arrives', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-live', collectionId: '', name: 'Live', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock' }],
+    activeId: 'grpc-live', openIds: ['grpc-live'],
+  });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await expect(page.getByTestId('grpc-stream-send')).toBeEnabled();
+  const emit = (start: number, end: number) => page.evaluate(([from, to]) => {
+    for (let index = from; index <= to; index++) {
+      window.__kurloE2E.emit('grpc:message', { requestId: 'grpc-live', message: { index, direction: 'incoming', body: JSON.stringify({ n: index }), size: 9, timestamp: 1767225600000 + index }, size: index * 9 });
+    }
+  }, [start, end]);
+  await emit(1, 250);
+  const rows = page.locator('.grpc-message-list .sse-event-row');
+  await expect(rows).toHaveCount(200);
+  await page.locator('.grpc-message-list .show-more').getByRole('button').click();
+  await expect(rows).toHaveCount(250);
+  await emit(251, 251);
+  await expect(page.getByTestId('stream-header').locator('.stream-count')).toHaveText('251 messages');
+  await expect(rows).toHaveCount(251);
+});
+
 test('builds and sends a nested GraphQL operation from live introspection', async ({ page }) => {
   const { startCatalogServer } = await import('./support/graphqlCatalog');
   const { server, url } = await startCatalogServer();

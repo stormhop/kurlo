@@ -7,7 +7,7 @@
   import ResponseIdleState from './ResponseIdleState.svelte';
   import ShowMore from './ShowMore.svelte';
   import StreamHeader from './StreamHeader.svelte';
-  import { hideCleared, matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
+  import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
   import { vm } from '../stores/app.svelte';
   import type { GrpcMessage } from '../types/models';
@@ -38,11 +38,12 @@
   let response = $derived(vm.grpcResponse);
   let expandedIds = $state<Set<string>>(new Set());
   let messageFilter = $state<StreamFilter>('all');
-  let clearedCount = $state(0);
-  let clearedFor = $state.raw<unknown>(null);
+  let cleared = $state.raw<{ requestId: string; through: number } | null>(null);
   let visibleCount = $state(PAGE_SIZE);
-  let shownMessages = $derived(clearedFor === response ? hideCleared(response?.messages ?? [], clearedCount) : (response?.messages ?? []));
-  let streamSize = $derived(clearedFor === response && clearedCount > 0 ? shownMessages.reduce((total, message) => total + byteLength(message.body ?? ''), 0) : (response?.size ?? 0));
+  let streamFresh = $derived(!response?.messages?.length);
+  let clearActive = $derived(Boolean(cleared && response && cleared.requestId === vm.activeRequestId));
+  let shownMessages = $derived(clearActive ? (response?.messages ?? []).filter(message => message.index > cleared!.through) : (response?.messages ?? []));
+  let streamSize = $derived(clearActive ? shownMessages.reduce((total, message) => total + byteLength(message.body ?? ''), 0) : (response?.size ?? 0));
   let hasScripts = $derived(Boolean(
     response?.testResult?.tests?.length ||
     response?.preRequestResult?.tests?.length ||
@@ -124,18 +125,22 @@
   $effect(() => {
     vm.responseSearch;
     messageFilter;
-    response;
+    vm.activeRequestId;
+    streamFresh;
     visibleCount = PAGE_SIZE;
   });
 
+  $effect(() => {
+    if (streamFresh) cleared = null;
+  });
+
   function clearMessages() {
-    clearedFor = response;
-    clearedCount = response?.messages?.length ?? 0;
+    const last = response?.messages?.at(-1);
+    if (last) cleared = { requestId: vm.activeRequestId, through: last.index };
   }
 
   function restoreMessages() {
-    clearedCount = 0;
-    clearedFor = null;
+    cleared = null;
   }
 
   function clearFilters() {
@@ -305,7 +310,7 @@
       bind:searchOpen={vm.responseSearchOpen}
       matched={filteredGrpcRows.length}
       searchLabel="Search gRPC messages"
-      canRestore={clearedFor === response && clearedCount > 0}
+      canRestore={clearActive}
       onRestore={restoreMessages}
       onClear={clearMessages}
       status={grpcStatus}
@@ -401,7 +406,7 @@
                 {/if}
               </div>
             {/each}
-            <ShowMore older className="sse-pagination-row" shown={visibleGrpcRows.length} total={filteredGrpcRows.length} step={PAGE_SIZE} onmore={() => (visibleCount = Math.min(filteredGrpcRows.length, visibleCount + PAGE_SIZE))} />
+            <ShowMore older className="sse-pagination-row" shown={visibleGrpcRows.length} total={filteredGrpcRows.length} step={PAGE_SIZE} onmore={() => (visibleCount += PAGE_SIZE)} />
           </div>
         {/if}
       </div>
