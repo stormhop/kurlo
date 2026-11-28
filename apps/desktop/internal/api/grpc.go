@@ -336,7 +336,7 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 	defer cleanup()
 	if err != nil {
 		resp.Duration = time.Since(start).Milliseconds()
-		resp.Error = err.Error()
+		applyGrpcCallError(ctx, &resp, err)
 		return resp
 	}
 
@@ -346,7 +346,7 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 	if unaryOnly || input != nil {
 		method, err := resolveGrpcMethod(source, req.FullMethod)
 		if err != nil {
-			resp.Error = err.Error()
+			applyGrpcCallError(ctx, &resp, err)
 			return resp
 		}
 		if unaryOnly && (method.IsServerStreaming() || method.IsClientStreaming()) {
@@ -432,33 +432,34 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 		err = ctx.Err()
 	}
 	if err != nil {
-		resp.Error = err.Error()
-		if ctx.Err() == context.Canceled {
-			resp.GrpcCode = codes.Canceled.String()
-			resp.Status = codes.Canceled.String()
-			resp.Error = "Request canceled"
-			resp.GrpcMessage = "Cancelled on client"
-		} else if ctx.Err() == context.DeadlineExceeded {
-			resp.GrpcCode = codes.DeadlineExceeded.String()
-			resp.Status = codes.DeadlineExceeded.String()
-			resp.Error = "gRPC " + codes.DeadlineExceeded.String() + ": deadline exceeded"
-		} else if stat, ok := status.FromError(err); ok && stat.Code() == codes.Canceled {
-			resp.GrpcCode = codes.Canceled.String()
-			resp.Status = codes.Canceled.String()
-			resp.Error = "Request canceled"
-			resp.GrpcMessage = "Cancelled on client"
-		} else if strings.Contains(strings.ToLower(err.Error()), "context canceled") {
-			resp.GrpcCode = codes.Canceled.String()
-			resp.Status = codes.Canceled.String()
-			resp.Error = "Request canceled"
-			resp.GrpcMessage = "Cancelled on client"
-		}
+		applyGrpcCallError(ctx, &resp, err)
 	}
 	if resp.GrpcCode == "" && resp.Error == "" {
 		resp.GrpcCode = codes.OK.String()
 		resp.Status = codes.OK.String()
 	}
 	return resp
+}
+
+func applyGrpcCallError(ctx context.Context, resp *model.GrpcResponse, err error) {
+	resp.Error = err.Error()
+	canceled := func() {
+		resp.GrpcCode = codes.Canceled.String()
+		resp.Status = codes.Canceled.String()
+		resp.Error = "Request canceled"
+		resp.GrpcMessage = "Cancelled on client"
+	}
+	if ctx.Err() == context.Canceled {
+		canceled()
+	} else if ctx.Err() == context.DeadlineExceeded {
+		resp.GrpcCode = codes.DeadlineExceeded.String()
+		resp.Status = codes.DeadlineExceeded.String()
+		resp.Error = "gRPC " + codes.DeadlineExceeded.String() + ": deadline exceeded"
+	} else if stat, ok := status.FromError(err); ok && stat.Code() == codes.Canceled {
+		canceled()
+	} else if strings.Contains(strings.ToLower(err.Error()), "context canceled") {
+		canceled()
+	}
 }
 
 func emitGrpcDone(emit grpcEventEmitter, requestID string, resp model.GrpcResponse) {

@@ -291,6 +291,37 @@ func TestInteractiveGrpcCancelUnblocksAnOpenStream(t *testing.T) {
 	}
 }
 
+func TestGrpcCancelWhileConnectingReportsCancellation(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	app := NewApp()
+	done := make(chan model.GrpcResponse, 1)
+	go func() {
+		done <- app.SendGrpcRequest(model.GrpcRequest{
+			RequestID:     "slow-start",
+			Target:        listener.Addr().String(),
+			FullMethod:    "grpc.testing.TestService/FullDuplexCall",
+			Interactive:   true,
+			UseReflection: true,
+			TimeoutMs:     5000,
+		})
+	}()
+	_ = listener.(*net.TCPListener).SetDeadline(time.Now().Add(4 * time.Second))
+	conn, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	app.CancelRequest("slow-start")
+	resp := waitGrpcResponse(t, done)
+	if resp.GrpcCode != codes.Canceled.String() || resp.Status != codes.Canceled.String() || resp.Error != "Request canceled" {
+		t.Fatalf("response = %#v", resp)
+	}
+}
+
 func TestInteractiveFlagKeepsUnaryAndServerStreamingCallsUnchanged(t *testing.T) {
 	target := startInteractiveGrpcServer(t)
 	app := NewApp()
