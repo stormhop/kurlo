@@ -14,6 +14,10 @@ Sending a close frame ends the session even when the server never answers it: Ku
 
 ![WebSocket request with sent payload and echoed frame](../../../../../assets/screenshots/request-websocket.png)
 
+## The message log
+
+Before the first connection the response panel shows only what to do next and the shortcut that does it. Once connected, the header of the log is the same for WebSocket, Socket.IO, SSE, MQTT, gRPC and Kafka: the status, the number of messages and their size, then **Messages** with its count and a second tab with the connection's headers (**Headers**, gRPC **Metadata** and **Trailers**, MQTT **Connection**, Kafka **Scripts**). On the **Messages** tab, the filter shows all messages, only **Received** or **Sent** ones, or **Connection events**; Kafka filters by topic instead. The search button finds text in the messages, and **Clear filter** brings back the full list when nothing matches. The trash button clears the log and **Restore** brings the cleared messages back. The newest message is at the top, and a long log shows 200 messages at a time, with **Show 200 older** below them.
+
 ## Saved messages
 
 **Saved** in the Message tab keeps messages you send again and again: a subscribe frame, a ping in your own format, a test payload. Type the message, open **Saved**, name it and press **Save current**. Click a saved message to put it back in the editor, or use its send button to send it straight away while connected.

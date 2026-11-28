@@ -16,6 +16,12 @@ With manual saving, a request added from a collection or folder starts as a draf
 
 Closing a draft asks whether to save it only when you have changed it since it opened. An untouched draft, like an empty tab from **+**, closes without asking.
 
+### Reorder tabs
+
+Drag a request tab left or right along the tab bar. The other tabs slide aside to show where it will land, and it settles there when you let go. The order is saved with your open tabs and comes back after a restart. Runner, Mock and the other tool tabs keep their place before the request tabs.
+
+When the open tabs do not fit, use the arrows on both sides of the tab row to scroll it, or the menu after **+** to jump to any tab.
+
 ### Tab menu
 
 Right-click a request tab to close it, close the other tabs, close the tabs to its right or close all tabs. Tabs with unsaved changes still ask before closing. The same menu duplicates the request, copies its URL or a cURL command, and shows its file in Finder or File Explorer.

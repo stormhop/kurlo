@@ -4,7 +4,7 @@ title: "Connect a browser"
 
 ## Connecting a browser
 
-1. Open **Browser sync** in the cookie sidebar and turn on the switch at the top of the page.
+1. Open **Browser sync** at the top of the domain list on the Cookies page and turn on the switch at the top of the page.
 2. Under **Browser extension** on the same page, pick **Chrome, Edge, Brave** or **Firefox**.
    Kurlo puts the extension in a folder and opens it. In Chrome, Edge or Brave, open
    `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and pick that

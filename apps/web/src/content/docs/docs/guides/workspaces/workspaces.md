@@ -8,7 +8,7 @@ A workspace groups its collections, environments, and cookie jar. [Request histo
 
 ### Creating a workspace
 
-Open the **Workspace switcher** and click **Create**, or click **New workspace** on the workspace overview. To rename a workspace, click its name at the top of the overview. **Enter** saves the new name and **Esc** cancels.
+The **Workspace switcher** sits above the collections while the sidebar is open, and in the title bar when the sidebar is hidden. Open it and click **Create**, or click **New workspace** on the workspace overview. To rename a workspace, click its name at the top of the overview. **Enter** saves the new name and **Esc** cancels.
 
 On macOS the workspace name sits above the sidebar, at its right edge. When you hide the sidebar it moves to the start of the top bar.
 

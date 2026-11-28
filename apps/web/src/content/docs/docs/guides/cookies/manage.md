@@ -4,10 +4,10 @@ title: "Manage the cookie jar"
 
 ## Managing cookies
 
-Open cookies from the cookie icon at the bottom of the activity rail, on the far left of the window. Cookies work like environments: the sidebar lists **Browser sync** and every domain in the jar, and the main area shows the domain you pick, with its cookie count, how many last only for this session and how many have expired. Click a request tab to go back to your request.
+Open cookies from the cookie icon at the bottom of the activity rail, on the far left of the window. Cookies open as a page in their own **Cookies** tab, like the Collection Runner and the mock server, and the sidebar keeps showing your collections. The left column of the page lists **Browser sync** and every domain in the jar; scroll it to reach any domain, however many there are. The rest of the page shows the domain you pick, with its cookie count, how many last only for this session and how many have expired. Click a request tab to go back to your request, and close the **Cookies** tab when you are done.
 
 - **Find a domain** with the filter above the list. A yellow dot and *some without a value* under a domain mean one of its cookies has no value on this computer.
-- **Add a domain** with **+** next to the **Cookies** heading; Kurlo opens a new cookie for it straight away. When the jar is empty, the main area offers to add a cookie for the domain of the open request or any domain you type.
+- **Add a domain** with **+** next to the **Domains** heading; Kurlo opens a new cookie for it straight away. When the jar is empty, the main area offers to add a cookie for the domain of the open request or any domain you type.
 - **Read cookies at a glance.** The table shows each cookie's value, path, when it expires and its flags: HttpOnly, Secure, SameSite and Subdomains for cookies sent to subdomains as well. Expired cookies are struck through.
 - **Cookies from another computer.** A cookie created on another machine keeps its value in that machine's Kurlo profile, and the workspace files only reference it. Kurlo shows such a cookie with an empty value marked *Not on this computer*, in the **Raw** editor too, and does not send it. Type the value and save to use it here; saving without a value keeps the reference.
 - **Set when a cookie expires** with the **Expires** field: pick a day in the calendar, type the time, or choose **In 1 hour**, **Tomorrow**, **In 7 days** or **In 30 days**. The arrow keys move between days and `Escape` closes the calendar. **Clear** turns the cookie back into a session cookie.

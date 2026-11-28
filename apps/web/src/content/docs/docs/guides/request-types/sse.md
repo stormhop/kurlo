@@ -18,6 +18,6 @@ An SSE request has no Scripts tab: a subscription is opened rather than sent, an
 
 The `SSE` method subscribes with a `GET` and no body. An endpoint that streams events back from a `POST` — the streaming mode of most LLM APIs — is sent as an ordinary `POST`: Kurlo reads the stream until the server closes it and shows the raw events as the response body, within the request timeout.
 
-The SSE event list keeps the latest events bounded for UI performance. Clear or restore visible events from the SSE panel while the session is open.
+The SSE event list keeps the latest events bounded for UI performance. It has the same header as the WebSocket [message log](/docs/guides/request-types/websocket/#the-message-log): filter events or connection events, search them, clear or restore them, and see the response headers in **Headers**.
 
 ![SSE request connected with incoming stream events](../../../../../assets/screenshots/request-sse.png)

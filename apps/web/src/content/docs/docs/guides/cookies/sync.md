@@ -4,7 +4,7 @@ title: "Browser cookie sync"
 
 ## Sync cookies from your browser
 
-**Browser sync**, at the top of the cookie sidebar, pairs Kurlo with a browser extension, so a session you already
+**Browser sync**, at the top of the domain list on the Cookies page, pairs Kurlo with a browser extension, so a session you already
 have in Chrome, Edge, Brave or Firefox is the session Kurlo sends with. It is the local
 answer to copying a `Cookie:` header out of DevTools after every login.
 

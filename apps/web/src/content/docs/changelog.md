@@ -15,6 +15,8 @@ attached to every published tag, use the [Kurlo releases page](https://github.co
 
 ### Added
 
+- **Reorder request tabs.** Drag a request tab along the tab bar to move it, and the order is kept after a restart. [Reorder tabs](/docs/guides/workspaces/requests/#reorder-tabs).
+- **Tab scroll arrows.** Arrows beside the tab row scroll it when the open tabs do not fit. [Reorder tabs](/docs/guides/workspaces/requests/#reorder-tabs).
 - **Interactive gRPC streaming.** On client-streaming and bidirectional methods, **Invoke** opens the stream, **Send** sends the editor's message and **End stream** half-closes it, with replies shown as they arrive. [Interactive streaming](/docs/guides/request-types/grpc/#interactive-streaming).
 - **GraphQL subscriptions.** Run a `subscription` operation from a GraphQL request with **Subscribe**. Kurlo uses the `graphql-ws` protocol over WebSocket, or the older `subscriptions-transport-ws` one, sends an optional connection payload and shows each event live. [GraphQL subscriptions](/docs/guides/request-types/graphql/#subscriptions).
 - **Variable hover card.** Hover over a `{{variable}}` to see its value and where it comes from, then edit, remove or add it in place. [Variable scopes](/docs/guides/environments/scopes/#check-a-variable-from-a-field).
@@ -29,8 +31,20 @@ attached to every published tag, use the [Kurlo releases page](https://github.co
 - **Sort requests by name.** Choose **Manual** or **By name** in the **Collections → ⋯** menu. Kurlo remembers the choice on this device. The Collection Runner uses the saved order in either view. The same menu includes **Import collection…**. [Reordering requests](/docs/guides/workspaces/requests/#reordering-requests).
 - **Select several requests.** Cmd/Ctrl-click, Shift-click or Cmd/Ctrl+A in the sidebar, then drag the selection into another folder or collection, or duplicate, star or delete it together. [Working with several requests](/docs/guides/workspaces/requests/#working-with-several-requests).
 
+- **Saved messages for gRPC and Kafka**, and **Beautify** for Kafka values. [gRPC](/docs/guides/request-types/grpc/), [Kafka](/docs/guides/request-types/kafka/).
+- **Bulk edit in every key-value table**, including request, collection and environment variables; secret and linked variables stay out of the text.
+- **GraphQL request settings** in a **Settings** tab, the same as for HTTP requests. [GraphQL](/docs/guides/request-types/graphql/).
+
 ### Changed
 
+- **Workspace switcher above the sidebar on Windows and Linux.** As on macOS, it sits above the collections while the sidebar is open, leaving more room for tabs.
+- **Smaller window drag space.** The empty space after the tabs on Windows and Linux is now about the width of the pointer.
+- **Cookies open as a page** in their own tab, with the domains in a column on the page, and the sidebar keeps your collections. [Manage cookies](/docs/guides/cookies/manage/).
+- **One page header** for the mock server, environments, globals, collections, the overview, history entries, agent activity and cookies.
+- **Environment variables without pages.** Long environments show **Show 100 more** and **Show all** instead of **Prev** and **Next**.
+- **Consistent wording and selection.** List fields say **Filter**, search fields say **Search**, and the open row of every list has the same accent tint.
+- **Wider page tabs.** Runner, Mock, Cookies, Agent and other page tabs are as wide as request tabs, so the close button no longer covers their name.
+- **One response panel for every protocol.** Every protocol shows the same empty response with the shortcut before the first send, and WebSocket, Socket.IO, SSE, MQTT, gRPC and Kafka share one log header with the count, size, **Messages** and headers tabs, filter, search, clear and restore. Long gRPC streams show 200 messages at a time. [The message log](/docs/guides/request-types/websocket/#the-message-log).
 - **Narrower gRPC method picker.** The target field gets most of the row, and the method label starts at the left.
 - **Protocol of saved requests.** A saved request with a URL, or an AI request that uses a Kurlo AI connection, keeps its protocol again, so switching cannot drop its settings. Drafts can still switch. [Choose a request type](/docs/guides/request-types/choose/).
 
@@ -42,9 +56,16 @@ attached to every published tag, use the [Kurlo releases page](https://github.co
 - **Editor errors** mark the line number in red, show the message with its line on hover, and point to an error scrolled out of view.
 - **File fields.** **Form data** file rows and the OpenAPI spec source take a dropped file, keep a workspace-relative path with `{{variables}}` and flag a missing file. [Send a file as the body](/docs/guides/request-types/http/#send-a-file-as-the-body).
 - **MCP tab order.** **Examples** comes before **File** and **Settings**, as in HTTP requests.
+- **Consistent empty states.** Empty screens share one title style without a closing period, the bird marks places where nothing has happened yet, and a filter that finds nothing offers **Clear filter**.
+- **One look for settings, switches and tables.** Protocol, collection and OpenAPI sync settings use the same rows as the Settings window, key-value tables share one layout with a **Key** placeholder, and long message and cookie lists show **Showing N of M** with **Show K more** or **Show K older**.
+- **Page headers.** Cookies, Browser sync, the Collection Runner and Secret providers share one page header.
+- **Request tabs in one order**, with the payload second for every protocol but HTTP and SSE, and counts shown as numbers on every tab.
+- **One message toolbar and one empty-editor hint** across WebSocket, Socket.IO, gRPC, MQTT and Kafka. New messages in every protocol start as JSON, and new gRPC requests start with an empty message.
+- **Socket.IO events** are ticked to listen, and **MQTT user properties** add a row as you type.
 
 ### Fixed
 
+- **Switching away from GraphQL** no longer carries the untouched example query into a WebSocket, Socket.IO or HTTP request.
 - **Connecting while switching tabs.** A WebSocket or Socket.IO request no longer takes the URL and settings of a tab you switch to right after pressing **Connect**.
 - **Disconnect while connecting.** **Disconnect** stops a Socket.IO connection that is still getting ready.
 - **Encoded parameter names.** Editing a parameter value in **Params** no longer encodes a name such as `filter%5Bstatus%5D` a second time.

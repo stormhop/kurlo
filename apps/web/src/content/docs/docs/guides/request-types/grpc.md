@@ -5,7 +5,7 @@ description: "Discover or import services, send protobuf messages, and read resp
 
 gRPC requests target `host:port` or a `grpc://` / `grpcs://` style target. Kurlo can discover services by reflection when enabled, or use a selected `.proto` file with import paths.
 
-The request body is JSON in protobuf JSON shape. Metadata lives in its own tab. The response panel separates:
+The request body is JSON in protobuf JSON shape. A new request starts with an empty message, which sends the method's default message; once a method is selected, the empty editor shows its example, and **Use example message** puts it in the editor. **Saved** keeps messages you send often with the request, as in WebSocket requests: load one, or send it straight away, which invokes the method or, while a client stream is open, sends it on the stream. Metadata lives in its own tab, with **Bulk edit** for pasting `key:value` lines. The response panel separates:
 
 - Messages.
 - Response metadata.
@@ -30,7 +30,7 @@ The Collection Runner is not interactive: it sends every JSON object in the mess
 
 ## Long streams
 
-A long server stream keeps its latest 500 messages in the Messages list and the response body. Messages keep their numbers, so the list then starts at the first one still kept; the response size still counts every message received.
+**Messages** has the same header as the WebSocket [message log](/docs/guides/request-types/websocket/#the-message-log): filter **Received** or **Sent** messages, search them, or clear the list and **Restore** it. The list shows the newest 200 messages; **Show 200 older** adds the next ones. A long server stream keeps its latest 500 messages in the Messages list and the response body. Messages keep their numbers, so the list then starts at the first one still kept; the response size still counts every message received.
 
 For servers that require mutual TLS, set a **Client certificate (mTLS)** in the gRPC **Settings** tab. It works the same way as for HTTP — see [Client certificate](/docs/guides/request-settings/client-certificates/#client-certificate-mutual-tls) — and is sent whenever the call uses TLS (**Use TLS** on, or a `grpcs://` target). Reflection uses the same connection, so it works against mTLS servers too.
 

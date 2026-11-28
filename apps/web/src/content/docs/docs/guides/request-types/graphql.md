@@ -5,7 +5,7 @@ description: "Send queries and mutations, run subscriptions over WebSocket, prov
 
 GraphQL requests use `POST` and store the query, variables, and operation name as a GraphQL payload. The Query tab is optimized for editing GraphQL text and variables; the Schema tab can hold an imported schema or an introspection result.
 
-GraphQL still uses the normal auth, headers, scripts, environments, cookies, and response viewer paths. Exports preserve GraphQL where the target format supports it.
+GraphQL still uses the normal auth, headers, scripts, environments, cookies, and response viewer paths. Its **Settings** tab is the same as for HTTP requests: timeout, HTTP version, TLS verification, client certificate, redirects, proxy and cookie jar apply to queries, mutations and schema introspection. Exports preserve GraphQL where the target format supports it.
 
 ![GraphQL request with query editor and JSON response](../../../../../assets/screenshots/request-graphql.png)
 
@@ -36,7 +36,7 @@ When the selected operation is a `subscription`, the button beside the URL reads
 3. If the server reads credentials from the connection, open **Connection payload** next to **Variables** and enter a JSON object, such as `{"authorization": "Bearer {{token}}"}`. Kurlo sends it in `connection_init`. The tab appears for subscriptions, or when a payload is already saved.
 4. Choose **Subscribe**. The response panel shows the WebSocket message log: the frames Kurlo sends, the server's `connection_ack` and one message for each event. Choose **Unsubscribe** to stop.
 
-Kurlo offers the `graphql-transport-ws` protocol of the [`graphql-ws`](https://the-guild.dev/graphql/ws) library and the older `graphql-ws` protocol of `subscriptions-transport-ws`, and uses the one the server picks. A `Sec-WebSocket-Protocol` header on the request replaces this choice. The handshake carries the request's auth, headers and cookies, and uses its proxy and certificate settings. Kurlo answers protocol pings and keep-alive messages and marks them as system messages, so **Sent messages** and **Received messages** in the log filter show them apart from events.
+Kurlo offers the `graphql-transport-ws` protocol of the [`graphql-ws`](https://the-guild.dev/graphql/ws) library and the older `graphql-ws` protocol of `subscriptions-transport-ws`, and uses the one the server picks. A `Sec-WebSocket-Protocol` header on the request replaces this choice. The handshake carries the request's auth, headers and cookies, and uses its proxy and certificate settings. Kurlo answers protocol pings and keep-alive messages and marks them as system messages, so **Connection events** in the log filter shows them apart from the **Received** and **Sent** events.
 
 The subscription ends when the server sends `complete` or an error, and Kurlo then closes the connection. **Unsubscribe** sends `complete` (`stop` for the older protocol) before it closes. If the server does not acknowledge `connection_init` within 30 seconds, Kurlo reports it and disconnects.
 
