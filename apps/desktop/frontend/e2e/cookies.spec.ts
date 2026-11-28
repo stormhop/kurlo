@@ -246,6 +246,29 @@ test.describe('Cookie jar', () => {
     await reviewShot(page, { path: join(tmpdir(), 'kurlo-cookies-page.png'), animations: 'disabled' });
   });
 
+  test('scrolls the cookie domain list with the wheel over a domain name', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.evaluate(() => {
+      (window.__kurloE2E as any).cookies['workspace-e2e'] = Array.from({ length: 400 }, (_, index) => ({
+        name: 'id', value: String(index), domain: `host-${String(index).padStart(3, '0')}.kurlo.test`, path: '/', hostOnly: true, session: true,
+      }));
+    });
+    await page.getByRole('button', { name: 'Cookies', exact: true }).click();
+    const panel = page.locator('.cookie-panel');
+    const list = panel.locator('.cookie-domain-list');
+    await expect(panel.getByRole('button', { name: /^host-000\.kurlo\.test/ })).toBeVisible();
+    const box = (await list.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, 2000);
+      return list.evaluate(node => node.scrollTop + node.clientHeight >= node.scrollHeight - 4);
+    }).toBe(true);
+    await panel.getByRole('button', { name: /^host-399\.kurlo\.test/ }).click();
+    await expect(page.locator('.cookie-main .page-header h1')).toHaveText('host-399.kurlo.test');
+  });
+
   test('keeps the cookie table header at the top edge while the list scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await installKurloBridge(page);

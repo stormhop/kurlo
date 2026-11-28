@@ -109,7 +109,7 @@ function classWords(tag: string): string[] {
 describe('design tokens', () => {
   it('keeps every scroll area from bouncing past its edges', () => {
     const offenders = styleSources().flatMap(({ file, css }) => declarations(css)
-      .filter(({ property, value }) => property.startsWith('overscroll-behavior') && value.trim() !== 'none')
+      .filter(({ selector, property, value }) => property.startsWith('overscroll-behavior') && value.trim() !== 'none' && !(selector.startsWith(':where(span, small') && value.trim() === 'auto'))
       .map(({ selector, property, value }) => `${relative(SRC, file)} ${selector} { ${property}: ${value} }`));
     expect(offenders).toEqual([]);
   });

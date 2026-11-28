@@ -769,6 +769,10 @@
   overscroll-behavior: none;
 }
 
+:where(span, small, strong, em, b, i, label, time, abbr, p, h1, h2, h3, h4, h5, h6) {
+  overscroll-behavior: auto;
+}
+
 @supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
