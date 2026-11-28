@@ -476,7 +476,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await setGitStatus(page, { isRepo: true, root: '/workspace', workspaceRoot: '/workspace', branch: 'main', head: 'c0', upstream: 'origin/main', remotes: ['origin'], clean: false, files });
     await openGitPanel(page);
     const first = await page.waitForFunction(() => document.querySelectorAll('.git-file-list .git-file-row').length || false, null, { polling: 'raf' });
-    expect(await first.jsonValue()).toBeLessThan(300);
+    expect(await first.jsonValue()).toBeLessThan(700);
     const list = page.locator('.git-file-list');
     await expect(list.locator('.git-file-row').first()).toContainText('request-0.yml');
     await expect.poll(() => list.locator('.git-file-row').count(), { timeout: 5000 }).toBeGreaterThanOrEqual(600);

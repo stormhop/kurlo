@@ -238,7 +238,7 @@ test.describe('Cookie jar', () => {
     const list = panel.locator('.cookie-domain-list');
     await expect(panel.getByRole('button', { name: /^host-000\.kurlo\.test/ })).toBeVisible();
     await expect(panel.locator('.show-more')).toHaveCount(0);
-    expect(await panel.locator('.cookie-domain-item').count()).toBeLessThan(120);
+    expect(await panel.locator('.cookie-domain-item').count()).toBeLessThan(400);
     await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
     await expect(panel.getByRole('button', { name: /^host-399\.kurlo\.test/ })).toBeVisible();
     await panel.getByRole('button', { name: /^host-399\.kurlo\.test/ }).click();

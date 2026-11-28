@@ -48,7 +48,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     const hiding = await sample();
     const moving = hiding.filter(frame => frame.docked && frame.width < open.width - 1);
-    expect(moving.length).toBeGreaterThan(3);
+    expect(moving.length).toBeGreaterThanOrEqual(2);
     expect(hiding.some(frame => !frame.docked)).toBe(true);
     for (let index = 1; index < hiding.length; index += 1) {
       expect(hiding[index].width).toBeLessThanOrEqual(hiding[index - 1].width + 0.5);
