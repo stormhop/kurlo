@@ -3,6 +3,8 @@ import { describe, it, vi, expect } from 'vitest';
 import { normalizeRequestExample } from '../lib/examples';
 import { type SavedRequest } from '../lib/types/models';
 import { normalizeSavedRequest } from '../lib/normalizers';
+import { kafkaConfig } from '../lib/kafka';
+import { mqttConfig } from '../lib/mqtt';
 
 describe('creating a request', () => {
   it('keeps a request added to a collection as a draft until Save in manual mode', async () => {
@@ -186,7 +188,34 @@ describe('switching a request to MQTT and back', () => {
     await app.saveActiveRequest();
     expect(app.bodyType).toBe('none');
     app.selectRequestType('mqtt');
-    expect(app.bodyType).toBe('text');
+    expect(app.bodyType).toBe('json');
+    expect(app.mqtt.format).toBe('json');
+  });
+});
+
+describe('the message format of a new request', () => {
+  it('starts every message editor with JSON', async () => {
+    backend.state.savedStores = [];
+    const app = new TestApp() as TestApp & Record<string, any>;
+    app.prompts.push('Messages');
+    await app.createCollection();
+    const formats: Record<string, string[]> = {};
+    for (const type of ['ws', 'socketio', 'mqtt', 'kafka', 'grpc'] as const) {
+      const request = app.blankSavedRequest(app.collections[0].id, type);
+      formats[type] = [request.rawBodyType, request.sioArgs[0].bodyType, type === 'mqtt' ? request.mqtt.format : type === 'kafka' ? kafkaConfig(request.kafka).format : 'json'];
+    }
+    expect(formats).toEqual({
+      ws: ['json', 'json', 'json'],
+      socketio: ['json', 'json', 'json'],
+      mqtt: ['json', 'json', 'json'],
+      kafka: ['json', 'json', 'json'],
+      grpc: ['json', 'json', 'json'],
+    });
+  });
+
+  it('keeps the format a saved request was stored with', () => {
+    expect(mqttConfig({ topic: 'a' }).format).toBe('text');
+    expect(normalizeSavedRequest({ requestType: 'ws', url: 'ws://x' }, [], 'w').rawBodyType).toBe('text');
   });
 });
 
@@ -518,3 +547,32 @@ describe('renaming in manual save mode', () => {
     expect(app.isRequestDirty(id)).toBe(false);
   });
 });
+
+describe('leaving a GraphQL request', () => {
+  async function graphQLDraft() {
+    backend.state.savedStores = [];
+    const app = new TestApp() as TestApp & Record<string, any>;
+    app.prompts.push('API');
+    await app.createCollection();
+    await app.createNewRequest(app.collections[0].id);
+    app.selectRequestType('graphql');
+    return app;
+  }
+
+  it('leaves the example query behind when it was never edited', async () => {
+    for (const type of ['ws', 'socketio', 'http'] as const) {
+      const app = await graphQLDraft();
+      app.selectRequestType(type);
+      expect({ type, body: app.bodyContent, bodyType: app.bodyType }).toEqual({ type, body: '', bodyType: type === 'http' ? 'none' : 'json' });
+    }
+  });
+
+  it('carries a query you wrote over as a JSON message', async () => {
+    const app = await graphQLDraft();
+    app.graphqlQuery = 'subscription { orderCreated { id } }';
+    app.selectRequestType('ws');
+    expect(app.rawBodyType).toBe('json');
+    expect(JSON.parse(app.bodyContent).query).toBe('subscription { orderCreated { id } }');
+  });
+});
+

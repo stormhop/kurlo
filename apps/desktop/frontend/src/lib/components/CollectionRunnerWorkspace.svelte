@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from './PageHeader.svelte';
   import VirtualList from './VirtualList.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { useClock } from '../clock.svelte';
@@ -235,12 +236,9 @@
     </div>
   </aside>
   <section class="collection-runner-main">
-    <header class="runner-page-head">
-      <div class="runner-page-title">
-        <h1>{heading}</h1>
-        <p><b>{selectedCount}</b> of {runnableCount} {runnableCount === 1 ? 'request' : 'requests'} × <b>{Math.max(1, iterations)}</b> {iterations === 1 ? 'iteration' : 'iterations'} = <b>{runCount}</b> {runCount === 1 ? 'call' : 'calls'} · {parallel ? 'in parallel' : 'one by one'}{delayMs ? ` · ${delayMs} ms apart` : ''}</p>
-      </div>
-      <div class="runner-page-actions">
+    <PageHeader title={heading} className="runner-page-head">
+      {#snippet subtitle()}<b>{selectedCount}</b> of {runnableCount} {runnableCount === 1 ? 'request' : 'requests'} × <b>{Math.max(1, iterations)}</b> {iterations === 1 ? 'iteration' : 'iterations'} = <b>{runCount}</b> {runCount === 1 ? 'call' : 'calls'} · {parallel ? 'in parallel' : 'one by one'}{delayMs ? ` · ${delayMs} ms apart` : ''}{/snippet}
+      {#snippet actions()}
         {#if hasResults}
           <button class="btn btn-secondary runner-report-btn" type="button" onclick={onDownloadReport} disabled={running}>
             <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -260,8 +258,8 @@
             Run {runCount} request{runCount === 1 ? '' : 's'}
           </button>
         {/if}
-      </div>
-    </header>
+      {/snippet}
+    </PageHeader>
     {#if preflightFailures.length}
       <section class="runner-preflight-alert" role="alert" aria-label="Linked secret preflight errors">
         <div class="runner-preflight-heading">

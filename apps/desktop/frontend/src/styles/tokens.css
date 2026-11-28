@@ -734,7 +734,28 @@
   --info-bg: color-mix(in srgb, var(--info) 12%, transparent);
   --info-bg-strong: color-mix(in srgb, var(--info) 24%, transparent);
   --info-border: color-mix(in srgb, var(--info) 40%, var(--border));
-  --selected: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-mix-4: color-mix(in srgb, var(--accent) 4%, transparent);
+  --accent-mix-8: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-mix-12: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-mix-16: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-mix-24: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-mix-32: color-mix(in srgb, var(--accent) 32%, transparent);
+  --accent-mix-48: color-mix(in srgb, var(--accent) 48%, transparent);
+  --accent-mix-56: color-mix(in srgb, var(--accent) 56%, transparent);
+  --accent-mix-72: color-mix(in srgb, var(--accent) 72%, transparent);
+  --accent-border-32: color-mix(in srgb, var(--accent) 32%, var(--border));
+  --accent-border-48: color-mix(in srgb, var(--accent) 48%, var(--border));
+  --accent-border-56: color-mix(in srgb, var(--accent) 56%, var(--border));
+  --accent-border-72: color-mix(in srgb, var(--accent) 72%, var(--border));
+  --accent-tint-bg-4: color-mix(in srgb, var(--accent) 4%, var(--bg));
+  --accent-tint-bg-8: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  --accent-tint-bg-16: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --accent-tint-surface-4: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  --accent-tint-surface-12: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --accent-tint-surface-16: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --accent-highlight: color-mix(in srgb, var(--accent) 48%, white);
+  --selected: var(--accent-mix-16);
+  --selected-strong: var(--accent-mix-24);
   --success-text: color-mix(in srgb, var(--success) 75%, var(--text));
   --warning-text: color-mix(in srgb, var(--warning) 75%, var(--text));
   --danger-text: color-mix(in srgb, var(--danger) 75%, var(--text));
@@ -845,7 +866,7 @@ html, body, #app {
   --radius-full: 999px;
 
   --focus-ring: 0 0 0 2px var(--accent-dim);
-  --focus-outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  --focus-outline: 2px solid var(--accent-mix-56);
   --shadow-popover: 0 14px 36px rgba(0,0,0,0.32), 0 0 0 1px rgba(255,255,255,0.03) inset;
   --shadow-composer: 0 1px 2px rgba(0,0,0,0.16), 0 8px 24px rgba(0,0,0,0.22);
   --shadow-modal: 0 24px 80px rgba(0,0,0,0.5);

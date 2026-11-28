@@ -13,7 +13,8 @@ import { resolveFormRequestTab } from '../../requestTabPreferences';
 import { makeCollection } from '../../normalizers';
 import { requestMatchesSidebarQuery } from './collections';
 import { AI_DEFAULT_PRESET, aiDefaultAuthFor, type AiTurn } from './ai';
-import { defaultBodyContentFor, requestBodyDefaultsFor } from '../../requestBodyDefaults';
+import { defaultBodyContentFor, newRequestBodyDefaultsFor } from '../../requestBodyDefaults';
+import { mqttConfigIsDefault, newMqttConfig } from '../../mqtt';
 import type { DialogOption } from '../../types/dialog';
 import type {
   AuthType,
@@ -41,6 +42,7 @@ type RequestCrudHost = {
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   ensureRequestExamples: (ids: string[]) => Promise<void>;
   draftTargets: Map<string, DraftTarget>;
+  mqtt: import('../../mqtt').MqttConfig;
   draftBaselines: Map<string, SavedRequest>;
   trashRequest: (request: import('../../types/models').SavedRequest, workspaceId: string) => void;
   trashRequests: (requests: import('../../types/models').SavedRequest[], workspaceId: string) => void;
@@ -108,6 +110,7 @@ type RequestCrudHost = {
   closeFloatingMenus: () => void;
   closeGitTab: () => void;
   closeMockServerTab: () => void;
+  closeCookiesTab: () => void;
   closeHistoryDetail: () => void;
   closeActiveRequestTab: (force?: boolean) => Promise<void>;
   closeRequestTab: (id: string, force?: boolean) => Promise<void>;
@@ -316,7 +319,13 @@ export const requestCrudFeature = {
     const blank = !this.url.trim();
     const previousType = this.requestType;
     const wasGraphQL = previousType === 'graphql';
-    const graphQLBody = wasGraphQL ? this.graphQLBodyContentForStore() : '';
+    const graphQLUntouched = wasGraphQL
+      && this.graphqlQuery.trim() === DEFAULT_GRAPHQL_QUERY.trim()
+      && ['', '{}', DEFAULT_GRAPHQL_VARIABLES.replace(/\s+/g, '')].includes(this.graphqlVariables.replace(/\s+/g, ''))
+      && !this.graphqlOperationName.trim()
+      && !this.graphqlConnectionPayload.trim();
+    const graphQLBody = wasGraphQL && !graphQLUntouched ? this.graphQLBodyContentForStore() : '';
+    const carriesGraphQL = Boolean(graphQLBody);
     this.requestType = this.normalizeRequestTypeValue(type);
     if (this.requestType === 'graphql') {
       if (this.method === 'SSE') void this.sseDisconnect();
@@ -339,32 +348,32 @@ export const requestCrudFeature = {
         this.graphqlSchemaError = '';
       }
     } else if (this.requestType === 'ws') {
-      const bodyDefaults = requestBodyDefaultsFor('ws');
+      const bodyDefaults = newRequestBodyDefaultsFor('ws');
       if (this.method === 'SSE') void this.sseDisconnect();
       if (previousType === 'socketio') void this.socketIODisconnect();
       this.method = 'GET';
       if (this.requestTab === 'auth' || this.requestTab === 'scripts' || this.requestTab === 'events' || this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'body';
-      if (wasGraphQL) {
+      if (carriesGraphQL) {
         this.bodyContent = graphQLBody;
         this.rawBodyType = 'json';
-        this.bodyType = 'text';
-      } else if (this.bodyType === 'none') {
+        this.bodyType = 'json';
+      } else if (wasGraphQL || this.bodyType === 'none') {
         this.bodyType = bodyDefaults.bodyType;
         this.rawBodyType = bodyDefaults.rawBodyType;
         this.bodyContent = bodyDefaults.bodyContent;
       } else if (this.bodyType === 'graphql') this.bodyType = this.rawBodyType;
       if (/^https?:\/\//i.test(this.url)) this.url = this.url.replace(/^http/i, 'ws');
     } else if (this.requestType === 'socketio') {
-      const bodyDefaults = requestBodyDefaultsFor('socketio');
+      const bodyDefaults = newRequestBodyDefaultsFor('socketio');
       if (this.method === 'SSE') void this.sseDisconnect();
       if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
       this.method = 'GET';
       if (this.requestTab === 'auth' || this.requestTab === 'scripts' || this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'body';
-      if (wasGraphQL) {
+      if (carriesGraphQL) {
         this.bodyContent = graphQLBody;
         this.rawBodyType = 'json';
-        this.bodyType = 'text';
-      } else if (this.bodyType === 'none') {
+        this.bodyType = 'json';
+      } else if (wasGraphQL || this.bodyType === 'none') {
         this.bodyType = bodyDefaults.bodyType;
         this.rawBodyType = bodyDefaults.rawBodyType;
         this.bodyContent = bodyDefaults.bodyContent;
@@ -375,9 +384,10 @@ export const requestCrudFeature = {
       if (previousType === 'socketio') void this.socketIODisconnect();
       this.requestTab = ['docs', 'body', 'events', 'auth', 'properties', 'will', 'vars', 'settings'].includes(this.requestTab) ? this.requestTab : 'body';
       if (!RAW_BODY_TYPES.includes(this.bodyType as RawBodyType)) {
-        this.bodyType = 'text';
-        this.rawBodyType = 'text';
+        this.bodyType = 'json';
+        this.rawBodyType = 'json';
       }
+      if (mqttConfigIsDefault(this.mqtt)) this.mqtt = newMqttConfig();
       if (wasGraphQL) this.bodyContent = '';
       if (!['none', 'inherit', 'basic'].includes(this.authType)) this.authType = 'none';
     } else if (this.requestType === 'kafka') {
@@ -433,11 +443,16 @@ export const requestCrudFeature = {
       if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
       if (previousType === 'socketio') void this.socketIODisconnect();
       if (/^wss?:\/\//i.test(this.url)) this.url = this.url.replace(/^ws/i, 'http');
-      if (wasGraphQL) {
+      if (carriesGraphQL) {
         this.bodyContent = graphQLBody;
         this.bodyType = 'json';
         this.rawBodyType = 'json';
         if (this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'body';
+      } else if (wasGraphQL) {
+        this.bodyContent = '';
+        this.bodyType = 'none';
+        this.rawBodyType = 'json';
+        if (this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'params';
       } else if (this.requestTab === 'body' && this.bodyType !== 'none') this.requestTab = 'params';
       if (this.requestTab === 'events' || this.requestTab === 'query' || this.requestTab === 'schema' || this.requestTab === 'tools') this.requestTab = 'params';
     }
@@ -547,7 +562,7 @@ export const requestCrudFeature = {
       wsCols.push(createdCollection);
     }
     if (!collectionId) {
-      const selectedId = await this.openSelectDialog('Save request', `Choose a collection to save "${requestTabLabel(draft)}" into:`, wsCols.map(c => ({ value: c.id, label: c.name })), 'Save', cancelLabel);
+      const selectedId = await this.openSelectDialog('Save request', `Choose a collection to save “${requestTabLabel(draft)}” into:`, wsCols.map(c => ({ value: c.id, label: c.name })), 'Save', cancelLabel);
       if (!selectedId) return selectedId;
       collectionId = selectedId;
       folderPath = undefined;
@@ -814,6 +829,8 @@ export const requestCrudFeature = {
       this.closeAgentTab();
     } else if (this.topView === 'mock') {
       this.closeMockServerTab();
+    } else if (this.topView === 'cookies') {
+      this.closeCookiesTab();
     }
   },
 
@@ -951,7 +968,7 @@ export const requestCrudFeature = {
     const req = this.requestsById.get(id);
     if (!req) return;
     this.openRequestMenuId = '';
-    const confirmed = await this.openConfirmDialog('Delete request', `Delete "${requestTabLabel(req)}"? You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
+    const confirmed = await this.openConfirmDialog('Delete request', `Delete “${requestTabLabel(req)}”? You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
     if (!confirmed) return;
     await requestCrudFeature.removeRequests.call(this, [req]);
   },

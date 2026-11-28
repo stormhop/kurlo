@@ -1,9 +1,10 @@
 <script lang="ts">
+  import Switch from './Switch.svelte';
   import Chevron from './Chevron.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import ProviderLogo from './ProviderLogo.svelte';
   import SecretStatusPill from './SecretStatusPill.svelte';
-  import SecretProviderDeleteModal from './SecretProviderDeleteModal.svelte';
+  import { vm } from '../stores/app.svelte';
   import SecretProviderEnvExportModal from './SecretProviderEnvExportModal.svelte';
   import { openExternalURL } from '../externalLinks';
   import {
@@ -95,8 +96,6 @@
 
   let error = $state('');
   let saving = $state(false);
-  let confirmDelete = $state(false);
-  let deleting = $state(false);
   let moreMenuOpen = $state(false);
   let exportingEnv = $state(false);
   let connecting = $state(false);
@@ -116,7 +115,6 @@
     draft = draftFrom(provider, type);
     baseline = JSON.stringify(draft);
     error = '';
-    confirmDelete = false;
     touched = new Set();
     submitted = false;
     openUsageGroups = new Set();
@@ -277,10 +275,17 @@
 
   async function remove() {
     if (!provider) return;
-    deleting = true;
-    error = await removeSecretProvider(provider.id);
-    deleting = false;
-    confirmDelete = false;
+    const target = provider;
+    const used = target.usedBy.length;
+    const warning = used ? ` ${used} linked ${used === 1 ? 'variable stops' : 'variables stop'} working until you link ${used === 1 ? 'it' : 'them'} to another provider.` : '';
+    const confirmed = await vm.openConfirmDialog(
+      `Delete “${target.name || target.id}”?`,
+      `Kurlo removes it from workspace.yml and forgets its credentials on this device. Values stay in the secret manager.${warning}`,
+      'Delete provider',
+      true,
+    );
+    if (!confirmed) return;
+    error = await removeSecretProvider(target.id);
   }
 
   function runMenuAction(action: () => unknown) {
@@ -342,7 +347,7 @@
             <div class="menu request-menu env-more-menu" role="menu">
               <button class="menu-item" type="button" role="menuitem" onclick={() => runMenuAction(() => (exportingEnv = true))} disabled={dirty}><MenuIcon name="export" />Export for CI…</button>
               <div class="menu-separator" role="separator"></div>
-              <button class="menu-item danger" type="button" role="menuitem" onclick={() => runMenuAction(() => (confirmDelete = true))}><MenuIcon name="trash" />Delete provider</button>
+              <button class="menu-item danger" type="button" role="menuitem" onclick={() => runMenuAction(remove)}><MenuIcon name="trash" />Delete provider</button>
             </div>
           {/if}
         </div>
@@ -509,11 +514,7 @@
         <div class="settings-row">
           <div class="settings-row-text"><span class="settings-row-title">Verify TLS certificate</span></div>
           <div class="settings-row-control">
-            <label class="switch-control" aria-label="Verify TLS certificate">
-              <input type="checkbox" checked={draft.verifyTls} onchange={(event) => (draft.verifyTls = (event.currentTarget as HTMLInputElement).checked)} />
-              <span class="switch-track"></span>
-              <span class="switch-state">{draft.verifyTls ? 'ON' : 'OFF'}</span>
-            </label>
+            <Switch standalone aria-label="Verify TLS certificate" checked={draft.verifyTls} onchange={(event) => (draft.verifyTls = (event.currentTarget as HTMLInputElement).checked)} />
           </div>
         </div>
       </div>
@@ -679,6 +680,3 @@
   <SecretProviderEnvExportModal workspaceId={secretProviders.workspaceId} {provider} onDismiss={() => (exportingEnv = false)} />
 {/if}
 
-{#if confirmDelete && provider}
-  <SecretProviderDeleteModal {provider} busy={deleting} onDelete={remove} onDismiss={() => (confirmDelete = false)} />
-{/if}

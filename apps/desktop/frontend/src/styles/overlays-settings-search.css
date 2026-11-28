@@ -286,24 +286,6 @@
   .runner-time { display: none; }
 }
 
-.cookie-workspace .environment-workspace-head {
-  align-items: flex-start;
-}
-
-.cookie-workspace .environment-title {
-  min-width: 0;
-}
-
-.cookie-workspace .environment-title h1 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cookie-workspace .environment-title p {
-  line-height: var(--leading-normal);
-}
-
 .cookie-table-card {
   margin-top: var(--space-6);
   overflow: clip;
@@ -356,18 +338,113 @@
   background: var(--success);
 }
 
-.cookie-domain-dot.empty,
-.environment-item.active .cookie-domain-dot.empty {
+.cookie-workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.cookie-main {
+  min-width: 0;
+}
+
+.cookie-panel {
+  display: flex;
+  flex: 0 0 16rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-2) var(--space-2) var(--space-3);
+  border-right: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+
+.cookie-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.75rem;
+  padding: 0 var(--space-0-5) 0 var(--space-1-5);
+  color: var(--text-3);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+}
+
+.cookie-domain-filter {
+  margin-block: var(--space-1);
+}
+
+.cookie-domain-list {
+  flex: 1;
+}
+
+.cookie-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 var(--space-2-5);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cookie-nav-item:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cookie-nav-item.active,
+.cookie-nav-item.active:hover {
+  background: var(--selected);
+}
+
+.cookie-nav-item:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -1px;
+}
+
+.cookie-nav-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  font-size: var(--text-body);
+}
+
+.cookie-nav-text > span,
+.cookie-nav-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cookie-nav-text small {
+  color: var(--text-3);
+  font-size: var(--text-caption);
+}
+
+.cookie-nav-item.active .cookie-nav-text small {
+  color: var(--text-2);
+}
+
+.cookie-domain-dot.active {
+  background: var(--accent);
+}
+
+.cookie-domain-dot.empty {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
-.environment-item.active .cookie-domain-dot {
-  background: var(--accent);
-}
-
-.cookie-domain-dot.warning,
-.environment-item.active .cookie-domain-dot.warning {
+.cookie-domain-dot.warning {
   background: var(--warning);
 }
 
@@ -393,11 +470,6 @@
   color: var(--text-3);
   font-size: var(--text-label);
   overflow-wrap: anywhere;
-}
-
-.cookie-domain-more {
-  align-self: flex-start;
-  margin-top: var(--space-1);
 }
 
 .cookie-head-spacer {
@@ -456,7 +528,7 @@
 }
 
 .cookie-row.selected {
-  background: var(--accent-dim);
+  background: var(--selected);
 }
 
 .cookie-row-main {
@@ -535,12 +607,7 @@
 }
 
 .cookie-table-more {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding: var(--space-2) var(--space-4);
-  color: var(--text-3);
-  font-size: var(--text-caption);
 }
 
 .cookie-domain-empty {
@@ -660,7 +727,7 @@
   align-items: center;
   gap: var(--space-3) var(--space-4);
   padding: var(--space-3);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border: 1px solid var(--accent-mix-48);
   border-radius: var(--radius-xl);
   background: var(--accent-dim);
 }
@@ -1059,7 +1126,7 @@
 .settings-nav-item:hover svg { opacity: 1; }
 
 .settings-nav-item.active {
-  background: var(--hover);
+  background: var(--selected);
   color: var(--text);
 }
 
@@ -1183,10 +1250,6 @@
 .settings-row-block {
   flex: 1 1 100%;
   min-width: 0;
-}
-
-.settings-row .switch-state {
-  display: none;
 }
 
 button.settings-row {
@@ -1716,7 +1779,7 @@ button.settings-row:focus-visible {
 }
 
 .shortcut-recording {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-color: var(--accent-border-48);
   color: var(--accent-hover);
   background: transparent;
 }

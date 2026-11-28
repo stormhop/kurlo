@@ -1,5 +1,6 @@
 <script lang="ts">
   import BirdLoader from './BirdLoader.svelte';
+  import PageHeader from './PageHeader.svelte';
   import { onMount, tick } from 'svelte';
   import AgentFileDiff from './AgentFileDiff.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -98,23 +99,19 @@
 
 <section class="history-detail agent-activity-view" aria-label="Agent activity">
   {#if activity.detailError}
-    <header class="history-detail-head">
-      <div class="history-detail-title"><h1>Agent activity</h1></div>
-      <div class="history-detail-actions">
+    <PageHeader title="Agent activity" className="history-detail-head">
+      {#snippet actions()}
         <button class="btn btn-ghost btn-icon" type="button" aria-label="Back to overview" onclick={() => activity.deselect()}><AddCloseIcon /></button>
-      </div>
-    </header>
+      {/snippet}
+    </PageHeader>
     <div class="history-detail-body"><div class="agent-activity-alert" role="alert">{activity.detailError}</div></div>
   {:else if entry && status}
-    <header class="history-detail-head">
-      <div class="history-detail-title">
-        <div class="agent-activity-title-line">
-          <h1 class="agent-activity-tool">{entry.tool}</h1>
-          <span class="tag agent-activity-status {TONE_TAG[status.tone]}">{status.label}</span>
-        </div>
-        <p>{[place, entry.client, agentActivityFullTime(entry.time)].filter(Boolean).join(' · ')}</p>
-      </div>
-      <div class="history-detail-actions">
+    <PageHeader titleLabel={entry.tool} subtitle={[place, entry.client, agentActivityFullTime(entry.time)].filter(Boolean).join(' · ')} className="history-detail-head agent-activity-head">
+      {#snippet title()}
+        <span class="agent-activity-tool">{entry.tool}</span>
+        <span class="tag agent-activity-status {TONE_TAG[status.tone]}">{status.label}</span>
+      {/snippet}
+      {#snippet actions()}
         {#if chatMode && entry.here}
           <button class="btn btn-secondary" type="button" onclick={openChat}>Open chat</button>
         {/if}
@@ -122,8 +119,8 @@
           <button class="btn btn-secondary" type="button" onclick={() => void activity.restore()} disabled={Boolean(activity.busy)}>{activity.busy === '*' ? 'Restoring…' : 'Restore all'}</button>
         {/if}
         <button class="btn btn-ghost btn-icon" type="button" aria-label="Back to overview" onclick={() => activity.deselect()}><AddCloseIcon /></button>
-      </div>
-    </header>
+      {/snippet}
+    </PageHeader>
 
     <div class="history-detail-body agent-activity-body">
       {#if activity.actionError}<div class="agent-activity-alert" role="alert">{activity.actionError}</div>{/if}
@@ -175,31 +172,29 @@
   {:else if activity.selectedId}
     <div class="history-detail-body"><BirdLoader /></div>
   {:else}
-    <header class="history-detail-head">
-      <div class="history-detail-title">
-        <h1>Agent activity</h1>
-        <p>Tool calls in {scopeLabel}, kept on this computer for 30 days.</p>
-      </div>
-      <div class="history-detail-actions agent-activity-menu-wrap">
-        <button class="btn btn-ghost btn-icon agent-activity-menu-btn" type="button" bind:this={menuTrigger} onclick={() => void toggleMenu()} aria-label="Activity options" aria-haspopup="menu" aria-expanded={menuOpen}>
-          <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="13" cy="8" r="1.25"/></svg>
-        </button>
-        {#if menuOpen}
-          <div class="menu agent-activity-menu" role="menu" aria-label="Activity options" tabindex="-1" bind:this={menu} onkeydown={event => handleMenuKeydown(event, closeMenu)}>
-            <button class="menu-item" type="button" role="menuitem" onclick={() => void toggleRecording()}>
-              {#if activity.enabled}
-                <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M6 4.5v7M10 4.5v7"/></svg>
-              {:else}
-                <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>
-              {/if}
-              {activity.enabled ? 'Pause recording' : 'Resume recording'}
+    <PageHeader title="Agent activity" subtitle={`Tool calls in ${scopeLabel}, kept on this computer for 30 days.`} className="history-detail-head">
+      {#snippet actions()}
+        <div class="agent-activity-menu-wrap">
+            <button class="btn btn-ghost btn-icon agent-activity-menu-btn" type="button" bind:this={menuTrigger} onclick={() => void toggleMenu()} aria-label="Activity options" aria-haspopup="menu" aria-expanded={menuOpen}>
+              <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="13" cy="8" r="1.25"/></svg>
             </button>
-            <div class="menu-separator" role="separator"></div>
-            <button class="menu-item danger" type="button" role="menuitem" onclick={() => void clearLog()} disabled={!activity.entries.length}><MenuIcon name="trash" />Clear activity…</button>
-          </div>
-        {/if}
-      </div>
-    </header>
+            {#if menuOpen}
+              <div class="menu agent-activity-menu" role="menu" aria-label="Activity options" tabindex="-1" bind:this={menu} onkeydown={event => handleMenuKeydown(event, closeMenu)}>
+                <button class="menu-item" type="button" role="menuitem" onclick={() => void toggleRecording()}>
+                  {#if activity.enabled}
+                    <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M6 4.5v7M10 4.5v7"/></svg>
+                  {:else}
+                    <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>
+                  {/if}
+                  {activity.enabled ? 'Pause recording' : 'Resume recording'}
+                </button>
+                <div class="menu-separator" role="separator"></div>
+                <button class="menu-item danger" type="button" role="menuitem" onclick={() => void clearLog()} disabled={!activity.entries.length}><MenuIcon name="trash" />Clear activity…</button>
+              </div>
+            {/if}
+        </div>
+      {/snippet}
+    </PageHeader>
 
     <div class="history-detail-body agent-activity-body">
       {#if activity.actionError}<div class="agent-activity-alert" role="alert">{activity.actionError}</div>{/if}
@@ -268,14 +263,15 @@
 </section>
 
 <style>
-  .agent-activity-title-line {
+  :global(.agent-activity-head .page-header-title > h1) {
     display: flex;
     align-items: center;
     gap: var(--space-2-5);
-    min-width: 0;
   }
   .agent-activity-tool {
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: var(--font-mono);
     font-size: var(--text-heading);
     letter-spacing: 0;

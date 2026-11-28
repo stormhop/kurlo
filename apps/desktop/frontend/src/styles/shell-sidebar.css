@@ -90,7 +90,7 @@
   margin: calc(var(--space-3) * -1) calc(var(--space-4) * -1) 0;
 }
 
-:root[data-platform="darwin"] .sidebar-titlebar {
+:root:is([data-platform="darwin"], [data-platform="windows"], [data-platform="linux"]) .sidebar-titlebar {
   height: 2.8125rem;
   border-bottom: 1px solid var(--border);
 }
@@ -485,7 +485,7 @@
 }
 
 .collection-name:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline: 1px solid var(--accent-mix-72);
   outline-offset: 2px;
 }
 
@@ -494,7 +494,7 @@
   flex: 1;
   height: 1.375rem;
   padding: 0 var(--space-1-5);
-  border: 1px solid color-mix(in srgb, var(--accent) 58%, var(--border));
+  border: 1px solid var(--accent-border-56);
   border-radius: var(--radius-sm);
   outline: none;
   background: var(--elevated);
@@ -794,7 +794,7 @@
   justify-self: stretch;
   height: 1.375rem;
   padding: 0 var(--space-1-5);
-  border: 1px solid color-mix(in srgb, var(--accent) 58%, var(--border));
+  border: 1px solid var(--accent-border-56);
   border-radius: var(--radius-sm);
   outline: none;
   background: var(--elevated);
@@ -906,9 +906,12 @@
   border-radius: var(--radius-md);
 }
 
-.history-entry:hover,
-.history-entry.active {
+.history-entry:hover {
   background: var(--hover);
+}
+
+.history-entry.active {
+  background: var(--selected);
 }
 
 .history-entry.active .history-entry-main {
@@ -1193,7 +1196,7 @@
 }
 
 .collection-request-wrap.active .collection-request {
-  background: var(--elevated);
+  background: var(--selected);
   color: var(--text);
 }
 
@@ -1342,8 +1345,16 @@
   background: var(--hover);
 }
 
+.environment-none-item.active,
+.environment-globals-item.active,
 .environment-item.active {
-  background: var(--elevated);
+  background: var(--selected);
+}
+
+.environment-none-item.active small,
+.environment-globals-item.active small,
+.environment-item.active .environment-item-main small {
+  color: var(--text-2);
 }
 
 .environment-dot {
@@ -1367,20 +1378,7 @@
   display: none;
 }
 
-.environment-title h1 {
-  color: var(--text);
-  font-size: var(--text-display);
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
-}
-
-.environment-title p {
-  margin-top: var(--space-1-5);
-  color: var(--text-2);
-  font-size: var(--text-body);
-}
-
-.environment-title .env-save-indicator {
+.page-header .env-save-indicator {
   display: inline;
   white-space: nowrap;
   min-height: 0;

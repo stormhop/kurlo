@@ -330,7 +330,7 @@
             value={draft.settings.environment ?? ''}
             options={environmentOptions}
             searchable={environmentOptions.length > 8}
-            searchPlaceholder="Search environments"
+            searchPlaceholder="Filter environments…"
             disabled={editingLocked}
             onChange={setEnvironment}
           />

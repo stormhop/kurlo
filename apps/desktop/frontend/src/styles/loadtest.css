@@ -1166,7 +1166,7 @@
 }
 
 .loadtest-chip-accent {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--accent-mix-48);
   color: var(--accent-hover);
 }
 

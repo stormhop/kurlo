@@ -1,5 +1,6 @@
 <script lang="ts">
   import SaveActions from './SaveActions.svelte';
+  import PageHeader from './PageHeader.svelte';
   import { NAME_MAX_LENGTH } from '../constants';
   import { useClock } from '../clock.svelte';
   const now = useClock();
@@ -216,8 +217,8 @@
 </script>
 
 <section class="workspace-overview">
-  <header class="workspace-overview-header">
-    <div class="overview-title">
+  <PageHeader subtitle={`${summary}. ${storedInGit ? 'Stored in a Git repository.' : 'Stored on this machine.'}`} className="workspace-overview-header page-header-editable">
+    {#snippet title()}
       {#if renaming}
         <input
           class="field overview-name-input"
@@ -233,19 +234,16 @@
           autocapitalize="none"
         />
       {:else}
-        <h1>
-          <button class="overview-name" type="button" onclick={startRename} disabled={workspaceBlocked || !activeWorkspace} aria-label={`Rename workspace ${workspaceName}`}>
-            <span>{workspaceName}</span>
-            <MenuIcon name="rename" />
-          </button>
-        </h1>
+        <button class="overview-name" type="button" onclick={startRename} disabled={workspaceBlocked || !activeWorkspace} aria-label={`Rename workspace ${workspaceName}`}>
+          <span>{workspaceName}</span>
+          <MenuIcon name="rename" />
+        </button>
       {/if}
-      <p>{summary}. {storedInGit ? 'Stored in a Git repository.' : 'Stored on this machine.'}</p>
-    </div>
-    <div class="overview-actions">
+    {/snippet}
+    {#snippet actions()}
       <button class="btn btn-secondary" type="button" onclick={createWorkspace}><AddCloseIcon add /> New workspace</button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   {#if workspaceBlocked && blockingDiagnostics.length}
     {@const first = blockingDiagnostics[0]}

@@ -1,4 +1,10 @@
 <script lang="ts">
+  import KvTable from './KvTable.svelte';
+  import PageHeader from './PageHeader.svelte';
+  import BulkEditToggle from './BulkEditToggle.svelte';
+  import BulkEditPanel from './BulkEditPanel.svelte';
+  import SettingRow from './SettingRow.svelte';
+  import Switch from './Switch.svelte';
   import { environmentColorVar } from '../environmentColors';
   import { DEFAULT_AUTOSAVE_DELAY_MS } from '../autosaveDelay';
   import SaveActions from './SaveActions.svelte';
@@ -129,6 +135,8 @@
   let description = $state('');
   let headers = $state<KVRow[]>([]);
   let variables = $state<KVRow[]>([]);
+  let bulkHeaders = $state(false);
+  let bulkVars = $state(false);
   let auth = $state<AuthState>(emptyCollectionDefaults().auth);
   let preRequestScriptJs = $state('');
   let testScriptJs = $state('');
@@ -519,45 +527,46 @@
 
 <section class="collection-workspace" class:collection-script-mode={collectionSettingsTab === 'script' || collectionSettingsTab === 'tests'}>
   {#if collection}
-    <div class="collection-workspace-head">
-      <div class="overview-title">
+    <PageHeader titleLabel={isFolder ? folderName : undefined} className={['collection-workspace-head', !isFolder && 'page-header-editable'].filter(Boolean).join(' ')}>
+      {#snippet title()}
         {#if isFolder}
-          <h1 class="overview-folder-name">{folderName}</h1>
-          <p class="overview-folder-path">Folder in {[collection.name, ...folderPath.slice(0, -1)].map(segment => shortName(segment)).join(' / ')} · {folderRequestCount} request{folderRequestCount === 1 ? '' : 's'} · applies to every request inside, subfolders included</p>
+          {folderName}
+        {:else if renaming}
+          <input
+            class="field overview-name-input"
+            maxlength={NAME_MAX_LENGTH}
+            bind:this={nameInput}
+            bind:value={nameDraft}
+            onkeydown={onNameKeydown}
+            onblur={() => finishRename(true)}
+            aria-label="Collection name"
+            spellcheck="false"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
+          />
         {:else}
-          {#if renaming}
-            <input
-              class="field overview-name-input"
-              maxlength={NAME_MAX_LENGTH}
-              bind:this={nameInput}
-              bind:value={nameDraft}
-              onkeydown={onNameKeydown}
-              onblur={() => finishRename(true)}
-              aria-label="Collection name"
-              spellcheck="false"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="none"
-            />
-          {:else}
-            <h1>
-              <button class="overview-name" type="button" onclick={startRename} disabled={workspaceBlocked} aria-label={`Rename collection ${name}`}>
-                <span>{name}</span>
-                <MenuIcon name="rename" />
-              </button>
-            </h1>
-          {/if}
-          <p>{requestCount} request{requestCount === 1 ? '' : 's'} · defaults are applied when requests are sent</p>
+          <button class="overview-name" type="button" onclick={startRename} disabled={workspaceBlocked} aria-label={`Rename collection ${name}`}>
+            <span>{name}</span>
+            <MenuIcon name="rename" />
+          </button>
+        {/if}
+      {/snippet}
+      {#snippet subtitle()}
+        {#if isFolder}
+          <span class="overview-folder-path">Folder in {[collection.name, ...folderPath.slice(0, -1)].map(segment => shortName(segment)).join(' / ')} · {folderRequestCount} request{folderRequestCount === 1 ? '' : 's'} · applies to every request inside, subfolders included</span>
+        {:else}
+          {requestCount} request{requestCount === 1 ? '' : 's'} · defaults are applied when requests are sent
         {/if}
         {#if lastRun && !isFolder}
-          <p class="collection-last-run">
+          <span class="collection-last-run">
             <span class="collection-last-run-dot" class:fail={lastRun.failed > 0} aria-hidden="true"></span>
             <button class="btn-link collection-last-run-link" type="button" onclick={() => onOpenRunner(collection.id)} disabled={workspaceBlocked}>Last run {relativeTime(lastRun.finishedAt, now())}</button>
             · {lastRun.passed} of {lastRun.total} passed{#if lastRun.failed} · {lastRun.failed} failed{/if}
-          </p>
+          </span>
         {/if}
-      </div>
-      <div class="overview-actions">
+      {/snippet}
+      {#snippet actions()}
         {#if externalUpdate}
           <span class="env-save-indicator">Updated elsewhere</span>
           <button class="btn btn-secondary" type="button" onclick={() => loadCollection(collection)} disabled={workspaceBlocked}>Reload</button>
@@ -587,8 +596,8 @@
             </div>
           {/if}
         </div>
-      </div>
-    </div>
+      {/snippet}
+    </PageHeader>
 
     <div class="collection-settings-shell">
       <div class="tab-bar tabs collection-tabs" role="tablist" use:tabListKeyboard>
@@ -676,7 +685,7 @@
                       className="collection-environment-picker"
                       options={unpinnedEnvironmentOptions}
                       placeholder={pinnedEnvironments.length ? 'Pin another environment…' : 'Pin an environment…'}
-                      searchPlaceholder="Search environments"
+                      searchPlaceholder="Filter environments…"
                       ariaLabel="Pin environment"
                       emptyText="No environment matches."
                       disabled={workspaceBlocked}
@@ -707,30 +716,25 @@
           <div class="request-section-bar">
             <span class="request-section-title">Default headers</span>
             <span class="request-section-meta">{isFolder ? 'Added to every request in this folder; they override the collection and parent folders, and a request header with the same key overrides them' : 'Request headers with the same key override these defaults'}</span>
+            <BulkEditToggle bind:active={bulkHeaders} />
           </div>
-          <div class="kv-table collection-kv-table" style="--kw: 13.75rem; --vw: 16.25rem">
-            <div class="kv-head">
-              <span></span>
-              <span class="kv-head-cell">Key</span>
-              <span class="kv-head-cell">Value</span>
-              <span class="kv-head-cell">Description</span>
-              <span></span>
-            </div>
-            {#each headers as row, i (row.id)}
-              <div class="kv-row" class:inactive-row={!row.enabled && (row.key || row.value || row.description)}>
-                <input type="checkbox" class="check" bind:checked={row.enabled} aria-label="Enable header" disabled={!row.key && !row.value} />
-                <VariableInput className="field field-bare kv-input" bind:value={row.key} suggestions={variableSuggestions} placeholder="Header" pickerOptions={HEADER_PICKER_NAMES} pickerLabel="Header names" oninput={() => guardTrailing(headers, i)} />
-                <VariableInput className="field field-bare kv-input" bind:value={row.value} suggestions={variableSuggestions} placeholder="Value" pickerOptions={getHeaderValues(row.key)} pickerLabel="Header values" oninput={() => guardTrailing(headers, i)} />
-                <input class="field field-bare kv-input kv-desc" bind:value={row.description} placeholder="Description" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
-                <button class="btn btn-ghost btn-icon btn-sm kv-del" type="button" onclick={() => removeRow(headers, i)} aria-label="Remove header"><AddCloseIcon /></button>
-              </div>
-            {/each}
-          </div>
+          <KvTable bind:rows={headers} rowLabel="header" suggestions={variableSuggestions} className="collection-kv-table" bulkEdit={bulkHeaders} onbulk={(next) => (headers = next)}>
+            {#snippet keyCell(row, _i, edited)}
+              <VariableInput className="field field-bare kv-input" bind:value={row.key} suggestions={variableSuggestions} placeholder="Key" pickerOptions={HEADER_PICKER_NAMES} pickerLabel="Header names" oninput={edited} />
+            {/snippet}
+            {#snippet valueCell(row, _i, edited)}
+              <VariableInput className="field field-bare kv-input" bind:value={row.value} suggestions={variableSuggestions} placeholder="Value" pickerOptions={getHeaderValues(row.key)} pickerLabel="Header values" oninput={edited} />
+            {/snippet}
+          </KvTable>
         {:else if collectionSettingsTab === 'vars'}
           <div class="request-section-bar">
             <span class="request-section-title">Collection variables</span>
             <span class="request-section-meta">Use as {'{{variableName}}'}; active environment values take precedence</span>
+            <BulkEditToggle bind:active={bulkVars} />
           </div>
+          {#if bulkVars}
+            <BulkEditPanel rows={variables} hideSecrets apply={(next) => (variables = next)} />
+          {:else}
           <div class="environment-editor-card collection-vars-card">
             <div class="kv-head env-kv-head">
               <span></span>
@@ -751,6 +755,7 @@
               </div>
             {/each}
           </div>
+          {/if}
         {:else if collectionSettingsTab === 'auth'}
           <div class="auth-section collection-auth-section">
             <div class="auth-type-column">
@@ -886,43 +891,31 @@
         {:else if collectionSettingsTab === 'proxy'}
           <div class="settings-section collection-proxy-section">
             <div class="settings-list">
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>HTTP version</strong><span>Used when a request keeps its default HTTP version.</span></span>
+              <SettingRow title="HTTP version" description="Used when a request keeps its default HTTP version.">
                 <Select bind:value={settings.httpVersion} options={HTTP_VERSION_OPTIONS} className="setting-select" />
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Enable SSL certificate verification</strong><span>Verify TLS certificates by default for this collection.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.enableSSLVerification} /><span class="switch-track"></span><span class="switch-state">{settings.enableSSLVerification ? 'ON' : 'OFF'}</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Automatically follow redirects</strong><span>Follow HTTP 3xx responses unless a request overrides it.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.followRedirects} /><span class="switch-track"></span><span class="switch-state">{settings.followRedirects ? 'ON' : 'OFF'}</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Maximum number of redirects</strong><span>Stop following redirects after this many hops.</span></span>
+              </SettingRow>
+              <SettingRow title="Enable SSL certificate verification" description="Verify TLS certificates by default for this collection.">
+                <Switch bind:checked={settings.enableSSLVerification} />
+              </SettingRow>
+              <SettingRow title="Automatically follow redirects" description="Follow HTTP 3xx responses unless a request overrides it.">
+                <Switch bind:checked={settings.followRedirects} />
+              </SettingRow>
+              <SettingRow title="Maximum number of redirects" description="Stop following redirects after this many hops.">
                 <input class="field setting-number" type="number" value={settings.maxRedirects} min="0" max="50" step="1" disabled={!settings.followRedirects} oninput={(event) => (settings.maxRedirects = inputNumber(event))} />
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Request timeout</strong><span>Abort requests when they take longer than this value.</span></span>
+              </SettingRow>
+              <SettingRow title="Request timeout" description="Abort requests when they take longer than this value.">
                 <span class="setting-inline-number"><input class="field setting-number" type="number" value={settings.timeoutMs} min="0" step="1000" oninput={(event) => (settings.timeoutMs = inputNumber(event))} /><span>ms</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Script timeout</strong><span>How long a pre-request or test script may run. 0 keeps the 2000 ms default.</span></span>
+              </SettingRow>
+              <SettingRow title="Script timeout" description="How long a pre-request or test script may run. 0 keeps the 2000 ms default.">
                 <span class="setting-inline-number"><input class="field setting-number" type="number" value={settings.scriptTimeoutMs} min="0" max="60000" step="500" oninput={(event) => (settings.scriptTimeoutMs = inputNumber(event))} /><span>ms</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Allow pm.sendRequest</strong><span>Let scripts in this collection make their own HTTP calls. Off means the sandbox has no network.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.allowSendRequest} /><span class="switch-track"></span><span class="switch-state">{settings.allowSendRequest ? 'ON' : 'OFF'}</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>HTTP proxy</strong><span>Route requests through a proxy. Leave empty to use system proxy settings.</span></span>
+              </SettingRow>
+              <SettingRow title="Allow pm.sendRequest" description="Let scripts in this collection make their own HTTP calls. Off means the sandbox has no network.">
+                <Switch bind:checked={settings.allowSendRequest} />
+              </SettingRow>
+              <SettingRow title="HTTP proxy" description="Route requests through a proxy. Leave empty to use system proxy settings.">
                 <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:8080" bind:value={settings.proxyUrl} spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
-              </label>
-              <div class="postman-setting client-cert-setting">
-                <span class="setting-copy">
-                  <strong>Client certificate (mTLS)</strong>
-                  <span>Presented by every request in this collection that does not set its own.</span>
-                </span>
+              </SettingRow>
+              <SettingRow title="Client certificate (mTLS)" description="Presented by every request in this collection that does not set its own." element="div" className="client-cert-setting">
                 <div class="client-cert-fields">
                   <div class="client-cert-row">
                     <span class="client-cert-label">Certificate (CRT/PEM)</span>
@@ -960,35 +953,28 @@
                   </div>
                   <p class="client-cert-hint">The key file defaults to the certificate file when left blank (combined PEM). Use <code>&#123;&#123;variable&#125;&#125;</code> in the passphrase to keep it in workspace secrets.</p>
                 </div>
-              </div>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Browser request emulation</strong><span>Send browser-like Origin, User-Agent, and Sec-Fetch headers by default.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.browserEmulation} /><span class="switch-track"></span><span class="switch-state">{settings.browserEmulation ? 'ON' : 'OFF'}</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Browser origin</strong><span>Default page origin for CORS and CSP checks.</span></span>
+              </SettingRow>
+              <SettingRow title="Browser request emulation" description="Send browser-like Origin, User-Agent, and Sec-Fetch headers by default.">
+                <Switch bind:checked={settings.browserEmulation} />
+              </SettingRow>
+              <SettingRow title="Browser origin" description="Default page origin for CORS and CSP checks.">
                 <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:5173" bind:value={settings.browserOrigin} spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Include browser credentials</strong><span>Require credentialed CORS rules by default.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.browserWithCredentials} /><span class="switch-track"></span><span class="switch-state">{settings.browserWithCredentials ? 'ON' : 'OFF'}</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Enforce CORS</strong><span>Run browser-style preflight and response checks by default.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.browserEnforceCORS} /><span class="switch-track"></span><span class="switch-state">{settings.browserEnforceCORS ? 'ON' : 'OFF'}</span></span>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Enforce CSP connect-src</strong><span>Block requests that the page policy would reject.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.browserEnforceCSP} /><span class="switch-track"></span><span class="switch-state">{settings.browserEnforceCSP ? 'ON' : 'OFF'}</span></span>
-              </label>
-              <label class="postman-setting postman-setting-tall">
-                <span class="setting-copy"><strong>CSP policy</strong><span>Default page Content-Security-Policy for connect-src checks.</span></span>
+              </SettingRow>
+              <SettingRow title="Include browser credentials" description="Require credentialed CORS rules by default.">
+                <Switch bind:checked={settings.browserWithCredentials} />
+              </SettingRow>
+              <SettingRow title="Enforce CORS" description="Run browser-style preflight and response checks by default.">
+                <Switch bind:checked={settings.browserEnforceCORS} />
+              </SettingRow>
+              <SettingRow title="Enforce CSP connect-src" description="Block requests that the page policy would reject.">
+                <Switch bind:checked={settings.browserEnforceCSP} />
+              </SettingRow>
+              <SettingRow title="CSP policy" description="Default page Content-Security-Policy for connect-src checks." tall>
                 <textarea class="field field-area setting-textarea" bind:value={settings.browserCSP} spellcheck="false"></textarea>
-              </label>
-              <label class="postman-setting">
-                <span class="setting-copy"><strong>Disable cookie jar</strong><span>Prevent cookies from being stored and reused by default.</span></span>
-                <span class="switch-control"><input type="checkbox" bind:checked={settings.disableCookieJar} /><span class="switch-track"></span><span class="switch-state">{settings.disableCookieJar ? 'ON' : 'OFF'}</span></span>
-              </label>
+              </SettingRow>
+              <SettingRow title="Disable cookie jar" description="Prevent cookies from being stored and reused by default.">
+                <Switch bind:checked={settings.disableCookieJar} />
+              </SettingRow>
             </div>
           </div>
         {/if}

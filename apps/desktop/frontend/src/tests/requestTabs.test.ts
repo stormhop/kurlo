@@ -11,6 +11,7 @@ function tabHost() {
   const host = {
     previewTabs: false,
     previewRequestId: '',
+    activeRequestId: 'one',
     openRequestIds: ['one'],
     dirtyRequestIds: new Set<string>(),
     inFlightRequestIds: new Set<string>(),
@@ -22,6 +23,7 @@ function tabHost() {
     requestDiffersFromStored: (request: SavedRequest) => requestDiffersFromSavedSnapshot(request, saved.get(request.id)),
     realtimeStatusIsActive: (status: string) => ['connected', 'connecting', 'reconnecting'].includes(status),
     disposeRealtimeSession: vi.fn(),
+    persistRequestStoreView: vi.fn(async (_activeId?: string, _openIds?: string[]) => true),
     ...requestTabsFeature,
   };
   return host;
@@ -38,6 +40,22 @@ describe('request preview tabs', () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('moves a tab before or after another one and persists the new order', () => {
+    const host = tabHost();
+    host.openRequestIds = ['one', 'two', 'three'];
+    expect(host.moveRequestTab('three', 'one', 'before')).toBe(true);
+    expect(host.openRequestIds).toEqual(['three', 'one', 'two']);
+    expect(host.persistRequestStoreView).toHaveBeenLastCalledWith('one', ['three', 'one', 'two']);
+    expect(host.moveRequestTab('three', 'two', 'after')).toBe(true);
+    expect(host.openRequestIds).toEqual(['one', 'two', 'three']);
+    expect(host.moveRequestTab('one', 'two', 'before')).toBe(false);
+    expect(host.moveRequestTab('two', 'two', 'after')).toBe(false);
+    expect(host.moveRequestTab('missing', 'two', 'after')).toBe(false);
+    expect(host.moveRequestTab('two', 'missing', 'after')).toBe(false);
+    expect(host.openRequestIds).toEqual(['one', 'two', 'three']);
+    expect(host.persistRequestStoreView).toHaveBeenCalledTimes(2);
+  });
 
   it('opens distinct tabs by default and focuses an already open request without duplicating it', () => {
     const host = tabHost();

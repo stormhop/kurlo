@@ -1,5 +1,10 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import BulkEditToggle from './BulkEditToggle.svelte';
+  import BulkEditPanel from './BulkEditPanel.svelte';
   import SaveActions from './SaveActions.svelte';
+  import PageHeader from './PageHeader.svelte';
+  import ShowMore from './ShowMore.svelte';
   import { NAME_MAX_LENGTH, shortName } from '../constants';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -33,6 +38,7 @@
     saveEnvironment,
     discardEnvironment = () => {},
     updateEnvironmentRow,
+    replaceEnvironmentRows = () => {},
     removeEnvironmentRow,
     importEnvFromFile,
     exportEnvironment,
@@ -62,6 +68,7 @@
     saveEnvironment: () => void;
     discardEnvironment?: () => void;
     updateEnvironmentRow: (environmentId: string, index: number, patch: Partial<KVRow>) => void;
+    replaceEnvironmentRows?: (environmentId: string, rows: KVRow[]) => void;
     removeEnvironmentRow: (environmentId: string, index: number) => void;
     importEnvFromFile: (environmentId: string) => void;
     exportEnvironment: (environmentId: string) => void;
@@ -177,9 +184,11 @@
     action();
   }
 
-  const ENVIRONMENT_ROW_PAGE_SIZE = 100;
-  let valuePage = $state(0);
-  let previousPagedRowCount = 0;
+  const ENVIRONMENT_ROW_STEP = 100;
+  let valueLimit = $state(ENVIRONMENT_ROW_STEP);
+  let bulkValues = $state(false);
+  let previousRowCount = 0;
+  let previousRowKey = '';
   const activeEnvironmentKey = $derived(activeEnvironment?.id ?? '');
   let pagedEnvironmentRows = $derived.by(() => {
     const values = activeEnvironment?.values ?? [];
@@ -187,12 +196,10 @@
     const trailing = last && !rowHasContent(last) ? last : null;
     return { values, data: trailing ? values.slice(0, -1) : values, trailing };
   });
-  let valuePageCount = $derived(pageCount(pagedEnvironmentRows.data.length, ENVIRONMENT_ROW_PAGE_SIZE));
   let visibleEnvironmentRows = $derived.by(() => {
     const { values, data, trailing } = pagedEnvironmentRows;
-    const start = valuePage * ENVIRONMENT_ROW_PAGE_SIZE;
-    const rows = data.slice(start, start + ENVIRONMENT_ROW_PAGE_SIZE).map((row, index) => ({ row, index: start + index }));
-    if (trailing && start + ENVIRONMENT_ROW_PAGE_SIZE >= data.length) rows.push({ row: trailing, index: values.length - 1 });
+    const rows = data.slice(0, valueLimit).map((row, index) => ({ row, index }));
+    if (trailing && valueLimit >= data.length) rows.push({ row: trailing, index: values.length - 1 });
     return rows;
   });
 
@@ -200,35 +207,19 @@
     activeEnvironmentKey;
     environmentView;
     moreMenuOpen = false;
-    previousPagedRowCount = 0;
-    valuePage = 0;
   });
 
-  $effect(() => {
+  $effect.pre(() => {
+    const key = `${activeEnvironmentKey}:${environmentView}`;
     const count = pagedEnvironmentRows.data.length;
-    if (
-      previousPagedRowCount > 0
-      && count === previousPagedRowCount + 1
-      && count > ENVIRONMENT_ROW_PAGE_SIZE
-      && previousPagedRowCount % ENVIRONMENT_ROW_PAGE_SIZE === 0
-      && valuePage === previousPagedRowCount / ENVIRONMENT_ROW_PAGE_SIZE - 1
-    ) {
-      valuePage = Math.min(valuePageCount - 1, valuePage + 1);
-    }
-    previousPagedRowCount = count;
-    if (valuePage >= valuePageCount) valuePage = Math.max(0, valuePageCount - 1);
+    untrack(() => {
+      if (key !== previousRowKey) valueLimit = ENVIRONMENT_ROW_STEP;
+      else if (count === previousRowCount + 1 && previousRowCount <= valueLimit) valueLimit = Math.max(valueLimit, count);
+    });
+    previousRowKey = key;
+    previousRowCount = count;
   });
 
-  function pageCount(total: number, size: number): number {
-    return Math.max(1, Math.ceil(total / size));
-  }
-
-  function rangeLabel(page: number, size: number, total: number): string {
-    if (!total) return '0 of 0';
-    const start = page * size + 1;
-    const end = Math.min(total, (page + 1) * size);
-    return `${start}-${end} of ${total}`;
-  }
 
   let linkTarget = $state<{ rowId: number; index: number; anchor: DOMRect } | null>(null);
   const linkRow = $derived(linkTarget && activeEnvironment ? activeEnvironment.values[linkTarget.index] : undefined);
@@ -293,24 +284,21 @@
     {/if}
   {/snippet}
   {#if showMatrix}
-    <div class="environment-workspace-head">
-      <div class="environment-title">
-        <h1>Variables</h1>
-        <p>
-          {workspaceVariableCount} {workspaceVariableCount === 1 ? 'variable' : 'variables'} across {environments.length} environments{activeName ? ` · ${shortName(activeName)} is in use` : ''}
-          {#if environmentSaveState !== 'idle'}
-            <span class="env-save-indicator" class:saved={environmentSaveState === 'saved'} class:dirty={environmentSaveState === 'dirty'}> · {environmentSaveState === 'saving' ? 'Saving…' : environmentSaveState === 'dirty' ? 'Unsaved changes' : 'Saved'}</span>
-          {/if}
-        </p>
-      </div>
-      <div class="overview-actions">
+    <PageHeader title="Variables" className="environment-page-head">
+      {#snippet subtitle()}
+        {workspaceVariableCount} {workspaceVariableCount === 1 ? 'variable' : 'variables'} across {environments.length} environments{activeName ? ` · ${shortName(activeName)} is in use` : ''}
+        {#if environmentSaveState !== 'idle'}
+          <span class="env-save-indicator" class:saved={environmentSaveState === 'saved'} class:dirty={environmentSaveState === 'dirty'}> · {environmentSaveState === 'saving' ? 'Saving…' : environmentSaveState === 'dirty' ? 'Unsaved changes' : 'Saved'}</span>
+        {/if}
+      {/snippet}
+      {#snippet actions()}
         {@render viewSwitch()}
         {#if !autosave}
           <SaveActions saveDirty={environmentSaveState === 'dirty'} canRevert={environmentSaveState === 'dirty'} disabled={environmentSaveState === 'saving'} onSave={saveEnvironment} onRevert={discardEnvironment} />
         {/if}
         <button class="btn btn-primary" type="button" onclick={addVariable}><AddCloseIcon add /> Variable</button>
-      </div>
-    </div>
+      {/snippet}
+    </PageHeader>
     <EnvironmentMatrix
       {environments}
       {activeEnvironmentId}
@@ -322,29 +310,27 @@
       onOpenEnvironment={(id) => { openEnvironment(id); setEnvironmentView('single'); }}
     />
   {:else if activeEnvironment}
-    <div class="environment-workspace-head">
-      <div class="environment-title">
-        <h1 aria-label={activeEnvironment.name}>
-          {#if activeEnvironment.color}<span class="env-color-dot env-title-color" style:--env-color={environmentColorVar(activeEnvironment)} aria-hidden="true"></span>{/if}
-          <span class="env-name-fit" data-value={nameDraft}>
-            <input class="request-title-input env-name" size="1" maxlength={NAME_MAX_LENGTH} bind:this={nameInput} bind:value={nameDraft} aria-label="Environment name" spellcheck="false" onfocus={() => { nameEditing = true; }} onblur={commitName} onkeydown={onNameKeydown} autocomplete="off" autocorrect="off" autocapitalize="none" />
-          </span>
-          {#if activeEnvironment.protected}
-            <span class="env-protected"><MenuIcon name="lock" />Protected</span>
-          {:else if protectedBy}
-            <span class="env-protected"><MenuIcon name="lock" />Protected through {shortName(protectedBy.name)}</span>
-          {:else if activeEnvironment.sandbox}
-            <span class="env-protected env-sandbox"><MenuIcon name="play" />Sandbox</span>
-          {/if}
-        </h1>
-        <p>
-          {variableCount} {variableCount === 1 ? 'variable' : 'variables'}{#if parent}{` · ${inheritedRows.length} inherited from ${shortName(parent.name)}`}{/if} · use them in requests as {'{{variableName}}'}
-          {#if environmentSaveState !== 'idle'}
-            <span class="env-save-indicator" class:saved={environmentSaveState === 'saved'} class:dirty={environmentSaveState === 'dirty'}> · {environmentSaveState === 'saving' ? 'Saving…' : environmentSaveState === 'dirty' ? 'Unsaved changes' : 'Saved'}</span>
-          {/if}
-        </p>
-      </div>
-      <div class="overview-actions">
+    <PageHeader titleLabel={activeEnvironment.name} className="environment-page-head page-header-editable">
+      {#snippet title()}
+        {#if activeEnvironment.color}<span class="env-color-dot env-title-color" style:--env-color={environmentColorVar(activeEnvironment)} aria-hidden="true"></span>{/if}
+        <span class="env-name-fit" data-value={nameDraft}>
+          <input class="request-title-input env-name" size="1" maxlength={NAME_MAX_LENGTH} bind:this={nameInput} bind:value={nameDraft} aria-label="Environment name" spellcheck="false" onfocus={() => { nameEditing = true; }} onblur={commitName} onkeydown={onNameKeydown} autocomplete="off" autocorrect="off" autocapitalize="none" />
+        </span>
+        {#if activeEnvironment.protected}
+          <span class="env-protected"><MenuIcon name="lock" />Protected</span>
+        {:else if protectedBy}
+          <span class="env-protected"><MenuIcon name="lock" />Protected through {shortName(protectedBy.name)}</span>
+        {:else if activeEnvironment.sandbox}
+          <span class="env-protected env-sandbox"><MenuIcon name="play" />Sandbox</span>
+        {/if}
+      {/snippet}
+      {#snippet subtitle()}
+        {variableCount} {variableCount === 1 ? 'variable' : 'variables'}{#if parent}{` · ${inheritedRows.length} inherited from ${shortName(parent.name)}`}{/if} · use them in requests as {'{{variableName}}'}
+        {#if environmentSaveState !== 'idle'}
+          <span class="env-save-indicator" class:saved={environmentSaveState === 'saved'} class:dirty={environmentSaveState === 'dirty'}> · {environmentSaveState === 'saving' ? 'Saving…' : environmentSaveState === 'dirty' ? 'Unsaved changes' : 'Saved'}</span>
+        {/if}
+      {/snippet}
+      {#snippet actions()}
         {@render viewSwitch()}
         {#if !autosave}
           <SaveActions saveDirty={environmentSaveState === 'dirty'} canRevert={environmentSaveState === 'dirty'} disabled={environmentSaveState === 'saving'} onSave={saveEnvironment} onRevert={discardEnvironment} />
@@ -372,15 +358,21 @@
             </div>
           {/if}
         </div>
-      </div>
-    </div>
+      {/snippet}
+    </PageHeader>
     {#if parentOptions.length > 1}
       <div class="env-parent">
         <span class="env-parent-label">Inherits from</span>
-        <Select value={activeEnvironment.parentId ?? ''} options={parentOptions} className="env-parent-select" searchable={parentOptions.length > 8} searchPlaceholder="Search environments" ariaLabel="Inherits from" onChange={value => setEnvironmentParent(activeEnvironment.id, value)} />
+        <Select value={activeEnvironment.parentId ?? ''} options={parentOptions} className="env-parent-select" searchable={parentOptions.length > 8} searchPlaceholder="Filter environments…" ariaLabel="Inherits from" onChange={value => setEnvironmentParent(activeEnvironment.id, value)} />
         <span class="env-parent-hint">{parent ? `Variables not set here come from ${shortName(parent.name)}.` : 'Pick an environment to take the variables this one does not set.'}</span>
       </div>
     {/if}
+    <div class="env-table-tools">
+      <BulkEditToggle bind:active={bulkValues} />
+    </div>
+    {#if bulkValues}
+      <BulkEditPanel rows={activeEnvironment.values} hideSecrets apply={(next) => replaceEnvironmentRows(activeEnvironment.id, next)} />
+    {:else}
     <div class="environment-editor-card">
       <div class="kv-head env-kv-head">
         <span></span>
@@ -423,16 +415,7 @@
           <button class="btn btn-ghost btn-icon btn-sm kv-del" type="button" onclick={() => removeEnvironmentRow(activeEnvironment.id, i)} aria-label="Remove variable"><AddCloseIcon /></button>
         </div>
       {/each}
-      {#if pagedEnvironmentRows.data.length > ENVIRONMENT_ROW_PAGE_SIZE}
-        <div class="environment-pagination" aria-label="Environment variable pages">
-          <span>Variables {rangeLabel(valuePage, ENVIRONMENT_ROW_PAGE_SIZE, pagedEnvironmentRows.data.length)}</span>
-          <div class="environment-page-buttons">
-            <button class="btn btn-secondary btn-sm" type="button" onclick={() => (valuePage = Math.max(0, valuePage - 1))} disabled={valuePage === 0}>Prev</button>
-            <span>{valuePage + 1}/{valuePageCount}</span>
-            <button class="btn btn-secondary btn-sm" type="button" onclick={() => (valuePage = Math.min(valuePageCount - 1, valuePage + 1))} disabled={valuePage + 1 >= valuePageCount}>Next</button>
-          </div>
-        </div>
-      {/if}
+      <ShowMore className="environment-show-more" shown={Math.min(valueLimit, pagedEnvironmentRows.data.length)} total={pagedEnvironmentRows.data.length} step={ENVIRONMENT_ROW_STEP} onmore={() => (valueLimit += ENVIRONMENT_ROW_STEP)} onall={() => (valueLimit = pagedEnvironmentRows.data.length)} />
       {#if linkTarget && linkRow}
         <SecretLinkPopover
           variableKey={linkRow.key}
@@ -465,6 +448,7 @@
         {/each}
       {/if}
     </div>
+    {/if}
     <SecretSourcesSection environment={activeEnvironment} {environments} onChange={sources => setEnvironmentSecretSources(activeEnvironment.id, sources)} />
   {:else}
     <div class="empty-state environment-empty-main">
@@ -476,9 +460,6 @@
 </section>
 
 <style>
-  .environment-workspace-head > .environment-title { flex: 1 1 auto; min-width: 0; }
-  .environment-title h1 { display: flex; align-items: center; min-width: 0; }
-  .environment-title p { overflow-wrap: anywhere; }
   .env-name-fit {
     display: inline-grid;
     flex: 0 1 auto;
@@ -495,7 +476,7 @@
     visibility: hidden;
     white-space: pre;
   }
-  .environment-title .env-name {
+  .env-name-fit .env-name {
     grid-area: 1 / 1;
     width: 100%;
     min-width: 4rem;
@@ -505,7 +486,7 @@
     font-weight: inherit;
     letter-spacing: inherit;
   }
-  .environment-title h1 :global(.env-protected) {
+  :global(.environment-page-head .env-protected) {
     flex-shrink: 0;
   }
 </style>

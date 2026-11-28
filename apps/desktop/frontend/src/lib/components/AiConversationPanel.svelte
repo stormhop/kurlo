@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ResponseIdleState from './ResponseIdleState.svelte';
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
@@ -186,9 +187,7 @@
         </div>
       </div>
     {:else}
-      <div class="response-placeholder">
-        <span class="response-placeholder-text">Send the prompt to start a conversation.</span>
-      </div>
+      <ResponseIdleState kind="ai" />
     {/if}
   {:else}
     <div class="response-status-bar">

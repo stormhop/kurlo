@@ -2,9 +2,31 @@ import type { HttpRequest } from './wire';
 
 type KafkaWire = NonNullable<HttpRequest['kafka']>;
 export type KafkaTopic = NonNullable<KafkaWire['topics']>[number];
-export type KafkaConfig = Required<Omit<KafkaWire, 'topics'>> & { topics: KafkaTopic[] };
+export type KafkaSavedMessage = { id: string; name: string; topic: string; key: string; keyFormat: string; value: string; format: string };
+export type KafkaConfig = Required<Omit<KafkaWire, 'topics'>> & { topics: KafkaTopic[]; savedMessages: KafkaSavedMessage[] };
+type KafkaInput = KafkaWire & { savedMessages?: unknown };
 
-export function kafkaConfig(input?: KafkaWire): KafkaConfig {
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function kafkaSavedMessages(input: unknown): KafkaSavedMessage[] {
+  if (!Array.isArray(input)) return [];
+  return input.filter(item => item && typeof item === 'object' && !Array.isArray(item)).map((raw, index) => {
+    const item = raw as Record<string, unknown>;
+    return {
+      id: text(item.id) || `kafka-msg-${index + 1}`,
+      name: text(item.name) || `Message ${index + 1}`,
+      topic: text(item.topic),
+      key: text(item.key),
+      keyFormat: text(item.keyFormat) || 'text',
+      value: text(item.value),
+      format: text(item.format) || 'json',
+    };
+  });
+}
+
+export function kafkaConfig(input?: KafkaInput): KafkaConfig {
   return {
     timestamp: input?.timestamp ?? '',
     schemaPath: input?.schemaPath ?? '',
@@ -24,6 +46,7 @@ export function kafkaConfig(input?: KafkaWire): KafkaConfig {
     startValue: input?.startValue ?? '',
     stopAfter: input?.stopAfter || 'records',
     stopValue: input?.stopValue ?? '1000',
+    savedMessages: kafkaSavedMessages(input?.savedMessages),
   };
 }
 

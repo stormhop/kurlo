@@ -1,5 +1,6 @@
 <script lang="ts">
   import BirdLoader from './BirdLoader.svelte';
+  import PageHeader from './PageHeader.svelte';
   import type { HttpResponse } from '../backend';
   import { AUTH_OPTIONS } from '../constants';
   import type { ResponseRenderMode } from '../response-render';
@@ -62,24 +63,21 @@
 </script>
 
 <section class="history-detail" aria-label="History entry">
-  <header class="history-detail-head">
-    <div class="history-detail-title">
-      <h1>{requestTabLabel(request)}</h1>
-      <p>
-        Sent {sentLabel}
-        {#if source}
-          · from <button class="btn-link history-detail-link" type="button" onclick={() => onGoToSource(source.id)} disabled={workspaceBlocked}>{source.location}</button>
-        {/if}
-      </p>
-    </div>
-    <div class="history-detail-actions">
+  <PageHeader title={requestTabLabel(request)} className="history-detail-head">
+    {#snippet subtitle()}
+      Sent {sentLabel}
+      {#if source}
+        · from <button class="btn-link history-detail-link" type="button" onclick={() => onGoToSource(source.id)} disabled={workspaceBlocked}>{source.location}</button>
+      {/if}
+    {/snippet}
+    {#snippet actions()}
       {#if canCopyCurl}
         <button class="btn btn-secondary" type="button" onclick={onCopyCurl}>Copy as cURL</button>
       {/if}
       <button class="btn btn-secondary history-detail-delete" type="button" onclick={onDelete} disabled={workspaceBlocked}>Delete</button>
       <button class="btn btn-primary" type="button" onclick={onOpenInEditor} disabled={workspaceBlocked}>Open in editor</button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   <div class="history-detail-body">
     <div class="history-detail-stats">

@@ -3,6 +3,7 @@ import {
   SAVED_MESSAGE_MAX_BYTES,
   SAVED_MESSAGES_MAX,
   filterSavedMessages,
+  grpcMessageFromDraft,
   normalizeSavedMessages,
   savedMessageBytes,
   savedMessageProblem,
@@ -15,6 +16,7 @@ import {
   webSocketMessageFromDraft,
 } from '../lib/savedMessages';
 import { normalizeSavedRequest } from '../lib/normalizers';
+import { kafkaConfig } from '../lib/kafka';
 import { requestDirtyFingerprint } from '../lib/manualSave';
 import type { SavedRealtimeMessage, SavedRequest } from '../lib/types/models';
 
@@ -39,8 +41,14 @@ describe('saved realtime messages', () => {
     expect(join.args?.map(arg => [arg.id, arg.content, arg.bodyType])).toEqual([['1', '{"room":"a"}', 'json'], ['2', 'second', 'json']]);
   });
 
-  it('only exists for WebSocket and Socket.IO requests', () => {
-    for (const type of ['http', 'graphql', 'grpc', 'mcp', 'ai'] as const) {
+  it('keeps gRPC messages as JSON content without a type or Socket.IO fields', () => {
+    expect(normalizeSavedMessages([{ name: 'Order 42', content: '{"id":42}', bodyType: 'json', event: 'stray', ack: true }], 'grpc'))
+      .toEqual([{ id: 'msg-1', name: 'Order 42', content: '{"id":42}' }]);
+    expect(grpcMessageFromDraft('Order', '{"id":1}', [{ id: 'msg-1', name: 'Order', content: '{}' }])).toMatchObject({ name: 'Order 2', content: '{"id":1}' });
+  });
+
+  it('only exists for WebSocket, Socket.IO and gRPC requests', () => {
+    for (const type of ['http', 'graphql', 'mcp', 'ai', 'kafka', 'mqtt'] as const) {
       expect(normalizeSavedMessages([{ name: 'x', content: 'y' }], type)).toEqual([]);
     }
   });
@@ -123,5 +131,16 @@ describe('saved message limits', () => {
     expect(filterSavedMessages(messages, 'room:join').map(item => item.id)).toEqual(['c']);
     expect(filterSavedMessages(messages, 'kitchen').map(item => item.id)).toEqual(['c']);
     expect(filterSavedMessages(messages, '  ')).toHaveLength(3);
+  });
+});
+
+describe('saved Kafka messages', () => {
+  it('keeps topic, key and value with their formats in the Kafka config', () => {
+    const config = kafkaConfig({ savedMessages: [{ name: 'Created', topic: 'orders', key: 'o-1', value: '{"id":1}', format: 'json' }, { value: '' }, 'junk'] } as Parameters<typeof kafkaConfig>[0]);
+    expect(config.savedMessages).toEqual([
+      { id: 'kafka-msg-1', name: 'Created', topic: 'orders', key: 'o-1', keyFormat: 'text', value: '{"id":1}', format: 'json' },
+      { id: 'kafka-msg-2', name: 'Message 2', topic: '', key: '', keyFormat: 'text', value: '', format: 'json' },
+    ]);
+    expect(kafkaConfig().savedMessages).toEqual([]);
   });
 });

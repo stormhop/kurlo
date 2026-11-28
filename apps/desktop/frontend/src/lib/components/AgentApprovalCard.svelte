@@ -134,7 +134,7 @@
     flex: 0 0 auto;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+    border: 1px solid var(--accent-border-32);
     border-radius: var(--radius-xl);
     background: var(--bg);
   }
@@ -152,8 +152,8 @@
     min-width: 0;
     margin: 0;
     padding: var(--space-2-5) var(--space-3);
-    border-bottom: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border-subtle));
-    background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+    border-bottom: 1px solid var(--accent-mix-24);
+    background: var(--accent-tint-bg-8);
     color: var(--text);
     font-size: var(--text-body);
   }

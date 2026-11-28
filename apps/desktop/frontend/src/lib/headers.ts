@@ -132,5 +132,5 @@ export function firstHeaderValidationIssue(rows: HeaderValidationRow[]): HeaderV
 
 export function headerValidationIssueLabel(issue: HeaderValidationIssue): string {
   const name = issue.key.trim();
-  return name ? `Header "${name}": ${issue.message}` : `Header row ${issue.rowIndex + 1}: ${issue.message}`;
+  return name ? `Header “${name}”: ${issue.message}` : `Header row ${issue.rowIndex + 1}: ${issue.message}`;
 }

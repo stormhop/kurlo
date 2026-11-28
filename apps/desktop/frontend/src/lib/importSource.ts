@@ -5,8 +5,8 @@ export type ImportSource = 'bruno' | 'postman' | 'insomnia' | 'openapi' | 'async
 export function isWsdlDocument(text: string): boolean {
   const head = text.replace(/^\uFEFF/, '').trimStart();
   if (!head.startsWith('<')) return false;
-  return /<([\w.-]+:)?definitions[\s>]/.test(head) && head.includes('http://schemas.xmlsoap.org/wsdl/')
-    || /<([\w.-]+:)?description[\s>]/.test(head) && head.includes('http://www.w3.org/ns/wsdl');
+  return /<([\w.-]+:)?definitions[\s>]/.test(head) && /\sxmlns(:[\w.-]+)?\s*=\s*["']http:\/\/schemas\.xmlsoap\.org\/wsdl\/["']/.test(head)
+    || /<([\w.-]+:)?description[\s>]/.test(head) && /\sxmlns(:[\w.-]+)?\s*=\s*["']http:\/\/www\.w3\.org\/ns\/wsdl["']/.test(head);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

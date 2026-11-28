@@ -1,22 +1,19 @@
 <script lang="ts">
-  import Select from './Select.svelte';
+  import ShowMore from './ShowMore.svelte';
   import Chevron from './Chevron.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
+  import EmptyState from './EmptyState.svelte';
+  import ResponseIdleState from './ResponseIdleState.svelte';
+  import StreamHeader from './StreamHeader.svelte';
   import { tick, untrack } from 'svelte';
-  import { tabListKeyboard } from '../a11y';
+  import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
   import { byteLength, formatSize } from '../utils';
   import type { KeyValue, WebSocketMessageEntry, WebSocketStatus } from '../types/models';
 
   type WSTab = 'messages' | 'headers';
-  type WSMessageFilter = 'all' | 'sent' | 'received';
   const REALTIME_PAGE_SIZE = 200;
-
-  const messageFilterOptions: { value: WSMessageFilter; label: string; icon: string }[] = [
-    { value: 'all', label: 'All messages', icon: '' },
-    { value: 'sent', label: 'Sent messages', icon: '↑' },
-    { value: 'received', label: 'Received messages', icon: '↓' },
-  ];
+  const messageFilterOptions = streamFilterOptions('message');
 
   let {
     status,
@@ -26,6 +23,7 @@
     error,
     responseTab = $bindable<WSTab>('messages'),
     canRestore,
+    idleKind = 'ws',
     onClear,
     onRestore,
   }: {
@@ -36,14 +34,14 @@
     error: string;
     responseTab: WSTab;
     canRestore: boolean;
+    idleKind?: 'ws' | 'graphql-subscription';
     onClear: () => void;
     onRestore: () => void;
   } = $props();
 
   let searchQuery = $state('');
   let searchOpen = $state(false);
-  let searchInput = $state<HTMLInputElement | undefined>();
-  let messageFilter = $state<WSMessageFilter>('all');
+  let messageFilter = $state<StreamFilter>('all');
   let listEl = $state<HTMLElement | undefined>();
   let atTop = $state(true);
   let newMessagesBadge = $state(0);
@@ -55,8 +53,7 @@
   let filteredMessages = $derived.by(() => {
     const q = searchQuery.trim().toLowerCase();
     return messages.filter((message) => {
-      if (messageFilter === 'sent' && message.direction !== 'outgoing') return false;
-      if (messageFilter === 'received' && message.direction !== 'incoming') return false;
+      if (!matchesStreamFilter(messageFilter, message.direction)) return false;
       if (!q) return true;
       const haystack = [
         message.type,
@@ -71,7 +68,6 @@
   });
   let reversedMessages = $derived([...filteredMessages].reverse());
   let visibleReversedMessages = $derived(reversedMessages.slice(0, visibleMessageCount));
-  let hiddenMessageCount = $derived(Math.max(0, filteredMessages.length - visibleReversedMessages.length));
 
   $effect(() => {
     const count = filteredMessages.length;
@@ -98,10 +94,6 @@
     searchQuery;
     messageFilter;
     visibleMessageCount = REALTIME_PAGE_SIZE;
-  });
-
-  $effect(() => {
-    if (searchOpen) setTimeout(() => searchInput?.focus(), 0);
   });
 
   async function scrollToTop() {
@@ -138,14 +130,10 @@
       : new Set([...expandedIds, id]);
   }
 
-
-
-
-  function filterEmptyLabel(): string {
-    if (searchQuery.trim()) return `No messages match "${searchQuery}"`;
-    if (messageFilter === 'sent') return 'No sent messages';
-    if (messageFilter === 'received') return 'No received messages';
-    return 'No messages';
+  function clearFilters() {
+    searchQuery = '';
+    searchOpen = false;
+    messageFilter = 'all';
   }
 
   function formatTime(ts: number): string {
@@ -217,7 +205,7 @@
 
   function preview(message: WebSocketMessageEntry): string {
     const value = messagePreview(message);
-    return value.length > 160 ? value.slice(0, 160) + '...' : value;
+    return value.length > 160 ? value.slice(0, 160) + '…' : value;
   }
 
   function renderMessageHtml(message: WebSocketMessageEntry): string {
@@ -292,6 +280,8 @@
     return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
   }
 
+  let pristine = $derived(status === 'idle' && messages.length === 0 && headers.length === 0 && !canRestore && !error);
+
   let elapsed = $state('00:00:00');
   $effect(() => {
     if (status !== 'connected') { elapsed = '00:00:00'; return; }
@@ -301,84 +291,39 @@
   });
 </script>
 
+{#snippet statusSummary()}
+  <span class="status-badge {status === 'error' ? 'status-5xx' : status === 'connected' ? 'status-2xx' : 'sse-status-neutral'}">{statusLabel()}</span>
+  {#if status === 'reconnecting'}<BirdSpinner size="0.875rem" />{/if}
+{/snippet}
+
+{#snippet streamMeta()}
+  {#if status === 'connected'}<span class="stream-meta-item"><span class="sse-summary-dot"></span><span>{elapsed}</span></span>{/if}
+  {#if status === 'error' && error}<span class="stream-meta-item"><span class="sse-summary-dot"></span><span class="sse-status-error">{friendlyWebSocketError(error)}</span></span>{/if}
+{/snippet}
+
+{#if pristine}
 <div class="sse-panel ws-panel">
-  <div class="sse-postman-bar">
-    <div class="sse-summary">
-      {#if status !== 'idle'}
-        <span class="status-badge {status === 'error' ? 'status-5xx' : status === 'connected' ? 'status-2xx' : 'sse-status-neutral'}">{statusLabel()}</span>
-      {/if}
-      {#if status === 'connected'}<span class="sse-summary-dot"></span><span>{elapsed}</span>{/if}
-      {#if status === 'reconnecting'}<span class="sse-summary-dot"></span><BirdSpinner size="0.875rem" /><span>Reconnecting</span>{/if}
-      {#if status === 'error' && error}<span class="sse-summary-dot"></span><span class="sse-status-error">{friendlyWebSocketError(error)}</span>{/if}
-      {#if status !== 'idle'}<span class="sse-summary-dot"></span>{/if}<span>{messages.length} {messages.length === 1 ? 'message' : 'messages'}</span>
-      <span class="sse-summary-dot"></span><span>{formatSize(streamSize)}</span>
-    </div>
-    <div class="tab-bar response-tabs sse-tabs" role="tablist" use:tabListKeyboard>
-      <button class="tab" role="tab" class:active={responseTab === 'messages'} aria-selected={responseTab === 'messages'} tabindex={responseTab === 'messages' ? 0 : -1} onclick={() => (responseTab = 'messages')} type="button">
-        Messages{#if messages.length}<span class="badge">{messages.length}</span>{/if}
-      </button>
-      <button class="tab" role="tab" class:active={responseTab === 'headers'} aria-selected={responseTab === 'headers'} tabindex={responseTab === 'headers' ? 0 : -1} onclick={() => (responseTab = 'headers')} type="button">
-        Headers{#if headers.length}<span class="badge">{headers.length}</span>{/if}
-      </button>
-    </div>
-
-    {#if responseTab === 'messages' && searchOpen}
-      <div class="field field-md field-wrap response-search-box">
-        <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-          <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-          <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-        </svg>
-        <input
-          bind:this={searchInput}
-          bind:value={searchQuery}
-          placeholder="Search"
-          aria-label="Search messages"
-          type="search"
-          autocomplete="off"
-          autocorrect="off"
-          autocapitalize="none"
-          spellcheck={false}
-        />
-        <span class="response-search-count">{filteredMessages.length}/{messages.length}</span>
-      </div>
-    {/if}
-
-    {#if responseTab === 'messages'}
-      <Select
-        className="ws-filter-menu"
-        ariaLabel="Message filter"
-        bind:value={messageFilter}
-        options={messageFilterOptions}
-      />
-    {/if}
-
-    <div class="resp-actions">
-      {#if responseTab === 'messages'}
-        <button class="btn btn-icon" aria-label="Search response" aria-pressed={searchOpen} onclick={() => (searchOpen = !searchOpen)} type="button">
-          <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none">
-            <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-            <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-          </svg>
-        </button>
-      {/if}
-      {#if canRestore}
-        <button class="btn btn-secondary btn-sm sse-clear-btn sse-restore-btn" type="button" onclick={onRestore}>
-          <svg width="0.75rem" height="0.75rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-            <path d="M3 6a3.5 3.5 0 116.1 2.3M3 6H1.5M3 6V4.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Restore
-        </button>
-      {/if}
-      {#if responseTab === 'messages'}
-        <button class="btn btn-icon" type="button" onclick={onClear} disabled={messages.length === 0} aria-label="Clear messages">
-          <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-            <path d="M2 3h9M5 3V2h3v1M4 3v7a1 1 0 001 1h3a1 1 0 001-1V3"
-              stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-      {/if}
-    </div>
-  </div>
+  <ResponseIdleState kind={idleKind} />
+</div>
+{:else}
+<div class="sse-panel ws-panel">
+  <StreamHeader
+    count={messages.length}
+    noun="message"
+    size={streamSize}
+    tabs={[{ id: 'messages', label: 'Messages', badge: messages.length }, { id: 'headers', label: 'Headers', badge: headers.length || undefined }]}
+    bind:tab={responseTab}
+    bind:filter={messageFilter}
+    filterOptions={messageFilterOptions}
+    bind:query={searchQuery}
+    bind:searchOpen
+    matched={filteredMessages.length}
+    {canRestore}
+    {onRestore}
+    {onClear}
+    status={status !== 'idle' ? statusSummary : undefined}
+    meta={streamMeta}
+  />
   {#if status === 'connecting' || status === 'reconnecting'}
     <div class="realtime-progress" aria-hidden="true"><span></span></div>
   {/if}
@@ -397,17 +342,11 @@
       {/if}
 
       {#if messages.length === 0}
-        <div class="empty-state sse-empty-state">
-          {#if status === 'connected'}
-            <span class="empty-state-title">No messages yet</span>
-          {:else}
-            <span>Connect to send and receive messages</span>
-          {/if}
-        </div>
+        <EmptyState title={status === 'connected' ? 'No messages yet' : 'No messages'} className="sse-empty-state" />
       {:else if filteredMessages.length === 0}
-        <div class="empty-state sse-empty-state">
-          <span class="empty-state-title">{filterEmptyLabel()}</span>
-        </div>
+        <EmptyState title={streamEmptyLabel('message', messageFilter, searchQuery)} className="sse-empty-state">
+          <button class="btn btn-ghost btn-sm" type="button" onclick={clearFilters}>Clear filter</button>
+        </EmptyState>
       {:else}
         {#each visibleReversedMessages as message (message.id || message.timestamp)}
           {@const key = message.id || String(message.timestamp)}
@@ -525,14 +464,7 @@
             {/if}
           </div>
         {/each}
-        {#if hiddenMessageCount > 0}
-          <div class="sse-pagination-row">
-            <button class="btn btn-secondary btn-sm" type="button" onclick={() => (visibleMessageCount = Math.min(filteredMessages.length, visibleMessageCount + REALTIME_PAGE_SIZE))}>
-              Load {Math.min(REALTIME_PAGE_SIZE, hiddenMessageCount).toLocaleString('en-US')} older
-            </button>
-            <span>Showing {visibleReversedMessages.length.toLocaleString('en-US')} of {filteredMessages.length.toLocaleString('en-US')}</span>
-          </div>
-        {/if}
+        <ShowMore older className="sse-pagination-row" shown={visibleReversedMessages.length} total={filteredMessages.length} step={REALTIME_PAGE_SIZE} onmore={() => (visibleMessageCount = Math.min(filteredMessages.length, visibleMessageCount + REALTIME_PAGE_SIZE))} />
       {/if}
     </div>
   {:else}
@@ -545,8 +477,9 @@
           </div>
         {/each}
       {:else}
-        <div class="empty-state sse-empty-state"><span class="empty-state-title">No response headers yet</span></div>
+        <EmptyState title="No response headers yet" className="sse-empty-state" />
       {/if}
     </div>
   {/if}
 </div>
+{/if}

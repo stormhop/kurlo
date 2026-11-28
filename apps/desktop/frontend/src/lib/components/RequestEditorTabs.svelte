@@ -4,18 +4,11 @@
   import CheckIcon from './CheckIcon.svelte';
   import { tick } from 'svelte';
   import { tabListKeyboard } from '../a11y';
+  import { activeCount } from '../utils';
   import { appLazyComponents } from '../stores/lazyComponents.svelte';
+  import { buildRequestTabs, payloadFormatLabel, type RequestTabItem as TabItem } from '../requestEditorTabs';
   import type { RequestSection as RequestTab } from '../stores/requestFiles.svelte';
   import type { RequestType } from '../types/models';
-
-  type BadgeKind = 'default' | 'on';
-  type TabItem = {
-    id: RequestTab;
-    label: string;
-    short?: string;
-    badge?: string;
-    badgeKind?: BadgeKind;
-  };
 
   let {
     requestTab,
@@ -25,16 +18,8 @@
     paramsCount,
     authConfigured,
     headerCount,
-    bodyHasContent,
-    bodyBadgeLabel,
     scriptLineCount,
     assertionCount = 0,
-    listenEventCount = 0,
-    metadataCount = 0,
-    grpcMethodSelected = false,
-    mcpArgumentsHaveContent = false,
-    aiPromptHasContent = false,
-    aiToolCount = 0,
     exampleCount = 0,
     varCount = 0,
   }: {
@@ -45,16 +30,8 @@
     paramsCount: number;
     authConfigured: boolean;
     headerCount: number;
-    bodyHasContent: boolean;
-    bodyBadgeLabel: string;
     scriptLineCount: number;
     assertionCount?: number;
-    listenEventCount?: number;
-    metadataCount?: number;
-    grpcMethodSelected?: boolean;
-    mcpArgumentsHaveContent?: boolean;
-    aiPromptHasContent?: boolean;
-    aiToolCount?: number;
     exampleCount?: number;
     varCount?: number;
   } = $props();
@@ -64,138 +41,50 @@
   let tabsShellEl = $state<HTMLDivElement>();
   let tabsEl = $state<HTMLDivElement>();
 
-  function buildTabItems(): TabItem[] {
-    const docs: TabItem = { id: 'docs', label: 'Docs' };
-    const params: TabItem = { id: 'params', label: 'Params', badge: paramsCount > 0 ? String(paramsCount) : undefined };
-    const auth: TabItem = { id: 'auth', label: 'Authorization', short: 'Auth', badge: authConfigured ? 'On' : undefined, badgeKind: 'on' };
-    const headers: TabItem = { id: 'headers', label: 'Headers', badge: headerCount > 0 ? String(headerCount) : undefined };
-    const scripts: TabItem = { id: 'scripts', label: 'Scripts', badge: scriptLineCount > 0 ? `${scriptLineCount} lines` : assertionCount > 0 ? `${assertionCount} ${assertionCount === 1 ? 'assertion' : 'assertions'}` : undefined, badgeKind: 'on' };
-    const settings: TabItem = { id: 'settings', label: 'Settings' };
-    const vars: TabItem = { id: 'vars', label: 'Vars', badge: varCount > 0 ? String(varCount) : undefined };
-    const examples: TabItem = {
-      id: 'examples',
-      label: 'Examples',
-      badge: exampleCount > 0 ? String(exampleCount) : undefined,
-    };
-
-    if (requestType === 'graphql') {
-      return [
-        docs,
-        { id: 'query', label: 'Query', badge: bodyHasContent ? bodyBadgeLabel : undefined, badgeKind: 'on' },
-        auth,
-        headers,
-        vars,
-        { id: 'schema', label: 'Schema' },
-        scripts,
-        examples,
-      ];
+  function payloadFormat(): string {
+    switch (requestType) {
+      case 'ws': return payloadFormatLabel(vm.bodyType === 'binary' ? 'binary' : vm.rawBodyType);
+      case 'grpc': return 'JSON';
+      case 'mqtt': return payloadFormatLabel(vm.mqtt.format);
+      case 'kafka': return payloadFormatLabel(vm.kafka.format);
+      case 'http': {
+        const mode = vm.bodyMode();
+        return payloadFormatLabel(mode === 'raw' ? vm.rawBodyType : mode);
+      }
+      default: return '';
     }
-
-    if (requestType === 'mqtt') {
-      const subscribed = vm.mqtt.topics.filter(topic => topic.enabled && topic.name.trim()).length;
-      return [docs, { id: 'body', label: 'Message', badge: bodyHasContent ? 'On' : undefined, badgeKind: 'on' }, { id: 'events', label: 'Topics', badge: subscribed ? String(subscribed) : undefined }, { ...auth, badge: vm.authType === 'basic' ? 'On' : undefined }, vars, { id: 'properties', label: 'Properties' }, { id: 'will', label: 'Last Will', badge: vm.mqtt.will.enabled ? 'On' : undefined, badgeKind: 'on' }, settings];
-    }
-    if (requestType === 'kafka') {
-      return [docs, { id: 'body', label: vm.kafka.mode === 'consume' ? 'Topics' : 'Message' }, auth, ...(vm.kafka.mode === 'consume' ? [] : [headers]), vars, scripts, settings];
-    }
-    if (requestType === 'mcp') {
-      return [
-        docs,
-        { id: 'body', label: 'Arguments', badge: mcpArgumentsHaveContent ? 'On' : undefined, badgeKind: 'on' },
-        auth,
-        headers,
-        vars,
-        scripts,
-        examples,
-        settings,
-      ];
-    }
-
-    if (requestType === 'ai') {
-      return [
-        docs,
-        { id: 'body', label: 'Prompt', badge: aiPromptHasContent ? 'On' : undefined, badgeKind: 'on' },
-        auth,
-        headers,
-        vars,
-        { id: 'tools', label: 'Tools', badge: aiToolCount > 0 ? String(aiToolCount) : undefined },
-        scripts,
-        settings,
-      ];
-    }
-
-    if (requestType === 'grpc') {
-      return [
-        docs,
-        { id: 'body', label: 'Message', badge: bodyHasContent ? bodyBadgeLabel : undefined, badgeKind: 'on' },
-        auth,
-        { id: 'metadata', label: 'Metadata', badge: metadataCount > 0 ? String(metadataCount) : undefined },
-        vars,
-        { id: 'service', label: 'Service definition', badge: grpcMethodSelected ? 'On' : undefined, badgeKind: 'on' },
-        scripts,
-        settings,
-      ];
-    }
-
-    if (requestType === 'socketio') {
-      return [
-        docs,
-        { id: 'body', label: 'Message', badge: bodyHasContent ? bodyBadgeLabel : undefined, badgeKind: 'on' },
-        { id: 'events', label: 'Events', badge: listenEventCount > 0 ? String(listenEventCount) : undefined, badgeKind: 'on' },
-        params,
-        auth,
-        headers,
-        vars,
-        settings,
-      ];
-    }
-
-    if (requestType === 'ws') {
-      return [
-        docs,
-        { id: 'body', label: 'Message', badge: bodyHasContent ? bodyBadgeLabel : undefined, badgeKind: 'on' },
-        params,
-        auth,
-        headers,
-        vars,
-        settings,
-      ];
-    }
-
-    if (method === 'SSE') {
-      return [
-        docs,
-        params,
-        auth,
-        headers,
-        vars,
-        { id: 'body', label: 'Body', badge: bodyHasContent ? bodyBadgeLabel : undefined, badgeKind: 'on' },
-        settings,
-      ];
-    }
-
-    return [
-      docs,
-      params,
-      auth,
-      headers,
-      vars,
-      { id: 'body', label: 'Body', badge: bodyHasContent ? bodyBadgeLabel : undefined, badgeKind: 'on' },
-      scripts,
-      examples,
-      settings,
-    ];
   }
 
-  function addFileTabBeforeSettings(items: TabItem[]): TabItem[] {
-    const fileTab: TabItem = { id: 'file', label: 'File' };
-    const settingsIndex = items.findIndex(item => item.id === 'settings');
-    return settingsIndex < 0
-      ? [...items, fileTab]
-      : [...items.slice(0, settingsIndex), fileTab, ...items.slice(settingsIndex)];
+  function payloadHasContent(): boolean {
+    switch (requestType) {
+      case 'mcp': return Boolean(vm.mcpArguments.trim());
+      case 'ai': return Boolean(vm.aiPrompt.trim());
+      case 'kafka': return vm.kafka.format === 'tombstone' || Boolean(vm.bodyContent.trim());
+      case 'mqtt': return Boolean(vm.bodyContent.trim());
+      default: return vm.bodyHasContent();
+    }
   }
 
-  let tabItems: TabItem[] = $derived(addFileTabBeforeSettings(buildTabItems()));
+  let tabItems: TabItem[] = $derived(buildRequestTabs({
+    requestType,
+    method,
+    payloadHasContent: payloadHasContent(),
+    payloadFormat: payloadFormat(),
+    paramsCount,
+    authConfigured: requestType === 'mqtt' ? vm.authType === 'basic' : authConfigured,
+    headerCount: requestType === 'kafka' ? activeCount(vm.reqHeaders) : headerCount,
+    metadataCount: activeCount(vm.grpcMetadata),
+    varCount,
+    scriptLineCount,
+    assertionCount,
+    exampleCount,
+    eventCount: activeCount(vm.sioEvents),
+    topicCount: vm.mqtt.topics.filter(topic => topic.enabled && topic.name.trim()).length,
+    toolCount: vm.aiToolRequestIds.length + (vm.aiKurloTools ? 1 : 0),
+    grpcMethodSelected: Boolean(vm.grpcMethod),
+    willEnabled: vm.mqtt.will.enabled,
+    kafkaConsume: vm.kafka.mode === 'consume',
+  }));
   let activeTabItem = $derived(tabItems.find((item) => item.id === requestTab) ?? tabItems[0]);
 
   function updateCompactMode() {

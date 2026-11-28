@@ -94,9 +94,9 @@
           <div class="filters">
             <div class="field field-wrap">
               <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4" /><path d="m10 10 3 3" /></svg>
-              <input type="search" aria-label="Filter requests" placeholder="Search requests…" bind:value={query} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
+              <input type="search" aria-label="Filter requests" placeholder="Filter requests…" bind:value={query} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
             </div>
-            <Select className="setting-select" bind:value={folder} options={folderOptions} ariaLabel="Filter by folder" searchable={folderOptions.length > 8} searchPlaceholder="Search folders…" floating />
+            <Select className="setting-select" bind:value={folder} options={folderOptions} ariaLabel="Filter by folder" searchable={folderOptions.length > 8} searchPlaceholder="Filter folders…" floating />
           </div>
           <div class="request-picker">
             <div class="list-tools">
@@ -167,7 +167,7 @@
   }
   .choice + .choice { border-top: 1px solid var(--border-subtle); }
   .choice:hover { background: color-mix(in srgb, var(--hover) 50%, transparent); }
-  .choice:has(.check:checked) { background: color-mix(in srgb, var(--accent-dim) 45%, transparent); }
+  .choice:has(.check:checked) { background: var(--accent-mix-8); }
   .request-name { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
   .request-folder { flex: 1 1 0; min-width: 4rem; overflow: hidden; color: var(--text-3); font-size: var(--text-label); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
   .choices .empty-state { margin: 0; padding: var(--space-4); }

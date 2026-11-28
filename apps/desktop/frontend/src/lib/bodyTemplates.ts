@@ -22,3 +22,15 @@ export function bodyPlaceholder(lang: BodyEditorLang, context: BodyEditorContext
   if (lang === 'text') return PLAIN_TEXT[context] ?? PLAIN_TEXT.body;
   return TEMPLATES[lang];
 }
+
+const ENCODED: Record<string, string> = {
+  base64: 'Base64 data, for example SGVsbG8=',
+  hex: 'Hex bytes, for example 48 65 6c 6c 6f',
+};
+
+export function messagePlaceholder(format: string): string {
+  if (format === 'binary') return PLAIN_TEXT.binary;
+  if (format in ENCODED) return ENCODED[format];
+  if (format in TEMPLATES) return TEMPLATES[format as keyof typeof TEMPLATES];
+  return PLAIN_TEXT.message;
+}

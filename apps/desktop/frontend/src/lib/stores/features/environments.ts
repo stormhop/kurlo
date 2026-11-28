@@ -336,7 +336,7 @@ export const environmentFeature = {
     const childNote = children.length
       ? ` ${children.map(child => child.name).join(', ')} ${children.length === 1 ? 'inherits' : 'inherit'} from it and will ${grandparent ? `inherit from ${grandparent.name} instead` : 'keep only the values set there'}.`
       : '';
-    const confirmed = await this.openConfirmDialog('Delete environment', `Delete "${environment.name}" from this workspace?${childNote} You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
+    const confirmed = await this.openConfirmDialog('Delete environment', `Delete “${environment.name}” from this workspace?${childNote} You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
     if (!confirmed) return;
     this.trashEnvironment(environment);
     const baselines = new Map(this.environmentBaselines);
@@ -443,6 +443,12 @@ export const environmentFeature = {
       const next = environment.values.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row);
       return { ...environment, values: this.environmentRowsWithTrailing(next) };
     }));
+  },
+  replaceEnvironmentRows(this: EnvironmentHost, environmentId: string, rows: KVRow[]) {
+    if (!this.guardWorkspaceWritable('Environment changes')) return;
+    this.editEnvironments(this.environments.map(environment => environment.id === environmentId
+      ? { ...environment, values: this.environmentRowsWithTrailing(rows) }
+      : environment));
   },
   setEnvironmentView(this: EnvironmentHost, view: EnvironmentView) {
     this.environmentView = view;

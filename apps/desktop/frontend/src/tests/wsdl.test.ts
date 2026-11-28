@@ -251,6 +251,10 @@ describe('WSDL import', () => {
     expect(detectImportSource('service.xml', rpc)).toBe('wsdl');
     expect(detectImportSource('Service.svc', calculator)).toBe('wsdl');
     expect(detectImportSource('notes.xml', '<notes/>')).toBeNull();
+    expect(detectImportSource('notes.xml', '<definitions><link>http://schemas.xmlsoap.org/wsdl/</link></definitions>')).toBeNull();
+    expect(detectImportSource('notes.xml', '<description><a href="http://evil.test/?http://www.w3.org/ns/wsdl"/></description>')).toBeNull();
+    expect(detectImportSource('service.xml', "<definitions xmlns='http://schemas.xmlsoap.org/wsdl/'/>")).toBe('wsdl');
+    expect(detectImportSource('service.xml', '<w:description xmlns:w="http://www.w3.org/ns/wsdl"/>')).toBe('wsdl');
   });
 
   it('names a collection fetched from a URL', () => {

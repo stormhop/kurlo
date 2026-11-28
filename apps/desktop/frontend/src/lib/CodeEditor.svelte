@@ -91,7 +91,7 @@
     },
     '.cm-cursor': { borderLeftColor: 'var(--accent)' },
     '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
-      backgroundColor: 'color-mix(in srgb, var(--accent) 30%, transparent)',
+      backgroundColor: 'var(--accent-mix-32)',
     },
     '.cm-line': {
       padding: '0 var(--space-3) 0 0',
@@ -158,7 +158,7 @@
     },
     '.cm-panels': { backgroundColor: 'var(--surface)', borderTop: '1px solid var(--border)' },
     '.cm-searchMatch': { backgroundColor: 'var(--accent-dim)', outline: '1px solid var(--accent)' },
-    '.cm-selectionMatch': { backgroundColor: 'color-mix(in srgb, var(--accent) 16%, transparent)' },
+    '.cm-selectionMatch': { backgroundColor: 'var(--accent-mix-16)' },
     '.cm-tooltip-lint': {
       padding: '0',
       margin: '0',

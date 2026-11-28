@@ -391,7 +391,7 @@ export function graphQLSchemaValidationError(source: string): string {
   const model = graphQLBuilderSchema(clean);
   if (!model) return 'Response does not contain a GraphQL schema';
   const query = model.types.get(model.roots.query ?? 'Query');
-  if (!query) return `GraphQL schema query type "${model.roots.query ?? 'Query'}" was not found`;
+  if (!query) return `GraphQL schema query type “${model.roots.query ?? 'Query'}” was not found`;
   if (!query.fields.some(field => !field.name.startsWith('__'))) {
     return 'GraphQL schema does not expose query fields';
   }

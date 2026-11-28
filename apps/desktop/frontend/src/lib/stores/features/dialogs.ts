@@ -84,7 +84,7 @@ export const dialogFeature = {
     return new Promise<'save' | 'discard' | 'cancel'>((resolve) => {
       this.appDialog = {
         mode: 'unsaved', title: 'Unsaved changes',
-        message: `Save changes to "${name}"?`,
+        message: `Save changes to “${name}”?`,
         confirmLabel: 'Save', cancelLabel: 'Cancel', altLabel: "Don't Save",
         danger: false,
         resolve: (value) => {

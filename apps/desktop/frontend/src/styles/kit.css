@@ -93,7 +93,7 @@
 }
 
 .btn-dashed:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-color: var(--accent-border-48);
 }
 
 .btn-danger,
@@ -216,7 +216,7 @@
 .menu-item:focus-visible {
   outline: none;
   background: var(--hover);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent-mix-56);
 }
 
 .menu-item:disabled {
@@ -322,7 +322,7 @@
 .field-bare:focus-visible {
   border-color: transparent;
   background: var(--elevated);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent-mix-56);
 }
 
 .field-area {
@@ -450,7 +450,7 @@
 }
 
 .tag-accent {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--accent-mix-16);
   color: var(--accent-hover);
 }
 
@@ -619,7 +619,7 @@
 }
 
 .check:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  border-color: var(--accent-border-56);
 }
 
 .check:focus-visible {
@@ -685,6 +685,10 @@
   cursor: not-allowed;
 }
 
+:where(.empty-state, .empty-state-inline) {
+  font-family: var(--font-ui);
+}
+
 :where(.empty-state) {
   display: flex;
   flex-direction: column;
@@ -692,17 +696,37 @@
   justify-content: center;
   gap: var(--space-1-5);
   padding: var(--space-6) var(--space-4);
-  color: var(--text-3);
+  color: var(--text-2);
   text-align: center;
 }
 
-.empty-state > svg {
+.empty-state.empty-state-panel {
+  flex: 1;
+  min-height: 0;
+}
+
+.empty-state.empty-state-sidebar {
+  padding: var(--space-8) var(--space-3);
+}
+
+.empty-state > svg,
+.empty-state > .empty-state-icon {
   flex-shrink: 0;
   margin-bottom: var(--space-1);
   color: var(--text-3);
 }
 
-:where(.empty-state-title) {
+.empty-state-icon {
+  display: inline-flex;
+}
+
+.empty-state-icon > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.empty-state .empty-state-title,
+.empty-state-inline .empty-state-title {
   margin: 0;
   color: var(--text);
   font-size: var(--text-body);
@@ -710,14 +734,116 @@
   line-height: var(--leading-tight);
 }
 
-:where(.empty-state-text) {
+.empty-state .empty-state-text {
   max-width: 22rem;
   margin: 0;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--text-label);
   line-height: var(--leading-normal);
 }
 
-.empty-state > .btn {
+.empty-state-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: var(--space-1) 0 0;
+  color: var(--text-3);
+  font-size: var(--text-caption);
+}
+
+.empty-state > .btn,
+.empty-state-actions {
   margin-top: var(--space-2);
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.empty-state-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-label);
+}
+
+.empty-state-inline .empty-state-text {
+  color: var(--text-3);
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+
+.page-header-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-xl);
+  height: var(--control-xl);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text-2);
+}
+
+.page-header-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.page-header-title > h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-display);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-header-editable .page-header-title > h1 {
+  overflow: visible;
+}
+
+.page-header-title > p {
+  margin: var(--space-1-5) 0 0;
+  color: var(--text-2);
+  font-size: var(--text-body);
+  line-height: var(--leading-normal);
+}
+
+.page-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.show-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--text-3);
+  font-size: var(--text-label);
+}
+
+.show-more-count {
+  margin-right: var(--space-1);
+  font-variant-numeric: tabular-nums;
 }

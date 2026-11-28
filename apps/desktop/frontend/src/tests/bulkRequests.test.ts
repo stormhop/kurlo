@@ -242,7 +242,7 @@ describe('renaming folders inline', () => {
     const alert = vi.spyOn(app, 'openAlertDialog').mockResolvedValue(undefined);
     const persist = vi.spyOn(app, 'persistRequestStore');
     await app.renameFolder(api.id, ['Users'], 'Empty');
-    expect(alert).toHaveBeenCalledWith('Folder already exists', 'This level already has a folder named "Empty".');
+    expect(alert).toHaveBeenCalledWith('Folder already exists', 'This level already has a folder named “Empty”.');
     expect(app.requestsById.get('u')?.folderPath).toEqual(['Users']);
     await app.renameFolder(api.id, ['Empty'], 'Admins');
     expect(app.collections[0].folderPaths).toContainEqual(['Admins']);

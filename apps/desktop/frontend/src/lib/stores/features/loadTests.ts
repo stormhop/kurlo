@@ -285,7 +285,7 @@ export const loadTestFeature = {
     this.closeFloatingMenus();
     const test = this.collections.find(candidate => candidate.id === collectionId)?.loadTests?.find(candidate => candidate.id === loadTestId);
     if (!test) return;
-    if (!await this.openConfirmDialog('Delete load test', `Delete "${test.name}"? Its file is removed from the workspace.`, 'Delete', true)) return;
+    if (!await this.openConfirmDialog('Delete load test', `Delete “${test.name}”? Its file is removed from the workspace.`, 'Delete', true)) return;
     if (!await this.updateCollectionLoadTests(collectionId, tests => tests.filter(candidate => candidate.id !== loadTestId))) return;
     if (this.activeLoadTestId === loadTestId && this.activeLoadTestCollectionId === collectionId) {
       this.loadTestEdits = null;

@@ -321,7 +321,7 @@
 }
 
 .response-body-viewer:focus-visible {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent-mix-56);
 }
 
 .response-page-bar {
@@ -540,7 +540,7 @@
 }
 
 .rsp-search-current {
-  background: color-mix(in srgb, var(--accent) 68%, transparent);
+  background: var(--accent-mix-72);
   outline: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
 }
 
@@ -765,7 +765,7 @@
   z-index: 1;
   height: 0.125rem;
   overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: var(--accent-mix-8);
 }
 
 .response-loading-progress span {

@@ -2,13 +2,16 @@
   import CodeEditor from '../CodeEditor.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
   import RequestShortcutHint from './RequestShortcutHint.svelte';
-  import { DEFAULT_GRPC_MESSAGE } from '../requestBodyDefaults';
+  import SavedMessagesMenu from './SavedMessagesMenu.svelte';
+  import { messagePlaceholder } from '../bodyTemplates';
   import { vm } from '../stores/app.svelte';
 
   let editorRef = $state<CodeEditor>();
   let selectedMethod = $derived(vm.grpcServiceDefinition.methods.find(method => method.fullName === vm.grpcMethod));
   let stream = $derived(vm.grpcStreamState());
   let streamOpen = $derived(stream?.status === 'open');
+  let example = $derived(selectedMethod ? vm.grpcExampleMessageForMethod().replace(/\s+/g, ' ').trim() : '');
+  let placeholder = $derived(example && example !== '{}' ? example : messagePlaceholder('json'));
   let clientStreaming = $derived(Boolean(selectedMethod?.clientStreaming || stream));
 
   function onKeydown(event: KeyboardEvent) {
@@ -29,6 +32,7 @@
       <BeautifyButton onbeautify={() => editorRef?.format()} beautified={vm.beautifiedBody} title="Beautify message" />
 
       <div class="grpc-message-actions">
+        <SavedMessagesMenu canSend={streamOpen || (Boolean(vm.grpcMethod) && Boolean(vm.url.trim()) && !vm.loading)} />
         <button class="btn btn-secondary btn-sm toolbar-btn" type="button" onclick={vm.useGrpcExampleMessage}>
           Use example message
         </button>
@@ -48,7 +52,7 @@
       bind:this={editorRef}
       bind:value={vm.bodyContent}
       language="json"
-      placeholder={DEFAULT_GRPC_MESSAGE}
+      placeholder={placeholder}
       fillHeight={true}
       compact={true}
       testId="grpc-message-editor"

@@ -1,15 +1,20 @@
 <script lang="ts">
+  import ShowMore from './ShowMore.svelte';
   import Chevron from './Chevron.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
+  import EmptyState from './EmptyState.svelte';
+  import ResponseIdleState from './ResponseIdleState.svelte';
+  import StreamHeader from './StreamHeader.svelte';
   import { tick, untrack } from 'svelte';
-  import { tabListKeyboard } from '../a11y';
+  import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
-  import { byteLength, formatSize } from '../utils';
+  import { byteLength } from '../utils';
   import type { KeyValue, ResponseTimings, SSEEventEntry, SSEStatus } from '../types/models';
   import ResponseTimeTooltip from './ResponseTimeTooltip.svelte';
 
   type SSETab = 'messages' | 'headers';
   const REALTIME_PAGE_SIZE = 200;
+  const eventFilterOptions = streamFilterOptions('event', { sent: false });
 
   let {
     status,
@@ -44,7 +49,7 @@
   let sseTab = $state<SSETab>('messages');
   let searchQuery = $state('');
   let searchOpen = $state(false);
-  let searchInput = $state<HTMLInputElement | undefined>();
+  let eventFilter = $state<StreamFilter>('all');
   let listEl = $state<HTMLElement | undefined>();
   let atTop = $state(true);
   let newMessagesBadge = $state(0);
@@ -58,18 +63,15 @@
 
   let filteredEvents = $derived.by(() => {
     const q = searchQuery.trim().toLowerCase();
-    return q
-      ? events.filter(
-          (e) =>
-            e.event.toLowerCase().includes(q) ||
-            e.data.toLowerCase().includes(q) ||
-            (e.message ?? '').toLowerCase().includes(q),
-        )
-      : events;
+    if (!q && eventFilter === 'all') return events;
+    return events.filter((e) => {
+      if (!matchesStreamFilter(eventFilter, e.isSystem || e.isError ? 'system' : 'incoming')) return false;
+      if (!q) return true;
+      return e.event.toLowerCase().includes(q) || e.data.toLowerCase().includes(q) || (e.message ?? '').toLowerCase().includes(q);
+    });
   });
   let reversedEvents = $derived([...filteredEvents].reverse());
   let visibleReversedEvents = $derived(reversedEvents.slice(0, visibleEventCount));
-  let hiddenEventCount = $derived(Math.max(0, filteredEvents.length - visibleReversedEvents.length));
 
   let latestEntryId = $derived.by(() => {
     const ev = events[events.length - 1] as (SSEEventEntry & { entryId?: number }) | undefined;
@@ -103,12 +105,15 @@
 
   $effect(() => {
     searchQuery;
+    eventFilter;
     visibleEventCount = REALTIME_PAGE_SIZE;
   });
 
-  $effect(() => {
-    if (searchOpen) setTimeout(() => searchInput?.focus(), 0);
-  });
+  function clearFilters() {
+    searchQuery = '';
+    searchOpen = false;
+    eventFilter = 'all';
+  }
 
   async function scrollToTop() {
     await tick();
@@ -218,7 +223,7 @@
   function eventPreview(ev: SSEEventEntry): string {
     if (ev.isError) return friendlySSEError(ev.message ?? ev.data);
     if (ev.isSystem) return ev.message ?? '';
-    return ev.data.length > 140 ? ev.data.slice(0, 140) + '...' : ev.data;
+    return ev.data.length > 140 ? ev.data.slice(0, 140) + '…' : ev.data;
   }
 
   function sseStatusClass(): string {
@@ -270,6 +275,8 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   }
 
+  let pristine = $derived(status === 'idle' && events.length === 0 && headers.length === 0 && !canRestore && !error && !statusCode);
+
   let elapsed = $state('00:00:00');
   $effect(() => {
     if (status !== 'connected') { elapsed = '0 ms'; return; }
@@ -281,95 +288,48 @@
   });
 </script>
 
+{#snippet statusSummary()}
+  <span class="status-badge {sseStatusClass()}">{summaryStatusLabel()}</span>
+  {#if status === 'connecting'}<BirdSpinner size="0.875rem" />{/if}
+{/snippet}
+
+{#snippet streamMeta()}
+  {#if hasRequestTiming}
+    <span class="stream-meta-item"><span class="sse-summary-dot"></span><ResponseTimeTooltip timings={timings} total={requestDuration} streaming /></span>
+  {/if}
+  {#if status === 'error'}
+    <span class="stream-meta-item"><span class="sse-summary-dot"></span><span class="sse-status-error">{friendlySSEError(error)}</span></span>
+  {/if}
+  {#if status === 'connected'}
+    <span class="stream-meta-item"><span class="sse-summary-dot"></span><span class="sse-stream-elapsed">{elapsed}</span></span>
+    <span class="sse-summary-url">{connectedUrl}</span>
+  {/if}
+{/snippet}
+
+{#if pristine}
 <div class="sse-panel">
-  <div class="sse-postman-bar">
-    <div class="sse-summary">
-      {#if showStatusBadge()}
-        <span class="status-badge {sseStatusClass()}">{summaryStatusLabel()}</span>
-      {/if}
-      {#if hasRequestTiming}
-        <span class="sse-summary-dot"></span>
-        <ResponseTimeTooltip timings={timings} total={requestDuration} streaming />
-      {/if}
-      {#if status === 'connected'}
-        <span class="sse-summary-dot"></span>
-        <span>{events.length.toLocaleString('en-US')} {events.length === 1 ? 'event' : 'events'}</span>
-        <span class="sse-summary-dot"></span>
-        <span>{formatSize(streamSize)}</span>
-        <span class="sse-summary-dot"></span>
-        <span class="sse-stream-elapsed">{elapsed}</span>
-        <span class="sse-summary-url">{connectedUrl}</span>
-      {:else if status === 'connecting'}
-        <span class="sse-summary-dot"></span>
-        <BirdSpinner size="0.875rem" />
-        <span>Opening stream</span>
-      {:else if status === 'error'}
-        <span class="sse-summary-dot"></span>
-        <span class="sse-status-error">{friendlySSEError(error)}</span>
-      {:else}
-        <span>{events.length.toLocaleString('en-US')} {events.length === 1 ? 'event' : 'events'}</span>
-        <span class="sse-summary-dot"></span>
-        <span>{formatSize(streamSize)}</span>
-      {/if}
-    </div>
-
-    <div class="tab-bar response-tabs sse-tabs" role="tablist" use:tabListKeyboard>
-      <button class="tab" role="tab" class:active={sseTab === 'messages'} aria-selected={sseTab === 'messages'} tabindex={sseTab === 'messages' ? 0 : -1} onclick={() => (sseTab = 'messages')} type="button">
-        Messages<span class="badge">{events.length.toLocaleString('en-US')}</span>
-      </button>
-      <button class="tab" role="tab" class:active={sseTab === 'headers'} aria-selected={sseTab === 'headers'} tabindex={sseTab === 'headers' ? 0 : -1} onclick={() => (sseTab = 'headers')} type="button">
-        Headers{#if headers.length}<span class="badge">{headers.length}</span>{/if}
-      </button>
-    </div>
-
-    {#if sseTab === 'messages' && searchOpen}
-      <div class="field field-md field-wrap response-search-box">
-        <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-          <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-          <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-        </svg>
-        <input
-          bind:this={searchInput}
-          bind:value={searchQuery}
-          placeholder="Search"
-          aria-label="Search events"
-          type="search"
-          autocomplete="off"
-          autocorrect="off"
-          autocapitalize="none"
-          spellcheck={false}
-        />
-        <span class="response-search-count">{filteredEvents.length}/{events.length}</span>
-      </div>
-    {/if}
-
-    <div class="resp-actions">
-      {#if sseTab === 'messages'}
-        <button class="btn btn-icon" aria-label="Search response" aria-pressed={searchOpen} onclick={() => (searchOpen = !searchOpen)} type="button">
-          <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none">
-            <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-            <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-          </svg>
-        </button>
-      {/if}
-      {#if canRestore}
-        <button class="btn btn-secondary btn-sm sse-clear-btn sse-restore-btn" type="button" onclick={onRestore}>
-          <svg width="0.75rem" height="0.75rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-            <path d="M3 6a3.5 3.5 0 116.1 2.3M3 6H1.5M3 6V4.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Restore
-        </button>
-      {/if}
-      {#if sseTab === 'messages'}
-        <button class="btn btn-icon" type="button" onclick={onClear} disabled={events.length === 0} aria-label="Clear messages">
-          <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-            <path d="M2 3h9M5 3V2h3v1M4 3v7a1 1 0 001 1h3a1 1 0 001-1V3"
-              stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-      {/if}
-    </div>
-  </div>
+  <ResponseIdleState kind="sse" />
+</div>
+{:else}
+<div class="sse-panel">
+  <StreamHeader
+    count={events.length}
+    noun="event"
+    size={streamSize}
+    tabs={[{ id: 'messages', label: 'Messages', badge: events.length }, { id: 'headers', label: 'Headers', badge: headers.length || undefined }]}
+    bind:tab={sseTab}
+    bind:filter={eventFilter}
+    filterOptions={eventFilterOptions}
+    filterLabel="Event filter"
+    bind:query={searchQuery}
+    bind:searchOpen
+    matched={filteredEvents.length}
+    {canRestore}
+    {onRestore}
+    {onClear}
+    status={showStatusBadge() ? statusSummary : undefined}
+    meta={streamMeta}
+  />
   {#if status === 'connecting'}
     <div class="realtime-progress" aria-hidden="true"><span></span></div>
   {/if}
@@ -386,18 +346,12 @@
           </button>
         </div>
       {/if}
-      {#if events.length === 0 && status === 'idle'}
-        <div class="empty-state sse-empty-state">
-          <svg width="2rem" height="2rem" viewBox="0 0 32 32" fill="none" opacity="0.35">
-            <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M10 16h12M16 10v12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          <span class="empty-state-title">Connect to start receiving events</span>
-        </div>
-      {:else if filteredEvents.length === 0 && searchQuery}
-        <div class="empty-state sse-empty-state">
-          <span class="empty-state-title">No events match "{searchQuery}"</span>
-        </div>
+      {#if events.length === 0}
+        <EmptyState title={status === 'connected' ? 'No events yet' : 'No events'} className="sse-empty-state" />
+      {:else if filteredEvents.length === 0}
+        <EmptyState title={streamEmptyLabel('event', eventFilter, searchQuery)} className="sse-empty-state">
+          <button class="btn btn-ghost btn-sm" type="button" onclick={clearFilters}>Clear filter</button>
+        </EmptyState>
       {:else}
         {#each visibleReversedEvents as ev, idx (entryKey(ev, idx))}
           {@const key = entryKey(ev, idx)}
@@ -455,14 +409,7 @@
             {/if}
           </div>
         {/each}
-        {#if hiddenEventCount > 0}
-          <div class="sse-pagination-row">
-            <button class="btn btn-secondary btn-sm" type="button" onclick={() => (visibleEventCount = Math.min(filteredEvents.length, visibleEventCount + REALTIME_PAGE_SIZE))}>
-              Load {Math.min(REALTIME_PAGE_SIZE, hiddenEventCount).toLocaleString('en-US')} older
-            </button>
-            <span>Showing {visibleReversedEvents.length.toLocaleString('en-US')} of {filteredEvents.length.toLocaleString('en-US')}</span>
-          </div>
-        {/if}
+        <ShowMore older className="sse-pagination-row" shown={visibleReversedEvents.length} total={filteredEvents.length} step={REALTIME_PAGE_SIZE} onmore={() => (visibleEventCount = Math.min(filteredEvents.length, visibleEventCount + REALTIME_PAGE_SIZE))} />
       {/if}
     </div>
 
@@ -476,10 +423,9 @@
           </div>
         {/each}
       {:else}
-        <div class="empty-state sse-empty-state">
-          <span class="empty-state-title">No response headers yet</span>
-        </div>
+        <EmptyState title="No response headers yet" className="sse-empty-state" />
       {/if}
     </div>
   {/if}
 </div>
+{/if}

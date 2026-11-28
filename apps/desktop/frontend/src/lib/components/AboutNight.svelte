@@ -62,12 +62,12 @@
   }
   .about-night-stripe {
     fill: none;
-    stroke: color-mix(in srgb, var(--accent) 45%, white);
+    stroke: var(--accent-highlight);
     stroke-width: 34;
     stroke-linecap: round;
   }
   .about-night-wing {
-    fill: color-mix(in srgb, var(--accent) 45%, white);
+    fill: var(--accent-highlight);
   }
   .about-night-eye {
     fill: #ffffff;

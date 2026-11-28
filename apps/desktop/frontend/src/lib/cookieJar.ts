@@ -1,7 +1,7 @@
 import type { CookieJarEntry } from './backend';
 import { isWorkspaceSecretReference } from './variables';
 
-type DomainGroup = { domain: string; cookies: CookieJarEntry[] };
+export type DomainGroup = { domain: string; cookies: CookieJarEntry[] };
 
 export function normalizeCookieDomain(value: string): string {
   return value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^\.+|\.+$/g, '');

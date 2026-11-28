@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Switch from './Switch.svelte';
   import type { UpdateMode } from '../updateMode';
   import BirdSpinner from './BirdSpinner.svelte';
   import { DEFAULT_AUTOSAVE_DELAY_MS, MAX_AUTOSAVE_DELAY_MS, MIN_AUTOSAVE_DELAY_MS } from '../autosaveDelay';
@@ -432,7 +433,7 @@
           </svg>
           <input
             bind:value={settingsQuery}
-            placeholder="Search…"
+            placeholder="Search settings…"
             spellcheck="false"
             aria-label="Search settings"
             type="search"
@@ -502,7 +503,7 @@
             </button>
           {/each}
           {#if filteredNav.length === 0}
-            <p class="settings-nav-empty">No settings match "{settingsQuery}"</p>
+            <p class="settings-nav-empty">No settings match “{settingsQuery}”</p>
           {/if}
         </div>
       </nav>
@@ -527,7 +528,7 @@
                       <div class="shortcut-controls">
                         <button class="shortcut-combo" type="button" onclick={() => startShortcutCapture(shortcut.id)}>
                           {#if shortcutEditingId === shortcut.id}
-                            <span class="shortcut-recording">Recording...</span>
+                            <span class="shortcut-recording">Recording…</span>
                           {:else}
                             {#if shortcutCombo(shortcut.id)}
                               <Keycaps combo={shortcutCombo(shortcut.id)} runtime={appRuntime} size="md" />
@@ -726,11 +727,7 @@
                     <span class="settings-row-title">Requires sign-in</span>
                     <span class="settings-row-desc">Send a username and password to the proxy.</span>
                   </div>
-                  <label class="switch-control" aria-label="Proxy requires sign-in">
-                    <input type="checkbox" checked={proxyConfig.auth.enabled} onchange={(event) => updateProxyAuth({ enabled: inputChecked(event) })} />
-                    <span class="switch-track"></span>
-                    <span class="switch-state">{proxyConfig.auth.enabled ? 'ON' : 'OFF'}</span>
-                  </label>
+                  <Switch standalone aria-label="Proxy requires sign-in" checked={proxyConfig.auth.enabled} onchange={(event) => updateProxyAuth({ enabled: inputChecked(event) })} />
                 </div>
                 {#if proxyConfig.auth.enabled}
                   <div class="settings-row">
@@ -819,11 +816,7 @@
                       <span class="settings-row-desc" id="settings-preview-tabs-desc">Reuse one temporary request tab. Double-click, edit or run to keep it open.</span>
                     </div>
                     <div class="settings-row-control">
-                      <label class="switch-control">
-                        <input type="checkbox" checked={previewTabs} onchange={(event) => setPreviewTabs(inputChecked(event))} aria-labelledby="settings-preview-tabs-title" aria-describedby="settings-preview-tabs-desc" />
-                        <span class="switch-track"></span>
-                        <span class="switch-state">{previewTabs ? 'ON' : 'OFF'}</span>
-                      </label>
+                      <Switch standalone checked={previewTabs} onchange={(event) => setPreviewTabs(inputChecked(event))} aria-labelledby="settings-preview-tabs-title" aria-describedby="settings-preview-tabs-desc" />
                     </div>
                   </div>
                 {/if}

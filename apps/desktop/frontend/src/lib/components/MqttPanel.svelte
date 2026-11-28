@@ -1,8 +1,11 @@
 <script lang="ts">
-  import Select from './Select.svelte';
   import VirtualList from './VirtualList.svelte';
   import Chevron from './Chevron.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
+  import EmptyState from './EmptyState.svelte';
+  import ResponseIdleState from './ResponseIdleState.svelte';
+  import StreamHeader from './StreamHeader.svelte';
+  import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
   import { formatSize } from '../utils';
   import { mqttTopicColor, mqttTopicMatches, mqttValidateFilter, type MqttMessage } from '../mqtt';
@@ -10,8 +13,8 @@
   import { vm } from '../stores/app.svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
-  type Filter = 'all' | 'received' | 'sent' | 'other';
   const ROW_HEIGHT = 34;
+  const filterOptions = streamFilterOptions('message');
   const TOPIC_COLORS = ['--proto-grpc', '--proto-sio', '--proto-kafka', '--proto-graphql', '--proto-ws', '--proto-ai', '--proto-mcp', '--proto-mqtt'];
 
   let session = $derived(mqttSession(vm.activeRequestId));
@@ -19,9 +22,8 @@
   let status = $derived(session.status);
   let query = $state('');
   let searchOpen = $state(false);
-  let searchInput = $state<HTMLInputElement | undefined>();
-  $effect(() => { if (searchOpen) setTimeout(() => searchInput?.focus(), 0); });
-  let filter = $state<Filter>('all');
+  let filter = $state<StreamFilter>('all');
+  let responseTab = $state<'messages' | 'connection'>('messages');
   let topicFilter = $state('');
   const expanded = new SvelteSet<string>();
   let listEl = $state<HTMLElement | undefined>();
@@ -34,9 +36,7 @@
   let filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return messages.filter(m => {
-      if (filter === 'received' && m.direction !== 'incoming') return false;
-      if (filter === 'sent' && m.direction !== 'outgoing') return false;
-      if (filter === 'other' && m.direction !== 'system') return false;
+      if (!matchesStreamFilter(filter, m.direction)) return false;
       if (topicQuery && (m.isSystem || !m.topic || !(topicWildcard ? mqttTopicMatches(topicQuery, m.topic) : m.topic.toLowerCase().includes(topicQuery.toLowerCase())))) return false;
       if (!q) return true;
       return [m.topic ?? '', m.payload ?? '', m.message ?? ''].join('\n').toLowerCase().includes(q);
@@ -89,6 +89,15 @@
     return () => clearInterval(id);
   });
 
+  let pristine = $derived(status === 'idle' && messages.length === 0 && !session.error);
+
+  function clearFilters() {
+    query = '';
+    searchOpen = false;
+    filter = 'all';
+    topicFilter = '';
+  }
+
   function toggle(id: string) {
     if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
   }
@@ -131,55 +140,63 @@
   const statusLabel = $derived(status === 'connecting' ? 'Connecting' : status === 'reconnecting' ? 'Reconnecting' : status === 'connected' ? 'Connected' : status === 'error' ? 'Error' : status === 'disconnected' ? 'Disconnected' : 'Idle');
 </script>
 
+{#snippet statusSummary()}
+  <span class="status-badge {status === 'error' ? 'status-5xx' : status === 'connected' ? 'status-2xx' : 'sse-status-neutral'}">{statusLabel}</span>
+  {#if status === 'reconnecting' || status === 'connecting'}<BirdSpinner size="0.875rem" />{/if}
+{/snippet}
+
+{#snippet streamMeta()}
+  <span class="stream-meta-item"><span class="sse-summary-dot"></span><span>↓ {received} · ↑ {sent}</span></span>
+  {#if status === 'connected'}<span class="stream-meta-item"><span class="sse-summary-dot"></span><span>{elapsed}</span></span>{/if}
+  {#if session.clientId && status === 'connected'}<span class="stream-meta-item"><span class="sse-summary-dot"></span><span class="client-id">{session.clientId}</span></span>{/if}
+{/snippet}
+
+{#snippet topicTool()}
+  <input class="field field-md topic-filter" aria-label="Topic filter" placeholder="Filter by topic…" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" bind:value={topicFilter} />
+{/snippet}
+
+{#if pristine}
 <div class="sse-panel mqtt-panel" data-testid="mqtt-panel">
-  <div class="sse-postman-bar">
-    <div class="sse-summary">
-      {#if status !== 'idle'}
-        <span class="status-badge {status === 'error' ? 'status-5xx' : status === 'connected' ? 'status-2xx' : 'sse-status-neutral'}">{statusLabel}</span>
-      {/if}
-      {#if status === 'connected'}<span class="sse-summary-dot"></span><span>{elapsed}</span>{/if}
-      {#if status === 'reconnecting' || status === 'connecting'}<span class="sse-summary-dot"></span><BirdSpinner size="0.875rem" />{/if}
-      {#if session.clientId && status === 'connected'}<span class="sse-summary-dot"></span><span class="client-id">{session.clientId}</span>{/if}
-      {#if status !== 'idle'}<span class="sse-summary-dot"></span>{/if}<span>↓ {received} · ↑ {sent}</span>
-      <span class="sse-summary-dot"></span><span>{formatSize(bytes)}</span>
-    </div>
-    {#if searchOpen}
-      <div class="field field-md field-wrap response-search-box">
-        <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-          <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-          <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-        </svg>
-        <input bind:this={searchInput} bind:value={query} placeholder="Search" aria-label="Search messages" type="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
-        <span class="response-search-count">{filtered.length}/{messages.length}</span>
-      </div>
-    {/if}
-    <Select className="ws-filter-menu" ariaLabel="Message filter" bind:value={filter} options={[{ value: 'all', label: 'All messages' }, { value: 'received', label: 'Received' }, { value: 'sent', label: 'Sent' }, { value: 'other', label: 'Connection events' }]} />
-    <input class="field field-md topic-filter" aria-label="Topic filter" placeholder="Filter by topic" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" bind:value={topicFilter} />
-    <div class="resp-actions">
-      <button class="btn btn-icon" aria-label="Search response" aria-pressed={searchOpen} onclick={() => { searchOpen = !searchOpen; if (!searchOpen) query = ''; }} type="button">
-        <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-          <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-          <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" type="button" onclick={() => mqttClearMessages(vm.activeRequestId)} disabled={messages.length === 0} aria-label="Clear messages">
-        <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-          <path d="M2 3h9M5 3V2h3v1M4 3v7a1 1 0 001 1h3a1 1 0 001-1V3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
-    </div>
-  </div>
+  <ResponseIdleState kind="mqtt" />
+</div>
+{:else}
+<div class="sse-panel mqtt-panel" data-testid="mqtt-panel">
+  <StreamHeader
+    count={messages.length}
+    noun="message"
+    size={bytes}
+    tabs={[{ id: 'messages', label: 'Messages', badge: messages.length }, { id: 'connection', label: 'Connection' }]}
+    bind:tab={responseTab}
+    bind:filter
+    {filterOptions}
+    bind:query
+    bind:searchOpen
+    matched={filtered.length}
+    onClear={() => mqttClearMessages(vm.activeRequestId)}
+    status={status !== 'idle' ? statusSummary : undefined}
+    meta={streamMeta}
+    tools={topicTool}
+  />
   {#if status === 'connecting' || status === 'reconnecting'}
     <div class="realtime-progress" aria-hidden="true"><span></span></div>
   {/if}
 
+  {#if responseTab === 'connection'}
+    <div class="response-headers-table sse-headers-table" data-testid="mqtt-connection">
+      <div class="resp-header-row"><span class="resp-header-key">Broker</span><span class="resp-header-val">{session.url || '—'}</span></div>
+      <div class="resp-header-row"><span class="resp-header-key">Client ID</span><span class="resp-header-val">{session.clientId || '—'}</span></div>
+      <div class="resp-header-row"><span class="resp-header-key">MQTT version</span><span class="resp-header-val">{session.version || '—'}</span></div>
+      <div class="resp-header-row"><span class="resp-header-key">Subscriptions</span><span class="resp-header-val">{session.subscribed.length ? session.subscribed.join(', ') : 'None'}</span></div>
+      {#if session.error}<div class="resp-header-row"><span class="resp-header-key">Error</span><span class="resp-header-val">{session.error}</span></div>{/if}
+    </div>
+  {:else}
   <div class="sse-event-list ws-message-list mqtt-log" bind:this={listEl} onscroll={onLogScroll} role="log">
     {#if messages.length === 0}
-      <div class="empty-state sse-empty-state">
-        <span>{status === 'connected' ? 'No messages yet. Subscribe to a topic or send a message.' : 'Connect to the broker to publish and receive messages'}</span>
-      </div>
+      <EmptyState title={status === 'connected' ? 'No messages yet' : 'No messages'} text={status === 'connected' ? 'Subscribe to a topic or send a message.' : undefined} className="sse-empty-state" />
     {:else if filtered.length === 0}
-      <div class="empty-state sse-empty-state"><span class="empty-state-title">No messages match the filters</span></div>
+      <EmptyState title={topicQuery && !query.trim() ? `No messages on “${topicQuery}”` : streamEmptyLabel('message', filter, query)} className="sse-empty-state">
+        <button class="btn btn-ghost btn-sm" type="button" onclick={clearFilters}>Clear filter</button>
+      </EmptyState>
     {:else}
       {#if listEl}
       <VirtualList {rows} rowHeight={ROW_HEIGHT} scroller={listEl} ariaLabel="MQTT messages">
@@ -233,7 +250,9 @@
       {/if}
     {/if}
   </div>
+  {/if}
 </div>
+{/if}
 
 <style>
   .topic-filter { flex: 0 1 14rem; min-width: 8rem; font-family: var(--font-mono); }

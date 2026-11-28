@@ -124,7 +124,7 @@
         autocorrect="off"
         autocapitalize="none"
       />
-      <button class="btn btn-primary btn-sm" type="submit" disabled={!isDirty}>Add to {addTarget.name}</button>
+      <button class="btn btn-primary btn-sm" type="submit" disabled={!isDirty}><span>Add to {addTarget.name}</span></button>
     </form>
   {/if}
 {/if}

@@ -797,7 +797,7 @@ export const importExportFeature = {
       const files = buildPostmanV3Files(col, supported, (body, type) => this.stripBodyComments(body, type as BodyType), includeSecrets);
       const error = await writeNewCollectionTextFiles(parent, folderName, files);
       if (error) throw new Error(error);
-      await this.openAlertDialog('Postman v3 folder exported', `In Postman, go to Workspaces → Local Files → Open Folder and select "${folderName}".`);
+      await this.openAlertDialog('Postman v3 folder exported', `In Postman, go to Workspaces → Local Files → Open Folder and select “${folderName}”.`);
     } catch (error) {
       await this.openAlertDialog('Postman v3 export failed', error instanceof Error ? error.message : String(error));
     }

@@ -131,8 +131,8 @@
         bind:this={search}
         bind:value={query}
         oninput={() => (highlighted = 0)}
-        placeholder="Search models"
-        aria-label="Search models"
+        placeholder="Filter models…"
+        aria-label="Filter models"
         autocomplete="off"
         spellcheck="false"
         autocorrect="off"

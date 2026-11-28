@@ -5,7 +5,7 @@
   import BeautifyButton from './BeautifyButton.svelte';
   import RequestShortcutHint from './RequestShortcutHint.svelte';
   import SavedMessagesMenu from './SavedMessagesMenu.svelte';
-  import { bodyPlaceholder } from '../bodyTemplates';
+  import { messagePlaceholder } from '../bodyTemplates';
   import { vm } from '../stores/app.svelte';
   import type { RawBodyType, SIOArgEncoding } from '../types/models';
 
@@ -109,7 +109,7 @@
 
 
           <div class="sio-toolbar-spacer"></div>
-          <SavedMessagesMenu connected={vm.socketIOConnected} />
+          <SavedMessagesMenu canSend={vm.socketIOConnected} />
 
 
           <div class="sio-event-controls">
@@ -144,7 +144,7 @@
             bind:this={editorRef}
             bind:value={vm.sioArgs[currentArgIdx].content}
             language={vm.sioCurrentArgLang}
-            placeholder={bodyPlaceholder(vm.sioCurrentArgLang, currentArg.bodyType === 'binary' ? 'binary' : 'message')}
+            placeholder={messagePlaceholder(currentArg.bodyType === 'binary' ? 'binary' : vm.sioCurrentArgLang)}
             fillHeight={true}
             compact={true}
             testId="socketio-message-editor"
@@ -195,7 +195,7 @@
     transition: background var(--dur-fast);
   }
   .sio-arg-item:hover { background: var(--elevated); }
-  .sio-arg-item.active { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--text); }
+  .sio-arg-item.active { background: var(--accent-tint-surface-12); color: var(--text); }
 
   .sio-arg-label { font-weight: var(--weight-medium); flex: 1; }
   .sio-arg-type { font-size: var(--text-micro); color: var(--text-3); }

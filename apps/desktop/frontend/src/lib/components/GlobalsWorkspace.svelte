@@ -1,5 +1,6 @@
 <script lang="ts">
   import SaveActions from './SaveActions.svelte';
+  import PageHeader from './PageHeader.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import type { KVRow } from '../types/models';
 
@@ -30,22 +31,19 @@
 </script>
 
 <div class="globals-workspace">
-  <header class="globals-header">
-    <div class="globals-heading">
-      <h2>Global variables</h2>
-      <p>
-        Available to every request in every workspace, and the scope
-        <code>pm.globals.set()</code> writes to. An environment value with the same name wins.
-      </p>
-    </div>
-    <div class="globals-actions">
+  <PageHeader title="Global variables" className="globals-page-head">
+    {#snippet subtitle()}
+      Available to every request in every workspace, and the scope
+      <code>pm.globals.set()</code> writes to. An environment value with the same name wins.
+    {/snippet}
+    {#snippet actions()}
       {#if saveLabel}<span class="globals-save-state" class:dirty={saveState === 'dirty'}>{saveLabel}</span>{/if}
       {#if !autosave}
         <SaveActions saveDirty={saveState === 'dirty'} canRevert={saveState === 'dirty'} disabled={saveState === 'saving'} onSave={save} onRevert={discard} />
       {/if}
       <button class="btn btn-ghost" type="button" onclick={clearAll} disabled={!filled}>Clear all</button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   <div class="globals-table" role="table" aria-label="Global variables">
     <div class="globals-row globals-row-head" role="row">
@@ -121,41 +119,17 @@
     overflow: auto;
   }
 
-  .globals-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-5);
+  :global(.globals-page-head) {
     padding: var(--space-8) var(--space-12) 0;
   }
 
-  .globals-heading h2 {
-    margin: 0;
-    color: var(--text);
-    font-size: var(--text-display);
-    font-weight: var(--weight-semibold);
-    letter-spacing: -0.02em;
-    line-height: var(--leading-tight);
-  }
-
-  .globals-heading p {
-    margin: var(--space-1-5) 0 0;
+  :global(.globals-page-head .page-header-title > p) {
     max-width: 70ch;
-    color: var(--text-2);
-    font-size: var(--text-body);
-    line-height: var(--leading-normal);
   }
 
-  .globals-heading code {
+  code {
     font-family: var(--font-mono);
     font-size: var(--text-caption);
-  }
-
-  .globals-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2-5);
-    flex-shrink: 0;
   }
 
   .globals-save-state {

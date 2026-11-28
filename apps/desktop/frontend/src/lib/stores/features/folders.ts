@@ -143,7 +143,7 @@ export const folderFeature = {
       ...this.requests.filter(request => request.collectionId === collectionId).map(request => request.folderPath ?? []),
     ].some(path => this.folderPathMatches(path, newPath));
     if (taken) {
-      await this.openAlertDialog('Folder already exists', `This level already has a folder named "${name}".`);
+      await this.openAlertDialog('Folder already exists', `This level already has a folder named “${name}”.`);
       return;
     }
     this.collections = this.collections.map(collection =>
@@ -164,7 +164,7 @@ export const folderFeature = {
     this.closeFloatingMenus();
     const folderName = folderPath.at(-1) ?? 'this folder';
     const count = this.requests.filter(request => request.collectionId === collectionId && this.folderPathMatches(request.folderPath ?? [], folderPath)).length;
-    const confirmed = await this.openConfirmDialog('Delete folder', `Delete "${folderName}" and its ${count} request${count === 1 ? '' : 's'}? You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
+    const confirmed = await this.openConfirmDialog('Delete folder', `Delete “${folderName}” and its ${count} request${count === 1 ? '' : 's'}? You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
     if (!confirmed) return;
     const removed = this.requests
       .filter(request => request.collectionId === collectionId && this.folderPathMatches(request.folderPath ?? [], folderPath))

@@ -1,5 +1,6 @@
 import { clampName } from '../../constants';
 import {
+  grpcMessageFromDraft,
   requestTypeSupportsSavedMessages,
   savedMessageBytes,
   savedMessageProblem,
@@ -26,6 +27,9 @@ type SavedMessagesHost = {
   setWebSocketMessageBodyType: (type: RawBodyType | 'binary') => void;
   webSocketSendCurrentMessage: () => Promise<void>;
   socketIOEmitCurrentMessage: () => Promise<void>;
+  grpcStreamState: () => { status: string } | null | undefined;
+  grpcStreamSendCurrentMessage: () => Promise<void>;
+  invokeGrpc: () => Promise<void>;
   loadSavedMessage: (id: string) => boolean;
   saveCurrentMessageProblem: () => string;
 };
@@ -49,7 +53,9 @@ export const savedMessagesFeature = {
     if (this.saveCurrentMessageProblem()) return null;
     const message = this.requestType === 'socketio'
       ? socketIOMessageFromDraft(name, { event: this.sioEventName, args: this.sioArgs, ack: this.sioAck }, this.savedMessages)
-      : webSocketMessageFromDraft(name, { content: this.bodyContent, type: this.webSocketMessageBodyType() }, this.savedMessages);
+      : this.requestType === 'grpc'
+        ? grpcMessageFromDraft(name, this.bodyContent, this.savedMessages)
+        : webSocketMessageFromDraft(name, { content: this.bodyContent, type: this.webSocketMessageBodyType() }, this.savedMessages);
     this.savedMessages = [...this.savedMessages, message];
     return message;
   },
@@ -63,6 +69,8 @@ export const savedMessagesFeature = {
       this.sioArgs = draft.args;
       this.sioAck = draft.ack;
       this.sioSelectedArgId = draft.args[0]?.id ?? '1';
+    } else if (this.requestType === 'grpc') {
+      this.bodyContent = message.content ?? '';
     } else {
       const draft = webSocketDraftFromMessage(message);
       this.setWebSocketMessageBodyType(draft.type);
@@ -74,6 +82,7 @@ export const savedMessagesFeature = {
   async sendSavedMessage(this: SavedMessagesHost, id: string) {
     if (!this.loadSavedMessage(id)) return;
     if (this.requestType === 'socketio') await this.socketIOEmitCurrentMessage();
+    else if (this.requestType === 'grpc') await (this.grpcStreamState()?.status === 'open' ? this.grpcStreamSendCurrentMessage() : this.invokeGrpc());
     else await this.webSocketSendCurrentMessage();
   },
 

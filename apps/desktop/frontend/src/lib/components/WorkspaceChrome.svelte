@@ -29,6 +29,7 @@
     openRequests,
     previewRequestId,
     keepRequestTab,
+    moveRequestTab = () => false,
     activeRequestId,
     activeWorkspaceEnvironments,
     environmentMenu = undefined,
@@ -46,6 +47,7 @@
     closeAgentTab,
     gitTabOpen = false,
     mockTabOpen = false,
+    cookiesTabOpen = false,
     loadTestTabTitle = '',
     loadTestTabUnsaved = '',
     openLoadTestTab = () => {},
@@ -66,6 +68,8 @@
     closeGitTab,
     openMockTab,
     closeMockTab,
+    openCookiesTab,
+    closeCookiesTab,
     requestTabLabel,
     switchRequest,
     closeRequestTab,
@@ -90,6 +94,7 @@
     openRequests: SavedRequest[];
     previewRequestId: string;
     keepRequestTab: (id: string) => void;
+    moveRequestTab?: (id: string, targetId: string, placement: 'before' | 'after') => boolean;
     activeRequestId: string;
     activeWorkspaceEnvironments: Environment[];
     environmentMenu?: EnvironmentMenuGroups;
@@ -107,6 +112,7 @@
     closeAgentTab: () => void;
     gitTabOpen?: boolean;
     mockTabOpen?: boolean;
+    cookiesTabOpen?: boolean;
     loadTestTabTitle?: string;
     loadTestTabUnsaved?: string;
     openLoadTestTab?: () => void;
@@ -127,6 +133,8 @@
     closeGitTab: () => void;
     openMockTab: () => void;
     closeMockTab: () => void;
+    openCookiesTab: () => void;
+    closeCookiesTab: () => void;
     requestTabLabel: (request: SavedRequest) => string;
     switchRequest: (id: string) => void;
     closeRequestTab: (id: string) => void;
@@ -148,7 +156,19 @@
   let tabsOverflowing = $state(false);
   let tabsHiddenBefore = $state(false);
   let tabsHiddenAfter = $state(false);
+  let tabArrowsFit = $state(false);
   let tabMenuOpen = $state(false);
+
+  function tabArrowSpace(list: HTMLElement) {
+    const arrows = list.parentElement?.querySelectorAll<HTMLElement>('.tab-scroll-btn') ?? [];
+    if (!arrows.length) return parseFloat(getComputedStyle(document.documentElement).fontSize) * 4;
+    let space = 0;
+    for (const arrow of arrows) {
+      const style = getComputedStyle(arrow);
+      space += arrow.getBoundingClientRect().width + parseFloat(style.marginLeft) + parseFloat(style.marginRight);
+    }
+    return space;
+  }
 
   $effect(() => {
     const list = tabListEl;
@@ -157,6 +177,10 @@
       tabsOverflowing = list.scrollWidth > list.clientWidth + 1;
       tabsHiddenBefore = list.scrollLeft > 1;
       tabsHiddenAfter = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const shown = Boolean(list.parentElement?.querySelector('.tab-scroll-btn'));
+      const roomWithout = list.clientWidth + (shown ? tabArrowSpace(list) : 0);
+      tabArrowsFit = roomWithout - tabArrowSpace(list) >= rem * 8.5;
     };
     const observer = new ResizeObserver(measure);
     observer.observe(list);
@@ -183,6 +207,13 @@
       event.preventDefault();
       tabMenuOpen = false;
     }
+  }
+
+  function scrollTabs(direction: -1 | 1) {
+    const list = tabListEl;
+    if (!list || !(direction < 0 ? tabsHiddenBefore : tabsHiddenAfter)) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    list.scrollBy({ left: direction * Math.max(list.clientWidth * 0.8, 80), behavior: reduced ? 'auto' : 'smooth' });
   }
 
   function pickTab(select: () => void) {
@@ -258,6 +289,129 @@
     };
   }
 
+  const TAB_DRAG_THRESHOLD = 4;
+  const TAB_SETTLE_MS = 150;
+  type TabDrag = {
+    id: string;
+    pointerId: number;
+    startX: number;
+    node: HTMLElement;
+    ids: string[];
+    lefts: number[];
+    rights: number[];
+    from: number;
+    active: boolean;
+  };
+  let tabDrag: TabDrag | null = null;
+  let draggedTabId = $state('');
+  let draggedTabOffset = $state(0);
+  let tabDropIndex = $state(-1);
+  let tabsSettling = $state(false);
+  let tabsInstant = $state(false);
+  let suppressTabClick = false;
+
+  function tabShift(id: string) {
+    if (!tabDrag || !draggedTabId || id === draggedTabId || tabDropIndex < 0) return 0;
+    const index = tabDrag.ids.indexOf(id);
+    const { from } = tabDrag;
+    const width = tabDrag.rights[from] - tabDrag.lefts[from];
+    if (from < index && index <= tabDropIndex) return -width;
+    if (tabDropIndex <= index && index < from) return width;
+    return 0;
+  }
+
+  function tabTransform(id: string) {
+    const offset = id === draggedTabId ? draggedTabOffset : tabShift(id);
+    return offset ? `translateX(${offset}px)` : undefined;
+  }
+
+  function onRequestTabPointerDown(event: PointerEvent, id: string) {
+    if (event.button !== 0 || workspaceBlocked || tabsSettling || !tabListEl) return;
+    if ((event.target as HTMLElement).closest('.tab-close')) return;
+    const nodes = [...tabListEl.querySelectorAll<HTMLElement>('.saved-request-tab[data-request-tab-id]')];
+    const ids = nodes.map(node => node.dataset.requestTabId ?? '');
+    const from = ids.indexOf(id);
+    if (from < 0 || ids.length < 2) return;
+    const rects = nodes.map(node => node.getBoundingClientRect());
+    tabDrag = {
+      id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      node: nodes[from],
+      ids,
+      lefts: rects.map(rect => rect.left),
+      rights: rects.map(rect => rect.right),
+      from,
+      active: false,
+    };
+  }
+
+  function onRequestTabPointerMove(event: PointerEvent) {
+    const drag = tabDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    if (!drag.active) {
+      if (Math.abs(dx) < TAB_DRAG_THRESHOLD) return;
+      drag.active = true;
+      drag.node.setPointerCapture(event.pointerId);
+      draggedTabId = drag.id;
+      requestTabMenu = null;
+    }
+    event.preventDefault();
+    const { from, lefts, rights } = drag;
+    const offset = Math.min(rights[rights.length - 1] - rights[from], Math.max(lefts[0] - lefts[from], dx));
+    draggedTabOffset = offset;
+    const center = (lefts[from] + rights[from]) / 2 + offset;
+    let index = 0;
+    for (let i = 0; i < drag.ids.length; i++) {
+      const middle = (lefts[i] + rights[i]) / 2;
+      if (i < from ? middle < center : i > from && middle <= center) index++;
+    }
+    tabDropIndex = index;
+  }
+
+  function onRequestTabPointerUp(event: PointerEvent) {
+    const drag = tabDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    tabDrag = drag.active ? drag : null;
+    if (!drag.active) return;
+    suppressTabClick = true;
+    setTimeout(() => { suppressTabClick = false; }, 0);
+    const { from, ids, lefts, rights } = drag;
+    const to = tabDropIndex < 0 ? from : tabDropIndex;
+    draggedTabOffset = to > from ? rights[to] - rights[from] : to < from ? lefts[to] - lefts[from] : 0;
+    tabsSettling = true;
+    setTimeout(() => {
+      const rest = ids.filter(id => id !== drag.id);
+      if (to !== from) {
+        if (to < rest.length) moveRequestTab(drag.id, rest[to], 'before');
+        else moveRequestTab(drag.id, rest[rest.length - 1], 'after');
+      }
+      tabsInstant = true;
+      endRequestTabDrag();
+      requestAnimationFrame(() => requestAnimationFrame(() => { tabsInstant = false; }));
+    }, TAB_SETTLE_MS);
+  }
+
+  function endRequestTabDrag() {
+    tabDrag = null;
+    draggedTabId = '';
+    draggedTabOffset = 0;
+    tabDropIndex = -1;
+    tabsSettling = false;
+  }
+
+  function onRequestTabPointerCancel(event: PointerEvent) {
+    if (!tabDrag || event.pointerId !== tabDrag.pointerId || tabsSettling) return;
+    endRequestTabDrag();
+  }
+
+  function onRequestTabClickCapture(event: MouseEvent) {
+    if (!suppressTabClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   let requestTabMenu = $state<{ id: string; x: number; y: number } | null>(null);
 
   function openRequestTabMenu(event: MouseEvent, id: string) {
@@ -289,7 +443,7 @@
       {#if workspaceMenuOpen}
         <div class="workspace-menu">
           <div class="workspace-menu-top">
-            <input class="field field-md" bind:value={workspaceSearch} placeholder="Search workspaces..." spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
+            <input class="field field-md" bind:value={workspaceSearch} placeholder="Filter workspaces…" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
             <button class="btn btn-secondary"
               type="button"
               onclick={createWorkspace}
@@ -336,7 +490,10 @@
     </div>
   </div>
   <div class="request-tab-strip">
-    <div class="saved-request-tabs" class:fade-start={tabsHiddenBefore} class:fade-end={tabsHiddenAfter} role="tablist" use:tabListKeyboard bind:this={tabListEl}>
+    {#if tabsOverflowing && tabArrowsFit}
+      <button class="btn btn-ghost btn-icon tabbar-icon tab-scroll-btn tab-scroll-prev" type="button" onclick={() => scrollTabs(-1)} aria-label="Scroll tabs left" aria-disabled={!tabsHiddenBefore}><Chevron direction="left" /></button>
+    {/if}
+    <div class="saved-request-tabs" class:reordering={Boolean(draggedTabId)} class:instant={tabsInstant} class:fade-start={tabsHiddenBefore} class:fade-end={tabsHiddenAfter} role="tablist" use:tabListKeyboard bind:this={tabListEl}>
       <div class="saved-request-tab overview-request-tab" class:active={topView === 'overview'}>
         <button class="saved-request-tab-btn" role="tab" type="button" aria-label={overviewLabel} aria-selected={topView === 'overview'} tabindex={topView === 'overview' ? 0 : -1} onclick={() => (topView = 'overview')}>
           <svg width="0.9375rem" height="0.9375rem" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M2 8.2h4.5M2 4.2h11M2 12.2h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
@@ -384,6 +541,17 @@
           <button class="tab-close" type="button" onclick={closeMockTab} aria-label="Close Mock tab"><AddCloseIcon /></button>
         </div>
       {/if}
+      {#if cookiesTabOpen}
+        <div class="saved-request-tab runner-tab cookies-tab" class:active={topView === 'cookies'} use:middleClick={workspaceBlocked ? undefined : closeCookiesTab}>
+          <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'cookies'} tabindex={topView === 'cookies' ? 0 : -1} onclick={openCookiesTab} disabled={workspaceBlocked}>
+            <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.6 13.1A8.5 8.5 0 1 1 10.9 3.4a3 3 0 0 0 3.9 3.9 3 3 0 0 0 3.9 3.9 3 3 0 0 0 1.9 1.9z"/><path d="M8.2 9h.01M11.5 14.2h.01M7.4 16.2h.01M14.8 11.7h.01" stroke-width="2.8"/>
+            </svg>
+            <span class="tab-title">Cookies</span>
+          </button>
+          <button class="tab-close" type="button" onclick={closeCookiesTab} aria-label="Close Cookies tab" disabled={workspaceBlocked}><AddCloseIcon /></button>
+        </div>
+      {/if}
       {#if loadTestTabTitle}
         <div class="saved-request-tab runner-tab loadtest-tab" class:active={topView === 'loadtest'} class:unsaved={Boolean(loadTestTabUnsaved)} use:middleClick={workspaceBlocked ? undefined : closeLoadTestTab}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'loadtest'} tabindex={topView === 'loadtest' ? 0 : -1} onclick={openLoadTestTab}>
@@ -428,9 +596,29 @@
           <button class="tab-close" type="button" onclick={closeHistoryDetail} aria-label="Close history entry"><AddCloseIcon /></button>
         </div>
       {/if}
-      {#each openRequests as req, eachIndex (eachIndex)}
+      {#each openRequests as req (req.id)}
         {@const unsaved = req.isDraft ? (editedDraftIdSet.has(req.id) ? 'Unsaved draft' : '') : dirtyRequestIdSet.has(req.id) ? 'Unsaved changes' : ''}
-        <div class="saved-request-tab" class:active={req.id === activeRequestId && topView === 'request'} class:preview={req.id === previewRequestId} class:draft={req.isDraft} class:dirty={!req.isDraft && dirtyRequestIdSet.has(req.id)} class:unsaved={Boolean(unsaved)} use:middleClick={workspaceBlocked ? undefined : () => closeRequestTab(req.id)} oncontextmenu={(event) => openRequestTabMenu(event, req.id)} role="presentation">
+        <div
+          class="saved-request-tab"
+          class:active={req.id === activeRequestId && topView === 'request'}
+          class:preview={req.id === previewRequestId}
+          class:draft={req.isDraft}
+          class:dirty={!req.isDraft && dirtyRequestIdSet.has(req.id)}
+          class:unsaved={Boolean(unsaved)}
+          class:dragging={draggedTabId === req.id}
+          class:settling={draggedTabId === req.id && tabsSettling}
+          data-request-tab-id={req.id}
+          style:transform={tabTransform(req.id)}
+          onpointerdown={(event) => onRequestTabPointerDown(event, req.id)}
+          onpointermove={onRequestTabPointerMove}
+          onpointerup={onRequestTabPointerUp}
+          onpointercancel={onRequestTabPointerCancel}
+          onclickcapture={onRequestTabClickCapture}
+          ondragstart={(event) => event.preventDefault()}
+          use:middleClick={workspaceBlocked ? undefined : () => closeRequestTab(req.id)}
+          oncontextmenu={(event) => openRequestTabMenu(event, req.id)}
+          role="presentation"
+        >
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={req.id === activeRequestId && topView === 'request'} tabindex={req.id === activeRequestId && topView === 'request' ? 0 : -1} onclick={() => switchRequest(req.id)} ondblclick={() => keepRequestTab(req.id)} disabled={workspaceBlocked}>
             <RequestTypeBadge request={req} variant="tab" />
             <span class="tab-title">{requestTabLabel(req)}</span>
@@ -441,6 +629,9 @@
         </div>
       {/each}
     </div>
+    {#if tabsOverflowing && tabArrowsFit}
+      <button class="btn btn-ghost btn-icon tabbar-icon tab-scroll-btn tab-scroll-next" type="button" onclick={() => scrollTabs(1)} aria-label="Scroll tabs right" aria-disabled={!tabsHiddenAfter}><Chevron direction="right" /></button>
+    {/if}
     <button class="btn btn-ghost btn-icon tabbar-icon new-request-tab-btn" type="button" onclick={() => createDraftRequest()} aria-label="New unsaved request" disabled={workspaceBlocked}><AddCloseIcon add /></button>
     {#if tabsOverflowing}
       <div class="tab-overflow" onfocusout={closeTabMenuOnFocusOut} onkeydown={onTabMenuKeydown} role="presentation">
@@ -465,6 +656,11 @@
             {#if mockTabOpen}
               <button class="menu-item" role="option" class:active={topView === 'mock'} aria-selected={topView === 'mock'} type="button" onclick={() => pickTab(openMockTab)}>
                 <span class="tab-overflow-name">Mock</span>
+              </button>
+            {/if}
+            {#if cookiesTabOpen}
+              <button class="menu-item" role="option" class:active={topView === 'cookies'} aria-selected={topView === 'cookies'} type="button" onclick={() => pickTab(openCookiesTab)} disabled={workspaceBlocked}>
+                <span class="tab-overflow-name">Cookies</span>
               </button>
             {/if}
             {#if loadTestTabTitle}
@@ -511,14 +707,14 @@
       {#if environmentMenuOpen}
         <div class="menu environment-menu">
           {#if environmentSearchVisible}
-            <input class="field field-sm environment-menu-search" type="search" bind:value={environmentQuery} onkeydown={onEnvironmentSearchKeydown} placeholder="Search environments" aria-label="Search environments" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
+            <input class="field field-sm environment-menu-search" type="search" bind:value={environmentQuery} onkeydown={onEnvironmentSearchKeydown} placeholder="Filter environments…" aria-label="Filter environments" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
           {/if}
           <div class="environment-menu-list" use:revealActiveEnvironment>
             {#if environmentMatches}
               {#each environmentMatches as environment (environment.id)}
                 {@render environmentItem(environment, environmentMenu?.scoped === true && environment.id === environmentMenu.defaultId)}
               {:else}
-                <div class="environment-menu-empty">No environment matches.</div>
+                <div class="environment-menu-empty">No environment matches</div>
               {/each}
             {:else}
               <button class="menu-item" class:active={!activeEnvironmentId} type="button" onclick={() => useEnvironment('')} disabled={workspaceBlocked}>

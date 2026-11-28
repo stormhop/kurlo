@@ -39,7 +39,7 @@
       <BeautifyButton onbeautify={() => editorRef?.format()} beautified={vm.beautifiedBody} disabled={vm.bodyLang !== 'json'} title="Beautify message" />
 
       <div class="ws-message-actions">
-        <SavedMessagesMenu connected={vm.webSocketConnected} />
+        <SavedMessagesMenu canSend={vm.webSocketConnected} />
         <button class="btn btn-secondary btn-sm toolbar-btn ws-toolbar-btn" type="button" disabled={!vm.webSocketConnected} onclick={() => vm.webSocketSendControl('ping')}>
           Ping
         </button>

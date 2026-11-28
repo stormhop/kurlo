@@ -115,7 +115,7 @@ import { starredRequestIdsFromStore } from '../starredRequests';
 const SIDEBAR_DEFAULT_WIDTH = 280;
 const TOP_VIEW_STORAGE_KEY = 'kurlo.topView.v1';
 const TOP_VIEW_VALUES: TopView[] = ['overview', 'request', 'environment', 'git', 'runner', 'collection', 'agent', 'cookies'];
-const SIDEBAR_VIEW_VALUES: SidebarView[] = ['collections', 'environments', 'history', 'agent', 'cookies'];
+const SIDEBAR_VIEW_VALUES: SidebarView[] = ['collections', 'environments', 'history', 'agent'];
 const INITIAL_BODY_DEFAULTS = requestBodyDefaultsFor('http');
 
 type ImportSource = 'bruno' | 'postman' | 'insomnia' | 'openapi' | 'har';
@@ -189,6 +189,7 @@ class AppVM {
   declare restoreCookieJar: typeof cookieFeature.restoreCookieJar;
   declare refreshCookieJar: typeof cookieFeature.refreshCookieJar;
   declare openCookieJar: typeof cookieFeature.openCookieJar;
+  declare closeCookiesTab: typeof cookieFeature.closeCookiesTab;
   declare importCookieHeaderForUrl: typeof cookieFeature.importCookieHeaderForUrl;
   declare saveCookie: typeof cookieFeature.saveCookie;
   declare removeCookie: typeof cookieFeature.removeCookie;
@@ -311,6 +312,7 @@ class AppVM {
   mockServerLog = $state<MockRequestLog[]>([]);
   mockServerError = $state('');
   mockServerTabOpen = $state(false);
+  cookiesTabOpen = $state(false);
   agentTabOpen = $state(false);
   agentReturnSidebar: Exclude<SidebarView, 'agent'> = 'collections';
   mockServerRunningSignature = $state('');
@@ -575,7 +577,6 @@ class AppVM {
   declare requestBodyPlaceholder: typeof requestBodyFeature.requestBodyPlaceholder;
   declare webSocketMessagePlaceholder: typeof requestBodyFeature.webSocketMessagePlaceholder;
   declare bodyHasContent: typeof requestBodyFeature.bodyHasContent;
-  declare bodyBadgeLabel: typeof requestBodyFeature.bodyBadgeLabel;
   declare resetBodyState: typeof requestBodyFeature.resetBodyState;
   declare setFormRowKind: typeof requestBodyFeature.setFormRowKind;
   declare markBodyFormatted: typeof requestBodyFeature.markBodyFormatted;
@@ -635,6 +636,7 @@ class AppVM {
   declare requestIsRunning: typeof requestTabsFeature.requestIsRunning;
   declare requestTabNeedsKeeping: typeof requestTabsFeature.requestTabNeedsKeeping;
   declare openRequestTab: typeof requestTabsFeature.openRequestTab;
+  declare moveRequestTab: typeof requestTabsFeature.moveRequestTab;
   declare closeRequestTab: typeof requestCrudFeature.closeRequestTab;
   declare closeActiveRequestTab: typeof requestCrudFeature.closeActiveRequestTab;
   declare closeRequestTabs: typeof requestCrudFeature.closeRequestTabs;
@@ -1041,6 +1043,7 @@ class AppVM {
   declare discardEnvironmentChanges: typeof environmentFeature.discardEnvironmentChanges;
   declare applyScriptChangesToSavedEnvironment: typeof environmentFeature.applyScriptChangesToSavedEnvironment;
   declare updateEnvironmentRow: typeof environmentFeature.updateEnvironmentRow;
+  declare replaceEnvironmentRows: typeof environmentFeature.replaceEnvironmentRows;
   declare setEnvironmentView: typeof environmentFeature.setEnvironmentView;
   declare updateWorkspaceEnvironments: typeof environmentFeature.updateWorkspaceEnvironments;
   declare setEnvironmentMatrixValue: typeof environmentFeature.setEnvironmentMatrixValue;
@@ -1188,7 +1191,7 @@ class AppVM {
   postResponseVars = $state<KVRow[]>([mkRow()]);
   reqHeaders = $state<KVRow[]>([mkRow()]);
   formRows = $state<KVRow[]>([mkRow()]);
-  bulkEditTables = $state<{ params: boolean; headers: boolean; form: boolean }>({ params: false, headers: false, form: false });
+  bulkEditTables = $state<{ params: boolean; headers: boolean; form: boolean; vars: boolean; postVars: boolean; metadata: boolean }>({ params: false, headers: false, form: false, vars: false, postVars: false, metadata: false });
 
   authType = $state<AuthType>('none');
   bearerToken = $state('');
@@ -2098,7 +2101,7 @@ class AppVM {
     const directoryName = await this.openPromptDialog('New folder workspace', baseName, 'Kurlo will create a workspace folder inside the parent directory you choose next.');
     if (!directoryName) return;
     const initMode = await this.openSelectDialog('Folder workspace setup', 'Choose what Kurlo should write into the new folder:', [
-      { value: 'empty', label: 'Create empty workspace', description: `Create a clean workspace named "${directoryName}".` },
+      { value: 'empty', label: 'Create empty workspace', description: `Create a clean workspace named “${directoryName}”.` },
       { value: 'copy', label: 'Copy current workspaces', description: 'Copy all workspaces in the current folder, including their collections, requests, and environments.' },
     ], 'Create', 'Cancel');
     if (!initMode) return;
@@ -2216,6 +2219,7 @@ class AppVM {
       return;
     }
     if (state.topView === 'cookies') {
+      this.cookiesTabOpen = true;
       this.topView = 'cookies';
       return;
     }

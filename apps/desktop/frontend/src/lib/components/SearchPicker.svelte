@@ -7,7 +7,7 @@
   let {
     options = [],
     placeholder = 'Choose…',
-    searchPlaceholder = 'Search',
+    searchPlaceholder = 'Filter…',
     ariaLabel,
     emptyText = 'Nothing matches.',
     disabled = false,
@@ -174,7 +174,7 @@
         bind:value={query}
         oninput={() => (highlighted = 0)}
         placeholder={searchPlaceholder}
-        aria-label={searchPlaceholder}
+        aria-label={searchPlaceholder.replace(/…$/, '')}
         autocomplete="off"
         spellcheck="false"
         autocorrect="off"

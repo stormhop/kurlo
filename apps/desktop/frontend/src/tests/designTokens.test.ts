@@ -65,7 +65,7 @@ const SPECIAL_BUTTON_CLASSES = new Set([
   'about-item', 'activity-rail-btn', 'kafka-record', 'kafka-topic-name', 'loadtest-step-wait', 'agent-change-head', 'agent-picker-trigger', 'agent-tool-toggle', 'ai-combo-option', 'btn-send', 'btn-send-caret', 'code-panel-resizer', 'collection-collapse',
   'collection-empty-row', 'collection-name', 'collection-request', 'cookie-domain-item', 'cookie-row-main', 'date-picker-day',
   'dialog-choice-card', 'disclosure-toggle', 'env-color-swatch', 'env-matrix-inherited', 'env-matrix-not-set',
-  'env-matrix-unset', 'env-type-toggle', 'environment-globals-item', 'environment-item-main',
+  'cookie-nav-item', 'env-matrix-unset', 'env-type-toggle', 'environment-globals-item', 'environment-item-main',
   'environment-none-item', 'examples-row-main', 'folder-name', 'git-branch-chip', 'git-branch-row-main', 'git-branch-section',
   'git-commit-row', 'git-conflict-choice-btn', 'git-conflict-file-pill', 'git-file-open', 'git-history-toggle', 'git-popover-scrim',
   'gitauth-pick', 'global-search-item', 'graphql-column-resizer', 'graphql-explorer-field',
@@ -179,9 +179,9 @@ describe('design tokens', () => {
       return Array.from(text.matchAll(/<input\b[^>]*type="(checkbox|radio)"[^>]*>/g)).filter(match => {
         if (/\sclass="[^"]*\bcheck\b/.test(match[0])) return false;
         const before = text.slice(Math.max(0, match.index - 300), match.index);
-        const opener = Math.max(before.lastIndexOf('<label'), before.lastIndexOf('<span'));
+        const opener = Math.max(before.lastIndexOf('<label'), before.lastIndexOf('<span'), before.lastIndexOf('<svelte:element'));
         const container = opener >= 0 ? before.slice(opener) : '';
-        return !/class="[^"]*\b(switch-control|segmented-item)\b/.test(container);
+        return !/class=("[^"]*|\{\[')\b(switch-control|segmented-item)\b/.test(container);
       }).map(match => `${relative(SRC, file)}:${text.slice(0, match.index).split('\n').length} ${match[0].slice(0, 70)}`);
     });
     expect(offenders).toEqual([]);

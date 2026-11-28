@@ -1,9 +1,9 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import Chevron from './Chevron.svelte';
   import CollectionTreeMenu from './CollectionTreeMenu.svelte';
   import { loadRunKey } from '../loadTests';
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import KurloBird from './KurloBird.svelte';
   import { untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import RequestTypeBadge from './RequestTypeBadge.svelte';
@@ -11,7 +11,6 @@
   import MenuIcon from './MenuIcon.svelte';
   import { floatingMenu } from '../floatingMenu';
   import AgentSidebar from './AgentSidebar.svelte';
-  import CookieSidebar from './CookieSidebar.svelte';
   import { canGrowWindow, createRowMeasurer, virtualOverscan, virtualizeRows, windowScrollTop, type VirtualRow, type VirtualWindow } from '../sidebarVirtual';
   import { WindowGrowth } from '../windowGrowth.svelte';
   import { uiScale } from '../uiScale';
@@ -998,7 +997,7 @@
           <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
           <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
         </svg>
-        <input bind:this={sidebarSearchInput} bind:value={sidebarSearch} placeholder="Filter requests" aria-label="Filter requests" spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
+        <input bind:this={sidebarSearchInput} bind:value={sidebarSearch} placeholder="Filter requests…" aria-label="Filter requests" spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
       </div>
       {#if pinnedRequests.length}
         <section class="starred-section" aria-label="Starred requests">
@@ -1379,7 +1378,7 @@
             <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
             <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
           </svg>
-          <input bind:value={historyQuery} placeholder="Filter by URL or name" aria-label="Filter history" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
+          <input bind:value={historyQuery} placeholder="Filter by URL or name…" aria-label="Filter history" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
         </div>
         <div class="segmented history-status-filter" role="radiogroup" aria-label="Status">
           {#each HISTORY_STATUS_FILTERS as filter, eachIndex (eachIndex)}
@@ -1432,23 +1431,16 @@
         </div>
       {:else}
         {#if historyGroups.length}
-          <div class="empty-state history-empty">
-            <span class="empty-state-title">Nothing matches this filter.</span>
+          <EmptyState size="sidebar" title="Nothing matches this filter" className="history-empty">
             <button class="btn btn-secondary" type="button" onclick={() => { historyQuery = ''; historyStatusFilter = 'all'; }}>Clear filter</button>
-          </div>
+          </EmptyState>
         {:else}
-        <div class="empty-state history-empty">
-          <KurloBird size="2.75rem" />
-          <span class="empty-state-title">No request history yet.</span>
-          <small class="empty-state-text">Sent requests will be stored here for 14 days.</small>
-        </div>
+        <EmptyState size="sidebar" icon="bird" title="No request history yet" text="Sent requests will be stored here for 14 days." className="history-empty" />
         {/if}
       {/if}
     </div>
   {:else if sidebarView === 'agent'}
     <AgentSidebar {workspaceBlocked} />
-  {:else if sidebarView === 'cookies'}
-    <CookieSidebar {workspaceBlocked} />
   {:else}
     <div class="environment-panel">
       <div class="collections-head">
@@ -1502,12 +1494,9 @@
           <div class="sidebar-virtual-spacer" style={`height: ${visibleEnvironmentRows.after}px`}></div>
         </div>
       {:else}
-        <div class="empty-state history-empty">
-          <KurloBird size="2.75rem" />
-          <span class="empty-state-title">No environments yet.</span>
-          <small class="empty-state-text">Create one and use values as {'{{baseUrl}}'} in requests.</small>
+        <EmptyState size="sidebar" icon="bird" title="No environments yet" text={'Create one and use values as {{baseUrl}} in requests.'} className="history-empty">
           <button class="btn btn-secondary" type="button" onclick={createEnvironment} disabled={workspaceBlocked}>Create environment</button>
-        </div>
+        </EmptyState>
       {/if}
       <SecretProvidersSidebar {workspaceBlocked} active={topView === 'secrets'} />
     </div>

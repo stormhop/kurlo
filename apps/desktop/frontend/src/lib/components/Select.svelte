@@ -10,7 +10,7 @@
     searchable = false,
     floating = false,
     size = 'lg',
-    searchPlaceholder = 'Search models',
+    searchPlaceholder = '',
     ariaLabel = undefined,
     onChange = () => {},
   }: {
@@ -209,7 +209,7 @@
   {#if open}
     <div class="menu app-select-menu" class:app-select-menu-floating={floating} role="listbox" tabindex="-1" bind:this={menu} style={floating && !menuStyle ? 'visibility:hidden' : menuStyle} onkeydown={navigate} aria-label={ariaLabel}>
       {#if searchable}
-        <input class="field field-sm" type="search" bind:value={search} bind:this={searchInput} aria-label={`Search ${ariaLabel || 'options'}`} placeholder={searchPlaceholder} spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
+        <input class="field field-sm" type="search" bind:value={search} bind:this={searchInput} aria-label={searchPlaceholder ? searchPlaceholder.replace(/…$/, '') : `Filter ${ariaLabel || 'options'}`} placeholder={searchPlaceholder || 'Filter…'} spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
       {/if}
       {#each filteredOptions as opt (opt.value)}
         {#if opt.separated}<hr class="menu-separator" />{/if}

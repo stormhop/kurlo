@@ -938,7 +938,7 @@
       bind:topView={vm.topView}
       bind:environmentMenuOpen={vm.environmentMenuOpen}
       bind:sidebarView={vm.sidebarView}
-      switcherDocked={runtimePlatform === 'darwin' && switcherInSidebar}
+      switcherDocked={['darwin', 'windows', 'linux'].includes(runtimePlatform) && switcherInSidebar}
       defaultWorkspace={DEFAULT_WORKSPACE}
       overviewLabel={welcomeOpen ? 'Welcome' : 'Overview'}
       activeWorkspace={vm.activeWorkspace}
@@ -947,6 +947,7 @@
       openRequests={vm.openRequestsForTabs}
       previewRequestId={vm.previewRequestId}
       keepRequestTab={vm.keepRequestTab}
+      moveRequestTab={vm.moveRequestTab}
       activeRequestId={vm.activeRequestId}
       activeWorkspaceEnvironments={vm.activeWorkspaceEnvironments}
       environmentMenu={vm.environmentMenu}
@@ -964,6 +965,9 @@
       openAgentTab={() => vm.openAgentTab()}
       closeAgentTab={() => vm.closeAgentTab()}
       mockTabOpen={vm.mockServerTabOpen}
+      cookiesTabOpen={vm.cookiesTabOpen}
+      openCookiesTab={() => void vm.openCookieJar()}
+      closeCookiesTab={vm.closeCookiesTab}
       loadTestTabTitle={loadTestTab ? loadTestTab.title : ''}
       loadTestTabUnsaved={loadTestTab ? loadTestTab.unsaved : ''}
       openLoadTestTab={() => (vm.topView = 'loadtest')}
@@ -1137,6 +1141,7 @@
         saveEnvironment={vm.saveEnvironment}
         discardEnvironment={vm.discardEnvironmentChanges}
         updateEnvironmentRow={vm.updateEnvironmentRow}
+        replaceEnvironmentRows={vm.replaceEnvironmentRows}
         removeEnvironmentRow={vm.removeEnvironmentRow}
         importEnvFromFile={vm.importEnvFromFile}
         exportEnvironment={vm.exportEnvironmentToPostman}
@@ -1368,16 +1373,8 @@
           paramsCount={activeCount(vm.params) + vm.pathParams.filter(r => r.value).length}
           authConfigured={vm.authHasConfig()}
           headerCount={vm.requestHeaderCount}
-          bodyHasContent={vm.bodyHasContent()}
-          bodyBadgeLabel={vm.bodyBadgeLabel()}
           scriptLineCount={scriptLineCount(vm.preRequestScriptJs) + scriptLineCount(vm.testScriptJs)}
           assertionCount={vm.assertions.filter(row => row.target.trim()).length}
-          listenEventCount={activeCount(vm.sioEvents)}
-          metadataCount={activeCount(vm.grpcMetadata)}
-          grpcMethodSelected={Boolean(vm.grpcMethod)}
-          mcpArgumentsHaveContent={Boolean(vm.mcpArguments.trim())}
-          aiPromptHasContent={Boolean(vm.aiPrompt.trim())}
-          aiToolCount={vm.aiToolRequestIds.length + (vm.aiKurloTools ? 1 : 0)}
           varCount={activeCount(vm.requestVars) + (requestTypeSupportsAssertions(vm.requestType) ? activeCount(vm.postResponseVars) : 0)}
           exampleCount={vm.requestExamplesLoaded ? vm.requestExamples.length : (vm.requestsById.get(vm.activeRequestId)?.exampleCount ?? 0)}
         />
@@ -1501,6 +1498,7 @@
           headers={vm.currentWebSocketSession?.headers ?? []}
           error={vm.currentWebSocketSession?.error ?? ''}
           bind:responseTab={vm.wsResponseTab}
+          idleKind={graphqlSubscriptionView ? 'graphql-subscription' : 'ws'}
           canRestore={(vm.currentWebSocketSession?.clearedMessages?.length ?? 0) > 0}
           onClear={vm.webSocketClearMessages}
           onRestore={vm.webSocketRestoreMessages}
@@ -1513,6 +1511,7 @@
           connectedAt={vm.currentSocketIOSession?.connectedAt ?? 0}
           namespace={vm.currentSocketIOSession?.namespace ?? '/'}
           messages={vm.currentSocketIOSession?.messages ?? []}
+          headers={vm.currentSocketIOSession?.headers ?? []}
           error={vm.currentSocketIOSession?.error ?? ''}
           canRestore={(vm.currentSocketIOSession?.clearedMessages?.length ?? 0) > 0}
           listenEventCount={vm.sioEvents.filter(r => r.enabled && r.key.trim()).length}
@@ -1576,7 +1575,6 @@
           responseBodyPageLabel={vm.responseBodyPageLabel}
           copiedBody={vm.copiedBody}
           savedResponse={vm.savedResponse}
-          appRuntime={vm.appRuntime}
           {statusClass}
           {formatSize}
           onResponseSearchKeydown={vm.onResponseSearchKeydown}

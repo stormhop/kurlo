@@ -50,7 +50,7 @@ export const snippetsFeature = {
   get snippetText(): string {
     const host = this as unknown as SnippetsHost;
     void host.refreshSnippet();
-    return host.snippetTextCache || '// Loading snippet...';
+    return host.snippetTextCache || '// Loading snippet…';
   },
 
   get snippetRenderedLines(): RenderedSnippetLine[] {
@@ -58,7 +58,7 @@ export const snippetsFeature = {
     void host.refreshSnippet();
     return host.snippetRenderedLinesCache.length
       ? host.snippetRenderedLinesCache
-      : [{ number: 1, html: '<span class="snippet-comment">// Loading snippet...</span>' }];
+      : [{ number: 1, html: '<span class="snippet-comment">// Loading snippet…</span>' }];
   },
 
   async refreshSnippet(this: SnippetsHost) {

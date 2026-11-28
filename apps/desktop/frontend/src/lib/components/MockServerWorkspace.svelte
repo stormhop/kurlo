@@ -1,4 +1,6 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
+  import PageHeader from './PageHeader.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import type { MockRequestLog, MockRoute, MockServerStatus } from '../backend';
   import { methodColor, statusClass } from '../utils';
@@ -134,40 +136,27 @@
 <div class="mock-shell">
 <section class="mock-workspace" aria-label="Mock server">
   <header class="mock-head">
-    <div class="mock-head-top">
-      <div class="mock-title">
-        <span class="mock-glyph" aria-hidden="true">
-          <svg width="1.125rem" height="1.125rem" viewBox="0 0 24 24" fill="none">
-            <rect x="3" y="5" width="18" height="14" rx="2.4" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M3 10h18" stroke="currentColor" stroke-width="1.8"/>
-            <circle cx="6.6" cy="7.5" r="0.95" fill="currentColor"/>
-          </svg>
-        </span>
-        <div>
-          <h2>Mock server</h2>
-          {#if !loadingRoutes}<p>{routes.length} example{routes.length === 1 ? '' : 's'} ready to serve</p>{/if}
-        </div>
-      </div>
-      <div class="mock-status" class:running={status.running}>
-        {#if status.running}
-          <span class="mock-status-state"><span class="mock-pulse" aria-hidden="true"></span><span class="mock-live-label">Running</span></span>
-          <button class="mock-url" type="button" onclick={() => copy(status.url, 'base')}>
-            <code>{status.url}</code>
-            <span class="mock-url-action">{copied === 'base' ? 'Copied' : 'Copy URL'}</span>
-          </button>
-          <span class="mock-status-meta">{status.routeCount} example{status.routeCount === 1 ? '' : 's'} from <strong>{status.collectionName || 'this collection'}</strong>{#if simulateLatency} · recorded latency{/if}</span>
-        {:else}
-          <span class="mock-status-state">Stopped</span>
-          <span class="mock-status-meta">{canStart || loadingRoutes ? `Start it to serve these examples on port ${port || 3100}.` : 'Needs at least one example.'}</span>
-        {/if}
-      </div>
-      <div class="mock-actions">
+    <PageHeader title="Mock server" subtitle={loadingRoutes ? undefined : `${routes.length} example${routes.length === 1 ? '' : 's'} ready to serve`}>
+      {#snippet actions()}
         {#if status.running}
           <button class="btn btn-secondary" type="button" onclick={onToggle} disabled={busy}>Stop</button>
         {:else}
           <button class="btn btn-primary" type="button" onclick={onToggle} disabled={busy || !canStart}>Start server</button>
         {/if}
-      </div>
+      {/snippet}
+    </PageHeader>
+    <div class="mock-status" class:running={status.running}>
+      {#if status.running}
+        <span class="mock-status-state"><span class="mock-pulse" aria-hidden="true"></span><span class="mock-live-label">Running</span></span>
+        <button class="mock-url" type="button" onclick={() => copy(status.url, 'base')}>
+          <code>{status.url}</code>
+          <span class="mock-url-action">{copied === 'base' ? 'Copied' : 'Copy URL'}</span>
+        </button>
+        <span class="mock-status-meta">{status.routeCount} example{status.routeCount === 1 ? '' : 's'} from <strong>{status.collectionName || 'this collection'}</strong>{#if simulateLatency} · recorded latency{/if}</span>
+      {:else}
+        <span class="mock-status-state">Stopped</span>
+        <span class="mock-status-meta">{canStart || loadingRoutes ? `Start it to serve these examples on port ${port || 3100}.` : 'Needs at least one example.'}</span>
+      {/if}
     </div>
     <div class="mock-settings">
       <label class="mock-field">
@@ -225,7 +214,7 @@
         </span>
         <input
           class="field field-md mock-filter"
-          placeholder="Filter routes"
+          placeholder="Filter routes…"
           aria-label="Filter routes"
           value={filter}
           oninput={(event) => (filter = event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : '')}
@@ -282,12 +271,11 @@
       {#if loadingRoutes}
         <BirdLoader label="Loading examples" />
       {:else if routes.length === 0}
-        <div class="empty-state mock-empty">
-          <strong class="empty-state-title">No examples in this collection</strong>
-          <span class="empty-state-text">Capture a response as an example and it becomes a route here.</span>
-        </div>
+        <EmptyState icon="bird" title="No examples in this collection" text="Capture a response as an example and it becomes a route here." className="mock-empty" />
       {:else if filteredRoutes.length === 0}
-        <div class="empty-state mock-empty"><strong class="empty-state-title">No route matches “{filter}”</strong></div>
+        <EmptyState title={`No route matches “${filter}”`} className="mock-empty">
+          <button class="btn btn-secondary" type="button" onclick={() => (filter = '')}>Clear filter</button>
+        </EmptyState>
       {/if}
       </div>
       {/if}
@@ -304,14 +292,7 @@
       </div>
       <div class="mock-pane">
       {#if log.length === 0}
-        <div class="empty-state mock-empty">
-          <strong class="empty-state-title">{status.running ? 'Waiting for the first request' : 'Not running'}</strong>
-          <span class="empty-state-text">
-            {status.running
-              ? 'Point a client at the base URL and every call shows up here.'
-              : 'Start the server to watch what your client asks for.'}
-          </span>
-        </div>
+        <EmptyState icon="bird" title={status.running ? 'Waiting for the first request' : 'Not running'} text={status.running ? 'Point a client at the base URL and every call shows up here.' : 'Start the server to watch what your client asks for.'} className="mock-empty" />
       {:else}
         {#each reversedLog as entry (entry.id)}
           <div class="mock-row mock-log-row" class:unmatched={!entry.matched}>

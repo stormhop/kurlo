@@ -1,5 +1,5 @@
 import { fileBaseName } from '../../filePathField';
-import { bodyPlaceholder, type BodyEditorLang } from '../../bodyTemplates';
+import { bodyPlaceholder, messagePlaceholder, type BodyEditorLang } from '../../bodyTemplates';
 import { mkRow } from '../../constants';
 import type { ParsedCurl } from '../../curl';
 import {
@@ -145,8 +145,7 @@ export const requestBodyFeature = {
   },
 
   webSocketMessagePlaceholder(this: RequestBodyHost) {
-    if (this.bodyType === 'binary') return bodyPlaceholder('text', 'binary');
-    return bodyPlaceholder(this.rawBodyType as BodyEditorLang, 'message');
+    return messagePlaceholder(this.bodyType === 'binary' ? 'binary' : this.rawBodyType);
   },
 
   bodyHasContent(this: RequestBodyHost) {
@@ -157,14 +156,6 @@ export const requestBodyFeature = {
     if (this.bodyType === 'form' || this.bodyType === 'urlencoded') return activeCount(this.formRows) > 0;
     if (this.bodyType === 'binary') return Boolean(this.bodyFilePath);
     return false;
-  },
-
-  bodyBadgeLabel(this: RequestBodyHost) {
-    if (this.requestType === 'ws') return this.webSocketMessageTypeLabel().toLowerCase();
-    if (this.requestType === 'grpc') return 'json';
-    if (this.requestType === 'graphql') return 'query';
-    const mode = this.bodyMode();
-    return mode === 'urlencoded' ? 'url' : mode;
   },
 
   resetBodyState(this: RequestBodyHost) {

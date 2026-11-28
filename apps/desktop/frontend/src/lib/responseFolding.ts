@@ -46,7 +46,7 @@ function markupRegions(lines: string[]) {
     if (!opening) continue;
     const name = opening[1].toLowerCase();
     if (/\/>$/.test(text) || MARKUP_VOID_TAGS.has(name)) continue;
-    if (new RegExp(`</\\s*${name.replace(/[.]/g, '\\.')}\\s*>\\s*$`, 'i').test(text)) continue;
+    if (new RegExp(`</\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*>\\s*$`, 'i').test(text)) continue;
     stack.push({ line: i, name });
   }
   return regions;

@@ -188,7 +188,7 @@
     color: var(--success-text);
   }
   .agent-change-status-changed {
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    background: var(--accent-mix-12);
     color: var(--accent-badge-text);
   }
   .agent-change-status-deleted {

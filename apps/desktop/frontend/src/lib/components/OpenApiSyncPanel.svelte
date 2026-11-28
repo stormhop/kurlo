@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SettingRow from './SettingRow.svelte';
+  import Switch from './Switch.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import { vm } from '../stores/app.svelte';
@@ -102,8 +104,8 @@
   {/if}
 
   <div class="settings-list">
-    <div class="postman-setting openapi-source-setting">
-      <span class="setting-copy"><strong>Spec source</strong><span>A URL, or a file path relative to the workspace folder. <code>&#123;&#123;variables&#125;&#125;</code> work.</span></span>
+    <SettingRow title="Spec source" element="div" className="openapi-source-setting">
+      {#snippet description()}A URL, or a file path relative to the workspace folder. <code>&#123;&#123;variables&#125;&#125;</code> work.{/snippet}
       <FilePathField
         bind:value={source}
         allowUrl
@@ -112,18 +114,16 @@
         placeholder="https://api.example.com/openapi.json"
         suggestions={vm.variableSuggestions}
       />
-    </div>
-    <div class="postman-setting">
-      <span class="setting-copy"><strong>Check for updates</strong><span>While Kurlo is open. A minimized window checks when you come back.</span></span>
+    </SettingRow>
+    <SettingRow title="Check for updates" description="While Kurlo is open. A minimized window checks when you come back." element="div">
       <Select bind:value={interval} options={intervalOptions} className="setting-select" />
-    </div>
+    </SettingRow>
     {#if isUrl}
-      <label class="postman-setting">
-        <span class="setting-copy"><strong>Skip TLS certificate check</strong><span>For self-signed or internal certificates. Only use it for a server you trust.</span></span>
-        <span class="switch-control"><input type="checkbox" bind:checked={skipTls} /><span class="switch-track"></span><span class="switch-state">{skipTls ? 'ON' : 'OFF'}</span></span>
-      </label>
-      <div class="postman-setting openapi-headers-setting">
-        <span class="setting-copy"><strong>Request headers</strong><span>Sent when Kurlo downloads the spec, for example <code>Authorization: Bearer &#123;&#123;specToken&#125;&#125;</code>.</span></span>
+      <SettingRow title="Skip TLS certificate check" description="For self-signed or internal certificates. Only use it for a server you trust.">
+        <Switch bind:checked={skipTls} />
+      </SettingRow>
+      <SettingRow title="Request headers" element="div" className="openapi-headers-setting">
+        {#snippet description()}Sent when Kurlo downloads the spec, for example <code>Authorization: Bearer &#123;&#123;specToken&#125;&#125;</code>.{/snippet}
         <div class="kv-table openapi-headers" style="--kw: 11rem; --vw: 14rem">
           {#each headers as row, i (row.id)}
             <div class="kv-row openapi-header-row">
@@ -134,7 +134,7 @@
             </div>
           {/each}
         </div>
-      </div>
+      </SettingRow>
     {/if}
   </div>
 

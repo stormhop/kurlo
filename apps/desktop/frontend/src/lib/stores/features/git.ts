@@ -478,7 +478,7 @@ export const gitFeature = {
     const directoryName = await this.openPromptDialog('Clone folder name', defaultDirName, 'Kurlo will create this folder inside the parent directory you choose next.');
     if (!directoryName) return;
     const initMode = await this.openSelectDialog('Kurlo workspace setup', 'If the cloned repository does not already contain Kurlo workspace files, choose what Kurlo should create:', [
-      { value: 'empty', label: 'Create empty workspace', description: `Create a workspace named "${directoryName}" with a default collection.` },
+      { value: 'empty', label: 'Create empty workspace', description: `Create a workspace named “${directoryName}” with a default collection.` },
       { value: 'copy', label: 'Copy current workspaces', description: 'Copy all workspaces in the current folder, including their collections, requests, and environments.' },
     ], 'Clone', 'Cancel');
     if (!initMode) return;
@@ -494,7 +494,7 @@ export const gitFeature = {
       if (!result.ok && result.targetExists) {
         const confirmed = await this.openConfirmDialog(
           'Folder already exists',
-          `A folder named "${directoryName}" already exists in the chosen location.\n\nOverwrite it? This permanently deletes its current contents (only after the clone succeeds — a failed clone leaves it untouched).`,
+          `A folder named “${directoryName}” already exists in the chosen location.\n\nOverwrite it? This permanently deletes its current contents (only after the clone succeeds — a failed clone leaves it untouched).`,
           'Overwrite',
           true,
         );
@@ -1134,7 +1134,7 @@ export const gitFeature = {
         const upstream = (result.git?.upstream || '').trim();
         const upstreamBranch = upstream.includes('/') ? upstream.slice(upstream.indexOf('/') + 1) : upstream;
         if (result.git?.branch === newName && upstream && upstreamBranch && upstreamBranch !== newName) {
-          this.collectionImportToast = `Renamed locally to "${newName}". Remote still has "${upstreamBranch}" — use branch menu → "Rename (remote)" to update it, or push will be refused.`;
+          this.collectionImportToast = `Renamed locally to “${newName}”. Remote still has “${upstreamBranch}” — use branch menu → “Rename (remote)” to update it, or push will be refused.`;
           setTimeout(() => (this.collectionImportToast = ''), 7000);
         }
       }
@@ -1176,7 +1176,7 @@ export const gitFeature = {
     if (!this.gitStatus.isRepo || !path || path === 'Outgoing changes') return;
     const confirmed = await this.openConfirmDialog(
       'Discard file changes',
-      `Discard local changes in "${path}" and reload the workspace? This cannot be undone.`,
+      `Discard local changes in “${path}” and reload the workspace? This cannot be undone.`,
       'Discard',
       true,
     );

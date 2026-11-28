@@ -203,7 +203,7 @@ export const workspaceFeature = {
     const requestCount = this.requests.filter(request => collectionIds.includes(request.collectionId)).length;
     const confirmed = await this.openConfirmDialog(
       'Delete workspace',
-      `Delete "${workspace.name}" and all its ${collectionIds.length} collection${collectionIds.length === 1 ? '' : 's'} and ${requestCount} request${requestCount === 1 ? '' : 's'}? This cannot be undone.`,
+      `Delete “${workspace.name}” and all its ${collectionIds.length} collection${collectionIds.length === 1 ? '' : 's'} and ${requestCount} request${requestCount === 1 ? '' : 's'}? This cannot be undone.`,
       'Delete workspace',
       true,
     );

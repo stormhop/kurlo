@@ -155,7 +155,7 @@
   transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
 }
 .url-field:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+  border-color: var(--accent-border-72);
   box-shadow: var(--focus-ring);
 }
 .url-field > .variable-input-wrap {
@@ -565,6 +565,7 @@
   position: fixed;
   z-index: 175;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   width: 20rem;
   max-width: calc(100vw - 1rem);
@@ -645,7 +646,14 @@
   min-width: 0;
 }
 .var-popover-form .btn {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  max-width: 65%;
+}
+.var-popover-form .btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .input-picker-menu {
   position: fixed;
@@ -859,7 +867,7 @@
 
 .request-tab-compact-trigger:hover,
 .request-tab-compact-trigger.open {
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  border-color: var(--accent-border-48);
   background: var(--elevated);
 }
 
@@ -964,6 +972,10 @@
   padding: var(--space-3) var(--space-3) var(--space-2);
 }
 
+.request-vars-heading > .bulk-edit-toggle {
+  align-self: center;
+}
+
 .request-vars-heading--next {
   margin-top: var(--space-4);
 }
@@ -986,8 +998,8 @@
 
 .bulk-edit-toggle[aria-pressed='true'] {
   color: var(--accent-badge-text);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--accent-mix-48);
+  background: var(--accent-mix-12);
 }
 
 .bulk-edit {
@@ -1179,7 +1191,7 @@
 
 .body-mode-compact-trigger:hover,
 .body-mode-compact-trigger.open {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--accent-mix-48);
   background: var(--accent-dim);
 }
 
@@ -1649,7 +1661,7 @@
 
 .graphql-column-resizer:hover,
 .graphql-resizing .graphql-column-resizer {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--accent-mix-16);
 }
 
 .graphql-editor-stack {
@@ -2370,11 +2382,11 @@
   color: var(--text-2);
   font-size: var(--text-label);
 }
-.variable-input-wrap .field-input {
+.variable-input-wrap > .field-input {
   width: 100%;
   position: relative;
 }
-.variable-input-wrap.has-var-highlights .field-input {
+.variable-input-wrap.has-var-highlights > .field-input {
   background: transparent;
 }
 .script-log-row.log-request .log-icon { color: var(--accent-text); }

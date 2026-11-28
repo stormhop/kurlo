@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from './PageHeader.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import ProviderLogo from './ProviderLogo.svelte';
@@ -63,24 +64,20 @@
   }
 </script>
 
+{#snippet headActions()}
+  <button class="btn btn-secondary" type="button" onclick={refreshSecrets}><MenuIcon name="refresh" />Refresh secrets</button>
+  <button class="btn btn-primary" type="button" onclick={() => (secretProviders.addOpen = true)}><AddCloseIcon add /> Add provider</button>
+{/snippet}
+
 <section class="secret-workspace" aria-label="Secret providers">
   {#if secretProviders.draft}
     <SecretProviderForm type={secretProviders.draft.type} onOpenEnvironment={openEnvironment} />
   {:else if selected}
     <SecretProviderForm provider={selected} type={selected.type as SecretProviderType} onOpenEnvironment={openEnvironment} />
   {:else}
-    <div class="secret-page-head">
-      <div class="secret-page-title">
-        <h1>Secret providers</h1>
-        <p>Variables can take their values from Vault, 1Password and cloud secret stores. Provider settings live in <code>workspace.yml</code> and are shared through Git. Credentials and trust stay on this device.</p>
-      </div>
-      {#if secretProviders.providers.length}
-        <div class="overview-actions">
-          <button class="btn btn-secondary" type="button" onclick={refreshSecrets}><MenuIcon name="refresh" />Refresh secrets</button>
-          <button class="btn btn-primary" type="button" onclick={() => (secretProviders.addOpen = true)}><AddCloseIcon add /> Add provider</button>
-        </div>
-      {/if}
-    </div>
+    <PageHeader title="Secret providers" className="secret-page-head" actions={secretProviders.providers.length ? headActions : undefined}>
+      {#snippet subtitle()}Variables can take their values from Vault, 1Password and cloud secret stores. Provider settings live in <code>workspace.yml</code> and are shared through Git. Credentials and trust stay on this device.{/snippet}
+    </PageHeader>
     {#if secretProviders.error}
       <div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{secretProviders.error}</span></div>
     {/if}

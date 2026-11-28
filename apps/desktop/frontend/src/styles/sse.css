@@ -143,19 +143,10 @@
 .sse-event-row.sse-event-system { opacity: 1; }
 
 .sse-pagination-row {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: var(--space-3);
   min-height: 2.75rem;
   border-top: 1px solid var(--border-subtle);
-  color: var(--text-3);
   font-family: var(--font-ui);
-  font-size: var(--text-label);
-}
-
-.sse-pagination-row button:hover {
-  border-color: var(--accent-hover);
 }
 
 .sse-event-main {
@@ -334,7 +325,7 @@
   flex: 0 0 0.125rem;
   height: 0.125rem;
   overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: var(--accent-mix-8);
 }
 
 .realtime-progress span {
@@ -732,4 +723,12 @@
 .btn-send.btn-ws-disconnect:hover:not(:disabled) {
   background: var(--danger-bg-strong);
   color: var(--danger-text);
+}
+
+.stream-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
 }

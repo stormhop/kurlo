@@ -3,7 +3,7 @@
   import { vm } from '../stores/app.svelte';
   import SavedPayloadMenu from './SavedPayloadMenu.svelte';
 
-  let { connected = false }: { connected?: boolean } = $props();
+  let { canSend = false }: { canSend?: boolean } = $props();
 </script>
 
 <SavedPayloadMenu noun="message" items={vm.savedMessages}
@@ -12,5 +12,5 @@
   saveProblem={vm.saveCurrentMessageProblem}
   onSave={name => vm.saveCurrentMessage(name)?.id}
   onLoad={vm.loadSavedMessage} onSend={vm.sendSavedMessage} onRemove={vm.deleteSavedMessage}
-  canSend={connected} search={filterSavedMessages} searchFrom={SAVED_MESSAGES_SEARCH_FROM} maxShown={SAVED_MESSAGES_MAX}
+  {canSend} search={filterSavedMessages} searchFrom={SAVED_MESSAGES_SEARCH_FROM} maxShown={SAVED_MESSAGES_MAX}
 />

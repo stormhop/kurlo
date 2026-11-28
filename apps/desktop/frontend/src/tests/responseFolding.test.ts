@@ -45,6 +45,11 @@ describe('response fold regions', () => {
     ]);
   });
 
+  it('treats dotted and namespaced tag names literally when a line closes its own element', () => {
+    const regions = responseFoldRegions('<a.b>\n  <x:y.z>one</x:y.z>\n  <axb>two</axb>\n</a.b>', 'xml');
+    expect([...regions.values()]).toEqual([{ start: 0, end: 3, depth: 0 }]);
+  });
+
   it('closes unclosed HTML elements at their parent', () => {
     const regions = responseFoldRegions('<ul>\n  <li>\n    one\n</ul>', 'html');
     expect([...regions.values()]).toEqual([{ start: 0, end: 3, depth: 0 }]);

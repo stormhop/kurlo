@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BulkEditToggle from './BulkEditToggle.svelte';
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -56,9 +57,7 @@
   {:else if vm.bodyType === 'form'}
     <div class="request-section-bar">
       <span class="request-section-title">Form data</span>
-      <button class="btn btn-secondary btn-xs bulk-edit-toggle" type="button" aria-pressed={vm.bulkEditTables.form} onclick={() => (vm.bulkEditTables.form = !vm.bulkEditTables.form)}>
-        {vm.bulkEditTables.form ? 'Key-value edit' : 'Bulk edit'}
-      </button>
+      <BulkEditToggle bind:active={vm.bulkEditTables.form} />
     </div>
     {#if vm.bulkEditTables.form}
       <BulkEditPanel
@@ -150,9 +149,7 @@
   {:else if vm.bodyType === 'urlencoded'}
     <div class="request-section-bar">
       <span class="request-section-title">URL-encoded</span>
-      <button class="btn btn-secondary btn-xs bulk-edit-toggle" type="button" aria-pressed={vm.bulkEditTables.form} onclick={() => (vm.bulkEditTables.form = !vm.bulkEditTables.form)}>
-        {vm.bulkEditTables.form ? 'Key-value edit' : 'Bulk edit'}
-      </button>
+      <BulkEditToggle bind:active={vm.bulkEditTables.form} />
     </div>
     {#if vm.bulkEditTables.form}
       <BulkEditPanel rows={vm.formRows} apply={(next) => (vm.formRows = next)} />

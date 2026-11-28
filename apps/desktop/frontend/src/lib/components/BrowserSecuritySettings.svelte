@@ -1,78 +1,34 @@
 <script lang="ts">
+  import SettingRow from './SettingRow.svelte';
+  import Switch from './Switch.svelte';
   import { vm } from '../stores/app.svelte';
 
   type Props = { includeEnforceCORS?: boolean };
   const { includeEnforceCORS = true }: Props = $props();
 </script>
 
-<label class="postman-setting">
-  <span class="setting-copy">
-    <strong>Browser request emulation</strong>
-    <span>Send browser-like Origin, User-Agent, and Sec-Fetch headers.</span>
-    {#if vm.collectionSettingDefaultNote('browserEmulation')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('browserEmulation')}>{vm.collectionSettingDefaultNote('browserEmulation')}</em>{/if}
-  </span>
-  <span class="switch-control">
-    <input type="checkbox" bind:checked={vm.browserEmulation} onchange={() => vm.markRequestSettingOverride('browserEmulation')} />
-    <span class="switch-track"></span>
-    <span class="switch-state">{vm.browserEmulation ? 'ON' : 'OFF'}</span>
-  </span>
-</label>
+<SettingRow title="Browser request emulation" description="Send browser-like Origin, User-Agent, and Sec-Fetch headers." note={vm.collectionSettingDefaultNote('browserEmulation')} noteMuted={!vm.collectionSettingIsInherited('browserEmulation')}>
+  <Switch bind:checked={vm.browserEmulation} onchange={() => vm.markRequestSettingOverride('browserEmulation')} />
+</SettingRow>
 
-<label class="postman-setting">
-  <span class="setting-copy">
-    <strong>Browser origin</strong>
-    <span>The page origin to emulate, for example http://localhost:5173.</span>
-    {#if vm.collectionSettingDefaultNote('browserOrigin')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('browserOrigin')}>{vm.collectionSettingDefaultNote('browserOrigin')}</em>{/if}
-  </span>
+<SettingRow title="Browser origin" description="The page origin to emulate, for example http://localhost:5173." note={vm.collectionSettingDefaultNote('browserOrigin')} noteMuted={!vm.collectionSettingIsInherited('browserOrigin')}>
   <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:5173" bind:value={vm.browserOrigin} spellcheck="false" autocomplete="off" oninput={() => vm.markRequestSettingOverride('browserOrigin')} autocorrect="off" autocapitalize="none" />
-</label>
+</SettingRow>
 
-<label class="postman-setting">
-  <span class="setting-copy">
-    <strong>Include browser credentials</strong>
-    <span>Require credentialed CORS rules when cookies or auth should be available to browser code.</span>
-    {#if vm.collectionSettingDefaultNote('browserWithCredentials')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('browserWithCredentials')}>{vm.collectionSettingDefaultNote('browserWithCredentials')}</em>{/if}
-  </span>
-  <span class="switch-control">
-    <input type="checkbox" bind:checked={vm.browserWithCredentials} onchange={() => vm.markRequestSettingOverride('browserWithCredentials')} />
-    <span class="switch-track"></span>
-    <span class="switch-state">{vm.browserWithCredentials ? 'ON' : 'OFF'}</span>
-  </span>
-</label>
+<SettingRow title="Include browser credentials" description="Require credentialed CORS rules when cookies or auth should be available to browser code." note={vm.collectionSettingDefaultNote('browserWithCredentials')} noteMuted={!vm.collectionSettingIsInherited('browserWithCredentials')}>
+  <Switch bind:checked={vm.browserWithCredentials} onchange={() => vm.markRequestSettingOverride('browserWithCredentials')} />
+</SettingRow>
 
 {#if includeEnforceCORS}
-  <label class="postman-setting">
-    <span class="setting-copy">
-      <strong>Enforce CORS</strong>
-      <span>Run preflight when required and fail the response when browser CORS checks would block it.</span>
-      {#if vm.collectionSettingDefaultNote('browserEnforceCORS')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('browserEnforceCORS')}>{vm.collectionSettingDefaultNote('browserEnforceCORS')}</em>{/if}
-    </span>
-    <span class="switch-control">
-      <input type="checkbox" bind:checked={vm.browserEnforceCORS} onchange={() => vm.markRequestSettingOverride('browserEnforceCORS')} />
-      <span class="switch-track"></span>
-      <span class="switch-state">{vm.browserEnforceCORS ? 'ON' : 'OFF'}</span>
-    </span>
-  </label>
+  <SettingRow title="Enforce CORS" description="Run preflight when required and fail the response when browser CORS checks would block it." note={vm.collectionSettingDefaultNote('browserEnforceCORS')} noteMuted={!vm.collectionSettingIsInherited('browserEnforceCORS')}>
+    <Switch bind:checked={vm.browserEnforceCORS} onchange={() => vm.markRequestSettingOverride('browserEnforceCORS')} />
+  </SettingRow>
 {/if}
 
-<label class="postman-setting">
-  <span class="setting-copy">
-    <strong>Enforce CSP connect-src</strong>
-    <span>Block the request before the network when the page CSP would reject this URL.</span>
-    {#if vm.collectionSettingDefaultNote('browserEnforceCSP')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('browserEnforceCSP')}>{vm.collectionSettingDefaultNote('browserEnforceCSP')}</em>{/if}
-  </span>
-  <span class="switch-control">
-    <input type="checkbox" bind:checked={vm.browserEnforceCSP} onchange={() => vm.markRequestSettingOverride('browserEnforceCSP')} />
-    <span class="switch-track"></span>
-    <span class="switch-state">{vm.browserEnforceCSP ? 'ON' : 'OFF'}</span>
-  </span>
-</label>
+<SettingRow title="Enforce CSP connect-src" description="Block the request before the network when the page CSP would reject this URL." note={vm.collectionSettingDefaultNote('browserEnforceCSP')} noteMuted={!vm.collectionSettingIsInherited('browserEnforceCSP')}>
+  <Switch bind:checked={vm.browserEnforceCSP} onchange={() => vm.markRequestSettingOverride('browserEnforceCSP')} />
+</SettingRow>
 
-<label class="postman-setting postman-setting-tall">
-  <span class="setting-copy">
-    <strong>CSP policy</strong>
-    <span>Use the page policy, for example default-src 'self'; connect-src https://api.example.com.</span>
-    {#if vm.collectionSettingDefaultNote('browserCSP')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('browserCSP')}>{vm.collectionSettingDefaultNote('browserCSP')}</em>{/if}
-  </span>
+<SettingRow title="CSP policy" description="Use the page policy, for example default-src 'self'; connect-src https://api.example.com." tall note={vm.collectionSettingDefaultNote('browserCSP')} noteMuted={!vm.collectionSettingIsInherited('browserCSP')}>
   <textarea class="field field-area setting-textarea" bind:value={vm.browserCSP} spellcheck="false" oninput={() => vm.markRequestSettingOverride('browserCSP')}></textarea>
-</label>
+</SettingRow>

@@ -167,8 +167,13 @@ export function mqttConfig(input?: Input): MqttConfig {
   };
 }
 
+export function newMqttConfig(): MqttConfig {
+  return { ...mqttConfig(), format: 'json' };
+}
+
 export function mqttConfigIsDefault(config: MqttConfig): boolean {
-  return JSON.stringify(config) === JSON.stringify(mqttConfig());
+  const value = JSON.stringify(config);
+  return value === JSON.stringify(mqttConfig()) || value === JSON.stringify(newMqttConfig());
 }
 
 export function mqttTopicColor(topic: string): number {

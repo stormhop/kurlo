@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { messagePlaceholder } from '../bodyTemplates';
+  import SettingRow from './SettingRow.svelte';
+  import Switch from './Switch.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import { MQTT_FORMATS, MQTT_QOS_OPTIONS, mqttValidateFilter, type MqttFormat, type MqttQoS, type MqttSavedMessage } from '../mqtt';
   import { vm } from '../stores/app.svelte';
@@ -28,7 +31,7 @@
   const qosOptions = MQTT_QOS_OPTIONS;
   const shortQos = [{ value: '0', label: 'QoS 0' }, { value: '1', label: 'QoS 1' }, { value: '2', label: 'QoS 2' }];
   const language = (format: MqttFormat) => format === 'json' ? 'json' : 'text';
-  const placeholder = (format: MqttFormat) => format === 'base64' ? 'SGVsbG8=' : format === 'hex' ? '48 65 6c 6c 6f' : format === 'json' ? '{ "temperature": 21.5 }' : 'Message payload';
+  const placeholder = (format: MqttFormat) => messagePlaceholder(format);
   let propertyCount = $derived([vm.mqtt.properties.contentType, vm.mqtt.properties.responseTopic, vm.mqtt.properties.correlationData, vm.mqtt.properties.messageExpiryInterval, vm.mqtt.properties.topicAlias].filter(Boolean).length + (vm.mqtt.properties.payloadFormatIndicator ? 1 : 0) + vm.mqtt.properties.userProperties.filter(row => row.enabled && row.key).length);
 
   async function send() {
@@ -88,16 +91,8 @@
   }
 </script>
 
-{#snippet setting(title: string, text: string)}
-  <span class="setting-copy"><strong>{title}</strong><span>{text}</span></span>
-{/snippet}
-
 {#snippet toggle(label: string, checked: boolean, onchange: (value: boolean) => void)}
-  <label class="switch-control">
-    <input type="checkbox" aria-label={label} {checked} onchange={event => onchange(event.currentTarget.checked)} />
-    <span class="switch-track"></span>
-    <span class="switch-state">{checked ? 'ON' : 'OFF'}</span>
-  </label>
+  <Switch standalone aria-label={label} {checked} onchange={event => onchange(event.currentTarget.checked)} />
 {/snippet}
 
 {#snippet publishProperties(target: typeof vm.mqtt.properties, prefix: string, withAlias: boolean)}
@@ -121,38 +116,24 @@
       </div>
     </div>
     <div class="settings-list">
-      <label class="postman-setting">
-        {@render setting('Client ID', 'Leave empty to use a random ID for each connection.')}
+      <SettingRow title="Client ID" description="Leave empty to use a random ID for each connection.">
         <span class="client-id-input"><VariableInput ariaLabel="Client ID" className="field field-md" bind:value={vm.mqtt.clientId} suggestions={vm.variableSuggestions} placeholder="Random" /></span>
-      </label>
-      <div class="postman-setting">
-        {@render setting(v5 ? 'Clean start' : 'Clean session', 'Start without the subscriptions and queued messages of an earlier session with the same client ID.')}
-        {@render toggle('Clean session', vm.mqtt.cleanSession, value => vm.mqtt.cleanSession = value)}
-      </div>
-      <label class="postman-setting">
-        {@render setting('Keep alive', 'How long the connection may stay silent before the broker drops it. Kurlo pings before it runs out. 0 turns pings off.')}
+      </SettingRow>
+      <SettingRow title={v5 ? 'Clean start' : 'Clean session'} description="Start without the subscriptions and queued messages of an earlier session with the same client ID.">
+        <Switch aria-label="Clean session" bind:checked={vm.mqtt.cleanSession} />
+      </SettingRow>
+      <SettingRow title="Keep alive" description="How long the connection may stay silent before the broker drops it. Kurlo pings before it runs out. 0 turns pings off.">
         <span class="setting-inline-number"><input class="field setting-number" type="number" min="0" max="65535" step="5" bind:value={vm.mqtt.keepAliveSec} /><span>s</span></span>
-      </label>
-      <label class="postman-setting">
-        {@render setting('Connection timeout', 'How long to wait for the broker to accept the connection.')}
+      </SettingRow>
+      <SettingRow title="Connection timeout" description="How long to wait for the broker to accept the connection.">
         <span class="setting-inline-number"><input class="field setting-number" type="number" min="0" step="1000" bind:value={vm.mqtt.connectTimeoutMs} /><span>ms</span></span>
-      </label>
-      <div class="postman-setting">
-        {@render setting('Auto reconnect', 'Reconnect after the connection drops, up to 10 attempts, and subscribe to the same topics again.')}
-        {@render toggle('Auto reconnect', vm.mqtt.autoReconnect, value => vm.mqtt.autoReconnect = value)}
-      </div>
-      <label class="postman-setting">
-        <span class="setting-copy">
-          <strong>Verify server certificate</strong>
-          <span>For mqtts:// and wss:// brokers, check the certificate against trusted authorities.</span>
-          {#if vm.collectionSettingDefaultNote('enableSSLVerification')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('enableSSLVerification')}>{vm.collectionSettingDefaultNote('enableSSLVerification')}</em>{/if}
-        </span>
-        <span class="switch-control">
-          <input type="checkbox" bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
-          <span class="switch-track"></span>
-          <span class="switch-state">{vm.enableSSLVerification ? 'ON' : 'OFF'}</span>
-        </span>
-      </label>
+      </SettingRow>
+      <SettingRow title="Auto reconnect" description="Reconnect after the connection drops, up to 10 attempts, and subscribe to the same topics again.">
+        <Switch aria-label="Auto reconnect" bind:checked={vm.mqtt.autoReconnect} />
+      </SettingRow>
+      <SettingRow title="Verify server certificate" description="For mqtts:// and wss:// brokers, check the certificate against trusted authorities." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+        <Switch bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
+      </SettingRow>
       <ClientCertSetting description="Present a client certificate when the broker requires mutual TLS." />
     </div>
   </div>
@@ -207,7 +188,7 @@
 {:else if vm.requestTab === 'will'}
   <div class="mqtt-pane will-pane">
     <div class="will-head">
-      <span class="setting-copy"><strong>Last will</strong><span>The broker publishes this message if the connection drops without a clean disconnect.</span></span>
+      <span class="settings-row-text"><span class="settings-row-title">Last will</span><span class="settings-row-desc">The broker publishes this message if the connection drops without a clean disconnect.</span></span>
       {@render toggle('Send a last will', vm.mqtt.will.enabled, value => vm.mqtt.will.enabled = value)}
     </div>
     {#if vm.mqtt.will.enabled}
@@ -242,12 +223,12 @@
     <div class="body-editor-toolbar message-tools">
       <Select size="sm" floating ariaLabel="Message type" value={vm.mqtt.format} options={MQTT_FORMATS} onChange={value => vm.mqtt.format = value as MqttFormat} />
       <BeautifyButton onbeautify={() => editorRef?.format()} disabled={vm.mqtt.format !== 'json'} title="Beautify message" />
-      {#if v5}
-        <button class="btn btn-ghost btn-sm" type="button" aria-expanded={showProperties} onclick={() => showProperties = !showProperties}>Properties{#if propertyCount}<span class="count">{propertyCount}</span>{/if}</button>
-      {/if}
       <div class="message-actions">
         <SavedPayloadMenu noun="message" items={vm.mqtt.savedMessages} summary={savedSummary} suggestName={suggestName} saveProblem={saveProblem}
           onSave={saveMessage} onLoad={vm.mqttLoadMessage} onSend={id => void sendSaved(id)} onRemove={vm.mqttDeleteMessage} canSend={connected} />
+        {#if v5}
+          <button class="btn btn-secondary btn-sm toolbar-btn" type="button" aria-expanded={showProperties} onclick={() => showProperties = !showProperties}>Properties{#if propertyCount}<span class="count">{propertyCount}</span>{/if}</button>
+        {/if}
         <button class="btn btn-primary btn-sm" type="button" data-testid="mqtt-send" disabled={!connected || sending} onclick={send}>
           Send
           {#if connected}<RequestShortcutHint />{/if}

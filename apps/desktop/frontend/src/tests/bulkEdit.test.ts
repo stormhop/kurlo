@@ -97,3 +97,32 @@ describe('script snippets', () => {
     expect(appendSnippet('a()\n\n\n', 'b()')).toBe('a()\nb()\n');
   });
 });
+
+describe('bulk edit of variables with secrets', () => {
+  const ref = { provider: 'vault', path: 'kv/app', field: 'token' } as unknown as NonNullable<KVRow['secretRef']>;
+  const rows: KVRow[] = [
+    { ...mkRow(), key: 'baseUrl', value: 'https://api.test' },
+    { ...mkRow(), key: 'password', value: 'hunter2', secret: true },
+    { ...mkRow(), key: 'token', value: '', secretRef: ref },
+  ];
+
+  it('leaves secret and linked variables out of the text', () => {
+    expect(rowsToBulkText(rows, true)).toBe('baseUrl:https://api.test');
+    expect(rowsToBulkText(rows)).toContain('password:hunter2');
+  });
+
+  it('keeps hidden variables untouched and ignores a line that names one of them', () => {
+    const next = bulkTextToRows('baseUrl:https://prod.test\npassword:leaked\nregion:eu', rows, true);
+    expect(next.filter(row => row.key).map(row => [row.key, row.value, row.secret ?? false, Boolean(row.secretRef)])).toEqual([
+      ['password', 'hunter2', true, false],
+      ['token', '', false, true],
+      ['baseUrl', 'https://prod.test', false, false],
+      ['region', 'eu', false, false],
+    ]);
+  });
+
+  it('carries a linked secret over when the text keeps the variable', () => {
+    const [token] = bulkTextToRows('token:', rows);
+    expect(token.secretRef).toBe(ref);
+  });
+});

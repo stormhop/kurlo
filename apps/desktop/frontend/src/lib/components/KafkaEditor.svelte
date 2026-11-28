@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { messagePlaceholder } from '../bodyTemplates';
+  import SettingRow from './SettingRow.svelte';
+  import Switch from './Switch.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import { vm } from '../stores/app.svelte';
   import { kafkaDiscovery } from '../stores/kafka.svelte';
@@ -9,8 +12,58 @@
   import Chevron from './Chevron.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import VirtualList from './VirtualList.svelte';
+  import BeautifyButton from './BeautifyButton.svelte';
+  import SavedPayloadMenu from './SavedPayloadMenu.svelte';
+  import { SAVED_MESSAGES_MAX, SAVED_MESSAGES_SEARCH_FROM, savedMessageProblem, uniqueSavedMessageName } from '../savedMessages';
+  import type { KafkaSavedMessage } from '../kafka';
 
   let filter = $state('');
+  let editorRef = $state<CodeEditor>();
+
+  function savedSummary(message: KafkaSavedMessage) {
+    if (message.format === 'tombstone') return `${message.topic || 'No topic'} · tombstone`;
+    const preview = message.value.replace(/\s+/g, ' ').trim();
+    const value = preview.length > 60 ? `${preview.slice(0, 59)}…` : preview || 'Empty message';
+    return message.topic ? `${message.topic} · ${value}` : value;
+  }
+
+  function suggestName() {
+    return uniqueSavedMessageName(`Message ${vm.kafka.savedMessages.length + 1}`, vm.kafka.savedMessages.map(({ id, name }) => ({ id, name })));
+  }
+
+  function saveProblem(name: string) {
+    const problem = savedMessageProblem(vm.kafka.savedMessages.length, new TextEncoder().encode(vm.bodyContent).length);
+    if (problem) return problem;
+    return vm.kafka.savedMessages.some(item => item.name.toLowerCase() === name.toLowerCase()) ? 'A saved message with this name already exists.' : '';
+  }
+
+  function saveMessage(name: string) {
+    const message: KafkaSavedMessage = { id: `kafka-msg-${Date.now().toString(36)}`, name, topic: vm.kafka.topic, key: vm.kafka.key, keyFormat: vm.kafka.keyFormat, value: vm.kafka.format === 'tombstone' ? '' : vm.bodyContent, format: vm.kafka.format };
+    vm.kafka.savedMessages = [...vm.kafka.savedMessages, message];
+    return message.id;
+  }
+
+  function loadMessage(id: string) {
+    const message = vm.kafka.savedMessages.find(item => item.id === id);
+    if (!message) return;
+    Object.assign(vm.kafka, { topic: message.topic, key: message.key, keyFormat: message.keyFormat, format: message.format });
+    vm.bodyContent = message.value;
+  }
+
+  function removeMessage(id: string) {
+    vm.kafka.savedMessages = vm.kafka.savedMessages.filter(item => item.id !== id);
+  }
+
+  async function sendSaved(id: string) {
+    if (vm.loading) return;
+    loadMessage(id);
+    await vm.runActiveRequest();
+  }
+
+  function filterSaved(items: KafkaSavedMessage[], query: string) {
+    const needle = query.trim().toLowerCase();
+    return needle ? items.filter(item => [item.name, item.topic, item.key, item.value].join('\n').toLowerCase().includes(needle)) : items;
+  }
   let newTopic = $state('');
   let expanded = $state('');
   let visible = $derived(kafkaDiscovery.topics.filter(name => name.toLowerCase().includes(filter.toLowerCase())).map(name => ({ key: name, height: 30, name })));
@@ -47,57 +100,31 @@
       </div>
     </div>
     <div class="settings-list">
-      <label class="postman-setting">
-        <span class="setting-copy">
-          <strong>Secure connection (TLS)</strong>
-          <span>Connect to the brokers over TLS.</span>
-        </span>
-        <span class="switch-control">
-          <input type="checkbox" bind:checked={vm.kafka.tls} />
-          <span class="switch-track"></span>
-          <span class="switch-state">{vm.kafka.tls ? 'ON' : 'OFF'}</span>
-        </span>
-      </label>
+      <SettingRow title="Secure connection (TLS)" description="Connect to the brokers over TLS.">
+        <Switch bind:checked={vm.kafka.tls} />
+      </SettingRow>
       {#if vm.kafka.tls}
-        <label class="postman-setting">
-          <span class="setting-copy">
-            <strong>Verify server certificate</strong>
-            <span>Check the broker certificate against trusted authorities.</span>
-            {#if vm.collectionSettingDefaultNote('enableSSLVerification')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('enableSSLVerification')}>{vm.collectionSettingDefaultNote('enableSSLVerification')}</em>{/if}
-          </span>
-          <span class="switch-control">
-            <input type="checkbox" bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
-            <span class="switch-track"></span>
-            <span class="switch-state">{vm.enableSSLVerification ? 'ON' : 'OFF'}</span>
-          </span>
-        </label>
+        <SettingRow title="Verify server certificate" description="Check the broker certificate against trusted authorities." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+          <Switch bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
+        </SettingRow>
         <ClientCertSetting description="Present a client certificate when the broker requires mutual TLS." />
       {/if}
-      <div class="postman-setting">
-        <span class="setting-copy">
-          <strong>Compression</strong>
-          <span>Codec for produced record batches.</span>
-        </span>
+      <SettingRow title="Compression" description="Codec for produced record batches." element="div">
         <Select ariaLabel="Compression" bind:value={vm.kafka.compression} options={choices(['none', 'gzip', 'snappy', 'lz4', 'zstd'])} className="setting-select" />
-      </div>
-      <label class="postman-setting">
-        <span class="setting-copy">
-          <strong>Request timeout</strong>
-          <span>How long to wait for the brokers to connect and acknowledge. Consume then streams until its stop condition. 0 waits indefinitely.</span>
-          {#if vm.collectionSettingDefaultNote('timeoutMs')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('timeoutMs')}>{vm.collectionSettingDefaultNote('timeoutMs')}</em>{/if}
-        </span>
+      </SettingRow>
+      <SettingRow title="Request timeout" description="How long to wait for the brokers to connect and acknowledge. Consume then streams until its stop condition. 0 waits indefinitely." note={vm.collectionSettingDefaultNote('timeoutMs')} noteMuted={!vm.collectionSettingIsInherited('timeoutMs')}>
         <span class="setting-inline-number">
           <input class="field setting-number" type="number" min="0" step="1000" bind:value={vm.timeoutMs} oninput={() => vm.markRequestSettingOverride('timeoutMs')} />
           <span>ms</span>
         </span>
-      </label>
+      </SettingRow>
     </div>
   </div>
 {:else if vm.kafka.mode === 'consume'}
   <div class="kafka-consume">
     <section class="broker-topics" aria-label="Broker topics">
       <div class="pane-head"><strong>Broker topics</strong>{#if kafkaDiscovery.tested}<span class="pane-meta">{kafkaDiscovery.topics.length}</span>{/if}</div>
-      <input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md" aria-label="Filter topics" placeholder="Filter topics" bind:value={filter} disabled={!kafkaDiscovery.tested} />
+      <input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md" aria-label="Filter topics" placeholder="Filter topics…" bind:value={filter} disabled={!kafkaDiscovery.tested} />
       {#if visible.length}
         <VirtualList rows={visible} rowHeight={30} className="topic-list" ariaLabel="Topics on the broker">
           {#snippet row({ name })}
@@ -168,14 +195,19 @@
       </div>
     </div>
     <div class="body-editor-toolbar message-tools">
-      <strong class="field-label">Value</strong>
       <Select size="sm" floating ariaLabel="Message format" bind:value={vm.kafka.format} options={[{ value: 'json', label: 'JSON' }, { value: 'text', label: 'Text' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }, { value: 'tombstone', label: 'Tombstone (null)' }]} />
-      <span class="schema-label">Schema</span>
-      <FilePathField variant="cell" bind:value={vm.kafka.schemaPath} ariaLabel="Message schema" dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
+      <BeautifyButton onbeautify={() => editorRef?.format()} disabled={vm.kafka.format !== 'json'} title="Beautify message" />
+      <div class="message-actions">
+        <SavedPayloadMenu noun="message" items={vm.kafka.savedMessages} summary={savedSummary} {suggestName} {saveProblem}
+          onSave={saveMessage} onLoad={loadMessage} onSend={id => void sendSaved(id)} onRemove={removeMessage} canSend={Boolean(vm.url.trim()) && !vm.loading}
+          search={filterSaved} searchFrom={SAVED_MESSAGES_SEARCH_FROM} maxShown={SAVED_MESSAGES_MAX} />
+        <span class="schema-label">Schema</span>
+        <FilePathField variant="cell" bind:value={vm.kafka.schemaPath} ariaLabel="Message schema" dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
+      </div>
     </div>
     <div class="message-value">
       {#if vm.kafka.format === 'tombstone'}<p class="tombstone-note">The record is sent with a null value. Compacted topics delete the key.</p>{:else}
-      <CodeEditor bind:value={vm.bodyContent} language={vm.kafka.format === 'json' ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
+      <CodeEditor bind:this={editorRef} bind:value={vm.bodyContent} placeholder={messagePlaceholder(vm.kafka.format)} language={vm.kafka.format === 'json' ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
       {/if}
     </div>
   </div>
@@ -192,7 +224,7 @@
   .key-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1-5); }
   .tombstone-note { margin: var(--space-3); color: var(--text-2); font-size: var(--text-label); }
   .message-tools { justify-content: flex-start; gap: var(--space-2); }
-  .schema-label { margin-inline-start: auto; }
+  .message-actions { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-inline-start: auto; }
   .message-value { display: flex; flex: 1; flex-direction: column; min-height: 4rem; }
   .kafka-consume { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(0, 3fr); container-type: size; }
   section { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 0; padding: var(--space-2-5) var(--space-3); overflow: auto; }
