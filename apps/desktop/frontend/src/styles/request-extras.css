@@ -423,7 +423,7 @@
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
-  background: #fff;
+  background: var(--bg);
   transition: transform var(--dur-fast);
 }
 

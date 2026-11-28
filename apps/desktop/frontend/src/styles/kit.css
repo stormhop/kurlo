@@ -83,6 +83,12 @@
   color: var(--on-accent);
 }
 
+.btn-primary:not(.btn-danger):disabled {
+  opacity: 1;
+  background: var(--accent-mix-24);
+  color: var(--text-2);
+}
+
 .btn-secondary {
   border-color: var(--border);
 }

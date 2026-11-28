@@ -64,6 +64,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Readable switches and disabled buttons in every theme.** The knob of a switch that is off now takes the window background, so it stands out from the grey track in dark themes such as Nord and High contrast dark, where the white knob almost disappeared. A disabled primary button, such as **Run** in the Collection Runner with nothing selected, keeps a faint accent fill and a readable label instead of fading the whole button.
 - **Switching away from GraphQL.** A GraphQL request whose example query was never edited no longer brings that query along when you switch it to WebSocket, Socket.IO or HTTP; the message or body starts empty. A query you wrote is still carried over as a JSON message or body.
 - **Connecting while switching tabs.** A WebSocket or Socket.IO request connects to its own URL with its own headers when you switch to another tab right after pressing **Connect**. Before, it could take the URL and settings of the tab you switched to.
 - **Disconnect while connecting.** Pressing **Disconnect** on a Socket.IO request that is still getting ready stops it. Before, the connection opened anyway once it was ready.

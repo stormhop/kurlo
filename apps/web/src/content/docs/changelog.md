@@ -65,6 +65,7 @@ attached to every published tag, use the [Kurlo releases page](https://github.co
 
 ### Fixed
 
+- **Readable switches and disabled buttons in every theme.** A switch that is off keeps its knob visible in dark themes, and a disabled primary button keeps a readable label.
 - **Switching away from GraphQL** no longer carries the untouched example query into a WebSocket, Socket.IO or HTTP request.
 - **Connecting while switching tabs.** A WebSocket or Socket.IO request no longer takes the URL and settings of a tab you switch to right after pressing **Connect**.
 - **Disconnect while connecting.** **Disconnect** stops a Socket.IO connection that is still getting ready.
