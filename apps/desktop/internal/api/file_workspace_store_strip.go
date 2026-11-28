@@ -341,7 +341,7 @@ func stripMethodForType(request map[string]any, requestType string) {
 
 func stripSavedMessagesForType(request map[string]any, requestType string) {
 	rows, ok := request["savedMessages"].([]any)
-	if !ok || (requestType != "ws" && requestType != "socketio") {
+	if !ok || (requestType != "ws" && requestType != "socketio" && requestType != "grpc") {
 		delete(request, "savedMessages")
 		return
 	}
@@ -352,7 +352,12 @@ func stripSavedMessagesForType(request map[string]any, requestType string) {
 			continue
 		}
 		delete(row, "id")
-		if requestType == "ws" {
+		if requestType == "grpc" {
+			delete(row, "event")
+			delete(row, "args")
+			delete(row, "ack")
+			delete(row, "bodyType")
+		} else if requestType == "ws" {
 			delete(row, "event")
 			delete(row, "args")
 			delete(row, "ack")

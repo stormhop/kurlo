@@ -5,7 +5,7 @@ title: "Request fields"
 | Field | Contract |
 |-------|----------|
 | `requestType` | `http`, `graphql`, `ws`, `socketio`, `grpc`, `kafka`, `mqtt`, `mcp`, or `ai` |
-| `kafka` | Producer or consumer configuration. `url` lists the bootstrap brokers. `bodyContent` is the producer value. See [Kafka requests](/docs/guides/request-types/kafka/) for subscription bounds, schemas and security settings. |
+| `kafka` | Producer or consumer configuration. `url` lists the bootstrap brokers. `bodyContent` is the producer value. `kafka.savedMessages` holds the records kept in **Saved**, each with `name`, `topic`, `key`, `keyFormat`, `value` and `format`. See [Kafka requests](/docs/guides/request-types/kafka/) for subscription bounds, schemas and security settings. |
 | `mqtt` | Connection, subscriptions, last will and saved messages. `url` is the broker URL. `bodyContent` is the message to publish. See [MQTT requests](/docs/guides/request-types/mqtt/). |
 | `method` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, or `SSE` |
 | `folderPath` | Display names only. Request files are stored flat; `folderPath` is the UI source of truth. |
@@ -14,7 +14,7 @@ title: "Request fields"
 | `postResponseVars` | Post-response variables, as rows whose `value` is a JavaScript expression over `res`, such as `res.body.token`. HTTP and GraphQL only. Omitted when empty. |
 | `pathParams` | Values of the `:name` path variables in `url`. The names come from the URL; a row whose name the URL no longer has is dropped. |
 | `activeBodyVariant`, `bodyVariants` | HTTP only. `activeBodyVariant` names the body in the ordinary request fields. When present, `bodyVariants` requires an active name and holds up to four other bodies. Each entry has a `name` and can include `bodyType`, `rawBodyType`, `bodyContent`, `bodyFilePath`, `bodyFileName` and `formRows`. All names must be nonblank and unique within the request. Omit both fields for an unnamed body. |
-| `savedMessages` | WebSocket and Socket.IO only. Messages kept in the **Saved** menu, each with a `name`. A WebSocket message has `content` and `bodyType` (`text`, the default, `json`, `html`, `xml` or `binary`); a Socket.IO message has `event`, `args` (the same shape as `sioArgs`) and `ack: true` when it waits for an acknowledgement. Omitted when empty. |
+| `savedMessages` | WebSocket, Socket.IO and gRPC only. Messages kept in the **Saved** menu, each with a `name`. A WebSocket message has `content` and `bodyType` (`text`, the default, `json`, `html`, `xml` or `binary`); a gRPC message has `content` with the JSON message; a Socket.IO message has `event`, `args` (the same shape as `sioArgs`) and `ack: true` when it waits for an acknowledgement. Omitted when empty. |
 | `mcpMethod`, `mcpName`, `mcpArguments` | The MCP call: the method (`tools/list`, `tools/call` and the like), the tool, resource or prompt name, and the arguments as JSON text. |
 | `mcpProtocolVersion` | Pins an MCP protocol revision, such as `2025-06-18`. Empty lets Kurlo find the one the server speaks. |
 | `grpcMethod`, `grpcUseReflection`, `grpcProtoFilePath`, `grpcProtoFileName`, `grpcProtoImportPaths` | gRPC method and service-definition source metadata. |

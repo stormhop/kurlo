@@ -388,7 +388,20 @@ func TestStripRequestForFilesystemKeepsSavedMessagesForRealtimeRequests(t *testi
 		t.Fatalf("socket.io arg = %#v", arg)
 	}
 
-	for _, requestType := range []string{"http", "graphql", "grpc", "mcp", "ai"} {
+	grpc := map[string]any{
+		"requestType": "grpc",
+		"savedMessages": []any{
+			map[string]any{"id": "msg-1", "name": "Order 42", "content": `{"id":42}`, "bodyType": "json", "event": "stray", "args": []any{}, "ack": true},
+		},
+	}
+	stripRequestForFilesystem(grpc)
+	order := grpc["savedMessages"].([]any)[0].(map[string]any)
+	if order["name"] != "Order 42" || order["content"] != `{"id":42}` {
+		t.Fatalf("grpc message = %#v", order)
+	}
+	assertMapMissingKeys(t, order, []string{"id", "bodyType", "event", "args", "ack"})
+
+	for _, requestType := range []string{"http", "graphql", "mcp", "ai"} {
 		request := map[string]any{"requestType": requestType, "savedMessages": []any{map[string]any{"name": "x", "content": "y"}}}
 		stripRequestForFilesystem(request)
 		assertMapMissingKeys(t, request, []string{"savedMessages"})

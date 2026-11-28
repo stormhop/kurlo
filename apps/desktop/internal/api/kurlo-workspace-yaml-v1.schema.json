@@ -458,7 +458,7 @@
         "sioAck": { "type": "boolean" },
         "savedMessages": {
           "type": "array",
-          "description": "WebSocket and Socket.IO messages saved with the request.",
+          "description": "WebSocket, Socket.IO and gRPC messages saved with the request.",
           "items": { "$ref": "#/definitions/savedMessage" }
         },
         "grpcMethod": { "type": "string" },
@@ -496,6 +496,11 @@
             "topics": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": {
               "name": { "type": "string" }, "partitions": { "type": "string" }, "schemaPath": { "type": "string" },
               "startOffset": { "type": "string" }, "endOffset": { "type": "string" }
+            } } },
+            "savedMessages": { "type": "array", "description": "Kafka messages saved with the request.", "items": { "type": "object", "required": ["name"], "properties": {
+              "id": { "type": "string" }, "name": { "type": "string" }, "topic": { "type": "string" }, "key": { "type": "string" },
+              "keyFormat": { "type": "string", "enum": ["text", "json", "hex", "base64"] }, "value": { "type": "string" },
+              "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "tombstone"] }
             } } }
           }
         },
