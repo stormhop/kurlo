@@ -173,6 +173,9 @@ func planLinkedSecrets(target any) linkedSecretPlan {
 	var texts []string
 	var pending []int
 	for index, slot := range slots {
+		if slot.field == "SecretEnvironmentValues" && secretmgr.ContainsMarker(slot.value) {
+			continue
+		}
 		if linkedSecretVariableMaps[slot.mapName] {
 			if secretmgr.ContainsMarker(slot.value) {
 				pending = append(pending, index)

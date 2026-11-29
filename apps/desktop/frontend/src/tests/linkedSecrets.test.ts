@@ -28,6 +28,12 @@ describe('linked secret markers', () => {
     const restored = restoreRows(JSON.parse(JSON.stringify(stored)));
     expect(restored[0]).toMatchObject({ key: 'dbPassword', secret: true, secretRef: { provider: 'vault-prod', path: 'secret/data/app', field: 'password' } });
   });
+
+  it('drops a marker that an older build wrote into a linked row value', () => {
+    const ref = { provider: 'vault-prod', path: 'secret/data/app', field: 'password' };
+    const restored = restoreRows([{ ...row('dbPassword', linkedSecretMarker(ref)), secret: true, secretRef: ref }, { ...row('token', 'tok-1'), secret: true }]);
+    expect(restored.slice(0, 2).map(item => [item.key, item.value])).toEqual([['dbPassword', ''], ['token', 'tok-1']]);
+  });
 });
 
 describe('sending with linked environment variables', () => {

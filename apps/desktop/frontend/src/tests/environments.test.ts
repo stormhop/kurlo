@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkRow } from '../lib/constants';
+import { linkedSecretMarker } from '../lib/linkedSecrets';
 import { environmentFeature, mergeEnvironmentRowsWithValues } from '../lib/stores/features/environments';
 
 afterEach(() => {
@@ -39,6 +40,17 @@ describe('mergeEnvironmentRowsWithValues', () => {
 
     expect(merged).toEqual(rows);
     expect(merged.at(-1)).toBe(trailing);
+  });
+
+  it('keeps linked rows empty when the backend sends their secret markers back', () => {
+    const linked = { ...mkRow(), key: 'kpPassword', value: '', enabled: true, secret: true, secretRef: { provider: 'keepassxc', path: 'https://site.test', field: 'password' } };
+    const rows = [linked, { ...mkRow(), key: 'token', value: '', enabled: true, secret: true }, mkRow()];
+    const marker = linkedSecretMarker(linked.secretRef);
+
+    const merged = mergeEnvironmentRowsWithValues(rows, { kpPassword: marker, token: 'tok-1', inheritedLink: marker });
+
+    expect(merged.filter(row => row.key).map(row => [row.key, row.value])).toEqual([['kpPassword', ''], ['token', 'tok-1']]);
+    expect(merged[0]).toBe(linked);
   });
 });
 

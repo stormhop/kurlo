@@ -7,7 +7,7 @@ import { environmentForCollectionEntry, pinnedEnvironments, withoutPinnedEnviron
 import type { VariableSuggestion } from '../../variables';
 import { templateVariableKey, variableTemplate } from '../../variables';
 import { resolveDynamicVariable } from '../../dynamicVariables';
-import { environmentRowValue, linkedSecretRef, normalizeSecretSources } from '../../linkedSecrets';
+import { environmentRowValue, isLinkedSecretMarker, linkedSecretRef, normalizeSecretSources } from '../../linkedSecrets';
 import { changedValues, enabledValues, environmentsForStore, mapEnvironmentBaselines, trackEnvironmentEdit } from '../../manualWorkspaceEdits';
 import {
   addMatrixKey,
@@ -115,10 +115,11 @@ export function mergeEnvironmentRowsWithValues(rows: KVRow[], values: Record<str
       continue;
     }
     if (!Object.prototype.hasOwnProperty.call(values, key)) continue;
-    next.push({ ...row, key, value: values[key], enabled: true });
+    next.push(linkedSecretRef(row) ? row : { ...row, key, value: values[key], enabled: true });
     remaining.delete(key);
   }
   for (const [key, value] of remaining) {
+    if (isLinkedSecretMarker(value)) continue;
     const inheritedRow = inherited.get(key);
     if (inheritedRow?.imported) continue;
     const source = inheritedRow?.row;
@@ -164,7 +165,7 @@ export const environmentFeature = {
   },
   activeSecretEnvironmentValues(this: EnvironmentHost) {
     return this.environmentVariableSuggestions()
-      .filter(row => row.secret && row.value)
+      .filter(row => row.secret && row.value && !isLinkedSecretMarker(row.value))
       .map(row => row.value);
   },
   redactedActiveEnvironmentValues(this: EnvironmentHost) {

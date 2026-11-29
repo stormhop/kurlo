@@ -1,7 +1,7 @@
 import type { KVRow, SecretRef, BodyType, AuthType, JwtAddTo, JwtAlgorithm, OAuth1AddTo, OAuth1SignatureMethod, RawBodyType, RequestType, SavedRequest } from './types/models';
 import { JWT_ALGORITHMS, mkRow, reserveRowIds } from './constants';
 import { clipboardSet } from './backend';
-import { normalizeSecretRef } from './linkedSecrets';
+import { isLinkedSecretMarker, normalizeSecretRef } from './linkedSecrets';
 
 export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(value, max));
@@ -116,7 +116,7 @@ export function restoreRows(rows: KVRow[] | undefined): KVRow[] {
     id: row.secret && secretIds.delete(row.id) ? row.id : mkRow().id,
     enabled: row.enabled ?? true,
     key: row.key ?? '',
-    value: row.value ?? '',
+    value: normalizeSecretRef(row.secretRef) && isLinkedSecretMarker(row.value) ? '' : row.value ?? '',
     description: row.description ?? '',
     isFile: row.isFile ?? false,
     fileName: row.fileName ?? '',

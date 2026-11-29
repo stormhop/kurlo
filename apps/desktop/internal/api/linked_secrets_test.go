@@ -585,3 +585,18 @@ func TestConnectKeePassXCProviderBinding(t *testing.T) {
 		t.Fatalf("export for CI = %+v", export)
 	}
 }
+
+func TestUnusedLinksInTheSecretValueListAreNotFetched(t *testing.T) {
+	f := newLinkedFixture(t)
+	broken := secretmgr.Marker(secretmgr.Ref{Provider: "vault-prod", Path: "secret/data/missing", Field: "password"})
+	resp := f.app.SendRequest(f.request(t, func(req *model.HttpRequest) {
+		req.SecretEnvironmentKeys = []string{"dbPassword", "broken"}
+		req.SecretEnvironmentValues = []string{secretmgr.Marker(f.ref), broken}
+	}))
+	if resp.Error != "" || len(resp.LinkedSecretFailures) != 0 {
+		t.Fatalf("a link listed only among the secret values blocked the request: %+v", resp)
+	}
+	if text := responseText(t, resp); strings.Contains(text, linkedCanary) {
+		t.Fatalf("the linked value leaked into the response: %s", text)
+	}
+}
