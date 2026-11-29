@@ -16,9 +16,12 @@
   import { tabListKeyboard } from '../a11y';
   import { formatSize } from '../utils';
   import { streamCountLabel } from '../streamPanel';
+  import { fixedPopover } from '../fixedPopover';
+  import { droppedSummary } from '../streamRetention';
 
   let {
     count,
+    total,
     noun,
     size,
     tabs,
@@ -43,6 +46,7 @@
     actions,
   }: {
     count: number;
+    total?: number;
     noun: string;
     size: number;
     tabs: StreamHeaderTab<T>[];
@@ -69,6 +73,7 @@
 
   let searchInput = $state<HTMLInputElement | undefined>();
   const onMessages = $derived(tab === messagesTab);
+  const shownTotal = $derived(Math.max(count, total ?? 0));
 
   $effect(() => {
     if (searchOpen) setTimeout(() => searchInput?.focus(), 0);
@@ -96,7 +101,16 @@
 <div class="sse-postman-bar stream-header" data-testid="stream-header">
   <div class="sse-summary">
     {#if status}{@render status()}<span class="sse-summary-dot"></span>{/if}
-    <span class="stream-count">{streamCountLabel(count, noun)}</span>
+    {#if shownTotal > count}
+      <span class="resp-info" use:fixedPopover>
+        <span class="status-meta stream-count stream-count-dropped" tabindex="0" role="button" aria-describedby="stream-count-info">{streamCountLabel(shownTotal, noun)}</span>
+        <span class="resp-info-popover" id="stream-count-info" role="tooltip">
+          <span class="resp-info-text">{droppedSummary(count, shownTotal, noun)}</span>
+        </span>
+      </span>
+    {:else}
+      <span class="stream-count">{streamCountLabel(count, noun)}</span>
+    {/if}
     <span class="sse-summary-dot"></span>
     <span class="stream-size">{formatSize(size)}</span>
     {#if meta}{@render meta()}{/if}

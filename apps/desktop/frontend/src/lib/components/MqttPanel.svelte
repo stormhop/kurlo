@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chainWheel } from '../chainWheel';
   import VirtualList from './VirtualList.svelte';
   import Chevron from './Chevron.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
@@ -241,7 +242,7 @@
                 {/if}
               </div>
               <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-              <pre class="sse-event-data-viewer sse-event-pre" class:sse-event-data-json={kind(m) === 'json'}><code>{@html html(m)}</code></pre>
+              <pre use:chainWheel class="sse-event-data-viewer sse-event-pre" class:sse-event-data-json={kind(m) === 'json'}><code>{@html html(m)}</code></pre>
             </div>
           {/if}
         </div>
@@ -255,7 +256,7 @@
 {/if}
 
 <style>
-  .topic-filter { flex: 0 1 14rem; min-width: 8rem; font-family: var(--font-mono); }
+  .topic-filter { flex: 0 1 12rem; min-width: 6rem; font-family: var(--font-mono); }
   .client-id { max-width: 14rem; overflow: hidden; color: var(--text-3); font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
   .topic-chip {
     flex: 0 1 auto;

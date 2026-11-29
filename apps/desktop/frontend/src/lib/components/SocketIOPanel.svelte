@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { droppedSummary } from '../streamRetention';
+  import { chainWheel } from '../chainWheel';
   import ShowMore from './ShowMore.svelte';
   import Chevron from './Chevron.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
@@ -23,6 +25,7 @@
     headers = [],
     error,
     canRestore,
+    received = 0,
     listenEventCount,
     onClear,
     onRestore,
@@ -35,6 +38,7 @@
     headers?: KeyValue[];
     error: string;
     canRestore: boolean;
+    received?: number;
     listenEventCount: number;
     onClear: () => void;
     onRestore: () => void;
@@ -261,9 +265,10 @@
 <div class="sse-panel ws-panel sio-panel">
   <StreamHeader
     count={messages.length}
+    total={received}
     noun="event"
     size={streamSize}
-    tabs={[{ id: 'messages', label: 'Messages', badge: messages.length }, { id: 'headers', label: 'Headers', badge: headers.length || undefined }]}
+    tabs={[{ id: 'messages', label: 'Messages', badge: Math.max(messages.length, received) }, { id: 'headers', label: 'Headers', badge: headers.length || undefined }]}
     bind:tab={responseTab}
     bind:filter={messageFilter}
     filterOptions={filterOptions}
@@ -432,13 +437,16 @@
                 </div>
               {:else}
                 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                <pre class="sse-event-data-viewer sse-event-pre" class:sse-event-data-json={isJson(displayArgs(message))}><code>{@html renderBodyHtml(displayArgs(message))}</code></pre>
+                <pre use:chainWheel class="sse-event-data-viewer sse-event-pre" class:sse-event-data-json={isJson(displayArgs(message))}><code>{@html renderBodyHtml(displayArgs(message))}</code></pre>
               {/if}
             </div>
           {/if}
         </div>
       {/each}
       <ShowMore older className="sse-pagination-row" shown={visibleReversedMessages.length} total={filteredMessages.length} step={REALTIME_PAGE_SIZE} onmore={() => (visibleMessageCount = Math.min(filteredMessages.length, visibleMessageCount + REALTIME_PAGE_SIZE))} />
+      {#if received > messages.length}
+        <div class="show-more sse-pagination-row stream-dropped-note">{droppedSummary(messages.length, received, 'event')}</div>
+      {/if}
     {/if}
   </div>
   {:else}

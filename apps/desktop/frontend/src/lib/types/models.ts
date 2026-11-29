@@ -69,6 +69,8 @@ export type SocketIOSession = {
   connectedAt: number;
   messages: SocketIOMessageEntry[];
   clearedMessages: SocketIOMessageEntry[];
+  received?: number;
+  clearedReceived?: number;
   headers: { key: string; value: string }[];
   error: string;
 };
@@ -95,6 +97,8 @@ export type SSESession = {
   timings?: ResponseTimings | null;
   events: SSEEventEntry[];
   clearedEvents: SSEEventEntry[];
+  received?: number;
+  clearedReceived?: number;
   headers: KeyValue[];
   error: string;
 };
@@ -121,6 +125,8 @@ export type WebSocketSession = {
   connectedAt: number;
   messages: WebSocketMessageEntry[];
   clearedMessages: WebSocketMessageEntry[];
+  received?: number;
+  clearedReceived?: number;
   headers: KeyValue[];
   protocol: string;
   error: string;
@@ -395,6 +401,13 @@ export type GrpcHeadersEvent = {
 export type GrpcMessageEvent = {
   requestId: string;
   message: GrpcMessage;
+  size: number;
+  duration: number;
+  timestamp: number;
+};
+export type GrpcMessagesEvent = {
+  requestId: string;
+  messages: GrpcMessage[];
   size: number;
   duration: number;
   timestamp: number;

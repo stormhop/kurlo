@@ -270,9 +270,11 @@
 .sse-event-pre {
   display: block;
   padding: var(--space-2-5) var(--space-3);
-  white-space: pre;
+  white-space: pre-wrap;
   word-break: normal;
-  overflow: auto;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  overflow-y: auto;
   -webkit-user-select: text;
   user-select: text;
 }
@@ -710,7 +712,7 @@
 }
 
 .sse-postman-bar > .sse-summary {
-  min-width: 7.5rem;
+  min-width: min(100%, 14rem);
 }
 
 .btn-send.btn-sse-disconnect,

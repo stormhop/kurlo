@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { droppedSummary } from '../streamRetention';
+  import { chainWheel } from '../chainWheel';
   import ShowMore from './ShowMore.svelte';
   import Chevron from './Chevron.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
@@ -28,6 +30,7 @@
     headers,
     error,
     canRestore,
+    received = 0,
     onClear,
     onRestore,
   }: {
@@ -42,6 +45,7 @@
     headers: KeyValue[];
     error: string;
     canRestore: boolean;
+    received?: number;
     onClear: () => void;
     onRestore: () => void;
   } = $props();
@@ -314,9 +318,10 @@
 <div class="sse-panel">
   <StreamHeader
     count={events.length}
+    total={received}
     noun="event"
     size={streamSize}
-    tabs={[{ id: 'messages', label: 'Messages', badge: events.length }, { id: 'headers', label: 'Headers', badge: headers.length || undefined }]}
+    tabs={[{ id: 'messages', label: 'Messages', badge: Math.max(events.length, received) }, { id: 'headers', label: 'Headers', badge: headers.length || undefined }]}
     bind:tab={sseTab}
     bind:filter={eventFilter}
     filterOptions={eventFilterOptions}
@@ -404,12 +409,15 @@
             {#if expanded && hasExpandable}
               <div class="sse-event-body">
                 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                <pre class="sse-event-data-viewer sse-event-pre" class:sse-event-data-json={isJson(ev.data)}><code>{@html renderEventDataHtml(ev.data)}</code></pre>
+                <pre use:chainWheel class="sse-event-data-viewer sse-event-pre" class:sse-event-data-json={isJson(ev.data)}><code>{@html renderEventDataHtml(ev.data)}</code></pre>
               </div>
             {/if}
           </div>
         {/each}
         <ShowMore older className="sse-pagination-row" shown={visibleReversedEvents.length} total={filteredEvents.length} step={REALTIME_PAGE_SIZE} onmore={() => (visibleEventCount = Math.min(filteredEvents.length, visibleEventCount + REALTIME_PAGE_SIZE))} />
+        {#if received > events.length}
+          <div class="show-more sse-pagination-row stream-dropped-note">{droppedSummary(events.length, received, 'event')}</div>
+        {/if}
       {/if}
     </div>
 

@@ -1495,6 +1495,7 @@
           status={vm.currentWebSocketSession?.status ?? 'idle'}
           connectedAt={vm.currentWebSocketSession?.connectedAt ?? 0}
           messages={vm.currentWebSocketSession?.messages ?? []}
+          received={vm.currentWebSocketSession?.received ?? 0}
           headers={vm.currentWebSocketSession?.headers ?? []}
           error={vm.currentWebSocketSession?.error ?? ''}
           bind:responseTab={vm.wsResponseTab}
@@ -1511,6 +1512,7 @@
           connectedAt={vm.currentSocketIOSession?.connectedAt ?? 0}
           namespace={vm.currentSocketIOSession?.namespace ?? '/'}
           messages={vm.currentSocketIOSession?.messages ?? []}
+          received={vm.currentSocketIOSession?.received ?? 0}
           headers={vm.currentSocketIOSession?.headers ?? []}
           error={vm.currentSocketIOSession?.error ?? ''}
           canRestore={(vm.currentSocketIOSession?.clearedMessages?.length ?? 0) > 0}
@@ -1531,6 +1533,7 @@
           duration={vm.currentSSESession?.duration ?? 0}
           timings={vm.currentSSESession?.timings ?? null}
           events={vm.currentSSESession?.events ?? []}
+          received={vm.currentSSESession?.received ?? 0}
           headers={vm.currentSSESession?.headers ?? []}
           error={vm.currentSSESession?.error ?? ''}
           canRestore={(vm.currentSSESession?.clearedEvents?.length ?? 0) > 0}

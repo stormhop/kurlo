@@ -224,7 +224,6 @@ class AppVM {
   declare _sseAddEvents: typeof sseFeature._sseAddEvents;
   declare _sseScheduleEventFlush: typeof sseFeature._sseScheduleEventFlush;
   declare _sseFlushEvents: typeof sseFeature._sseFlushEvents;
-  declare _sseTrimEvents: typeof sseFeature._sseTrimEvents;
   declare _sseHistorySnapshot: typeof sseFeature._sseHistorySnapshot;
   declare _recordSSEHistoryOnce: typeof sseFeature._recordSSEHistoryOnce;
   declare sseConnect: typeof sseFeature.sseConnect;
@@ -239,7 +238,6 @@ class AppVM {
   declare _wsAddMessages: typeof websocketFeature._wsAddMessages;
   declare _wsScheduleMessageFlush: typeof websocketFeature._wsScheduleMessageFlush;
   declare _wsFlushMessages: typeof websocketFeature._wsFlushMessages;
-  declare _wsTrimMessages: typeof websocketFeature._wsTrimMessages;
   declare _wsHistorySnapshot: typeof websocketFeature._wsHistorySnapshot;
   declare _recordWebSocketHistoryOnce: typeof websocketFeature._recordWebSocketHistoryOnce;
   declare webSocketConnect: typeof websocketFeature.webSocketConnect;
@@ -257,7 +255,6 @@ class AppVM {
   declare _sioAddMessages: typeof socketioFeature._sioAddMessages;
   declare _sioScheduleMessageFlush: typeof socketioFeature._sioScheduleMessageFlush;
   declare _sioFlushMessages: typeof socketioFeature._sioFlushMessages;
-  declare _sioTrimMessages: typeof socketioFeature._sioTrimMessages;
   declare _sioHistorySnapshot: typeof socketioFeature._sioHistorySnapshot;
   declare _recordSocketIOHistoryOnce: typeof socketioFeature._recordSocketIOHistoryOnce;
   declare mqttConnected: typeof mqttRequestFeature.mqttConnected;
@@ -522,10 +519,12 @@ class AppVM {
   declare ensureActiveGrpcResponse: typeof grpcFeature.ensureActiveGrpcResponse;
   declare applyGrpcHeadersEvent: typeof grpcFeature.applyGrpcHeadersEvent;
   declare applyGrpcMessageEvent: typeof grpcFeature.applyGrpcMessageEvent;
+  declare applyGrpcMessagesEvent: typeof grpcFeature.applyGrpcMessagesEvent;
   declare applyGrpcTrailersEvent: typeof grpcFeature.applyGrpcTrailersEvent;
   declare applyGrpcDoneEvent: typeof grpcFeature.applyGrpcDoneEvent;
   declare discoverGrpcServices: typeof grpcFeature.discoverGrpcServices;
   declare invokeGrpc: typeof grpcFeature.invokeGrpc;
+  declare invokeGrpcWithCurrentMessage: typeof grpcFeature.invokeGrpcWithCurrentMessage;
   declare grpcStreamState: typeof grpcFeature.grpcStreamState;
   declare setGrpcStreamState: typeof grpcFeature.setGrpcStreamState;
   declare applyGrpcStreamEvent: typeof grpcFeature.applyGrpcStreamEvent;
@@ -1296,6 +1295,7 @@ class AppVM {
   sseSessions = $state<Map<string, SSESession>>(new Map());
   _sseEntryCounter = 0;
   _ssePendingEvents = new Map<string, SSEEventEntry[]>();
+  _ssePendingReceived = new Map<string, number>();
   _sseFlushTimer: number | undefined = undefined;
   _sseStartedAt = new Map<string, number>();
   _sseHistoryRecorded = new Set<string>();
@@ -1303,6 +1303,7 @@ class AppVM {
   webSocketSessions = $state<Map<string, WebSocketSession>>(new Map());
   _wsEntryCounter = 0;
   _wsPendingMessages = new Map<string, WebSocketMessageEntry[]>();
+  _wsPendingReceived = new Map<string, number>();
   _wsFlushTimer: number | undefined = undefined;
   _wsStartedAt = new Map<string, number>();
   _wsHistoryRecorded = new Set<string>();
@@ -1311,6 +1312,7 @@ class AppVM {
   socketIOSessions = $state<Map<string, SocketIOSession>>(new Map());
   _sioEntryCounter = 0;
   _sioPendingMessages = new Map<string, SocketIOMessageEntry[]>();
+  _sioPendingReceived = new Map<string, number>();
   _sioFlushTimer: number | undefined = undefined;
   _sioStartedAt = new Map<string, number>();
   _sioHistoryRecorded = new Set<string>();
