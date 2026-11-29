@@ -29,6 +29,7 @@ type SavedMessagesHost = {
   socketIOEmitCurrentMessage: () => Promise<void>;
   grpcStreamState: () => { status: string } | null | undefined;
   grpcStreamSendCurrentMessage: () => Promise<void>;
+  invokeGrpcWithCurrentMessage: () => Promise<void>;
   invokeGrpc: () => Promise<void>;
   loadSavedMessage: (id: string) => boolean;
   saveCurrentMessageProblem: () => string;
@@ -82,7 +83,7 @@ export const savedMessagesFeature = {
   async sendSavedMessage(this: SavedMessagesHost, id: string) {
     if (!this.loadSavedMessage(id)) return;
     if (this.requestType === 'socketio') await this.socketIOEmitCurrentMessage();
-    else if (this.requestType === 'grpc') await (this.grpcStreamState()?.status === 'open' ? this.grpcStreamSendCurrentMessage() : this.invokeGrpc());
+    else if (this.requestType === 'grpc') await (this.grpcStreamState()?.status === 'open' ? this.grpcStreamSendCurrentMessage() : this.invokeGrpcWithCurrentMessage());
     else await this.webSocketSendCurrentMessage();
   },
 

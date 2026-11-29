@@ -703,6 +703,67 @@ test('keeps older live gRPC messages open when a new one arrives', async ({ page
   await expect(rows).toHaveCount(251);
 });
 
+test('shows a batch of live gRPC messages in order', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-batch', collectionId: '', name: 'Batch', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock' }],
+    activeId: 'grpc-batch', openIds: ['grpc-batch'],
+  });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await expect(page.getByTestId('grpc-stream-send')).toBeEnabled();
+  const emit = (from: number, to: number) => page.evaluate(([start, end]) => {
+    const messages = Array.from({ length: end - start + 1 }, (_, offset) => ({ index: start + offset, direction: 'incoming', body: JSON.stringify({ n: start + offset }), size: 9, timestamp: 1767225600000 + start + offset }));
+    window.__kurloE2E.emit('grpc:messages', { requestId: 'grpc-batch', messages, size: end * 9, duration: 40, timestamp: 1767225600000 + end });
+  }, [from, to]);
+  await emit(1, 100);
+  await emit(95, 150);
+  const header = page.getByTestId('stream-header');
+  await expect(header.locator('.stream-count')).toHaveText('150 messages');
+  const rows = page.locator('.grpc-message-list .sse-event-row');
+  await expect(rows.first()).toContainText('{"n":150}');
+  await expect(rows.nth(1)).toContainText('{"n":149}');
+  await expect(rows).toHaveCount(150);
+});
+
+test('counts every message of a long gRPC stream and says how many it keeps', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-long-count', collectionId: '', name: 'Long count', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock' }],
+    activeId: 'grpc-long-count', openIds: ['grpc-long-count'],
+  });
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await expect(page.getByTestId('grpc-stream-send')).toBeEnabled();
+  const emit = (from: number, to: number) => page.evaluate(([start, end]) => {
+    for (let first = start; first <= end; first += 100) {
+      const last = Math.min(end, first + 99);
+      const messages = Array.from({ length: last - first + 1 }, (_, offset) => ({ index: first + offset, direction: 'incoming', body: JSON.stringify({ n: first + offset }), size: 9, timestamp: 1767225600000 + first + offset }));
+      window.__kurloE2E.emit('grpc:messages', { requestId: 'grpc-long-count', messages, size: last * 9, duration: 40, timestamp: 1767225600000 + last });
+    }
+  }, [from, to]);
+  await emit(1, 5000);
+  const header = page.getByTestId('stream-header');
+  const summary = 'Showing the latest 500 of 5,000 messages. Older ones are dropped to save memory.';
+  await expect(header.locator('.stream-count')).toHaveText('5,000 messages');
+  await expect(header.getByRole('tab', { name: /^Messages/ }).locator('.badge')).toHaveText('5,000');
+  await header.locator('.stream-count').hover();
+  await expect(page.getByRole('tooltip')).toHaveText(summary);
+  await expect(page.locator('.grpc-message-list .stream-dropped-note')).toHaveText(summary);
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-grpc-dropped-count.png'), animations: 'disabled' });
+
+  await header.getByRole('button', { name: 'Clear messages' }).click();
+  await expect(header.locator('.stream-count')).toHaveText('0 messages');
+  await emit(5001, 5010);
+  await expect(header.locator('.stream-count')).toHaveText('10 messages');
+  await expect(page.locator('.grpc-message-list .stream-dropped-note')).toHaveCount(0);
+  await header.getByRole('button', { name: 'Restore' }).click();
+  await expect(header.locator('.stream-count')).toHaveText('5,010 messages');
+});
+
 test('builds and sends a nested GraphQL operation from live introspection', async ({ page }) => {
   const { startCatalogServer } = await import('./support/graphqlCatalog');
   const { server, url } = await startCatalogServer();

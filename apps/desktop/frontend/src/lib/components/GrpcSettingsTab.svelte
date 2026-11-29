@@ -56,7 +56,7 @@
       </span>
     </SettingRow>
 
-    <SettingRow title="Connection timeout" description="Deadline to invoke and receive the response in milliseconds. Set to 0 to keep the connection open indefinitely." note={vm.collectionSettingDefaultNote('timeoutMs')} noteMuted={!vm.collectionSettingIsInherited('timeoutMs')}>
+    <SettingRow title="Connection timeout" description="Deadline for the call in milliseconds. A client or bidirectional stream you send by hand is only limited while it connects. 0 waits indefinitely." note={vm.collectionSettingDefaultNote('timeoutMs')} noteMuted={!vm.collectionSettingIsInherited('timeoutMs')}>
       <span class="setting-inline-number">
         <input class="field setting-number" type="number" bind:value={vm.timeoutMs} min="0" max="300000" step="1000" oninput={() => vm.markRequestSettingOverride('timeoutMs')} />
         <span>ms</span>

@@ -86,11 +86,17 @@ func (l *grpcEventLog) emit(name string, payload any) {
 		l.mu.Unlock()
 		return
 	}
-	if name != "grpc:message" {
+	var messages []model.GrpcMessage
+	switch name {
+	case "grpc:message":
+		messages = []model.GrpcMessage{payload.(model.GrpcMessageEvent).Message}
+	case "grpc:messages":
+		messages = payload.(model.GrpcMessagesEvent).Messages
+	default:
 		return
 	}
 	l.mu.Lock()
-	l.messages = append(l.messages, payload.(model.GrpcMessageEvent).Message)
+	l.messages = append(l.messages, messages...)
 	l.mu.Unlock()
 	select {
 	case l.changed <- struct{}{}:
@@ -346,5 +352,60 @@ func TestGrpcStreamInputStopsWaitingWhenContextEnds(t *testing.T) {
 	}
 	if err := input.next(ctx, func(string) error { return nil }); err != context.Canceled {
 		t.Fatalf("next on a canceled context = %v", err)
+	}
+}
+
+func TestInteractiveGrpcStreamOutlivesTheRequestTimeout(t *testing.T) {
+	target := startInteractiveGrpcServer(t)
+	events := newGrpcEventLog()
+	session := &grpcStreamSession{input: newGrpcStreamInput(), ctx: t.Context()}
+	done := make(chan model.GrpcResponse, 1)
+	go func() {
+		done <- sendGrpcRequestWith(t.Context(), model.GrpcRequest{
+			RequestID:     "idle-bidi",
+			Target:        target,
+			FullMethod:    "grpc.testing.TestService/FullDuplexCall",
+			Interactive:   true,
+			UseReflection: true,
+			TimeoutMs:     150,
+		}, state.New(), events.emit, doInteractiveGrpcRequest(session.input), grpcRunIteration{})
+	}()
+	time.Sleep(400 * time.Millisecond)
+	if result := session.send(`{"payload":{"body":"bGF0ZQ=="}}`); !result.OK {
+		t.Fatalf("send after the timeout = %#v", result)
+	}
+	events.waitIncoming(t, 1)
+	session.input.closeSend()
+	if resp := waitGrpcResponse(t, done); resp.GrpcCode != codes.OK.String() {
+		t.Fatalf("response = %#v", resp)
+	}
+}
+
+func TestInteractiveGrpcTimeoutStillBoundsConnecting(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			defer conn.Close()
+		}
+	}()
+	app := NewApp()
+	resp := app.SendGrpcRequest(model.GrpcRequest{
+		RequestID:     "stuck-connect",
+		Target:        listener.Addr().String(),
+		FullMethod:    "grpc.testing.TestService/FullDuplexCall",
+		Interactive:   true,
+		UseReflection: true,
+		TimeoutMs:     300,
+	})
+	if resp.GrpcCode != codes.DeadlineExceeded.String() {
+		t.Fatalf("response = %#v", resp)
 	}
 }

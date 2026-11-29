@@ -89,6 +89,14 @@ type GrpcMessageEvent struct {
 	Timestamp int64       `json:"timestamp"`
 }
 
+type GrpcMessagesEvent struct {
+	RequestID string        `json:"requestId"`
+	Messages  []GrpcMessage `json:"messages"`
+	Size      int64         `json:"size"`
+	Duration  int64         `json:"duration"`
+	Timestamp int64         `json:"timestamp"`
+}
+
 type GrpcTrailersEvent struct {
 	RequestID   string     `json:"requestId"`
 	GrpcCode    string     `json:"grpcCode"`

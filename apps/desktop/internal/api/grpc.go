@@ -89,9 +89,17 @@ type grpcInvokeHandler struct {
 	mu       sync.Mutex
 	response *model.GrpcResponse
 	received int
+
+	batchOnce sync.Once
+	batch     *eventBatcher[model.GrpcMessageEvent]
 }
 
 const grpcKeptMessages = 500
+
+const (
+	grpcMessageBatchWindow = 50 * time.Millisecond
+	grpcMessageBatchSize   = 100
+)
 
 func keepLatestGrpcMessages(messages []model.GrpcMessage, limit int) []model.GrpcMessage {
 	if len(messages) <= limit {
@@ -148,7 +156,7 @@ func (h *grpcInvokeHandler) OnReceiveResponse(resp proto.Message) {
 	if err != nil {
 		body = fmt.Sprintf("Failed to format response message: %v", err)
 	}
-	h.emitEvent("grpc:message", h.appendMessage(model.GrpcMessage{
+	h.emitMessage(h.appendMessage(model.GrpcMessage{
 		Direction: "incoming",
 		Body:      body,
 		Size:      proto.Size(resp),
@@ -161,7 +169,7 @@ func (h *grpcInvokeHandler) OnSendMessage(body string) {
 	if body == "" {
 		body = "{}"
 	}
-	h.emitEvent("grpc:message", h.appendMessage(model.GrpcMessage{
+	h.emitMessage(h.appendMessage(model.GrpcMessage{
 		Direction: "outgoing",
 		Body:      body,
 		Size:      len([]byte(body)),
@@ -171,7 +179,7 @@ func (h *grpcInvokeHandler) OnSendMessage(body string) {
 
 func (h *grpcInvokeHandler) recordSendFailure(err error) {
 	body := err.Error()
-	h.emitEvent("grpc:message", h.appendMessage(model.GrpcMessage{
+	h.emitMessage(h.appendMessage(model.GrpcMessage{
 		Direction: "error",
 		Body:      body,
 		Size:      len([]byte(body)),
@@ -221,7 +229,45 @@ func (h *grpcInvokeHandler) durationMs() int64 {
 
 func (h *grpcInvokeHandler) emitEvent(eventName string, payload any) {
 	if h.emit != nil && h.requestID != "" {
+		h.flushMessages()
 		h.emit(eventName, payload)
+	}
+}
+
+func (h *grpcInvokeHandler) messageBatch() *eventBatcher[model.GrpcMessageEvent] {
+	h.batchOnce.Do(func() {
+		h.batch = newEventBatcher(grpcMessageBatchSize, grpcMessageBatchWindow,
+			func(event model.GrpcMessageEvent) { h.emit("grpc:message", event) },
+			func(events []model.GrpcMessageEvent) { h.emit("grpc:messages", grpcMessagesEvent(events)) },
+		)
+	})
+	return h.batch
+}
+
+func (h *grpcInvokeHandler) emitMessage(event model.GrpcMessageEvent) {
+	if h.emit != nil && h.requestID != "" {
+		h.messageBatch().add(event)
+	}
+}
+
+func (h *grpcInvokeHandler) flushMessages() {
+	if h.emit != nil && h.requestID != "" {
+		h.messageBatch().flush()
+	}
+}
+
+func grpcMessagesEvent(events []model.GrpcMessageEvent) model.GrpcMessagesEvent {
+	last := events[len(events)-1]
+	messages := make([]model.GrpcMessage, len(events))
+	for i, event := range events {
+		messages[i] = event.Message
+	}
+	return model.GrpcMessagesEvent{
+		RequestID: last.RequestID,
+		Messages:  messages,
+		Size:      last.Size,
+		Duration:  last.Duration,
+		Timestamp: last.Timestamp,
 	}
 }
 
@@ -326,10 +372,20 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 		return resp
 	}
 
+	stopTimeout := func() {}
 	if req.TimeoutMs > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(req.TimeoutMs)*time.Millisecond)
-		defer cancel()
+		timeout := time.Duration(req.TimeoutMs) * time.Millisecond
+		if input != nil {
+			var cancel context.CancelCauseFunc
+			ctx, cancel = context.WithCancelCause(ctx)
+			defer cancel(nil)
+			timer := time.AfterFunc(timeout, func() { cancel(context.DeadlineExceeded) })
+			stopTimeout = func() { timer.Stop() }
+		} else {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, timeout)
+			defer cancel()
+		}
 	}
 
 	cc, refClient, source, cleanup, err := grpcPrepareSource(ctx, req, true)
@@ -356,6 +412,12 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 		if input != nil && !method.IsClientStreaming() {
 			input.finish()
 			input = nil
+			if req.TimeoutMs > 0 {
+				stopTimeout()
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, time.Duration(req.TimeoutMs)*time.Millisecond-time.Since(start))
+				defer cancel()
+			}
 		}
 		if input != nil && emit != nil && req.RequestID != "" {
 			emit("grpc:stream", model.GrpcStreamEvent{RequestID: req.RequestID, Method: grpcMethodInfo(method), Timestamp: time.Now().UnixMilli()})
@@ -392,6 +454,7 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 	outgoingIndex := 0
 	nextRequest := func(msg proto.Message) error {
 		if input != nil {
+			stopTimeout()
 			return input.next(ctx, func(body string) error {
 				msg.Reset()
 				body = defaultString(strings.TrimSpace(body), "{}")
@@ -422,6 +485,7 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 		return nil
 	}
 	err = grpcurl.InvokeRPC(ctx, source, cc, normalizeGrpcMethodName(req.FullMethod), grpcMetadataHeaders(req), handler, nextRequest)
+	handler.flushMessages()
 	handler.mu.Lock()
 	defer handler.mu.Unlock()
 	resp.Duration = time.Since(start).Milliseconds()
@@ -449,12 +513,12 @@ func applyGrpcCallError(ctx context.Context, resp *model.GrpcResponse, err error
 		resp.Error = "Request canceled"
 		resp.GrpcMessage = "Cancelled on client"
 	}
-	if ctx.Err() == context.Canceled {
-		canceled()
-	} else if ctx.Err() == context.DeadlineExceeded {
+	if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
 		resp.GrpcCode = codes.DeadlineExceeded.String()
 		resp.Status = codes.DeadlineExceeded.String()
 		resp.Error = "gRPC " + codes.DeadlineExceeded.String() + ": deadline exceeded"
+	} else if ctx.Err() == context.Canceled {
+		canceled()
 	} else if stat, ok := status.FromError(err); ok && stat.Code() == codes.Canceled {
 		canceled()
 	} else if strings.Contains(strings.ToLower(err.Error()), "context canceled") {

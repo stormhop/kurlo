@@ -9,6 +9,7 @@ import type {
   GrpcHeadersEvent,
   GrpcMessage,
   GrpcMessageEvent,
+  GrpcMessagesEvent,
   GrpcMethodInfo,
   GrpcResponse,
   GrpcResponseTab,
@@ -61,6 +62,8 @@ type GrpcHost = {
   resolveTemplate: (value: string, envValues: Record<string, string>) => string;
   grpcStreamState: (requestId?: string) => GrpcStreamState | undefined;
   setGrpcStreamState: (requestId: string, state: GrpcStreamState | null) => void;
+  invokeGrpc: () => Promise<void>;
+  grpcStreamSendCurrentMessage: () => Promise<void>;
   responseSearchIndex: number;
   url: string;
   activeEnvironmentValues: () => Record<string, string>;
@@ -74,6 +77,7 @@ type GrpcHost = {
   applyGrpcDoneEvent: (payload: GrpcDoneEvent) => void;
   applyGrpcHeadersEvent: (payload: GrpcHeadersEvent) => void;
   applyGrpcMessageEvent: (payload: GrpcMessageEvent) => void;
+  applyGrpcMessagesEvent: (payload: GrpcMessagesEvent) => void;
   applyGrpcTrailersEvent: (payload: GrpcTrailersEvent) => void;
   applyGrpcStreamEvent: (payload: GrpcStreamEvent) => void;
   appendGrpcStreamError: (requestId: string, error: string) => void;
@@ -298,19 +302,25 @@ export const grpcFeature = {
   },
 
   applyGrpcMessageEvent(this: GrpcHost, payload: GrpcMessageEvent) {
+    const { message, ...rest } = payload;
+    this.applyGrpcMessagesEvent({ ...rest, messages: [message] });
+  },
+
+  applyGrpcMessagesEvent(this: GrpcHost, payload: GrpcMessagesEvent) {
     const existing = this.ensureActiveGrpcResponse(payload.requestId);
     if (!existing) return;
     const last = existing.messages.at(-1);
-    const messages = last && last.index >= payload.message.index
-      ? existing.messages
-      : [...existing.messages.slice(-(GRPC_KEPT_MESSAGES - 1)), payload.message];
+    const fresh = (payload.messages ?? []).filter(message => !(last && last.index >= message.index));
+    const messages = fresh.length
+      ? [...existing.messages, ...fresh].slice(-GRPC_KEPT_MESSAGES)
+      : existing.messages;
     this.setActiveGrpcResponse({
       ...existing,
       grpcCode: existing.grpcCode || 'STREAMING',
       status: existing.status || 'STREAMING',
       messages,
       body: this.grpcBodyFromMessages(messages),
-      size: payload.size ?? (messages === existing.messages ? existing.size : (existing.size ?? 0) + payload.message.size),
+      size: payload.size ?? (fresh.length ? (existing.size ?? 0) + fresh.reduce((sum, message) => sum + message.size, 0) : existing.size),
       duration: payload.duration ?? existing.duration,
       timestamp: payload.timestamp ?? existing.timestamp,
     }, payload.requestId);
@@ -449,6 +459,17 @@ export const grpcFeature = {
     }
   },
 
+  async invokeGrpcWithCurrentMessage(this: GrpcHost) {
+    const requestId = this.activeRequestId;
+    let settled = false;
+    const call = this.invokeGrpc().finally(() => { settled = true; });
+    while (!settled && this.grpcStreamState(requestId)?.status !== 'open') {
+      await Promise.race([call, new Promise(resolve => setTimeout(resolve, 20))]);
+    }
+    if (!settled && this.activeRequestId === requestId) await this.grpcStreamSendCurrentMessage();
+    await call;
+  },
+
   async invokeGrpc(this: GrpcHost) {
     if (!this.guardWorkspaceWritable('Sending requests')) return;
     if (this.loading) {
@@ -548,6 +569,10 @@ export const grpcFeature = {
 
     listenRuntime('grpc:message', (payload: GrpcMessageEvent) => {
       this.applyGrpcMessageEvent(payload);
+    });
+
+    listenRuntime('grpc:messages', (payload: GrpcMessagesEvent) => {
+      this.applyGrpcMessagesEvent(payload);
     });
 
     listenRuntime('grpc:stream', (payload: GrpcStreamEvent) => {

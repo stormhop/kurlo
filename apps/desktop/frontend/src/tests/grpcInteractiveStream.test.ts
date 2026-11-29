@@ -70,4 +70,28 @@ describe('an interactive gRPC stream', () => {
     state.applyGrpcDoneEvent({ requestId: 'req', response: { messages: [], testResult: { tests: [] } }, timestamp: 2 });
     expect(state.grpcStreamState()).toBeUndefined();
   });
+
+  it('sends the editor message once a stream opened by invoking is open', async () => {
+    bridge.GrpcStreamSend.mockResolvedValue({ ok: true, sent: 1 });
+    const state = host('{"sku":"{{sku}}"}');
+    state.setGrpcStreamState('req', null);
+    let finish = () => {};
+    state.invokeGrpc = () => new Promise<void>(resolve => {
+      setTimeout(() => state.applyGrpcStreamEvent({ requestId: 'req', method: { fullName: 'shop.Inventory/WatchStock' }, timestamp: 2 }), 10);
+      finish = resolve;
+    });
+    const sending = state.invokeGrpcWithCurrentMessage();
+    await vi.waitFor(() => expect(bridge.GrpcStreamSend).toHaveBeenCalledWith('req', '{"sku":"sku-9"}'));
+    finish();
+    await sending;
+    expect(bridge.GrpcStreamSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send again when the invoked method is not client streaming', async () => {
+    const state = host('{}');
+    state.setGrpcStreamState('req', null);
+    state.invokeGrpc = async () => {};
+    await state.invokeGrpcWithCurrentMessage();
+    expect(bridge.GrpcStreamSend).not.toHaveBeenCalled();
+  });
 });

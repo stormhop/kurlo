@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { chainWheel } from '../chainWheel';
+  import { droppedSummary } from '../streamRetention';
+  import { canonicalGrpcCode } from '../grpcStatus';
   import Chevron from './Chevron.svelte';
   import ScriptResults from './ScriptResults.svelte';
   import { scriptProblemCount } from '../scriptLogs';
@@ -43,6 +46,7 @@
   let streamFresh = $derived(!response?.messages?.length);
   let clearActive = $derived(Boolean(cleared && response && cleared.requestId === vm.activeRequestId));
   let shownMessages = $derived(clearActive ? (response?.messages ?? []).filter(message => message.index > cleared!.through) : (response?.messages ?? []));
+  let receivedCount = $derived(Math.max(shownMessages.length, (response?.messages?.at(-1)?.index ?? 0) - (clearActive ? cleared!.through : 0)));
   let streamSize = $derived(clearActive ? shownMessages.reduce((total, message) => total + byteLength(message.body ?? ''), 0) : (response?.size ?? 0));
   let hasScripts = $derived(Boolean(
     response?.testResult?.tests?.length ||
@@ -105,7 +109,7 @@
         key: `error-${terminalTimestamp}`,
         timestamp: terminalTimestamp,
         sortIndex: Number.MAX_SAFE_INTEGER,
-        title: 'Operation failed',
+        title: friendlyGrpcError(current.error),
         detail: friendlyGrpcError(current.error),
       });
     }
@@ -149,7 +153,8 @@
     messageFilter = 'all';
   }
 
-  function grpcStatusClass(code: string) {
+  function grpcStatusClass(raw: string) {
+    const code = canonicalGrpcCode(raw);
     if (code === 'OK') return 'status-2xx';
     if (code === 'STREAMING') return 'status-3xx';
     if (code === 'CANCELLED' || code === 'DEADLINE_EXCEEDED' || code === 'UNAVAILABLE') return 'status-5xx';
@@ -157,7 +162,7 @@
   }
 
   function isGrpcCancelled(code = '', error = '') {
-    const normalizedCode = code.toUpperCase();
+    const normalizedCode = canonicalGrpcCode(code);
     const normalizedError = error.toLowerCase();
     return normalizedCode === 'CANCELLED' || normalizedError.includes('request canceled') || normalizedError.includes('context canceled');
   }
@@ -230,7 +235,7 @@
 {#snippet grpcStatus()}
   {#if response}
     <span class="status-badge {grpcStatusClass(response.skipped ? 'STREAMING' : response.grpcCode)}">
-      {response.skipped ? 'SKIPPED' : response.grpcCode || 'UNKNOWN'}
+      {response.skipped ? 'SKIPPED' : canonicalGrpcCode(response.grpcCode) || 'UNKNOWN'}
     </span>
   {/if}
 {/snippet}
@@ -286,10 +291,11 @@
   {:else if response}
     <StreamHeader
       count={shownMessages.length}
+      total={receivedCount}
       noun="message"
       size={streamSize}
       tabs={[
-        { id: 'messages', label: 'Messages', badge: shownMessages.length, controls: 'grpc-response-messages' },
+        { id: 'messages', label: 'Messages', badge: receivedCount, controls: 'grpc-response-messages' },
         { id: 'metadata', label: 'Metadata', badge: response.headers?.length || undefined, controls: 'grpc-response-metadata' },
         { id: 'trailers', label: 'Trailers', badge: response.trailers?.length || undefined, controls: 'grpc-response-trailers' },
         ...(hasScripts ? [{
@@ -385,7 +391,7 @@
                   <div class="sse-event-body">
                     {#if row.kind === 'message'}
                       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                      <pre class="sse-event-data-viewer sse-event-pre sse-event-data-json"><code>{@html renderGrpcBodyHtml(row.body)}</code></pre>
+                      <pre use:chainWheel class="sse-event-data-viewer sse-event-pre sse-event-data-json"><code>{@html renderGrpcBodyHtml(row.body)}</code></pre>
                     {:else if row.kind === 'rejected'}
                       <div class="rt-handshake grpc-system-detail">
                         <p class="grpc-system-reason">{row.detail}</p>
@@ -407,6 +413,9 @@
               </div>
             {/each}
             <ShowMore older className="sse-pagination-row" shown={visibleGrpcRows.length} total={filteredGrpcRows.length} step={PAGE_SIZE} onmore={() => (visibleCount += PAGE_SIZE)} />
+            {#if receivedCount > shownMessages.length}
+              <div class="show-more sse-pagination-row stream-dropped-note">{droppedSummary(shownMessages.length, receivedCount, 'message')}</div>
+            {/if}
           </div>
         {/if}
       </div>
