@@ -11,6 +11,11 @@
     { value: '1.1', label: 'HTTP/1.1' },
     { value: '2', label: 'HTTP/2 preferred' },
   ];
+
+  const subscription = $derived(vm.requestType === 'graphql' && vm.graphqlIsSubscription());
+  const sse = $derived(vm.requestType === 'http' && vm.method === 'SSE');
+  const redirects = $derived(!subscription);
+  const scripts = $derived(!subscription && !sse);
 </script>
 
 <div class="settings-section">
@@ -39,9 +44,11 @@
   {/if}
 
   <div class="settings-list">
+    {#if !subscription}
     <SettingRow title="HTTP version" description="Select HTTP/1.1 or prefer HTTP/2 when the server can negotiate it." note={vm.collectionSettingDefaultNote('httpVersion')} noteMuted={!vm.collectionSettingIsInherited('httpVersion')}>
       <Select bind:value={vm.httpVersion} options={HTTP_VERSION_OPTIONS} className="setting-select" onChange={() => vm.markRequestSettingOverride('httpVersion')} />
     </SettingRow>
+    {/if}
 
     <SettingRow title="Enable SSL certificate verification" description="Verify TLS certificates when sending the request." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
       <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
@@ -49,21 +56,29 @@
 
     <ClientCertSetting />
 
+    {#if redirects}
     <SettingRow title="Automatically follow redirects" description="Follow HTTP 3xx responses as redirects." note={vm.collectionSettingDefaultNote('followRedirects')} noteMuted={!vm.collectionSettingIsInherited('followRedirects')}>
       <Switch bind:checked={vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followRedirects')} />
     </SettingRow>
+    {/if}
 
+    {#if redirects && !sse}
     <SettingRow title="Follow original HTTP method" description="Redirect with the original method instead of switching to GET." note={vm.collectionSettingDefaultNote('followOriginalMethod')} noteMuted={!vm.collectionSettingIsInherited('followOriginalMethod')}>
       <Switch bind:checked={vm.followOriginalMethod} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followOriginalMethod')} />
     </SettingRow>
+    {/if}
 
+    {#if redirects}
     <SettingRow title="Follow Authorization header" description="Retain Authorization when a redirect happens to a different hostname." note={vm.collectionSettingDefaultNote('followAuthorizationHeader')} noteMuted={!vm.collectionSettingIsInherited('followAuthorizationHeader')}>
       <Switch bind:checked={vm.followAuthorizationHeader} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followAuthorizationHeader')} />
     </SettingRow>
+    {/if}
 
+    {#if redirects}
     <SettingRow title="Remove referer header on redirect" description="Remove the Referer header when a redirect happens." note={vm.collectionSettingDefaultNote('removeRefererHeader')} noteMuted={!vm.collectionSettingIsInherited('removeRefererHeader')}>
       <Switch bind:checked={vm.removeRefererHeader} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('removeRefererHeader')} />
     </SettingRow>
+    {/if}
 
     <SettingRow title="Encode URL automatically" description="Encode the URL path and query parameters before sending." note={vm.collectionSettingDefaultNote('encodeUrlAutomatically')} noteMuted={!vm.collectionSettingIsInherited('encodeUrlAutomatically')}>
       <Switch bind:checked={vm.encodeUrlAutomatically} onchange={() => vm.markRequestSettingOverride('encodeUrlAutomatically')} />
@@ -73,27 +88,33 @@
       <Switch bind:checked={vm.disableCookieJar} onchange={() => vm.markRequestSettingOverride('disableCookieJar')} />
     </SettingRow>
 
+    {#if redirects}
     <SettingRow title="Maximum number of redirects" description="Stop following redirects after this many hops." note={vm.collectionSettingDefaultNote('maxRedirects')} noteMuted={!vm.collectionSettingIsInherited('maxRedirects')}>
       <input class="field setting-number" type="number" bind:value={vm.maxRedirects} min="0" max="50" step="1" disabled={!vm.followRedirects} oninput={() => vm.markRequestSettingOverride('maxRedirects')} />
     </SettingRow>
+    {/if}
 
-    <SettingRow title="Request timeout" description="Abort the request when it takes longer than this value. 0 waits indefinitely." note={vm.collectionSettingDefaultNote('timeoutMs')} noteMuted={!vm.collectionSettingIsInherited('timeoutMs')}>
+    <SettingRow title="Request timeout" description={subscription ? 'How long to wait for the WebSocket handshake. The subscription then runs until it ends. 0 uses the 30 s default.' : sse ? 'How long to wait for the server to answer. The stream then runs until it ends. 0 waits indefinitely.' : 'Abort the request when it takes longer than this value. 0 waits indefinitely.'} note={vm.collectionSettingDefaultNote('timeoutMs')} noteMuted={!vm.collectionSettingIsInherited('timeoutMs')}>
       <span class="setting-inline-number">
         <input class="field setting-number" type="number" bind:value={vm.timeoutMs} min="0" step="1000" oninput={() => vm.markRequestSettingOverride('timeoutMs')} />
         <span>ms</span>
       </span>
     </SettingRow>
 
+    {#if scripts}
     <SettingRow title="Script timeout" description="How long a pre-request or test script may run. Leave at 0 for the 2000 ms default; raise it for heavy assertion suites or request signing." note={vm.collectionSettingDefaultNote('scriptTimeoutMs')} noteMuted={!vm.collectionSettingIsInherited('scriptTimeoutMs')}>
       <span class="setting-inline-number">
         <input class="field setting-number" type="number" bind:value={vm.scriptTimeoutMs} min="0" max="60000" step="500" oninput={() => vm.markRequestSettingOverride('scriptTimeoutMs')} />
         <span>ms</span>
       </span>
     </SettingRow>
+    {/if}
 
+    {#if scripts}
     <SettingRow title="Allow pm.sendRequest" description="Let this request's scripts make their own HTTP calls — for fetching a token before the send, or chaining setup. Off by default: scripts have no network access otherwise." note={vm.collectionSettingDefaultNote('allowSendRequest')} noteMuted={!vm.collectionSettingIsInherited('allowSendRequest')}>
       <Switch bind:checked={vm.allowSendRequest} onchange={() => vm.markRequestSettingOverride('allowSendRequest')} />
     </SettingRow>
+    {/if}
 
     <SettingRow title="HTTP proxy" description="Route this request through a proxy. Leave empty to use the system proxy (HTTP_PROXY env var)." note={vm.collectionSettingDefaultNote('proxyUrl')} noteMuted={!vm.collectionSettingIsInherited('proxyUrl')}>
       <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:8080" bind:value={vm.proxyUrl} spellcheck="false" autocomplete="off" oninput={() => vm.markRequestSettingOverride('proxyUrl')} autocorrect="off" autocapitalize="none" />

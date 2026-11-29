@@ -707,3 +707,56 @@ func TestSSELineSplitterHandlesACarriageReturnAtTheChunkEdge(t *testing.T) {
 		t.Fatalf("expected a lone LF to be an empty line again, got advance=%d token=%q", advance, token)
 	}
 }
+
+func TestSSEStreamHonoursTheRedirectSetting(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/old" {
+			http.Redirect(w, r, "/events", http.StatusFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	em := &testEmitter{}
+	runStreamWithEmitter(ctx, model.HttpRequest{URL: srv.URL + "/old", FollowRedirects: false, SSEDisableReconnect: true}, em)
+	if len(em.opens) != 1 || em.opens[0].StatusCode != http.StatusFound {
+		t.Fatalf("expected the redirect itself when redirects are off, got %+v", em.opens)
+	}
+	em = &testEmitter{}
+	runStreamWithEmitter(ctx, model.HttpRequest{URL: srv.URL + "/old", FollowRedirects: true, SSEDisableReconnect: true}, em)
+	if len(em.opens) != 1 || em.opens[0].StatusCode != http.StatusOK {
+		t.Fatalf("expected the redirect to be followed, got %+v", em.opens)
+	}
+}
+
+func TestSSEStreamTimesOutWaitingForHeadersButNotWhileStreaming(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" {
+			time.Sleep(time.Second)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.(http.Flusher).Flush()
+		time.Sleep(400 * time.Millisecond)
+		_, _ = w.Write([]byte("data: late\n\n"))
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	em := &testEmitter{}
+	runStreamWithEmitter(ctx, model.HttpRequest{URL: srv.URL + "/slow", TimeoutMs: 150, SSEDisableReconnect: true}, em)
+	if len(em.errors) == 0 || !strings.Contains(em.errors[0].Message, "timed out after 150 ms") {
+		t.Fatalf("expected a timeout before the headers, got errors %+v", em.errors)
+	}
+	em = &testEmitter{}
+	runStreamWithEmitter(ctx, model.HttpRequest{URL: srv.URL + "/stream", TimeoutMs: 150, SSEDisableReconnect: true}, em)
+	if len(em.events) != 1 || em.events[0].Data != "late" {
+		t.Fatalf("expected the stream to outlive the request timeout, got events %+v errors %+v", em.events, em.errors)
+	}
+}
