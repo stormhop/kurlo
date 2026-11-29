@@ -229,6 +229,18 @@ func TestSchemaEnumsMatchTheAppTypes(t *testing.T) {
 			t.Errorf("schema %s.%s = %v, but %s in models.ts = %v", pair.definition, pair.property, got, pair.typeName, want)
 		}
 	}
+	secretsConfig, err := os.ReadFile(filepath.Join("..", "secrets", "config.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var providerTypes []string
+	for _, match := range regexp.MustCompile(`(?m)^\s*Type[A-Za-z0-9]+\s*=\s*"([^"]+)"`).FindAllSubmatch(secretsConfig, -1) {
+		providerTypes = append(providerTypes, string(match[1]))
+	}
+	sort.Strings(providerTypes)
+	if got := enum("secretProvider", "type"); len(providerTypes) == 0 || strings.Join(got, ",") != strings.Join(providerTypes, ",") {
+		t.Errorf("schema secretProvider.type = %v, but the secrets package supports %v", got, providerTypes)
+	}
 }
 
 func TestBodyVariantContract(t *testing.T) {

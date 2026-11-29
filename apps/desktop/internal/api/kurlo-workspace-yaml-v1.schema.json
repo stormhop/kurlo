@@ -248,7 +248,7 @@
       "required": ["id", "type"],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
-        "type": { "type": "string", "enum": ["vault", "1password", "aws-secrets-manager", "aws-ssm", "gcp-secret-manager", "azure-key-vault", "bitwarden", "doppler", "infisical", "command", "env"] },
+        "type": { "type": "string", "enum": ["vault", "1password", "aws-secrets-manager", "aws-ssm", "gcp-secret-manager", "azure-key-vault", "bitwarden", "doppler", "infisical", "command", "env", "keepassxc"] },
         "name": { "type": "string" },
         "address": { "type": "string", "description": "Vault server URL, Azure Key Vault URL, or a self-hosted Bitwarden, Doppler or Infisical server." },
         "namespace": { "type": "string", "description": "Vault Enterprise or HCP namespace." },
