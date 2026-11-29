@@ -40,5 +40,6 @@
 <style>
   .user-props { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
   .prop-row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, 1.5fr) 1.75rem; align-items: center; gap: var(--space-2); }
+  .prop-row > :global(.variable-input-wrap), .prop-row :global(.variable-input-wrap > input) { width: 100%; min-width: 0; }
   .prop-head { color: var(--text-3); font-size: var(--text-micro); font-weight: var(--weight-medium); }
 </style>

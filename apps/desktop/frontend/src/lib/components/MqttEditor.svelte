@@ -268,6 +268,7 @@
   .will-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
   .will-props { display: flex; flex-direction: column; gap: var(--space-2); }
   .section-label { font-size: var(--text-label); }
+  .prop-grid > label > :global(.variable-input-wrap), .prop-grid > label :global(input:not([type='checkbox'])) { width: 100%; min-width: 0; }
   .prop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); align-items: end; gap: var(--space-2) var(--space-3); }
   .topic-table { display: flex; flex-direction: column; border: 0.0625rem solid var(--border-subtle); border-radius: var(--radius-md); }
   .topic-row { display: grid; grid-template-columns: 6rem minmax(0, 2fr) 6.5rem minmax(0, 1.5fr) 1.75rem; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding-inline: var(--space-2); font-size: var(--text-label); }

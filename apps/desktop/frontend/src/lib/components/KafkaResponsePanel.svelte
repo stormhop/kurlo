@@ -209,7 +209,10 @@
   pre { flex: 1; margin: 0; overflow: auto; padding: var(--space-2) var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font: var(--text-code) / var(--leading-normal) var(--font-mono); -webkit-user-select: text; user-select: text; }
   .stream-error { padding: var(--space-2) var(--space-3); color: var(--danger); font-size: var(--text-label); overflow-wrap: anywhere; }
   @container (max-width: 46rem) {
-    .stream-columns { grid-template-columns: minmax(0, 3fr) minmax(11rem, 2fr); }
+    .stream-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+    .record-detail { border-inline-start: none; border-top: 0.0625rem solid var(--border); }
+  }
+  @container (max-width: 30rem) {
     .record-head, .kafka-record { grid-template-columns: 4rem minmax(3rem, 1fr) minmax(0, 1.5fr); padding-inline: var(--space-2); }
     .detail-tabs :global(.tab) { padding-inline: var(--space-1-5); }
     .record-head > :nth-child(3), .record-head > :nth-child(4), .record-head > :nth-child(6), .record-pos, .record-key, .validation { display: none; }

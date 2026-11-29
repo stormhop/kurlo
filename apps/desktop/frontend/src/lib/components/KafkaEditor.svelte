@@ -90,7 +90,7 @@
     <div class="settings-header">
       <div>
         <span class="settings-title">Broker connection</span>
-        <span class="settings-subtitle">TLS, compression and timeouts for this request.</span>
+        <span class="settings-subtitle">How Kurlo connects to the brokers for this request.</span>
       </div>
       <div class="settings-actions">
         <button class="btn btn-ghost" type="button" onclick={vm.resetRequestSettings}>Reset</button>
@@ -109,9 +109,11 @@
         </SettingRow>
         <ClientCertSetting description="Present a client certificate when the broker requires mutual TLS." />
       {/if}
-      <SettingRow title="Compression" description="Codec for produced record batches." element="div">
-        <Select ariaLabel="Compression" bind:value={vm.kafka.compression} options={choices(['none', 'gzip', 'snappy', 'lz4', 'zstd'])} className="setting-select" />
-      </SettingRow>
+      {#if vm.kafka.mode !== 'consume'}
+        <SettingRow title="Compression" description="Codec for produced record batches." element="div">
+          <Select ariaLabel="Compression" bind:value={vm.kafka.compression} options={choices(['none', 'gzip', 'snappy', 'lz4', 'zstd'])} className="setting-select" />
+        </SettingRow>
+      {/if}
       <SettingRow title="Request timeout" description="How long to wait for the brokers to connect and acknowledge. Consume then streams until its stop condition. 0 waits indefinitely." note={vm.collectionSettingDefaultNote('timeoutMs')} noteMuted={!vm.collectionSettingIsInherited('timeoutMs')}>
         <span class="setting-inline-number">
           <input class="field setting-number" type="number" min="0" step="1000" bind:value={vm.timeoutMs} oninput={() => vm.markRequestSettingOverride('timeoutMs')} />
@@ -240,7 +242,8 @@
   .topic-option:hover { background: var(--hover); }
   .sub-table { display: flex; flex-direction: column; border: 0.0625rem solid var(--border-subtle); border-radius: var(--radius-md); }
   .sub-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 1.75rem; align-items: center; gap: var(--space-2); min-height: 2rem; padding-inline: var(--space-1-5); font-size: var(--text-label); }
-  .sub-row + .sub-row, .bounds { border-top: 0.0625rem solid var(--border-subtle); }
+  .sub-row + .sub-row, .bounds + .sub-row, .bounds { border-top: 0.0625rem solid var(--border-subtle); }
+  .bounds:last-child { border-radius: 0 0 calc(var(--radius-md) - 0.0625rem) calc(var(--radius-md) - 0.0625rem); }
   .sub-head { min-height: 1.625rem; color: var(--text-3); font-size: var(--text-micro); font-weight: var(--weight-medium); }
   .kafka-topic-name { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; height: 1.75rem; padding: 0 var(--space-1); border: none; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
   .kafka-topic-name:hover { background: var(--hover); }
