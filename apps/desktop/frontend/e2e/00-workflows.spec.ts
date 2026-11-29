@@ -416,7 +416,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       } catch (err) { console.log('docs screenshot workspace-switcher skipped:', err); }
       try {
         await page.getByLabel('Workspace switcher').click({ timeout: 4000 });
-        await page.getByRole('button', { name: 'View all workspaces' }).click({ timeout: 4000 });
+        await page.getByRole('button', { name: 'Workspace overview' }).click({ timeout: 4000 });
         await page.getByRole('button', { name: 'Write README' }).click();
         const readmeRegion = page.getByRole('region', { name: 'README' });
         const workspaceNotes = readmeRegion.getByRole('textbox', { name: 'README', exact: true });

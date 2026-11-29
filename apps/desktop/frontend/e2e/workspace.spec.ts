@@ -999,3 +999,15 @@ test('closes the collection tree menu and Recently deleted with a second click o
     await expect(deletedList).toHaveCount(0);
   }
 });
+
+test('opens the workspace overview from the workspace switcher', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  await page.getByLabel('New unsaved request').click();
+  const overviewTab = page.getByRole('tab', { name: 'Overview', exact: true });
+  await expect(overviewTab).toHaveAttribute('aria-selected', 'false');
+  await page.getByLabel('Workspace switcher').click();
+  await page.getByRole('button', { name: 'Workspace overview' }).click();
+  await expect(overviewTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.workspace-menu')).toHaveCount(0);
+});

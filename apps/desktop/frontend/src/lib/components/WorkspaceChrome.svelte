@@ -483,7 +483,7 @@
             <svg width="0.875rem" height="0.875rem" viewBox="0 0 14 14" fill="none" aria-hidden="true">
               <path d="M2 2h4v4H2V2zM8 2h4v4H8V2zM2 8h4v4H2V8zM8 8h4v4H8V8z" stroke="currentColor" stroke-width="1.2"/>
             </svg>
-            View all workspaces
+            Workspace overview
           </button>
         </div>
       {/if}

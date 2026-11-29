@@ -21,7 +21,7 @@ The same dropdown shows all workspaces with their request counts. Switching is i
 
 ## Workspace overview
 
-If no request is open, the workspace overview is shown. Under the workspace name — with how many collections, requests and environments it holds, and whether it lives in a Git repository — it lists:
+If no request is open, the workspace overview is shown. You can also open it with **Workspace overview** at the bottom of the workspace dropdown. Under the workspace name — with how many collections, requests and environments it holds, and whether it lives in a Git repository — it lists:
 
 - **Continue where you left off** — the last requests you sent from this workspace, newest first, with the status each one got. Click one to open it. Point at an HTTP, GraphQL or gRPC request to get a **Send** button that opens it and sends it again in one click. Requests you have since deleted are left out.
 - **Collections** — every collection with its request and folder count. Click one to open its settings.
