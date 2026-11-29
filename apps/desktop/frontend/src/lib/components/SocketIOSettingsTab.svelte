@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SettingRow from './SettingRow.svelte';
+  import ClientCertSetting from './ClientCertSetting.svelte';
+  import Switch from './Switch.svelte';
   import Select from './Select.svelte';
   import { vm } from '../stores/app.svelte';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
@@ -24,65 +27,35 @@
   </div>
 
   <div class="settings-list">
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Enable server certificate verification</strong>
-        <span>Verify server certificate when connecting over a secure connection.</span>
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.enableSSLVerification ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    <SettingRow title="Enable server certificate verification" description="Verify server certificate when connecting over a secure connection.">
+      <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
+    </SettingRow>
 
-    <div class="postman-setting">
-      <span class="setting-copy">
-        <strong>Client version</strong>
-        <span>Choose client version that should be used for connecting with the server.</span>
-      </span>
+    <ClientCertSetting description="Present a client certificate when the server requires mutual TLS over wss://." />
+
+    <SettingRow title="Client version" description="Choose client version that should be used for connecting with the server." element="div">
       <Select bind:value={vm.sioClientVersion} options={CLIENT_VERSIONS} className="setting-select" onChange={() => vm.markRequestSettingOverride('sioClientVersion')} />
-    </div>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Handshake path</strong>
-        <span>Set the server path that should be used during the handshake request.</span>
-      </span>
+    <SettingRow title="Handshake path" description="Set the server path that should be used during the handshake request.">
       <input class="field setting-number sio-text-input" type="text" bind:value={vm.sioPath} placeholder="/socket.io" spellcheck="false" oninput={() => vm.markRequestSettingOverride('sioPath')} autocomplete="off" autocorrect="off" autocapitalize="none" />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Namespace</strong>
-        <span>The Socket.IO namespace to connect to.</span>
-      </span>
+    <SettingRow title="Namespace" description="The Socket.IO namespace to connect to.">
       <input class="field setting-number sio-text-input" type="text" bind:value={vm.sioNamespace} placeholder="/" spellcheck="false" oninput={() => vm.markRequestSettingOverride('sioNamespace')} autocomplete="off" autocorrect="off" autocapitalize="none" />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Handshake request timeout</strong>
-        <span>Set how long the handshake request should wait before timing out in milliseconds. To never time out, set to 0.</span>
-      </span>
+    <SettingRow title="Handshake request timeout" description="Set how long the handshake request should wait before timing out in milliseconds. To never time out, set to 0.">
       <input class="field setting-number" type="number" bind:value={vm.wsHandshakeTimeoutMs} min="0" max="300000" step="1000" oninput={() => vm.markRequestSettingOverride('wsHandshakeTimeoutMs')} />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Reconnection attempts</strong>
-        <span>Maximum reconnection attempts when the connection closes abruptly.</span>
-      </span>
+    <SettingRow title="Reconnection attempts" description="Maximum reconnection attempts when the connection closes abruptly.">
       <input class="field setting-number" type="number" bind:value={vm.wsReconnectAttempts} min="0" max="50" step="1" oninput={() => vm.markRequestSettingOverride('wsReconnectAttempts')} />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Reconnection interval</strong>
-        <span>Interval between each reconnection attempt in milliseconds.</span>
-      </span>
+    <SettingRow title="Reconnection interval" description="Interval between each reconnection attempt in milliseconds.">
       <input class="field setting-number" type="number" bind:value={vm.wsReconnectIntervalMs} min="0" max="60000" step="500" oninput={() => vm.markRequestSettingOverride('wsReconnectIntervalMs')} />
-    </label>
+    </SettingRow>
 
     <BrowserSecuritySettings includeEnforceCORS={false} />
   </div>

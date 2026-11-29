@@ -1,6 +1,6 @@
 <script lang="ts">
   import KurloBird from './KurloBird.svelte';
-  import Keycaps from './Keycaps.svelte';
+  import ResponseIdleState from './ResponseIdleState.svelte';
   import { tabListKeyboard } from '../a11y';
   import { vm } from '../stores/app.svelte';
   import { formatSize, statusClass } from '../utils';
@@ -195,14 +195,7 @@
     {/if}
 
   {:else}
-    <div class="response-placeholder response-empty-state" role="status">
-      <svg width="2rem" height="2rem" viewBox="0 0 32 32" fill="none" opacity="0.35">
-        <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M12 16h8M16 12l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span class="response-placeholder-text">Send a call to see what the server answers</span>
-      {#if vm.shortcutCombo('send-request')}<span class="response-placeholder-hint"><Keycaps combo={vm.shortcutCombo('send-request')} runtime={vm.appRuntime} /> to send</span>{/if}
-    </div>
+    <ResponseIdleState kind="mcp" />
   {/if}
 </div>
 

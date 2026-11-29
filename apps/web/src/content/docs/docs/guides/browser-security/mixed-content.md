@@ -1,6 +1,9 @@
 ---
 title: "Mixed content and local networks"
+description: "Catch requests an HTTPS page could not make: plain HTTP targets and blocked local-network addresses."
 ---
+
+An HTTPS page cannot call plain HTTP endpoints, and Chrome restricts calls from a page to devices on a local network. Kurlo flags both before your frontend runs into them.
 
 ## Mixed content
 

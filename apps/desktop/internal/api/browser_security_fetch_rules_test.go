@@ -679,7 +679,7 @@ func TestSSERedirectToCrossOriginRequiresCORS(t *testing.T) {
 	em := &testEmitter{}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	runStreamWithEmitter(ctx, model.HttpRequest{URL: a.URL, EnableSSLVerification: true, BrowserOrigin: a.URL, BrowserEnforceCORS: true}, em)
+	runStreamWithEmitter(ctx, model.HttpRequest{URL: a.URL, EnableSSLVerification: true, FollowRedirects: true, BrowserOrigin: a.URL, BrowserEnforceCORS: true}, em)
 
 	em.mu.Lock()
 	defer em.mu.Unlock()

@@ -1,3 +1,4 @@
+import { mqttActive } from '../mqtt.svelte';
 import type { SavedRequest } from '../../types/models';
 
 const PREVIEW_TABS_KEY = 'kurlo.previewTabs.v1';
@@ -6,6 +7,7 @@ const PREVIEW_REQUEST_KEY = 'kurlo.previewRequest.v1';
 type RequestTabsHost = {
   previewTabs: boolean;
   previewRequestId: string;
+  activeRequestId: string;
   openRequestIds: string[];
   dirtyRequestIds: Set<string>;
   inFlightRequestIds: Set<string>;
@@ -19,6 +21,7 @@ type RequestTabsHost = {
   setPreviewRequestId: (id: string) => void;
   requestTabNeedsKeeping: (id: string) => boolean;
   requestIsRunning: (id: string) => boolean;
+  persistRequestStoreView: (activeId?: string, openIds?: string[]) => Promise<boolean>;
 };
 
 export const requestTabsFeature = {
@@ -59,6 +62,7 @@ export const requestTabsFeature = {
 
   requestIsRunning(this: RequestTabsHost, id: string) {
     return this.inFlightRequestIds.has(id)
+      || mqttActive(id)
       || [this.webSocketSessions, this.socketIOSessions, this.sseSessions]
         .some(sessions => {
           const session = sessions.get(id);
@@ -79,5 +83,18 @@ export const requestTabsFeature = {
       : [...this.openRequestIds, id];
     if (replace) this.disposeRealtimeSession(previous);
     this.setPreviewRequestId(id);
+  },
+
+  moveRequestTab(this: RequestTabsHost, id: string, targetId: string, placement: 'before' | 'after') {
+    if (id === targetId || !this.openRequestIds.includes(id)) return false;
+    const rest = this.openRequestIds.filter(openId => openId !== id);
+    const targetIndex = rest.indexOf(targetId);
+    if (targetIndex < 0) return false;
+    const next = [...rest];
+    next.splice(placement === 'after' ? targetIndex + 1 : targetIndex, 0, id);
+    if (next.every((openId, index) => openId === this.openRequestIds[index])) return false;
+    this.openRequestIds = next;
+    void this.persistRequestStoreView(this.activeRequestId, next);
+    return true;
   },
 };

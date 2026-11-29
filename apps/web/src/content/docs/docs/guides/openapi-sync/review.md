@@ -1,6 +1,9 @@
 ---
 title: "Review OpenAPI changes"
+description: "Review new, changed and removed operations and choose which changes to apply."
 ---
+
+When the spec changes, Kurlo shows every change grouped by kind, and you choose which ones to apply.
 
 ## Reviewing changes
 
@@ -19,3 +22,9 @@ The review groups the changes:
 Click a row to see each field side by side: yours and the spec's. **Apply** applies the ticked rows, **Accept all** applies every row and takes the spec's side in conflicts, and **Skip this version** hides the change until the spec changes again.
 
 A new endpoint you leave unticked is remembered in the collection's `ignored` list and not offered again. An endpoint whose request you deleted yourself is not offered again either.
+
+## See also
+
+- [What sync compares](/docs/guides/openapi-sync/comparison/)
+- [OpenAPI sync in CI and teams](/docs/guides/openapi-sync/automation/)
+- [Starred and deleted items](/docs/guides/workspaces/starred/)

@@ -1,26 +1,27 @@
 ---
 title: "Manage workspaces"
+description: "Create and switch workspaces, and use the workspace overview."
 ---
 
-## Workspaces
+<span id="workspaces"></span>
 
-A workspace groups its collections, environments, and cookie jar. [Request history](/docs/guides/history/) is stored across workspaces in the current profile.
+A workspace groups its collections, environments and cookie jar. Use separate workspaces for unrelated work, such as personal projects, your day job and a client, so their requests and environments never mix. [Request history](/docs/guides/history/) is stored across workspaces in the current profile.
 
-### Creating a workspace
+## Creating a workspace
 
-Open the **Workspace switcher** and click **Create**, or click **New workspace** on the workspace overview. To rename a workspace, click its name at the top of the overview. **Enter** saves the new name and **Esc** cancels.
+The **Workspace switcher** sits above the collections while the sidebar is open, and in the title bar when the sidebar is hidden. Open it and click **Create**, or click **New workspace** on the workspace overview. To rename a workspace, click its name at the top of the overview. **Enter** saves the new name and **Esc** cancels.
 
 On macOS the workspace name sits above the sidebar, at its right edge. When you hide the sidebar it moves to the start of the top bar.
 
-### Switching workspaces
+## Switching workspaces
 
 The same dropdown shows all workspaces with their request counts. Switching is instant — Kurlo keeps each workspace's open tabs, active environment, and last-viewed request restored separately.
 
 ![Workspace switcher dropdown](../../../../../assets/screenshots/workspace-switcher.png)
 
-### Workspace overview
+## Workspace overview
 
-If no request is open, the workspace overview is shown. Under the workspace name — with how many collections, requests and environments it holds, and whether it lives in a Git repository — it lists:
+If no request is open, the workspace overview is shown. You can also open it with **Workspace overview** at the bottom of the workspace dropdown. Under the workspace name — with how many collections, requests and environments it holds, and whether it lives in a Git repository — it lists:
 
 - **Continue where you left off** — the last requests you sent from this workspace, newest first, with the status each one got. Click one to open it. Point at an HTTP, GraphQL or gRPC request to get a **Send** button that opens it and sends it again in one click. Requests you have since deleted are left out.
 - **Collections** — every collection with its request and folder count. Click one to open its settings.

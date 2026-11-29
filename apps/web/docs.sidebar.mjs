@@ -42,7 +42,7 @@ export const DOCS_SECTIONS = [
     label: 'Getting started',
     link: '/docs/getting-started/',
     icon: 'rocket',
-    description: 'Install Kurlo, send your first request, and bring over collections from Postman, Insomnia, or Bruno.',
+    description: 'Install Kurlo, send your first request, bring over collections from Postman, Insomnia, or Bruno, and follow step-by-step tutorials.',
     groups: [
       {
         label: 'Start using Kurlo',
@@ -50,6 +50,7 @@ export const DOCS_SECTIONS = [
           start('Installation', 'installation', true),
           start('Your first request', 'first-request'),
           start('Migrating to Kurlo', 'migrating'),
+          start('Tutorials', 'tutorials', true),
         ],
       },
     ],
@@ -164,6 +165,7 @@ export const DOCS_SECTIONS = [
       {
         label: 'Code & formats',
         items: [
+          reference('Glossary', 'glossary'),
           guide('Code snippets', 'code-generation'),
           reference('Scripting API', 'scripting-api', true),
           reference('Kurlo YAML format', 'kurlo-yaml-format', true),

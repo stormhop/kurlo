@@ -1,5 +1,6 @@
 ---
 title: "pm.request"
+description: "Read and change the URL, method, headers, auth and body of the request being sent."
 ---
 
 | Method | Description |
@@ -84,3 +85,9 @@ const fields = pm.request.body.urlencoded.toObject()   // { grant_type: "...", s
 | `.clear()` / `.toObject()` | Empty the body / read it as an object |
 
 A file field keeps its attachment when a script rewrites its value; `type: "file"` marks it in the list. `pm.request.body.update({ mode: "urlencoded", urlencoded: [...] })` replaces every field at once.
+
+## See also
+
+- [Pre-request scripts](/docs/guides/scripting/pre-request/)
+- [Build a request body](/docs/guides/scripting/request-body/)
+- [Variable scopes](/docs/reference/scripting-api/variables/)

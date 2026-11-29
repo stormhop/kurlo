@@ -1,17 +1,14 @@
 import type { RequestTab, RequestType, SavedRequest } from './types/models';
 import type { RequestSection } from './stores/requestFiles.svelte';
+import { requestTabIds } from './requestEditorTabs';
 
-const protocolTabs: Record<RequestType, readonly RequestTab[]> = {
-  http: ['docs', 'params', 'auth', 'headers', 'vars', 'body', 'scripts', 'examples', 'settings'],
-  graphql: ['docs', 'query', 'auth', 'headers', 'vars', 'schema', 'scripts', 'examples'],
-  ws: ['docs', 'body', 'params', 'auth', 'headers', 'vars', 'settings'],
-  socketio: ['docs', 'body', 'events', 'params', 'auth', 'headers', 'vars', 'settings'],
-  grpc: ['docs', 'body', 'auth', 'metadata', 'vars', 'service', 'scripts', 'settings'],
-  mcp: ['docs', 'body', 'auth', 'headers', 'vars', 'scripts', 'settings', 'examples'],
-  ai: ['docs', 'body', 'auth', 'headers', 'vars', 'tools', 'scripts', 'settings'],
-};
-const sseTabs = protocolTabs.http.filter(tab => tab !== 'scripts' && tab !== 'examples');
-const sections = new Set<string>(['file', ...Object.values(protocolTabs).flat()]);
+const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'kafka', 'mqtt', 'grpc', 'mcp', 'ai'];
+
+function formTabs(protocol: RequestType, method = 'GET'): RequestTab[] {
+  return requestTabIds({ requestType: protocol, method, kafkaConsume: false }).filter((tab): tab is RequestTab => tab !== 'file');
+}
+
+const sections = new Set<string>(['file', ...REQUEST_TYPES.flatMap(type => formTabs(type))]);
 const volatilePreferences = new Map<string, RequestSection>();
 
 function isSection(value: unknown): value is RequestSection {
@@ -67,7 +64,7 @@ export function resolveFormRequestTab(
   preferred?: RequestSection,
   legacy?: RequestTab,
 ): RequestTab {
-  const tabs = protocol === 'http' && method?.toUpperCase() === 'SSE' ? sseTabs : protocolTabs[protocol];
+  const tabs = formTabs(protocol, method?.toUpperCase() === 'SSE' ? 'SSE' : 'GET');
   if (preferred && preferred !== 'file' && tabs.includes(preferred)) return preferred;
   if (legacy && tabs.includes(legacy)) return legacy;
   return protocol === 'graphql' ? 'query' : protocol === 'http' ? 'params' : 'body';

@@ -1,7 +1,6 @@
 import { listCookies, upsertCookie, deleteCookie, clearCookies } from '../../backend';
 import type { CookieJarEntry } from '../../backend';
 import { parseCookieHeader } from '../../cookieJar';
-import type { SidebarView } from '../../types/models';
 import type { TopView } from '../ui';
 import { cookieView, type CookieSection } from '../cookieView.svelte';
 
@@ -9,9 +8,9 @@ type CookieHost = {
   activeWorkspaceId: string;
   cookies: CookieJarEntry[];
   workspaceCookies: Record<string, CookieJarEntry[]>;
-  sidebarView: SidebarView;
-  sidebarHidden: boolean;
   topView: TopView;
+  activeRequestId: string;
+  cookiesTabOpen: boolean;
   cookieJarLoading: boolean;
   cookieJarSaving: boolean;
   cookieJarError: string;
@@ -129,10 +128,13 @@ export const cookieFeature = {
   async openCookieJar(this: CookieHost, section?: CookieSection) {
     this.closeFloatingMenus();
     if (section) cookieView.section = section;
-    this.sidebarView = 'cookies';
-    this.sidebarHidden = false;
+    this.cookiesTabOpen = true;
     this.topView = 'cookies';
     await this.refreshCookieJar();
+  },
+  closeCookiesTab(this: CookieHost) {
+    this.cookiesTabOpen = false;
+    if (this.topView === 'cookies') this.topView = this.activeRequestId ? 'request' : 'overview';
   },
 
   async importCookieHeaderForUrl(this: CookieHost, requestUrl: string, cookieHeader: string) {

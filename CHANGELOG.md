@@ -16,6 +16,41 @@ All notable changes to Kurlo are documented here. This project follows
 - **Request tabs.** The close button no longer flashes on a tab for a moment after a draft is saved or closed.
 - **Record in your usual browser.** Record starts the local capture proxy. Setup provides a copyable automatic proxy configuration URL with a direct fallback.
 
+## [3.3.0] - 2026-11-29
+
+New protocols, interactive gRPC streaming and a calmer, more consistent interface. Every change and fix is listed in the full release notes at https://kurlo.dev/changelog/.
+
+### Added
+
+- **MQTT requests.** Connect to an MQTT 3.1, 3.1.1 or 5 broker over TCP, TLS or WebSocket, subscribe to topics, publish messages and watch them live.
+- **Kafka requests.** Produce records or stream them from chosen topics and partitions, inspect values, headers and offsets, and validate JSON against a schema.
+- **Interactive gRPC streaming.** On client-streaming and bidirectional methods, **Invoke** opens the stream, **Send** sends the next message and **End stream** half-closes it, with replies shown as they arrive.
+- **GraphQL subscriptions.** A `subscription` operation gets **Subscribe** and shows its events live over WebSocket.
+- **Imports from AsyncAPI and WSDL.** An AsyncAPI document becomes Kafka producers and consumers or an MQTT session, and a WSDL file or `?wsdl` link becomes a SOAP request for each operation.
+- **KeePassXC secret provider.** Link a variable to a KeePassXC entry by its URL.
+- **Variable hover card.** Hover over a `{{variable}}` to see where its value comes from, and edit, remove or add it in place.
+- **Work on several requests at once.** Cmd/Ctrl-click or Shift-click requests in the sidebar to move, duplicate, star or delete them together.
+- **Tabs and sidebar.** Drag request tabs to reorder them, scroll a long tab row with arrows, rename folders by double-clicking and sort requests by name.
+- **Named body variants** keep up to five payloads for one HTTP request, and gRPC and Kafka requests keep **Saved** messages.
+- **Bulk edit in every key-value table**, including request, collection and environment variables.
+- **GraphQL request settings** and **manual update checks** in **Settings**.
+
+### Changed
+
+- **One response panel for every protocol.** WebSocket, Socket.IO, SSE, MQTT, gRPC and Kafka share one message log with the same header, filter, search, clear and restore. An opened message wraps long lines, and at its end the wheel scrolls on through the log.
+- **A more consistent interface.** Cookies open as a page, page headers, empty states, dropdowns, switches, tables, editor errors and request tabs look and behave the same everywhere, and protocols have their own icons.
+- **More room for tabs on Windows and Linux.** The workspace switcher sits above the sidebar, as on macOS.
+- **Saved requests keep their protocol**, so switching can no longer drop settings that belong to it.
+
+### Fixed
+
+- **Linked variables after agent and MCP calls.** Requests no longer fail with **linked variables could not be resolved** for linked secrets they do not use.
+- **Client certificates for WebSocket and Socket.IO**, and SSE now follows the redirect and timeout settings.
+- **Shortcuts on more keyboard layouts.** `AltGr` characters such as `\` and `€` no longer trigger shortcuts on Windows, and `Ctrl 1`–`9` switch tabs on AZERTY keyboards.
+- **Fast gRPC streams no longer freeze the app.** Messages of a server stream reach the interface in small batches instead of one by one.
+- **Message counts on long streams.** WebSocket, Socket.IO and SSE count every message that arrived, not only the latest 3,000 they keep, and say when older ones were dropped.
+- About 25 smaller fixes in the sidebar, editors, themes, query parameters and the Collection Runner.
+
 ## [3.2.0] - 2026-11-23
 
 ### Added
@@ -1210,7 +1245,8 @@ this repository.
 - Configurable keyboard shortcuts throughout, global search (`⌘K`), quick send (`⌘Enter`), and tab switching (`⌘1`–`⌘9`).
 - Settings search and full keyboard navigation, theme previews, and onboarding empty states.
 
-[Unreleased]: https://github.com/stormhop/kurlo/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/stormhop/kurlo/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/stormhop/kurlo/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/stormhop/kurlo/compare/v3.1.5...v3.2.0
 [3.1.5]: https://github.com/stormhop/kurlo/compare/v3.1.4...v3.1.5
 [3.1.4]: https://github.com/stormhop/kurlo/compare/v3.1.3...v3.1.4

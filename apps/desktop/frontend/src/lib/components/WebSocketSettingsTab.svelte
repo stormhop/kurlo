@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SettingRow from './SettingRow.svelte';
+  import ClientCertSetting from './ClientCertSetting.svelte';
+  import Switch from './Switch.svelte';
   import { vm } from '../stores/app.svelte';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
 </script>
@@ -18,57 +21,31 @@
   </div>
 
   <div class="settings-list">
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Enable server certificate verification</strong>
-        <span>Verify server certificate when connecting over a secure connection.</span>
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.enableSSLVerification ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    <SettingRow title="Enable server certificate verification" description="Verify server certificate when connecting over a secure connection.">
+      <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Handshake request timeout</strong>
-        <span>Set how long the handshake request should wait before timing out in milliseconds. To never time out, set to 0.</span>
-      </span>
+    <ClientCertSetting description="Present a client certificate when the server requires mutual TLS over wss://." />
+
+    <SettingRow title="Handshake request timeout" description="Set how long the handshake request should wait before timing out in milliseconds. To never time out, set to 0.">
       <input class="field setting-number" type="number" bind:value={vm.wsHandshakeTimeoutMs} min="0" max="300000" step="1000" oninput={() => vm.markRequestSettingOverride('wsHandshakeTimeoutMs')} />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Reconnection attempts</strong>
-        <span>Maximum reconnection attempts when the connection closes abruptly.</span>
-      </span>
+    <SettingRow title="Reconnection attempts" description="Maximum reconnection attempts when the connection closes abruptly.">
       <input class="field setting-number" type="number" bind:value={vm.wsReconnectAttempts} min="0" max="50" step="1" oninput={() => vm.markRequestSettingOverride('wsReconnectAttempts')} />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Reconnection interval</strong>
-        <span>Interval between each reconnection attempt in milliseconds.</span>
-      </span>
+    <SettingRow title="Reconnection interval" description="Interval between each reconnection attempt in milliseconds.">
       <input class="field setting-number" type="number" bind:value={vm.wsReconnectIntervalMs} min="0" max="60000" step="500" oninput={() => vm.markRequestSettingOverride('wsReconnectIntervalMs')} />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Maximum message size</strong>
-        <span>Maximum allowed message size in MB. To receive messages of any size, set to 0.</span>
-      </span>
+    <SettingRow title="Maximum message size" description="Maximum allowed message size in MB. To receive messages of any size, set to 0.">
       <input class="field setting-number" type="number" bind:value={vm.wsMaxMessageSizeMb} min="0" max="512" step="1" oninput={() => vm.markRequestSettingOverride('wsMaxMessageSizeMb')} />
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Keep-alive interval</strong>
-        <span>How often to ping the server to hold the connection open. Leave at 0 for the default; set -1 to stop pinging entirely.</span>
-      </span>
+    <SettingRow title="Keep-alive interval" description="How often to ping the server to hold the connection open. Leave at 0 for the default; set -1 to stop pinging entirely.">
       <input class="field setting-number" type="number" bind:value={vm.wsKeepAliveIntervalMs} min="-1" max="300000" step="1000" oninput={() => vm.markRequestSettingOverride('wsKeepAliveIntervalMs')} />
-    </label>
+    </SettingRow>
 
     <BrowserSecuritySettings includeEnforceCORS={false} />
   </div>

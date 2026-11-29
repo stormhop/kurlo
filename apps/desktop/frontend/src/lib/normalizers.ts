@@ -1,3 +1,6 @@
+import { kafkaConfig } from './kafka';
+import { mqttConfig } from './mqtt';
+import { normalizeBodyVariants } from './bodyVariants';
 import { resolveFormRequestTab } from './requestTabPreferences';
 import type {
     Collection,
@@ -75,14 +78,14 @@ const ENTITY_STRINGS = ['id', 'name', 'filesystemName', 'description', 'workspac
 const REQUEST_FIELDS: FieldTypes = {
     strings: [
         ...ENTITY_STRINGS, 'collectionId', 'collection', 'method', 'url', 'requestTab', 'requestType', 'bodyType', 'rawBodyType',
-        'bodyContent', 'bodyFilePath', 'bodyFileName', 'graphqlSchema',
+        'bodyContent', 'bodyFilePath', 'bodyFileName', 'activeBodyVariant', 'graphqlSchema',
         'preRequestScriptJs', 'testScriptJs', 'requestNotes', 'sioEventName', 'grpcMethod', 'grpcProtoFilePath',
         'grpcProtoFileName', 'mcpMethod', 'mcpName', 'mcpArguments', 'mcpProtocolVersion',
         'aiProvider', 'aiModel', 'aiSystem', 'aiPrompt', 'aiTemperature', 'aiTopP', 'aiMaxTokens', 'aiMaxSteps', 'aiIdleTimeoutSec', 'aiThinking', 'aiConnectionId', 'openapi',
     ],
     booleans: ['nameAuto', 'isDraft', 'sioAck', 'grpcUseReflection', 'aiStream', 'aiKurloTools'],
-    arrays: ['folderPath', 'params', 'pathParams', 'vars', 'postResponseVars', 'headers', 'formRows', 'sioEvents', 'sioArgs', 'savedMessages', 'assertions', 'grpcMetadata', 'grpcProtoImportPaths', 'aiToolRequestIds', 'examples'],
-    objects: ['auth', 'settings', 'settingsOverrides'],
+    arrays: ['folderPath', 'params', 'pathParams', 'vars', 'postResponseVars', 'headers', 'formRows', 'sioEvents', 'sioArgs', 'bodyVariants', 'savedMessages', 'assertions', 'grpcMetadata', 'grpcProtoImportPaths', 'aiToolRequestIds', 'examples'],
+    objects: ['auth', 'settings', 'settingsOverrides', 'kafka', 'mqtt'],
 };
 
 const managedRequestFields = new Set([
@@ -97,6 +100,8 @@ export function extraRequestFileFields(request?: Partial<SavedRequest>): Record<
 }
 
 export function normalizeRequestType(input: { requestType?: string; bodyType?: string; url?: string }): RequestType {
+    if (input.requestType === 'kafka') return 'kafka';
+    if (input.requestType === 'mqtt') return 'mqtt';
     if (input.requestType === 'mcp') return 'mcp';
     if (input.requestType === 'ai') return 'ai';
     if (input.requestType === 'grpc') return 'grpc';
@@ -244,7 +249,7 @@ export function normalizeSavedRequest(
     const isMcp = normalizedRequestType === 'mcp';
     const isAi = normalizedRequestType === 'ai';
     const bodyDefaults = requestBodyDefaultsFor(normalizedRequestType);
-    const realtimeLabel = normalizedRequestType === 'ai' ? 'AI' : normalizedRequestType === 'mcp' ? 'MCP' : normalizedRequestType === 'grpc' ? 'gRPC' : normalizedRequestType === 'socketio' ? 'Socket.IO' : normalizedRequestType === 'ws' ? 'WS' : normalizedRequestType === 'graphql' ? 'GraphQL' : '';
+    const realtimeLabel = normalizedRequestType === 'mqtt' ? 'MQTT' : normalizedRequestType === 'kafka' ? 'Kafka' : normalizedRequestType === 'ai' ? 'AI' : normalizedRequestType === 'mcp' ? 'MCP' : normalizedRequestType === 'grpc' ? 'gRPC' : normalizedRequestType === 'socketio' ? 'Socket.IO' : normalizedRequestType === 'ws' ? 'WS' : normalizedRequestType === 'graphql' ? 'GraphQL' : '';
     const normalizedName = input.name || requestTitleFrom(realtimeLabel || (input.method || 'GET'), input.url || '');
     const folderPath = Array.isArray(input.folderPath) ? input.folderPath.map(asText).filter(Boolean) : [];
     const id = input.id || newRequestId();
@@ -265,6 +270,8 @@ export function normalizeSavedRequest(
         filesystemName: filesystemNameFromName(input.filesystemName || normalizedName, id),
         nameAuto: input.nameAuto ?? false,
         requestType: normalizedRequestType,
+        ...(normalizedRequestType === 'kafka' ? { kafka: kafkaConfig(input.kafka), } : {}),
+        ...(normalizedRequestType === 'mqtt' ? { mqtt: mqttConfig(input.mqtt) } : {}),
         isDraft,
         collectionId,
         collection: isDraft ? '' : input.collection || collectionName,
@@ -285,6 +292,7 @@ export function normalizeSavedRequest(
         bodyFilePath: input.bodyFilePath || bodyDefaults.bodyFilePath,
         bodyFileName: input.bodyFileName || bodyDefaults.bodyFileName,
         formRows: cloneRowsForStore(input.formRows ?? bodyDefaults.formRows),
+        ...(normalizedRequestType === 'http' ? normalizeBodyVariants(input) : {}),
         graphqlSchema: input.graphqlSchema || '',
         preRequestScriptJs: input.preRequestScriptJs || '',
         testScriptJs: input.testScriptJs || '',

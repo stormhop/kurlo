@@ -43,7 +43,7 @@ func timed(t *testing.T, label string, budget time.Duration, fn func()) {
 	fn()
 	elapsed := time.Since(start)
 	t.Logf("%-28s %v", label, elapsed.Round(time.Millisecond))
-	if !raceEnabled && os.Getenv("CI") == "" && elapsed > budget {
+	if os.Getenv("CI") == "" && !raceEnabled && elapsed > budget {
 		t.Errorf("%s took %v, budget %v", label, elapsed, budget)
 	}
 }
@@ -56,7 +56,7 @@ func TestTenThousandRequestsWithDeepFoldersAndUnicode(t *testing.T) {
 	root := filepath.Join(dir, "workspace")
 	local := filepath.Join(dir, "requests.json")
 	total := 10000
-	if os.Getenv("CI") != "" {
+	if os.Getenv("CI") != "" || raceEnabled {
 		total = 2000
 	}
 	fixture := scaleFixture(total)

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SettingRow from './SettingRow.svelte';
+  import Switch from './Switch.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
   import { vm } from '../stores/app.svelte';
   import Select from './Select.svelte';
@@ -9,6 +11,11 @@
     { value: '1.1', label: 'HTTP/1.1' },
     { value: '2', label: 'HTTP/2 preferred' },
   ];
+
+  const subscription = $derived(vm.requestType === 'graphql' && vm.graphqlIsSubscription());
+  const sse = $derived(vm.requestType === 'http' && vm.method === 'SSE');
+  const redirects = $derived(!subscription);
+  const scripts = $derived(!subscription && !sse);
 </script>
 
 <div class="settings-section">
@@ -37,186 +44,94 @@
   {/if}
 
   <div class="settings-list">
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>HTTP version</strong>
-        <span>Select HTTP/1.1 or prefer HTTP/2 when the server can negotiate it.</span>
-        {#if vm.collectionSettingDefaultNote('httpVersion')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('httpVersion')}>{vm.collectionSettingDefaultNote('httpVersion')}</em>{/if}
-      </span>
+    {#if !subscription}
+    <SettingRow title="HTTP version" description="Select HTTP/1.1 or prefer HTTP/2 when the server can negotiate it." note={vm.collectionSettingDefaultNote('httpVersion')} noteMuted={!vm.collectionSettingIsInherited('httpVersion')}>
       <Select bind:value={vm.httpVersion} options={HTTP_VERSION_OPTIONS} className="setting-select" onChange={() => vm.markRequestSettingOverride('httpVersion')} />
-    </label>
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Enable SSL certificate verification</strong>
-        <span>Verify TLS certificates when sending the request.</span>
-        {#if vm.collectionSettingDefaultNote('enableSSLVerification')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('enableSSLVerification')}>{vm.collectionSettingDefaultNote('enableSSLVerification')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.enableSSLVerification ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    <SettingRow title="Enable SSL certificate verification" description="Verify TLS certificates when sending the request." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+      <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
+    </SettingRow>
 
     <ClientCertSetting />
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Automatically follow redirects</strong>
-        <span>Follow HTTP 3xx responses as redirects.</span>
-        {#if vm.collectionSettingDefaultNote('followRedirects')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('followRedirects')}>{vm.collectionSettingDefaultNote('followRedirects')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" bind:checked={vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followRedirects')} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.followRedirects ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    {#if redirects}
+    <SettingRow title="Automatically follow redirects" description="Follow HTTP 3xx responses as redirects." note={vm.collectionSettingDefaultNote('followRedirects')} noteMuted={!vm.collectionSettingIsInherited('followRedirects')}>
+      <Switch bind:checked={vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followRedirects')} />
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Follow original HTTP method</strong>
-        <span>Redirect with the original method instead of switching to GET.</span>
-        {#if vm.collectionSettingDefaultNote('followOriginalMethod')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('followOriginalMethod')}>{vm.collectionSettingDefaultNote('followOriginalMethod')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" bind:checked={vm.followOriginalMethod} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followOriginalMethod')} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.followOriginalMethod ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    {#if redirects && !sse}
+    <SettingRow title="Follow original HTTP method" description="Redirect with the original method instead of switching to GET." note={vm.collectionSettingDefaultNote('followOriginalMethod')} noteMuted={!vm.collectionSettingIsInherited('followOriginalMethod')}>
+      <Switch bind:checked={vm.followOriginalMethod} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followOriginalMethod')} />
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Follow Authorization header</strong>
-        <span>Retain Authorization when a redirect happens to a different hostname.</span>
-        {#if vm.collectionSettingDefaultNote('followAuthorizationHeader')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('followAuthorizationHeader')}>{vm.collectionSettingDefaultNote('followAuthorizationHeader')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" bind:checked={vm.followAuthorizationHeader} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followAuthorizationHeader')} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.followAuthorizationHeader ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    {#if redirects}
+    <SettingRow title="Follow Authorization header" description="Retain Authorization when a redirect happens to a different hostname." note={vm.collectionSettingDefaultNote('followAuthorizationHeader')} noteMuted={!vm.collectionSettingIsInherited('followAuthorizationHeader')}>
+      <Switch bind:checked={vm.followAuthorizationHeader} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followAuthorizationHeader')} />
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Remove referer header on redirect</strong>
-        <span>Remove the Referer header when a redirect happens.</span>
-        {#if vm.collectionSettingDefaultNote('removeRefererHeader')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('removeRefererHeader')}>{vm.collectionSettingDefaultNote('removeRefererHeader')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" bind:checked={vm.removeRefererHeader} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('removeRefererHeader')} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.removeRefererHeader ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    {#if redirects}
+    <SettingRow title="Remove referer header on redirect" description="Remove the Referer header when a redirect happens." note={vm.collectionSettingDefaultNote('removeRefererHeader')} noteMuted={!vm.collectionSettingIsInherited('removeRefererHeader')}>
+      <Switch bind:checked={vm.removeRefererHeader} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('removeRefererHeader')} />
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Encode URL automatically</strong>
-        <span>Encode the URL path and query parameters before sending.</span>
-        {#if vm.collectionSettingDefaultNote('encodeUrlAutomatically')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('encodeUrlAutomatically')}>{vm.collectionSettingDefaultNote('encodeUrlAutomatically')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" bind:checked={vm.encodeUrlAutomatically} onchange={() => vm.markRequestSettingOverride('encodeUrlAutomatically')} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.encodeUrlAutomatically ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    <SettingRow title="Encode URL automatically" description="Encode the URL path and query parameters before sending." note={vm.collectionSettingDefaultNote('encodeUrlAutomatically')} noteMuted={!vm.collectionSettingIsInherited('encodeUrlAutomatically')}>
+      <Switch bind:checked={vm.encodeUrlAutomatically} onchange={() => vm.markRequestSettingOverride('encodeUrlAutomatically')} />
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Disable cookie jar</strong>
-        <span>Prevent cookies from being stored and reused between requests.</span>
-        {#if vm.collectionSettingDefaultNote('disableCookieJar')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('disableCookieJar')}>{vm.collectionSettingDefaultNote('disableCookieJar')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" bind:checked={vm.disableCookieJar} onchange={() => vm.markRequestSettingOverride('disableCookieJar')} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.disableCookieJar ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    <SettingRow title="Disable cookie jar" description="Prevent cookies from being stored and reused between requests." note={vm.collectionSettingDefaultNote('disableCookieJar')} noteMuted={!vm.collectionSettingIsInherited('disableCookieJar')}>
+      <Switch bind:checked={vm.disableCookieJar} onchange={() => vm.markRequestSettingOverride('disableCookieJar')} />
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Maximum number of redirects</strong>
-        <span>Stop following redirects after this many hops.</span>
-        {#if vm.collectionSettingDefaultNote('maxRedirects')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('maxRedirects')}>{vm.collectionSettingDefaultNote('maxRedirects')}</em>{/if}
-      </span>
+    {#if redirects}
+    <SettingRow title="Maximum number of redirects" description="Stop following redirects after this many hops." note={vm.collectionSettingDefaultNote('maxRedirects')} noteMuted={!vm.collectionSettingIsInherited('maxRedirects')}>
       <input class="field setting-number" type="number" bind:value={vm.maxRedirects} min="0" max="50" step="1" disabled={!vm.followRedirects} oninput={() => vm.markRequestSettingOverride('maxRedirects')} />
-    </label>
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Request timeout</strong>
-        <span>Abort the request when it takes longer than this value. 0 waits indefinitely.</span>
-        {#if vm.collectionSettingDefaultNote('timeoutMs')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('timeoutMs')}>{vm.collectionSettingDefaultNote('timeoutMs')}</em>{/if}
-      </span>
+    <SettingRow title="Request timeout" description={subscription ? 'How long to wait for the WebSocket handshake. The subscription then runs until it ends. 0 uses the 30 s default.' : sse ? 'How long to wait for the server to answer. The stream then runs until it ends. 0 waits indefinitely.' : 'Abort the request when it takes longer than this value. 0 waits indefinitely.'} note={vm.collectionSettingDefaultNote('timeoutMs')} noteMuted={!vm.collectionSettingIsInherited('timeoutMs')}>
       <span class="setting-inline-number">
         <input class="field setting-number" type="number" bind:value={vm.timeoutMs} min="0" step="1000" oninput={() => vm.markRequestSettingOverride('timeoutMs')} />
         <span>ms</span>
       </span>
-    </label>
+    </SettingRow>
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Script timeout</strong>
-        <span>How long a pre-request or test script may run. Leave at 0 for the 2000 ms default; raise it for heavy assertion suites or request signing.</span>
-        {#if vm.collectionSettingDefaultNote('scriptTimeoutMs')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('scriptTimeoutMs')}>{vm.collectionSettingDefaultNote('scriptTimeoutMs')}</em>{/if}
-      </span>
+    {#if scripts}
+    <SettingRow title="Script timeout" description="How long a pre-request or test script may run. Leave at 0 for the 2000 ms default; raise it for heavy assertion suites or request signing." note={vm.collectionSettingDefaultNote('scriptTimeoutMs')} noteMuted={!vm.collectionSettingIsInherited('scriptTimeoutMs')}>
       <span class="setting-inline-number">
         <input class="field setting-number" type="number" bind:value={vm.scriptTimeoutMs} min="0" max="60000" step="500" oninput={() => vm.markRequestSettingOverride('scriptTimeoutMs')} />
         <span>ms</span>
       </span>
-    </label>
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>Allow pm.sendRequest</strong>
-        <span>Let this request's scripts make their own HTTP calls — for fetching a token before the send, or chaining setup. Off by default: scripts have no network access otherwise.</span>
-        {#if vm.collectionSettingDefaultNote('allowSendRequest')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('allowSendRequest')}>{vm.collectionSettingDefaultNote('allowSendRequest')}</em>{/if}
-      </span>
-      <span class="switch-control">
-        <input type="checkbox" bind:checked={vm.allowSendRequest} onchange={() => vm.markRequestSettingOverride('allowSendRequest')} />
-        <span class="switch-track"></span>
-        <span class="switch-state">{vm.allowSendRequest ? 'ON' : 'OFF'}</span>
-      </span>
-    </label>
+    {#if scripts}
+    <SettingRow title="Allow pm.sendRequest" description="Let this request's scripts make their own HTTP calls — for fetching a token before the send, or chaining setup. Off by default: scripts have no network access otherwise." note={vm.collectionSettingDefaultNote('allowSendRequest')} noteMuted={!vm.collectionSettingIsInherited('allowSendRequest')}>
+      <Switch bind:checked={vm.allowSendRequest} onchange={() => vm.markRequestSettingOverride('allowSendRequest')} />
+    </SettingRow>
+    {/if}
 
-    <label class="postman-setting">
-      <span class="setting-copy">
-        <strong>HTTP proxy</strong>
-        <span>Route this request through a proxy. Leave empty to use the system proxy (HTTP_PROXY env var).</span>
-        {#if vm.collectionSettingDefaultNote('proxyUrl')}<em class:setting-default-muted={!vm.collectionSettingIsInherited('proxyUrl')}>{vm.collectionSettingDefaultNote('proxyUrl')}</em>{/if}
-      </span>
+    <SettingRow title="HTTP proxy" description="Route this request through a proxy. Leave empty to use the system proxy (HTTP_PROXY env var)." note={vm.collectionSettingDefaultNote('proxyUrl')} noteMuted={!vm.collectionSettingIsInherited('proxyUrl')}>
       <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:8080" bind:value={vm.proxyUrl} spellcheck="false" autocomplete="off" oninput={() => vm.markRequestSettingOverride('proxyUrl')} autocorrect="off" autocapitalize="none" />
-    </label>
+    </SettingRow>
 
     {#if vm.method === 'SSE'}
-      <label class="postman-setting">
-        <span class="setting-copy">
-          <strong>Reconnect automatically</strong>
-          <span>Reconnect the way a browser EventSource does, resuming from the last event id. Turn this off to see a failing stream stop instead of retrying.</span>
-        </span>
-        <span class="switch-control">
-          <input type="checkbox" checked={!vm.sseDisableReconnect} onchange={(event) => { vm.sseDisableReconnect = !(event.currentTarget as HTMLInputElement).checked; vm.markRequestSettingOverride('sseDisableReconnect'); }} />
-          <span class="switch-track"></span>
-          <span class="switch-state">{vm.sseDisableReconnect ? 'OFF' : 'ON'}</span>
-        </span>
-      </label>
+      <SettingRow title="Reconnect automatically" description="Reconnect the way a browser EventSource does, resuming from the last event id. Turn this off to see a failing stream stop instead of retrying.">
+        <Switch checked={!vm.sseDisableReconnect} onchange={(event) => { vm.sseDisableReconnect = !(event.currentTarget as HTMLInputElement).checked; vm.markRequestSettingOverride('sseDisableReconnect'); }} />
+      </SettingRow>
 
-      <label class="postman-setting">
-        <span class="setting-copy">
-          <strong>Reconnect interval</strong>
-          <span>Wait this long before reconnecting. Leave at 0 to follow the interval the server sends in its <code>retry:</code> field.</span>
-        </span>
+      <SettingRow title="Reconnect interval">
+        {#snippet description()}Wait this long before reconnecting. Leave at 0 to follow the interval the server sends in its <code>retry:</code> field.{/snippet}
         <span class="setting-inline-number">
           <input class="field setting-number" type="number" bind:value={vm.sseReconnectIntervalMs} min="0" max="300000" step="500" oninput={() => vm.markRequestSettingOverride('sseReconnectIntervalMs')} />
           <span>ms</span>
         </span>
-      </label>
+      </SettingRow>
     {/if}
 
     <BrowserSecuritySettings />

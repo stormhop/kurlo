@@ -22,7 +22,7 @@ type CollectionRunnerDerivedHost = {
   };
   collectionRunnerRequestMatchesFilters: (request: SavedRequest) => boolean;
   requestsForDisplay: () => SavedRequest[];
-  savedRequestIsRunnerSkipped: (req: Pick<SavedRequest, 'requestType' | 'url' | 'method'>) => boolean;
+  savedRequestIsRunnerSkipped: (req: Pick<SavedRequest, 'requestType' | 'url' | 'method' | 'bodyContent'>) => boolean;
 };
 
 export const collectionRunnerDerivedFeature = {

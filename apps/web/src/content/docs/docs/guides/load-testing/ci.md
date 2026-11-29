@@ -1,6 +1,9 @@
 ---
 title: "Save, share and run in CI"
+description: "Commit load-test definitions with the workspace and run them in CI with the CLI."
 ---
+
+Load tests are files in the workspace, so they are versioned with the collection and can run in CI.
 
 The load-test definition lives alongside its collection's requests:
 

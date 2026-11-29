@@ -1,4 +1,5 @@
 import type { E2EWindow } from './support/bridge';
+import { reviewShot } from './support/reviewShot';
 import { chooseRequestType } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
@@ -30,8 +31,10 @@ test.describe("Kurlo desktop browser E2E", () => {
     });
     await page.getByRole('button', { name: 'Collection runner', exact: true }).click();
     const runner = page.getByRole('region', { name: 'Collection runner' });
-    await runner.locator('.runner-select .app-select-trigger').click();
-    await runner.getByRole('option', { name: 'Secret preflight' }).click();
+    const collection = runner.getByRole('button', { name: /^Collection:/ });
+    await collection.click();
+    await runner.getByRole('listbox', { name: 'Collection', exact: true }).getByRole('option', { name: 'Secret preflight', exact: true }).click();
+    await expect(collection).toHaveAccessibleName('Collection: Secret preflight');
     await runner.getByRole('button', { name: 'Run 3 requests' }).click();
     await expect(runner.getByRole('alert', { name: 'Linked secret preflight errors' })).toContainText('Run stopped before sending requests');
     await expect(runner.getByRole('alert', { name: 'Linked secret preflight errors' })).toContainText('vault:missing#token');
@@ -40,7 +43,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     expect(alertBox).not.toBeNull();
     expect(alertBox!.y).toBeGreaterThanOrEqual(0);
     expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(680);
-    await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'runner-linked-secret-preflight.png'), fullPage: false, animations: 'disabled' });
+    await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'runner-linked-secret-preflight.png'), fullPage: false, animations: 'disabled' });
   });
 
   test('scrolls a runner with hundreds of requests and results without pages', async ({ page }) => {
@@ -114,7 +117,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     expect(await body.evaluate(node => Math.round(node.scrollHeight - node.scrollTop - node.clientHeight))).toBe(0);
     await expect(runner.getByTestId('runner-request-row').last()).toContainText('Request 490');
     expect(await gaps()).toEqual([]);
-    await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'runner-scrolled-to-end.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'runner-scrolled-to-end.png'), animations: 'disabled' });
   });
 
   test('keeps a running collection on its original environment after switching to production', async ({ page }) => {
@@ -144,10 +147,13 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect.poll(() => page.evaluate(() => window.__kurloE2E.sentRequests.length)).toBe(2);
     await expect(runner.locator('.runner-results-summary')).toContainText('Requests 2/2');
     const sent = await page.evaluate(() => window.__kurloE2E.sentRequests);
-    expect(sent.map(request => request.url)).toEqual(['https://dev.kurlo.test/slow', 'https://dev.kurlo.test/slow']);
+    expect(sent.map(request => request.url)).toEqual([
+      'https://dev.kurlo.test/slow?ms=1500&setenv=token:dev-token',
+      'https://dev.kurlo.test/slow?ms=1&seen=dev-token',
+    ]);
     expect(sent[1]).toMatchObject({
       scriptEnvironment: { host: 'https://dev.kurlo.test', token: 'dev-token' },
-      params: expect.arrayContaining([expect.objectContaining({ key: 'seen', value: 'dev-token' })]),
+      params: [],
     });
     await expect.poll(() => page.evaluate(() => {
       const environments = window.__kurloE2E.store.environments as Array<{ id: string; values: Array<{ key: string; value: string }> }>;
@@ -189,7 +195,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     expect(new Set(tops).size).toBe(1);
     const [summaryBox, progressBox] = await Promise.all([summary.boundingBox(), summary.locator('.runner-progress-wrap').boundingBox()]);
     expect(progressBox!.width).toBeGreaterThan(summaryBox!.width * 0.8);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-runner-compact.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-runner-compact.png'), animations: 'disabled' });
   });
 
   test('keeps the full saved runner verdict when result details are limited', async ({ page, browserName }) => {
@@ -222,7 +228,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await runner.getByRole('radio', { name: 'Failed 1', exact: true }).click();
     await expect(runner.getByTestId('runner-result-row')).toHaveCount(1);
     await expect(runner.getByTestId('runner-result-row')).toContainText('Failure on iteration 501');
-    await page.screenshot({ path: join(tmpdir(), `kurlo-runner-retained-failures-${browserName}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-runner-retained-failures-${browserName}.png`), animations: 'disabled' });
     await runner.getByRole('button', { name: 'Download report' }).click();
     await expect.poll(() => page.evaluate(() => window.__kurloE2E.savedFiles.length)).toBe(1);
     const report = await page.evaluate(() => window.__kurloE2E.savedFiles.at(-1)?.content ?? '');
@@ -232,7 +238,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     const reportPage = await page.context().newPage();
     await reportPage.setContent(report);
     await expect(reportPage.locator('.badge')).toHaveText('Failed');
-    await reportPage.screenshot({ path: join(tmpdir(), `kurlo-runner-retained-report-${browserName}.png`), animations: 'disabled' });
+    await reviewShot(reportPage, { path: join(tmpdir(), `kurlo-runner-retained-report-${browserName}.png`), animations: 'disabled' });
     await reportPage.close();
   });
 
@@ -258,9 +264,9 @@ test.describe("Kurlo desktop browser E2E", () => {
     await runner.locator('.runner-select .app-select-trigger').click();
     await runner.getByRole('option', { name: 'Filter API' }).click();
     await expect(runner.locator('.runner-folder')).toHaveText(['Health', 'Orders']);
-    await expect(runner.locator('.runner-page-title p')).toContainText('2 of 2 requests × 1 iteration = 2 calls · one by one');
+    await expect(runner.locator('.runner-page-head .page-header-title p')).toContainText('2 of 2 requests × 1 iteration = 2 calls · one by one');
     await runner.getByRole('radio', { name: 'In parallel' }).click();
-    await expect(runner.locator('.runner-page-title p')).toContainText('in parallel');
+    await expect(runner.locator('.runner-page-head .page-header-title p')).toContainText('in parallel');
     await runner.getByRole('radio', { name: 'One by one' }).click();
     await runner.getByRole('button', { name: 'Run 2 requests' }).click();
     await expect(runner.getByTestId('runner-result-row')).toHaveCount(2);
@@ -269,7 +275,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await filter.getByRole('radio', { name: 'Failed 1' }).click();
     await expect(runner.getByTestId('runner-result-row')).toHaveCount(1);
     await expect(runner.getByTestId('runner-result-row')).toContainText('breaks');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-runner-failed-filter.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-runner-failed-filter.png'), animations: 'disabled' });
     await filter.getByRole('radio', { name: 'All 2' }).click();
     await expect(runner.getByTestId('runner-result-row')).toHaveCount(2);
   });
@@ -342,3 +348,17 @@ for (const dockOpen of [false, true]) {
     });
   }
 }
+
+test('names the runner after its collection and tells an empty collection from an empty filter', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    collections: [{ id: 'col-empty', workspaceId: 'workspace-e2e', name: 'Empty suite' }],
+    requests: [],
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collection runner', exact: true }).click();
+  const runner = page.getByRole('region', { name: 'Collection runner' });
+  await expect(runner.getByRole('heading', { level: 1 })).toHaveText('Empty suite');
+  await expect(runner.locator('.runner-empty')).toHaveText('No requests in this collection');
+  await runner.getByLabel('Include tags').fill('smoke');
+  await expect(runner.locator('.runner-empty')).toHaveText('No requests match the current filters');
+});

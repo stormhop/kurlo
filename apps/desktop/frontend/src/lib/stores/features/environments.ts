@@ -7,7 +7,7 @@ import { environmentForCollectionEntry, pinnedEnvironments, withoutPinnedEnviron
 import type { VariableSuggestion } from '../../variables';
 import { templateVariableKey, variableTemplate } from '../../variables';
 import { resolveDynamicVariable } from '../../dynamicVariables';
-import { environmentRowValue, linkedSecretRef, normalizeSecretSources } from '../../linkedSecrets';
+import { environmentRowValue, isLinkedSecretMarker, linkedSecretRef, normalizeSecretSources } from '../../linkedSecrets';
 import { changedValues, enabledValues, environmentsForStore, mapEnvironmentBaselines, trackEnvironmentEdit } from '../../manualWorkspaceEdits';
 import {
   addMatrixKey,
@@ -76,7 +76,7 @@ type EnvironmentHost = {
   activeWorkspaceEnvironments: Environment[];
   openPromptDialog: (title: string, initialValue?: string, message?: string) => Promise<string | null>;
   openNameDialog: (title: string, initialValue?: string, message?: string) => Promise<string | null>;
-  openConfirmDialog: (title: string, message: string, confirmLabel?: string) => Promise<boolean>;
+  openConfirmDialog: (title: string, message: string, confirmLabel?: string, danger?: boolean) => Promise<boolean>;
   openAlertDialog: (title: string, message: string) => Promise<unknown>;
   guardWorkspaceWritable: (action?: string) => boolean;
   persistRequestStore: () => Promise<boolean>;
@@ -115,10 +115,11 @@ export function mergeEnvironmentRowsWithValues(rows: KVRow[], values: Record<str
       continue;
     }
     if (!Object.prototype.hasOwnProperty.call(values, key)) continue;
-    next.push({ ...row, key, value: values[key], enabled: true });
+    next.push(linkedSecretRef(row) ? row : { ...row, key, value: values[key], enabled: true });
     remaining.delete(key);
   }
   for (const [key, value] of remaining) {
+    if (isLinkedSecretMarker(value)) continue;
     const inheritedRow = inherited.get(key);
     if (inheritedRow?.imported) continue;
     const source = inheritedRow?.row;
@@ -146,8 +147,15 @@ export const environmentFeature = {
   environmentVariableSuggestions(this: EnvironmentHost, environmentId = this.activeEnvironmentId): VariableSuggestion[] {
     const environment = this.environments.find(candidate => candidate.id === environmentId && candidate.workspaceId === this.activeWorkspaceId);
     if (!environment) return [];
-    return [...effectiveEnvironmentRows(this.environments, environment.id)].map(([key, { row }]) => (
-      { key, value: row.value, description: row.description, secret: (row.secret ?? false) || Boolean(linkedSecretRef(row)), ...(linkedSecretRef(row) ? { linked: linkedSecretRef(row) } : {}) }
+    return [...effectiveEnvironmentRows(this.environments, environment.id)].map(([key, { row, sourceId, sourceName, imported }]) => (
+      {
+        key,
+        value: row.value,
+        description: row.description,
+        secret: (row.secret ?? false) || Boolean(linkedSecretRef(row)),
+        ...(linkedSecretRef(row) ? { linked: linkedSecretRef(row) } : {}),
+        source: { kind: 'environment' as const, id: sourceId, name: sourceName, ...(imported || linkedSecretRef(row) ? { readonly: true } : {}) },
+      }
     ));
   },
   activeSecretEnvironmentKeys(this: EnvironmentHost) {
@@ -157,7 +165,7 @@ export const environmentFeature = {
   },
   activeSecretEnvironmentValues(this: EnvironmentHost) {
     return this.environmentVariableSuggestions()
-      .filter(row => row.secret && row.value)
+      .filter(row => row.secret && row.value && !isLinkedSecretMarker(row.value))
       .map(row => row.value);
   },
   redactedActiveEnvironmentValues(this: EnvironmentHost) {
@@ -329,7 +337,7 @@ export const environmentFeature = {
     const childNote = children.length
       ? ` ${children.map(child => child.name).join(', ')} ${children.length === 1 ? 'inherits' : 'inherit'} from it and will ${grandparent ? `inherit from ${grandparent.name} instead` : 'keep only the values set there'}.`
       : '';
-    const confirmed = await this.openConfirmDialog('Delete environment', `Delete "${environment.name}" from this workspace?${childNote} You can restore it from Recently deleted until you quit Kurlo.`);
+    const confirmed = await this.openConfirmDialog('Delete environment', `Delete “${environment.name}” from this workspace?${childNote} You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
     if (!confirmed) return;
     this.trashEnvironment(environment);
     const baselines = new Map(this.environmentBaselines);
@@ -437,6 +445,12 @@ export const environmentFeature = {
       return { ...environment, values: this.environmentRowsWithTrailing(next) };
     }));
   },
+  replaceEnvironmentRows(this: EnvironmentHost, environmentId: string, rows: KVRow[]) {
+    if (!this.guardWorkspaceWritable('Environment changes')) return;
+    this.editEnvironments(this.environments.map(environment => environment.id === environmentId
+      ? { ...environment, values: this.environmentRowsWithTrailing(rows) }
+      : environment));
+  },
   setEnvironmentView(this: EnvironmentHost, view: EnvironmentView) {
     this.environmentView = view;
     try {
@@ -493,7 +507,7 @@ export const environmentFeature = {
   },
   async removeEnvironmentVariable(this: EnvironmentHost, key: string) {
     if (!this.guardWorkspaceWritable('Environment changes')) return;
-    const ok = await this.openConfirmDialog('Delete variable', `Remove ${key} from every environment in this workspace?`, 'Delete');
+    const ok = await this.openConfirmDialog('Delete variable', `Remove ${key} from every environment in this workspace?`, 'Delete', true);
     if (!ok) return;
     this.updateWorkspaceEnvironments(environment => removeMatrixKey(environment, key));
   },

@@ -1,8 +1,11 @@
+import { kafkaConfig, type KafkaConfig } from '../../kafka';
+import { mqttConfig, mqttConfigIsDefault, newMqttConfig, type MqttConfig } from '../../mqtt';
 import { requestSectionPreference, resolveFormRequestTab } from '../../requestTabPreferences';
 import { sseDisconnect, socketIODisconnect, webSocketDisconnect } from '../../backend';
 import type { HttpResponse, McpResponse } from '../../backend';
 import { mcpFailureMessage } from './mcp';
 import { normalizeRequestSettingsOverrides } from '../../collectionDefaults';
+import { queryForEditor } from '../../queryParams';
 import {
   DEFAULT_GRAPHQL_QUERY,
   DEFAULT_GRAPHQL_VARIABLES,
@@ -16,12 +19,13 @@ import { assertionsForStore, normalizeAssertions, requestTypeSupportsAssertions,
 import {
   defaultBodyContentFor,
   defaultSocketIOArgs,
-  requestBodyDefaultsFor,
+  newRequestBodyDefaultsFor,
 } from '../../requestBodyDefaults';
 import type {
   AuthState,
   AuthType,
   BodyType,
+  BodyVariant,
   Collection,
   GrpcResponse,
   GrpcResponseTab,
@@ -87,12 +91,15 @@ type RequestStateHost = {
   basicUser: string;
   bearerToken: string;
   bodyContent: string;
+  activeBodyVariant: string;
+  bodyVariants: BodyVariant[];
   bodyFileName: string;
   bodyFilePath: string;
   bodyType: BodyType;
   collections: Collection[];
   formRows: KVRow[];
   graphqlOperationName: string;
+  graphqlConnectionPayload: string;
   graphqlQuery: string;
   graphqlSchema: string;
   graphqlSchemaError: string;
@@ -100,6 +107,8 @@ type RequestStateHost = {
   graphqlSchemaOperationToken: number;
   graphqlSchemaStatus: string;
   graphqlVariables: string;
+  kafka: KafkaConfig;
+  mqtt: MqttConfig;
   grpcMetadata: KVRow[];
   grpcMethod: string;
   mcpMethod: string;
@@ -202,7 +211,7 @@ type RequestStateHost = {
   currentRequestSettingsOverrides: () => RequestSettingsOverrides;
   defaultCollectionForWorkspace: (workspaceId?: string) => Collection | undefined;
   graphQLBodyContentForStore: () => string;
-  graphQLPayloadFromRequest: (req: Pick<SavedRequest, 'bodyContent'>) => { query: string; variables: string; operationName: string };
+  graphQLPayloadFromRequest: (req: Pick<SavedRequest, 'bodyContent'>) => { query: string; variables: string; operationName: string; connectionPayload?: string };
   graphQLPayloadHasContent: (bodyContent: string) => boolean;
   normalizeRequestTypeValue: (value: unknown, url?: string) => RequestType;
   restoreSioEventRows: (rows: KVRow[] | undefined) => KVRow[];
@@ -218,8 +227,9 @@ function rowsIfAny<K extends 'vars' | 'postResponseVars'>(key: K, rows: KVRow[])
 
 export const requestStateFeature = {
   requestEditSignal(this: RequestStateHost): string {
+    void this.activeBodyVariant; void this.bodyVariants;
     void this.bodyContent; void this.graphqlSchema; void this.graphqlQuery;
-    void this.graphqlVariables; void this.preRequestScriptJs; void this.testScriptJs;
+    void this.graphqlVariables; void this.graphqlConnectionPayload; void this.preRequestScriptJs; void this.testScriptJs;
     void this.requestNotes; void this.url; void this.requestName;
     return JSON.stringify({
       id: this.activeRequestId, requestType: this.requestType,
@@ -235,6 +245,8 @@ export const requestStateFeature = {
       sioArgs: this.sioArgs, sioAck: this.sioAck,
       savedMessages: this.savedMessages,
       assertions: this.assertions,
+      kafka: this.requestType === 'kafka' ? this.kafka : undefined,
+      mqtt: this.requestType === 'mqtt' ? this.mqtt : undefined,
       grpcMethod: this.grpcMethod, grpcMetadata: this.grpcMetadata,
       grpcUseReflection: this.grpcUseReflection, grpcProtoFilePath: this.grpcProtoFilePath,
       grpcProtoFileName: this.grpcProtoFileName, grpcProtoImportPaths: this.grpcProtoImportPaths,
@@ -271,11 +283,11 @@ export const requestStateFeature = {
     const isGrpc = normalizedType === 'grpc';
     const isMcp = normalizedType === 'mcp';
     const isAi = normalizedType === 'ai';
-    const bodyDefaults = requestBodyDefaultsFor(normalizedType);
+    const bodyDefaults = newRequestBodyDefaultsFor(normalizedType);
     const settings = this.currentRequestSettings();
     const id = newRequestId();
     const aiAuth = aiDefaultAuthFor();
-    return { id, name: 'New Request', filesystemName: filesystemNameFromName('New Request', id), nameAuto: true, requestType: normalizedType, collectionId: resolved, collection: this.collectionNameById(resolved), folderPath: [], method: isGraphQL || isGrpc || isMcp || isAi ? 'POST' : 'GET', url: isAi ? AI_DEFAULT_PRESET.url : '', requestTab: isMcp || isGrpc || isAi ? 'body' : isRealtime ? 'body' : isGraphQL ? 'query' : 'params', params: [], pathParams: [], headers: [], auth: isAi ? { ...emptyAuthState(), ...aiAuth } : resolved ? inheritAuthState() : emptyAuthState(), bodyType: bodyDefaults.bodyType, rawBodyType: bodyDefaults.rawBodyType, bodyContent: bodyDefaults.bodyContent, bodyFilePath: bodyDefaults.bodyFilePath, bodyFileName: bodyDefaults.bodyFileName, formRows: bodyDefaults.formRows, graphqlSchema: '', preRequestScriptJs: '', testScriptJs: '', requestNotes: '', settings, settingsOverrides: {}, sioEvents: [], sioEventName: '', sioArgs: defaultSocketIOArgs(), sioAck: false, savedMessages: [], grpcMethod: '', mcpMethod: isMcp ? 'tools/list' : '', mcpName: '', mcpArguments: '', mcpProtocolVersion: '', aiProvider: isAi ? AI_DEFAULT_PRESET.provider : '', aiModel: '', aiSystem: '', aiPrompt: '', aiTemperature: '', aiTopP: '', aiMaxTokens: '', aiMaxSteps: '', aiIdleTimeoutSec: '', aiThinking: '', aiStream: true, aiToolRequestIds: [], aiKurloTools: false, aiConnectionId: '', grpcMetadata: [], grpcUseReflection: settings.grpcUseReflection, grpcProtoFilePath: '', grpcProtoFileName: '', grpcProtoImportPaths: [] };
+    return { id, name: 'New Request', filesystemName: filesystemNameFromName('New Request', id), nameAuto: true, requestType: normalizedType, collectionId: resolved, collection: this.collectionNameById(resolved), folderPath: [], method: isGraphQL || isGrpc || isMcp || isAi ? 'POST' : 'GET', url: isAi ? AI_DEFAULT_PRESET.url : '', requestTab: normalizedType === 'kafka' || normalizedType === 'mqtt' || isMcp || isGrpc || isAi ? 'body' : isRealtime ? 'body' : isGraphQL ? 'query' : 'params', params: [], pathParams: [], headers: [], auth: isAi ? { ...emptyAuthState(), ...aiAuth } : resolved ? inheritAuthState() : emptyAuthState(), bodyType: bodyDefaults.bodyType, rawBodyType: bodyDefaults.rawBodyType, bodyContent: bodyDefaults.bodyContent, bodyFilePath: bodyDefaults.bodyFilePath, bodyFileName: bodyDefaults.bodyFileName, formRows: bodyDefaults.formRows, graphqlSchema: '', preRequestScriptJs: '', testScriptJs: '', requestNotes: '', settings, settingsOverrides: {}, sioEvents: [], sioEventName: '', sioArgs: defaultSocketIOArgs(), sioAck: false, savedMessages: [], grpcMethod: '', mcpMethod: isMcp ? 'tools/list' : '', mcpName: '', mcpArguments: '', mcpProtocolVersion: '', aiProvider: isAi ? AI_DEFAULT_PRESET.provider : '', aiModel: '', aiSystem: '', aiPrompt: '', aiTemperature: '', aiTopP: '', aiMaxTokens: '', aiMaxSteps: '', aiIdleTimeoutSec: '', aiThinking: '', aiStream: true, aiToolRequestIds: [], aiKurloTools: false, aiConnectionId: '', grpcMetadata: [], grpcUseReflection: settings.grpcUseReflection, grpcProtoFilePath: '', grpcProtoFileName: '', grpcProtoImportPaths: [], ...(normalizedType === 'mqtt' ? { mqtt: newMqttConfig() } : {}) };
   },
 
   activeRequestDraftTarget(this: RequestStateHost, forPersistence = false) {
@@ -315,6 +327,7 @@ export const requestStateFeature = {
       ...rowsIfAny('vars', this.requestVars), ...rowsIfAny('postResponseVars', requestTypeSupportsAssertions(normalizedType) ? this.postResponseVars : []),
       auth: options.forPersistence ? this.authForPersistence(auth) : auth,
       bodyType: isGraphQL ? 'graphql' : this.bodyType, rawBodyType: isGraphQL ? 'json' : this.rawBodyType, bodyContent: isGraphQL ? this.graphQLBodyContentForStore() : this.bodyContent,
+      ...(normalizedType === 'http' && this.activeBodyVariant ? { activeBodyVariant: this.activeBodyVariant, bodyVariants: this.bodyVariants } : {}),
       bodyFilePath: this.bodyFilePath, bodyFileName: this.bodyFileName,
       formRows: cloneRowsForStore(this.formRows), graphqlSchema: isGraphQL ? this.graphqlSchema : '',
       preRequestScriptJs: this.preRequestScriptJs, testScriptJs: this.testScriptJs,
@@ -330,6 +343,8 @@ export const requestStateFeature = {
       sioAck: this.sioAck,
       ...(requestTypeSupportsSavedMessages(normalizedType) && this.savedMessages.length ? { savedMessages: cloneSavedMessages(this.savedMessages) } : {}),
       ...(requestTypeSupportsAssertions(normalizedType) && assertionsForStore(this.assertions).length ? { assertions: assertionsForStore(this.assertions) } : {}),
+      ...(normalizedType === 'kafka' ? { kafka: kafkaConfig(this.kafka) } : {}),
+      ...(normalizedType === 'mqtt' ? { mqtt: mqttConfig(this.mqtt) } : {}),
       grpcMethod: this.grpcMethod,
       mcpMethod: this.mcpMethod,
       mcpName: this.mcpName,
@@ -371,13 +386,15 @@ export const requestStateFeature = {
     const hasName = req.name && req.name !== 'New Request';
     const hasUrl = req.url.trim();
     const requestType = this.normalizeRequestTypeValue(req.requestType, req.url);
-    const hasBodyContent = req.bodyContent.trim() || req.bodyFilePath || req.bodyFileName || req.formRows.some(rowHasContent);
+    const hasBodyContent = req.activeBodyVariant || req.bodyContent.trim() || req.bodyFilePath || req.bodyFileName || req.formRows.some(rowHasContent);
     const hasSharedContent =
       req.params.some(rowHasContent) || (req.pathParams ?? []).some(r => r.value.trim()) || req.headers.some(rowHasContent) ||
       (req.vars ?? []).some(rowHasContent) || (req.postResponseVars ?? []).some(rowHasContent) ||
       this.authStateHasData(req.auth, req.auth.type) || req.preRequestScriptJs?.trim() || req.testScriptJs?.trim() ||
       req.requestNotes.trim() || Boolean(req.assertions?.some(row => row.target.trim()));
     const hasSavedMessages = Boolean(req.savedMessages?.length);
+    if (requestType === 'mqtt') return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || !mqttConfigIsDefault(mqttConfig(req.mqtt)));
+    if (requestType === 'kafka') return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || JSON.stringify(kafkaConfig(req.kafka)) !== JSON.stringify(kafkaConfig()));
     if (requestType === 'ws') {
       return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || hasSavedMessages);
     }
@@ -430,7 +447,10 @@ export const requestStateFeature = {
     this.requestNameAuto = req.nameAuto ?? (!req.name || req.name === 'New Request');
     this.requestName = this.requestNameAuto ? '' : req.name;
     this.method = this.requestType === 'graphql' || this.requestType === 'grpc' ? 'POST' : req.method;
-    this.url = req.url;
+    const editorQuery = this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt'
+      ? { url: req.url, params: req.params ?? [] }
+      : queryForEditor(req.url, req.params ?? []);
+    this.url = editorQuery.url;
     const workspaceId = this.collections.find(collection => collection.id === req.collectionId)?.workspaceId ?? this.activeWorkspaceId;
     const section = requestSectionPreference(this.requestFiles?.root ?? '', workspaceId, req.id);
     this.requestTab = resolveFormRequestTab(this.requestType, this.method, section, req.requestTab);
@@ -441,6 +461,8 @@ export const requestStateFeature = {
     this.sioAck = req.sioAck ?? false;
     this.savedMessages = normalizeSavedMessages(req.savedMessages, this.requestType);
     this.assertions = requestTypeSupportsAssertions(this.requestType) ? normalizeAssertions(req.assertions) : [];
+    this.kafka = kafkaConfig(req.kafka);
+    this.mqtt = mqttConfig(req.mqtt);
     this.grpcMethod = req.grpcMethod ?? '';
     this.mcpMethod = req.mcpMethod || (this.requestType === 'mcp' ? 'tools/list' : '');
     this.mcpName = req.mcpName ?? '';
@@ -465,7 +487,7 @@ export const requestStateFeature = {
     this.grpcProtoFilePath = req.grpcProtoFilePath ?? '';
     this.grpcProtoFileName = req.grpcProtoFileName ?? '';
     this.grpcProtoImportPaths = [...(req.grpcProtoImportPaths ?? [])];
-    this.params = restoreRows(req.params); this.pathParams = pathParamsFromUrl(req.url, restoreRows(req.pathParams)); this.reqHeaders = restoreRows(req.headers); this.formRows = restoreRows(req.formRows);
+    this.params = restoreRows(editorQuery.params); this.pathParams = pathParamsFromUrl(req.url, restoreRows(req.pathParams)); this.reqHeaders = restoreRows(req.headers); this.formRows = restoreRows(req.formRows);
     this.requestVars = restoreRows(req.vars ?? []); this.postResponseVars = restoreRows(req.postResponseVars ?? []);
     this.authType = req.auth.type; this.bearerToken = req.auth.bearerToken; this.basicUser = req.auth.basicUser; this.basicPass = req.auth.basicPass;
     this.apiKeyName = req.auth.apiKeyName; this.apiKeyValue = req.auth.apiKeyValue; this.apiKeyIn = req.auth.apiKeyIn;
@@ -486,20 +508,22 @@ export const requestStateFeature = {
     if (this.requestType === 'graphql') {
       const graphql = this.graphQLPayloadFromRequest(req);
       this.bodyType = 'graphql'; this.rawBodyType = 'json'; this.bodyContent = req.bodyContent || defaultBodyContentFor('graphql');
-      this.graphqlQuery = graphql.query; this.graphqlVariables = graphql.variables; this.graphqlOperationName = graphql.operationName;
+      this.graphqlQuery = graphql.query; this.graphqlVariables = graphql.variables; this.graphqlOperationName = graphql.operationName; this.graphqlConnectionPayload = graphql.connectionPayload ?? '';
       this.graphqlSchema = req.graphqlSchema ?? '';
       this.graphqlSchemaStatus = ''; this.graphqlSchemaError = '';
     } else if (this.requestType === 'grpc') {
       this.bodyType = 'json'; this.rawBodyType = 'json'; this.bodyContent = req.bodyContent || defaultBodyContentFor('grpc');
       this.graphqlQuery = DEFAULT_GRAPHQL_QUERY; this.graphqlVariables = DEFAULT_GRAPHQL_VARIABLES;
-      this.graphqlOperationName = ''; this.graphqlSchema = '';
+      this.graphqlOperationName = ''; this.graphqlConnectionPayload = ''; this.graphqlSchema = '';
       this.graphqlSchemaStatus = ''; this.graphqlSchemaError = '';
     } else {
       this.bodyType = req.bodyType; this.rawBodyType = req.rawBodyType; this.bodyContent = req.bodyContent;
       this.graphqlQuery = DEFAULT_GRAPHQL_QUERY; this.graphqlVariables = DEFAULT_GRAPHQL_VARIABLES;
-      this.graphqlOperationName = ''; this.graphqlSchema = '';
+      this.graphqlOperationName = ''; this.graphqlConnectionPayload = ''; this.graphqlSchema = '';
       this.graphqlSchemaStatus = ''; this.graphqlSchemaError = '';
     }
+    this.activeBodyVariant = req.activeBodyVariant ?? '';
+    this.bodyVariants = req.bodyVariants ?? [];
     this.bodyFilePath = req.bodyFilePath; this.bodyFileName = req.bodyFileName;
     this.preRequestScriptJs = req.preRequestScriptJs ?? ''; this.testScriptJs = req.testScriptJs ?? '';
     this.requestNotes = req.requestNotes ?? '';

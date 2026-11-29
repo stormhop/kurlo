@@ -1,10 +1,10 @@
 <script lang="ts">
+  import ResponseIdleState from './ResponseIdleState.svelte';
   import ScriptResults from './ScriptResults.svelte';
   import LinkedSecretFailurePanel from './LinkedSecretFailurePanel.svelte';
   import { scriptProblemCount } from '../scriptLogs';
   import { untrack } from 'svelte';
   import { vm } from '../stores/app.svelte';
-  import Keycaps from './Keycaps.svelte';
   import { tabListKeyboard } from '../a11y';
   import type { ResponseRenderMode } from '../response-render';
   import type { HttpResponse } from '../backend';
@@ -49,7 +49,6 @@
     responseBodyPageLabel,
     copiedBody,
     savedResponse,
-    appRuntime = '',
     statusClass,
     formatSize,
     onResponseSearchKeydown,
@@ -88,7 +87,6 @@
     responseBodyPageLabel: string;
     copiedBody: boolean;
     savedResponse: boolean;
-    appRuntime?: string;
     statusClass: (statusCode: number) => string;
     formatSize: (size: number) => string;
     onResponseSearchKeydown: (event: KeyboardEvent) => void;
@@ -290,10 +288,10 @@
 
   {:else if response}
     <div class="response-status-bar">
-      <div class="status-left">
+      <div class="status-left http-status-left">
         <span class="resp-info" use:fixedPopover>
           <span class="status-badge {statusClass(response.statusCode)}" class:status-arrived={responseArrived} tabindex="0" role="button" aria-describedby={statusInfo ? 'response-status-info' : undefined}>
-            {response.statusCode} {response.status.replace(String(response.statusCode), '').trim()}
+            <span class="status-code">{response.statusCode}</span> <span class="status-text">{response.status.replace(String(response.statusCode), '').trim()}</span>
           </span>
           {#if statusInfo}
             <span class="resp-info-popover" id="response-status-info" role="tooltip">
@@ -331,7 +329,7 @@
               bind:value={responseSearch}
               oninput={() => (responseSearchIndex = 0)}
               onkeydown={onResponseSearchKeydown}
-              placeholder="Search"
+              placeholder="Search…"
               aria-label="Search response body"
               autocomplete="off"
               autocorrect="off"
@@ -616,10 +614,7 @@
     {/if}
 
   {:else}
-    <div class="response-placeholder response-empty-state response-idle" role="status">
-      <KurloBird size="3rem" />
-      <span class="response-placeholder-text">Send a request to see the response</span>
-      {#if vm.shortcutCombo('send-request')}<span class="response-placeholder-hint"><Keycaps combo={vm.shortcutCombo('send-request')} runtime={appRuntime} /> to send</span>{/if}
+    <ResponseIdleState kind="http">
       <button class="btn btn-secondary response-load-file" type="button" onclick={loadResponseFromFile}>
         <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
           <path d="M6.5 9V2M4 4.5L6.5 2 9 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -627,6 +622,6 @@
         </svg>
         Load response from file
       </button>
-    </div>
+    </ResponseIdleState>
   {/if}
 </div>

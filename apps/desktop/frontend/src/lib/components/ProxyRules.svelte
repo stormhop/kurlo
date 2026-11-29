@@ -1,5 +1,6 @@
 <script lang="ts">
   import AddCloseIcon from './AddCloseIcon.svelte';
+  import Switch from './Switch.svelte';
   import type { ProxyRule } from '../wire';
   import { ruleSummary, type RuleKind } from '../captureRules';
 
@@ -50,10 +51,7 @@
   <ul class="capture-rules-list">
     {#each rules as rule, index (rule.id)}
       <li class="capture-rule" class:off={!rule.enabled}>
-        <label class="switch-control capture-rule-switch">
-          <input type="checkbox" checked={rule.enabled} disabled={busy} aria-label={`${rule.enabled ? 'Turn off' : 'Turn on'} ${rule.name || rule.url}`} onchange={event => onToggle(rule, event.currentTarget.checked)} />
-          <span class="switch-track"></span>
-        </label>
+        <Switch standalone className="capture-rule-switch" checked={rule.enabled} disabled={busy} aria-label={`${rule.enabled ? 'Turn off' : 'Turn on'} ${rule.name || rule.url}`} onchange={event => onToggle(rule, (event.currentTarget as HTMLInputElement).checked)} />
         <button class="capture-rule-main" type="button" disabled={busy} onclick={() => onEdit(rule)}>
           <span class="capture-rule-title">
             <span class="capture-rule-kind" class:rewrite={rule.kind === 'rewrite'}>{rule.kind === 'local' ? 'Map local' : 'Rewrite'}</span>

@@ -75,6 +75,23 @@ describe('bulkTextToRows', () => {
     expect(rowsToBulkText(bulkTextToRows(rowsToBulkText(original), original))).toBe(rowsToBulkText(original));
   });
 
+  it('keeps rows the text leaves untouched exactly as they were', () => {
+    const original = [
+      row({ key: 'custom:id', value: 'sku-55' }),
+      row({ key: 'template', value: 'alpha\nbeta' }),
+      row({ key: 'other', value: '1' }),
+    ];
+    const text = rowsToBulkText(original).replace('other:1', 'other:2');
+    const next = bulkTextToRows(text, original);
+    expect(next.filter(item => item.key).map(item => [item.key, item.value])).toEqual([
+      ['custom:id', 'sku-55'],
+      ['template', 'alpha\nbeta'],
+      ['other', '2'],
+    ]);
+    expect(next[0]).toBe(original[0]);
+    expect(next[1]).toBe(original[1]);
+  });
+
   it('produces just the blank row for empty text', () => {
     expect(bulkTextToRows('   \n\n')).toHaveLength(1);
   });
@@ -95,5 +112,48 @@ describe('script snippets', () => {
     expect(appendSnippet('', 'a()')).toBe('a()\n');
     expect(appendSnippet('a()\n', 'b()')).toBe('a()\nb()\n');
     expect(appendSnippet('a()\n\n\n', 'b()')).toBe('a()\nb()\n');
+  });
+});
+
+describe('bulk edit of variables with secrets', () => {
+  const ref = { provider: 'vault', path: 'kv/app', field: 'token' } as unknown as NonNullable<KVRow['secretRef']>;
+  const rows: KVRow[] = [
+    { ...mkRow(), key: 'baseUrl', value: 'https://api.test' },
+    { ...mkRow(), key: 'password', value: 'hunter2', secret: true },
+    { ...mkRow(), key: 'token', value: '', secretRef: ref },
+  ];
+
+  it('leaves secret and linked variables out of the text', () => {
+    expect(rowsToBulkText(rows, true)).toBe('baseUrl:https://api.test');
+    expect(rowsToBulkText(rows)).toContain('password:hunter2');
+  });
+
+  it('keeps hidden variables untouched and ignores a line that names one of them', () => {
+    const next = bulkTextToRows('baseUrl:https://prod.test\npassword:leaked\nregion:eu', rows, true);
+    expect(next.filter(row => row.key).map(row => [row.key, row.value, row.secret ?? false, Boolean(row.secretRef)])).toEqual([
+      ['password', 'hunter2', true, false],
+      ['token', '', false, true],
+      ['baseUrl', 'https://prod.test', false, false],
+      ['region', 'eu', false, false],
+    ]);
+  });
+
+  it('keeps a plain variable that shares its name with a hidden secret', () => {
+    const shared = [
+      { ...mkRow(), key: 'region', value: 'masked', secret: true },
+      { ...mkRow(), key: 'region', value: 'region-public' },
+      { ...mkRow(), key: 'other', value: '1' },
+    ];
+    const next = bulkTextToRows('region:region-public\nother:2', shared, true);
+    expect(next.filter(row => row.key).map(row => [row.key, row.value, row.secret ?? false])).toEqual([
+      ['region', 'masked', true],
+      ['region', 'region-public', false],
+      ['other', '2', false],
+    ]);
+  });
+
+  it('carries a linked secret over when the text keeps the variable', () => {
+    const [token] = bulkTextToRows('token:', rows);
+    expect(token.secretRef).toBe(ref);
   });
 });

@@ -1,5 +1,6 @@
 ---
 title: "Directory layout and root index"
+description: "How a workspace folder is laid out on disk, and what the root kurlo.yml index holds."
 ---
 
 ## Directory layout
@@ -40,3 +41,9 @@ format: kurlo.workspace.yaml.v1
 workspaceOrder:
   - workspace-main
 ```
+
+## See also
+
+- [Changes made outside Kurlo](/docs/guides/git-workspaces/external-changes/)
+- [Workspace file](/docs/reference/kurlo-yaml-format/workspace/)
+- [Collection file](/docs/reference/kurlo-yaml-format/collection/)

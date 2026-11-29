@@ -1,5 +1,6 @@
 ---
 title: "Assertions"
+description: "pm.test and pm.expect, with every assertion chain scripts can use."
 ---
 
 ```js
@@ -42,3 +43,9 @@ pm.test("body matches the schema", () => pm.response.to.have.jsonSchema(schema))
 ```
 
 A failure names the path and the reason, for example `/items/1: missing required property "sku"`.
+
+## See also
+
+- [Test scripts](/docs/guides/scripting/tests/)
+- [Assertions](/docs/guides/scripting/assertions/)
+- [pm.response](/docs/reference/scripting-api/response/)

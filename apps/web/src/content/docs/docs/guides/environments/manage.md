@@ -1,10 +1,23 @@
 ---
 title: "Manage and switch environments"
+description: "Create, switch and compare environments, and edit every value side by side in the Matrix."
 ---
+
+An environment is a named set of variables, such as `Local`, `Staging` or `Production`. Switch the environment and the same requests go to another server with other credentials.
+
+## Create and rename an environment
+
+Open **Environments** in the activity rail and click **New environment** (`+`). The environment opens on its own page with its variables.
+
+Edit the environment's name directly in the editor, or double-click its name in the sidebar. `F2`, or **Rename** in the editor's **•••** menu, focuses the name field. Press `Enter` or click elsewhere to apply the name; `Escape` cancels the edit. With [manual save](/docs/guides/environments/global/#manual-save-vs-autosave), the new name is saved with the environment's other edits.
+
+## Switching environments
+
+Use the environment switcher in the title bar. The active environment is per-workspace — switching to a different workspace remembers its last-used environment.
 
 ## Comparing environments
 
-An environment opens on its own page with only its variables. With two or more environments, the page also has a **Matrix** view: every variable of the workspace as a row, environments as columns, the one in use highlighted. It answers "what is `baseUrl` in staging?" and "which environment is missing a token?" without opening each environment.
+With two or more environments, the environment page has a **Matrix** view: every variable of the workspace as a row, environments as columns, the one in use highlighted. It answers "what is `baseUrl` in staging?" and "which environment is missing a token?" without opening each environment.
 
 ![Environment matrix comparing variables across two environments](../../../../../assets/screenshots/environment-matrix.png)
 
@@ -26,6 +39,8 @@ Open an environment and pick its parent under **Inherits from**. A variable the 
 ![Staging inheriting baseUrl from Base and setting its own region](../../../../../assets/screenshots/environment-inheritance.png)
 
 - The **Inherited** list under the variables shows what comes from the parent and from where. **Override** copies a value into this environment so you can change it there.
+![Matrix with inherited values shown in grey with the environment they come from](../../../../../assets/screenshots/environment-matrix-inherited.png)
+
 - In the **Matrix**, a cell the environment does not set shows the inherited value in grey with the name of the environment it comes from. Click it to set a value of its own. The column header shows the parent.
 - A script that calls `pm.environment.set` writes to the environment in use, never to its parent. `pm.environment.unset` removes the environment's own value, so the inherited one applies again.
 - **+ Variable** adds the new variable only to environments that inherit from nothing; the others pick it up from them.
@@ -41,8 +56,8 @@ To copy variables from an existing `.env` file, open an environment and choose *
 
 Each `KEY=value` line becomes a variable in the environment, and a variable that already exists takes the value from the file. `export` prefixes, `#` comments and quoted values are understood. The values are copied once: later edits to the file do not reach Kurlo, so import it again after changing it. Mark the imported tokens and passwords as **Secret** so they stay out of the workspace files.
 
-## Switching environments
+## Limits and details
 
-Use the environment switcher in the title bar. The active environment is per-workspace — switching to a different workspace remembers its last-used environment.
-
-When a workspace has more than eight environments, the switcher opens with a search field: type part of a name and press Enter to switch to the first match. The list scrolls, and **Manage environments** stays at the bottom.
+- **Names** can be up to 100 characters. A long one is shortened with **…** in the sidebar, the environment picker and the Matrix.
+- **Many variables.** An environment with more than 100 variables shows the first 100, with **Show 100 more** and **Show all** below them; a variable you add stays in view.
+- **Many environments.** When a workspace has more than eight, the switcher opens with a search field: type part of a name and press `Enter` to switch to the first match. The list scrolls, and **Manage environments** stays at the bottom.

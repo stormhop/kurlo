@@ -1,6 +1,5 @@
-import { inspectRequestFile, openFileDialog } from '../../backend';
 import { fileBaseName } from '../../filePathField';
-import { bodyPlaceholder, type BodyEditorLang } from '../../bodyTemplates';
+import { bodyPlaceholder, messagePlaceholder, type BodyEditorLang } from '../../bodyTemplates';
 import { mkRow } from '../../constants';
 import type { ParsedCurl } from '../../curl';
 import {
@@ -51,6 +50,7 @@ type RequestBodyHost = {
   graphqlSchemaError: string;
   graphqlSchemaStatus: string;
   graphqlVariables: string;
+  graphqlConnectionPayload: string;
   method: Method;
   params: KVRow[];
   pathParams: KVRow[];
@@ -60,7 +60,6 @@ type RequestBodyHost = {
   proxyUrl: string;
   openFormTypeMenuId: number | null;
   rawBodyType: RawBodyType;
-  rawTypeMenuOpen: boolean;
   reqHeaders: KVRow[];
   requestTab: RequestTab;
   requestType: RequestType;
@@ -110,7 +109,6 @@ export const requestBodyFeature = {
   setRawBodyType(this: RequestBodyHost, type: RawBodyType) {
     this.rawBodyType = type;
     this.bodyType = type;
-    this.rawTypeMenuOpen = false;
   },
 
   bodyModeIs(this: RequestBodyHost, mode: BodyMode) {
@@ -147,8 +145,7 @@ export const requestBodyFeature = {
   },
 
   webSocketMessagePlaceholder(this: RequestBodyHost) {
-    if (this.bodyType === 'binary') return bodyPlaceholder('text', 'binary');
-    return bodyPlaceholder(this.rawBodyType as BodyEditorLang, 'message');
+    return messagePlaceholder(this.bodyType === 'binary' ? 'binary' : this.rawBodyType);
   },
 
   bodyHasContent(this: RequestBodyHost) {
@@ -161,14 +158,6 @@ export const requestBodyFeature = {
     return false;
   },
 
-  bodyBadgeLabel(this: RequestBodyHost) {
-    if (this.requestType === 'ws') return this.webSocketMessageTypeLabel().toLowerCase();
-    if (this.requestType === 'grpc') return 'json';
-    if (this.requestType === 'graphql') return 'query';
-    const mode = this.bodyMode();
-    return mode === 'urlencoded' ? 'url' : mode;
-  },
-
   resetBodyState(this: RequestBodyHost) {
     const bodyDefaults = requestBodyDefaultsFor('http');
     this.bodyType = bodyDefaults.bodyType;
@@ -177,6 +166,7 @@ export const requestBodyFeature = {
     this.graphqlQuery = DEFAULT_GRAPHQL_QUERY;
     this.graphqlVariables = DEFAULT_GRAPHQL_VARIABLES;
     this.graphqlOperationName = '';
+    this.graphqlConnectionPayload = '';
     this.graphqlSchema = '';
     this.graphqlSchemaStatus = '';
     this.graphqlSchemaError = '';
@@ -268,15 +258,11 @@ export const requestBodyFeature = {
     }
   },
 
-  async pickFileForRow(this: RequestBodyHost, row: KVRow, idx?: number) {
-    const picked = await openFileDialog('Select file');
-    if (picked) {
-      const path = (await inspectRequestFile(picked))?.path || picked;
-      row.isFile = true;
-      row.value = path;
-      row.fileName = fileBaseName(path);
-      if (idx !== undefined) guardTrailing(this.formRows, idx);
-    }
+  setFormRowFile(this: RequestBodyHost, row: KVRow, path: string, idx: number) {
+    row.isFile = true;
+    row.value = path;
+    row.fileName = path ? fileBaseName(path) : undefined;
+    guardTrailing(this.formRows, idx);
   },
 
   setBinaryFilePath(this: RequestBodyHost, path: string) {
@@ -369,12 +355,12 @@ export const requestBodyFeature = {
   },
 
   syncUrlFromParams(this: RequestBodyHost) {
-    if (this.requestType === 'grpc') return;
+    if (this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt') return;
     this.url = urlWithParams(this.url, this.params);
   },
 
   syncParamsFromUrl(this: RequestBodyHost) {
-    if (this.requestType === 'grpc') return;
+    if (this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt') return;
     this.params = paramsFromUrl(this.url, this.params);
     this.pathParams = pathParamsFromUrl(this.url, this.pathParams);
   },

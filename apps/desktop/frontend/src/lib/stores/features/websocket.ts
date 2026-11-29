@@ -1,17 +1,20 @@
 import { webSocketConnect, webSocketDisconnect, webSocketSend } from '../../backend';
 import { emptyHttpResponse } from '../../wire';
 import type { HttpRequest, HttpResponse } from '../../backend';
-import type { BodyType, RequestTab, SavedRequest, WebSocketMessageEntry, WebSocketSession } from '../../types/models';
+import type { BodyType, RequestTab, RequestType, SavedRequest, WebSocketMessageEntry, WebSocketSession } from '../../types/models';
 import { byteLength, requestTitleFrom } from '../../utils';
+import { appendRetained, mergeRetained } from '../../streamRetention';
 
 const WS_MAX_MESSAGES = 3000;
-const WS_MAX_PENDING_MESSAGES = 1000;
+const WS_MAX_PENDING_MESSAGES = WS_MAX_MESSAGES;
 const WS_EVENT_FLUSH_MS = 50;
+const connectAttempts = new Map<string, number>();
 
 type WebSocketHost = {
   webSocketSessions: Map<string, WebSocketSession>;
   _wsEntryCounter: number;
   _wsPendingMessages: Map<string, WebSocketMessageEntry[]>;
+  _wsPendingReceived: Map<string, number>;
   _wsFlushTimer: number | undefined;
   _wsStartedAt: Map<string, number>;
   _wsHistoryRecorded: Set<string>;
@@ -20,6 +23,7 @@ type WebSocketHost = {
   url: string;
   bodyType: BodyType;
   bodyContent: string;
+  requestType: RequestType;
   requests: SavedRequest[];
   requestsById: Map<string, SavedRequest>;
   requestError: string;
@@ -32,6 +36,7 @@ type WebSocketHost = {
   persistActiveRequestNow: (forceDisk?: boolean) => Promise<void>;
   syncBackendEnvironment: () => Promise<void>;
   buildRequest: () => HttpRequest;
+  graphQLSubscriptionError: () => string;
   headerValidationErrorForRequest: (req: SavedRequest, envValues?: Record<string, string>) => string;
   setActiveResponse: (response: HttpResponse | null, requestId?: string) => void;
   resolveTemplate: (value: string, values?: Record<string, string>) => string;
@@ -43,7 +48,6 @@ type WebSocketHost = {
   _wsAddMessages: (id: string, incoming: WebSocketMessageEntry[]) => void;
   _wsScheduleMessageFlush: () => void;
   _wsFlushMessages: () => void;
-  _wsTrimMessages: (messages: WebSocketMessageEntry[]) => WebSocketMessageEntry[];
   _wsHistorySnapshot: (sessionId: string) => SavedRequest | null;
   _recordWebSocketHistoryOnce: (sessionId: string, statusCode: number, status: string, timestamp: number) => Promise<void>;
   _wsOutgoingMessage: (type: WebSocketMessageEntry['type'], data: string, encoding?: 'plain' | 'base64' | '', code?: number) => WebSocketMessageEntry;
@@ -56,6 +60,7 @@ export const websocketFeature = {
     next.delete(id);
     this.webSocketSessions = next;
     this._wsPendingMessages.delete(id);
+    this._wsPendingReceived.delete(id);
     this._wsStartedAt.delete(id);
     this._wsHistoryRecorded.delete(id);
     this._wsTouchedAt.delete(id);
@@ -95,6 +100,7 @@ export const websocketFeature = {
       pending.splice(0, pending.length - WS_MAX_PENDING_MESSAGES);
     }
     this._wsPendingMessages.set(id, pending);
+    this._wsPendingReceived.set(id, (this._wsPendingReceived.get(id) ?? 0) + incoming.length);
     this._wsTouchedAt.set(id, Date.now());
     this._wsScheduleMessageFlush();
   },
@@ -112,22 +118,24 @@ export const websocketFeature = {
     for (const [id, pending] of this._wsPendingMessages) {
       const existing = next.get(id);
       if (!existing || !pending.length) continue;
-      let messages = [...existing.messages, ...pending];
-      if (messages.length > WS_MAX_MESSAGES) messages = messages.slice(messages.length - WS_MAX_MESSAGES);
-      next.set(id, { ...existing, messages });
+      const log = appendRetained(existing.messages, existing.received, pending, this._wsPendingReceived.get(id) ?? pending.length, WS_MAX_MESSAGES);
+      next.set(id, { ...existing, messages: log.items, received: log.received });
     }
     this._wsPendingMessages.clear();
+    this._wsPendingReceived.clear();
     this.webSocketSessions = next;
-  },
-  _wsTrimMessages(this: WebSocketHost, messages: WebSocketMessageEntry[]) {
-    if (messages.length > WS_MAX_MESSAGES) return messages.slice(messages.length - WS_MAX_MESSAGES);
-    return messages;
   },
   _wsHistorySnapshot(this: WebSocketHost, sessionId: string): SavedRequest | null {
     const base = sessionId === this.activeRequestId
       ? this.snapshotActiveRequest()
       : this.requestsById.get(sessionId);
     if (!base) return null;
+    if (base.requestType === 'graphql') {
+      return this.normalizeSavedRequestCtx({
+        ...base,
+        name: !base.nameAuto && base.name && base.name !== 'New Request' ? base.name : requestTitleFrom('GQL', base.url),
+      });
+    }
     return this.normalizeSavedRequestCtx({
       ...base,
       requestType: 'ws',
@@ -164,13 +172,25 @@ export const websocketFeature = {
       this._wsSetSession(id, { status: 'error', error: headerError, connectedUrl: this.url.trim() });
       return;
     }
+    const graphql = this.requestType === 'graphql';
+    const graphqlError = graphql ? this.graphQLSubscriptionError() : '';
+    if (graphqlError) {
+      this.requestError = graphqlError;
+      this.setActiveResponse(null, id);
+      this._wsSetSession(id, { status: 'error', error: graphqlError, connectedUrl: this.url.trim() });
+      return;
+    }
+    this.requestError = '';
     this._wsPendingMessages.delete(id);
+    this._wsPendingReceived.delete(id);
     this._wsStartedAt.set(id, Date.now());
     this._wsHistoryRecorded.delete(id);
     this._wsSetSession(id, {
       status: 'connecting',
       messages: [],
       clearedMessages: [],
+      received: 0,
+      clearedReceived: 0,
       headers: [],
       statusText: '',
       connectedAt: 0,
@@ -178,10 +198,14 @@ export const websocketFeature = {
       error: '',
       connectedUrl: this.url.trim(),
     });
+    const attempt = (connectAttempts.get(id) ?? 0) + 1;
+    connectAttempts.set(id, attempt);
     try {
+      const request = this.buildRequest();
       await this.persistActiveRequestNow();
       try { await this.syncBackendEnvironment(); } catch {  }
-      await webSocketConnect(id, this.buildRequest());
+      if (connectAttempts.get(id) !== attempt) return;
+      await webSocketConnect(id, graphql ? { ...request, graphqlSubscription: true } : request);
     } catch (e) {
       const timestamp = Date.now();
       const message = e instanceof Error ? e.message : String(e);
@@ -197,6 +221,7 @@ export const websocketFeature = {
   async webSocketDisconnect(this: WebSocketHost) {
     const id = this.activeRequestId;
     if (!id) return;
+    connectAttempts.set(id, (connectAttempts.get(id) ?? 0) + 1);
     await webSocketDisconnect(id);
     this._wsSetSession(id, { status: 'idle' });
   },
@@ -252,10 +277,13 @@ export const websocketFeature = {
     const next = new Map(this.webSocketSessions);
     const existing = next.get(id);
     if (existing) {
+      const cleared = mergeRetained(existing.clearedMessages ?? [], existing.clearedReceived, existing.messages, existing.received, WS_MAX_MESSAGES);
       next.set(id, {
         ...existing,
         messages: [],
-        clearedMessages: this._wsTrimMessages([...(existing.clearedMessages ?? []), ...existing.messages]),
+        received: 0,
+        clearedMessages: cleared.items,
+        clearedReceived: cleared.received,
       });
     }
     this.webSocketSessions = next;
@@ -267,10 +295,13 @@ export const websocketFeature = {
     const next = new Map(this.webSocketSessions);
     const existing = next.get(id);
     if (existing?.clearedMessages?.length) {
+      const restored = mergeRetained(existing.clearedMessages, existing.clearedReceived, existing.messages, existing.received, WS_MAX_MESSAGES);
       next.set(id, {
         ...existing,
-        messages: this._wsTrimMessages([...(existing.clearedMessages ?? []), ...existing.messages]),
+        messages: restored.items,
+        received: restored.received,
         clearedMessages: [],
+        clearedReceived: 0,
       });
     }
     this.webSocketSessions = next;

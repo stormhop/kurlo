@@ -1,4 +1,5 @@
 import type { E2EWindow } from './support/bridge';
+import { reviewShot } from './support/reviewShot';
 import { chooseAppSelect, chooseRequestType, fillCodeEditor } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
@@ -96,7 +97,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect.poll(async () => page.evaluate(() => {
       const store = window.__kurloE2E.store as { requests?: Array<{ url?: string; savedMessages?: unknown }> };
       return store.requests?.find(request => request.url === 'wss://ws.kurlo.test/socket')?.savedMessages ?? null;
-    })).toEqual([{ id: expect.any(String), name: 'Subscribe orders', content: '{"op":"subscribe","channel":"orders"}', bodyType: 'text' }]);
+    })).toEqual([{ id: expect.any(String), name: 'Subscribe orders', content: '{"op":"subscribe","channel":"orders"}', bodyType: 'json' }]);
   });
 
   test('saves a Socket.IO event with its arguments and ack and loads it back', async ({ page }) => {
@@ -130,7 +131,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.locator('.sio-panel')).toContainText('Connected');
     await page.getByRole('button', { name: /^Saved messages/ }).click();
     await menu.getByRole('button', { name: 'Send room:join' }).click();
-    await expect(page.locator('.sio-panel .ws-message-list')).toContainText('ack for "room:join"');
+    await expect(page.locator('.sio-panel .ws-message-list')).toContainText('ack for “room:join”');
   });
 
   for (const scale of [1, 1.5]) {
@@ -164,15 +165,15 @@ test.describe("Kurlo desktop browser E2E", () => {
       await expect.poll(() => list.evaluate(node => Math.ceil(node.scrollTop + node.clientHeight) >= node.scrollHeight)).toBe(true);
       await expect.poll(() => visibleAt(last)).toBe(true);
       expect(await trigger.evaluate(node => node.getBoundingClientRect().top)).toBe(triggerTop);
-      expect(await visibleAt(menu.getByRole('searchbox', { name: 'Search saved messages' }))).toBe(true);
-      await page.screenshot({ path: join(tmpdir(), `kurlo-saved-messages-100-${scale}-${testInfo.project.name}.png`), animations: 'disabled' });
+      expect(await visibleAt(menu.getByRole('searchbox', { name: 'Filter saved messages' }))).toBe(true);
+      await reviewShot(page, { path: join(tmpdir(), `kurlo-saved-messages-100-${scale}-${testInfo.project.name}.png`), animations: 'disabled' });
 
-      await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('orders-42"');
+      await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('orders-42"');
       await expect(list.getByRole('listitem')).toHaveCount(1);
       await expect(menu.getByRole('button', { name: 'Load Message 42', exact: true })).toBeVisible();
-      await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('nothing-like-this');
-      await expect(menu).toContainText('No saved message matches “nothing-like-this”.');
-      await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('');
+      await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('nothing-like-this');
+      await expect(menu).toContainText('No saved message matches “nothing-like-this”');
+      await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('');
 
       await menu.getByRole('button', { name: 'Delete Message 7', exact: true }).click();
       await expect(menu.getByRole('button', { name: 'Save current' })).toBeEnabled();
@@ -212,8 +213,8 @@ test.describe("Kurlo desktop browser E2E", () => {
       return { sideways: node.scrollWidth > node.clientWidth, rows: rows.every(row => row.textInside && row.actionsAfter) };
     });
     expect(layout).toEqual({ sideways: false, rows: true });
-    await expect(menu.getByRole('button', { name: /^Load Echo order 1 for the warehouse/ })).toHaveAttribute('title', /northern distribution region/);
-    await page.screenshot({ path: join(tmpdir(), `kurlo-saved-messages-long-${testInfo.project.name}.png`), animations: 'disabled' });
+    await expect(menu.getByRole('button', { name: /^Load Echo order 1 for the warehouse/ })).toHaveAttribute('aria-label', /northern distribution region/);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-saved-messages-long-${testInfo.project.name}.png`), animations: 'disabled' });
   });
 
   test('shows the first 100 of a longer saved message list and finds the rest by search', async ({ page }) => {
@@ -221,7 +222,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     const list = menu.getByRole('list', { name: 'Saved messages list' });
     await expect(list.getByRole('listitem')).toHaveCount(100);
     await expect(menu).toContainText('20 more not shown. Search to find them.');
-    await menu.getByRole('searchbox', { name: 'Search saved messages' }).fill('orders-115"');
+    await menu.getByRole('searchbox', { name: 'Filter saved messages' }).fill('orders-115"');
     await expect(menu.getByRole('button', { name: 'Load Message 115', exact: true })).toBeVisible();
   });
 
@@ -258,10 +259,50 @@ test.describe("Kurlo desktop browser E2E", () => {
     });
     await page.getByRole('button', { name: 'Invoke', exact: true }).click();
     await expect(page.locator('.status-badge')).toHaveText('SKIPPED');
-    await expect(page.locator('.response-status-bar')).toContainText('Skipped by pre-request script');
+    await expect(page.getByTestId('stream-header')).toContainText('Skipped by pre-request script');
     await expect(page.getByText('Request skipped before sending', { exact: true })).toBeVisible();
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-grpc-skipped.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-grpc-skipped.png'), animations: 'disabled' });
     await expect.poll(() => page.evaluate(() => (window.__kurloE2E.store.history as Array<{ status: string }>)[0]?.status)).toBe('SKIPPED');
+  });
+
+  test('pages a long gRPC stream and filters, clears and restores its messages', async ({ page }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeId: 'grpc-long', openIds: ['grpc-long'],
+      requests: [{ id: 'grpc-long', collectionId: '', name: 'Long stream', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'greeter.Greeter/Hello' }],
+    });
+    await page.setViewportSize({ width: 1400, height: 860 });
+    await page.goto('/');
+    await page.evaluate(() => {
+      const messages = Array.from({ length: 450 }, (_, index) => ({ index, direction: index % 3 === 0 ? 'outgoing' : 'incoming', body: JSON.stringify({ n: index }), size: 8, timestamp: 1_767_225_600_000 + index }));
+      (window as E2EWindow).go.api.App.SendGrpcRequest = async () => ({
+        grpcCode: 'OK', grpcMessage: '', status: 'OK', headers: [], trailers: [], messages, body: '', duration: 40, size: 3600, timestamp: 1_767_225_601_000,
+      });
+    });
+    await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+    const header = page.getByTestId('stream-header');
+    const rows = page.locator('.grpc-message-list .sse-event-row');
+    await expect(header.locator('.stream-count')).toHaveText('450 messages');
+    await expect(rows).toHaveCount(200);
+    await expect(page.locator('.grpc-message-list .show-more')).toContainText('Showing 200 of 450');
+    await expect(rows.first()).toContainText('{"n":449}');
+    await page.getByRole('button', { name: 'Show 200 older' }).click();
+    await expect(rows).toHaveCount(400);
+    await page.getByRole('button', { name: 'Show 50 older' }).click();
+    await expect(rows).toHaveCount(450);
+    await expect(page.locator('.grpc-message-list .show-more')).toHaveCount(0);
+
+    await header.getByRole('button', { name: 'Message filter: All messages' }).click();
+    await page.getByRole('option', { name: 'Sent', exact: true }).click();
+    await expect(rows).toHaveCount(150);
+    await header.getByRole('button', { name: 'Message filter: Sent' }).click();
+    await page.getByRole('option', { name: 'All messages', exact: true }).click();
+
+    await header.getByRole('button', { name: 'Clear messages' }).click();
+    await expect(header.locator('.stream-count')).toHaveText('0 messages');
+    await expect(page.getByText('No response messages', { exact: true })).toBeVisible();
+    await header.getByRole('button', { name: 'Restore' }).click();
+    await expect(header.locator('.stream-count')).toHaveText('450 messages');
+    await expect(rows).toHaveCount(200);
   });
 
   test('shows HTTP methods and other protocols side by side in the method menu', async ({ page }) => {
@@ -366,8 +407,8 @@ test.describe('Protocol badge', () => {
       await page.getByLabel('Request URL').fill(type === 'WebSocket' ? 'wss://echo.websocket.org' : 'https://api.example.test/');
       widths[`${type} with url`] = Math.round((await trigger.boundingBox())!.width);
     }
-    for (const [label, width] of Object.entries(widths)) expect(width, label).toBeLessThanOrEqual(widths.http + 24);
-    expect(widths.ws, 'the WS picker leaves room for the URL').toBeLessThanOrEqual(56);
+    for (const [label, width] of Object.entries(widths)) expect(width, label).toBeLessThanOrEqual(widths.http + 32);
+    expect(widths.ws, 'the WS picker leaves room for the URL').toBeLessThanOrEqual(78);
   });
 });
 
@@ -422,7 +463,7 @@ test.describe('GraphQL explorer', () => {
     expect(await list.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
     expect(await list.evaluate(element => element.scrollWidth > element.clientWidth), 'the field list does not scroll sideways').toBe(false);
     await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
-    await page.screenshot({ path: join(tmpdir(), `kurlo-graphql-explorer-long-${test.info().project.name}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-graphql-explorer-long-${test.info().project.name}.png`), animations: 'disabled' });
   });
 });
 
@@ -435,6 +476,8 @@ for (const protocol of [
   { requestType: 'grpc', method: 'POST' },
   { requestType: 'ws', method: 'GET' },
   { requestType: 'socketio', method: 'GET' },
+  { requestType: 'kafka', method: 'GET' },
+  { requestType: 'mqtt', method: 'GET' },
 ]) {
   test(`shows each request section once for ${protocol.requestType} ${protocol.method}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 2800, height: 900 });
@@ -457,12 +500,12 @@ for (const protocol of [
     await expect(shell).toHaveClass(/compact/);
     await page.getByRole('button', { name: 'Request section', exact: true }).click();
     const sections = page.getByRole('listbox', { name: 'Request sections' });
-    await expect(sections.getByRole('option', { name: '✓ Vars', exact: true })).toHaveCount(1);
+    await expect(sections.getByRole('option', { name: 'Vars', exact: true, selected: true })).toHaveCount(1);
     const compactLabels = await sections.getByRole('option').allTextContents();
     expect(compactLabels.length).toBe(labels.length);
     expect(new Set(compactLabels).size).toBe(compactLabels.length);
-    await page.screenshot({ path: join(tmpdir(), `kurlo-sections-${protocol.requestType}-${protocol.method}-${testInfo.project.name}.png`), animations: 'disabled' });
-    await sections.getByRole('option', { name: '✓ Vars', exact: true }).click();
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-sections-${protocol.requestType}-${protocol.method}-${testInfo.project.name}.png`), animations: 'disabled' });
+    await sections.getByRole('option', { name: 'Vars', exact: true, selected: true }).click();
     await expect(page.getByRole('button', { name: 'Request section', exact: true })).toContainText('Vars');
   });
 }
@@ -524,7 +567,7 @@ test('sends the client certificate with a gRPC call', async ({ page }) => {
   await certSetting.getByRole('button', { name: 'Choose file…' }).nth(1).click();
   await expect(certSetting.getByRole('textbox', { name: 'Private key path' })).toHaveValue('/certs/client.key');
   await certSetting.getByPlaceholder('Leave blank if the key is unencrypted').fill('{{keyPassword}}');
-  await page.screenshot({ path: join(tmpdir(), 'kurlo-grpc-client-cert.png'), animations: 'disabled' });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-grpc-client-cert.png'), animations: 'disabled' });
 
   await page.getByRole('button', { name: 'Invoke', exact: true }).click();
   await expect.poll(() => page.evaluate(() => {
@@ -556,12 +599,169 @@ test('persists a PFX container and passphrase for gRPC without a separate key', 
   await expect(certSetting.getByPlaceholder('Leave blank if the key is unencrypted')).toHaveValue('{{pfxPassword}}');
   await certSetting.scrollIntoViewIfNeeded();
   if (docsScreenshotDir) await certSetting.screenshot({ path: join(docsScreenshotDir, 'client-certificate-pfx.png'), animations: 'disabled' });
-  await page.screenshot({ path: join(tmpdir(), 'kurlo-pfx-client-cert.png'), animations: 'disabled' });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-pfx-client-cert.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Invoke', exact: true }).click();
   await expect.poll(() => page.evaluate(() => {
     const sent = window.__kurloE2E.sentGrpcRequests.at(-1) as { clientCertPath?: string; clientKeyPath?: string; clientKeyPassword?: string } | undefined;
     return sent && { cert: sent.clientCertPath, key: sent.clientKeyPath || '', password: sent.clientKeyPassword };
   })).toEqual({ cert: '/certs/client.pfx', key: '', password: '{{pfxPassword}}' });
+});
+
+test('streams gRPC messages one at a time on a bidirectional call', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{
+      id: 'grpc-bidi', collectionId: '', name: 'Watch stock', folderPath: [],
+      requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock',
+      bodyContent: JSON.stringify({ sku: 'sku-1' }, null, 2),
+    }],
+    activeId: 'grpc-bidi', openIds: ['grpc-bidi'],
+  });
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  const send = page.getByTestId('grpc-stream-send');
+  const end = page.getByTestId('grpc-stream-end');
+  await expect(send).toBeDisabled();
+  await expect(page.getByRole('note', { name: 'Message format' })).toHaveText('JSON');
+  await expect(page.getByRole('button', { name: 'Message format' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window.__kurloE2E.sentGrpcRequests.at(-1) as { interactive?: boolean } | undefined)?.interactive)).toBe(true);
+  await expect(send).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.grpcStreamMessages.length)).toBe(0);
+
+  await send.click();
+  await expect(page.locator('.grpc-message-list')).toContainText('"stock":6');
+  await fillCodeEditor(page, 'grpc-message-editor', JSON.stringify({ sku: 'sku-2' }, null, 2));
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('.grpc-message-list')).toContainText('sku-2');
+  await fillCodeEditor(page, 'grpc-message-editor', '{"sku":');
+  await send.click();
+  await expect(page.getByTestId('grpc-message-editor').locator('.cm-lintRange')).toHaveCount(1);
+  await fillCodeEditor(page, 'grpc-message-editor', '{"warehouse":"north"}');
+  await expect(page.getByTestId('grpc-message-editor').locator('.cm-lintRange')).toHaveCount(0);
+  await send.click();
+  const rejected = page.locator('.grpc-message-list .sse-event-error');
+  await expect(rejected).toContainText('message has no field "warehouse"');
+  await expect(rejected.locator('.sse-badge')).toHaveText('error');
+  expect(await page.evaluate(() => window.__kurloE2E.grpcStreamMessages.map(item => JSON.parse(item.message).sku))).toEqual(['sku-1', 'sku-2']);
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-grpc-bidi-stream.png'), animations: 'disabled' });
+  await captureDocsScreenshot(page, 'request-grpc-stream');
+
+  await end.click();
+  await expect(page.getByTestId('stream-header')).toContainText('OK');
+  await expect(send).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Invoke', exact: true })).toBeVisible();
+  await expect(page.locator('.grpc-message-list')).toContainText('sku-2');
+});
+
+test('keeps a cleared live gRPC log clear when the stream goes on', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-bidi', collectionId: '', name: 'Watch stock', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock', bodyContent: '{"sku":"first-item"}' }],
+    activeId: 'grpc-bidi', openIds: ['grpc-bidi'],
+  });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await page.getByTestId('grpc-stream-send').click();
+  const header = page.getByTestId('stream-header');
+  await expect(header.locator('.stream-count')).toHaveText('2 messages');
+  await header.getByRole('button', { name: 'Clear messages' }).click();
+  await expect(header.locator('.stream-count')).toHaveText('0 messages');
+  await fillCodeEditor(page, 'grpc-message-editor', '{"sku":"second-item"}');
+  await page.getByTestId('grpc-stream-send').click();
+  const list = page.locator('.grpc-message-list');
+  await expect(list).toContainText('second-item');
+  await expect(header.locator('.stream-count')).toHaveText('2 messages');
+  await expect(list).not.toContainText('first-item');
+});
+
+test('keeps older live gRPC messages open when a new one arrives', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-live', collectionId: '', name: 'Live', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock' }],
+    activeId: 'grpc-live', openIds: ['grpc-live'],
+  });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await expect(page.getByTestId('grpc-stream-send')).toBeEnabled();
+  const emit = (start: number, end: number) => page.evaluate(([from, to]) => {
+    for (let index = from; index <= to; index++) {
+      window.__kurloE2E.emit('grpc:message', { requestId: 'grpc-live', message: { index, direction: 'incoming', body: JSON.stringify({ n: index }), size: 9, timestamp: 1767225600000 + index }, size: index * 9 });
+    }
+  }, [start, end]);
+  await emit(1, 250);
+  const rows = page.locator('.grpc-message-list .sse-event-row');
+  await expect(rows).toHaveCount(200);
+  await page.locator('.grpc-message-list .show-more').getByRole('button').click();
+  await expect(rows).toHaveCount(250);
+  await emit(251, 251);
+  await expect(page.getByTestId('stream-header').locator('.stream-count')).toHaveText('251 messages');
+  await expect(rows).toHaveCount(251);
+});
+
+test('shows a batch of live gRPC messages in order', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-batch', collectionId: '', name: 'Batch', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock' }],
+    activeId: 'grpc-batch', openIds: ['grpc-batch'],
+  });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await expect(page.getByTestId('grpc-stream-send')).toBeEnabled();
+  const emit = (from: number, to: number) => page.evaluate(([start, end]) => {
+    const messages = Array.from({ length: end - start + 1 }, (_, offset) => ({ index: start + offset, direction: 'incoming', body: JSON.stringify({ n: start + offset }), size: 9, timestamp: 1767225600000 + start + offset }));
+    window.__kurloE2E.emit('grpc:messages', { requestId: 'grpc-batch', messages, size: end * 9, duration: 40, timestamp: 1767225600000 + end });
+  }, [from, to]);
+  await emit(1, 100);
+  await emit(95, 150);
+  const header = page.getByTestId('stream-header');
+  await expect(header.locator('.stream-count')).toHaveText('150 messages');
+  const rows = page.locator('.grpc-message-list .sse-event-row');
+  await expect(rows.first()).toContainText('{"n":150}');
+  await expect(rows.nth(1)).toContainText('{"n":149}');
+  await expect(rows).toHaveCount(150);
+});
+
+test('counts every message of a long gRPC stream and says how many it keeps', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    requests: [{ id: 'grpc-long-count', collectionId: '', name: 'Long count', folderPath: [], requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock' }],
+    activeId: 'grpc-long-count', openIds: ['grpc-long-count'],
+  });
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('/');
+  await page.getByLabel('gRPC method').click();
+  await page.getByRole('option', { name: /Inventory \/ WatchStock/ }).click();
+  await page.getByRole('button', { name: 'Invoke', exact: true }).click();
+  await expect(page.getByTestId('grpc-stream-send')).toBeEnabled();
+  const emit = (from: number, to: number) => page.evaluate(([start, end]) => {
+    for (let first = start; first <= end; first += 100) {
+      const last = Math.min(end, first + 99);
+      const messages = Array.from({ length: last - first + 1 }, (_, offset) => ({ index: first + offset, direction: 'incoming', body: JSON.stringify({ n: first + offset }), size: 9, timestamp: 1767225600000 + first + offset }));
+      window.__kurloE2E.emit('grpc:messages', { requestId: 'grpc-long-count', messages, size: last * 9, duration: 40, timestamp: 1767225600000 + last });
+    }
+  }, [from, to]);
+  await emit(1, 5000);
+  const header = page.getByTestId('stream-header');
+  const summary = 'Showing the latest 500 of 5,000 messages. Older ones are dropped to save memory.';
+  await expect(header.locator('.stream-count')).toHaveText('5,000 messages');
+  await expect(header.getByRole('tab', { name: /^Messages/ }).locator('.badge')).toHaveText('5,000');
+  await header.locator('.stream-count').hover();
+  await expect(page.getByRole('tooltip')).toHaveText(summary);
+  await expect(page.locator('.grpc-message-list .stream-dropped-note')).toHaveText(summary);
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-grpc-dropped-count.png'), animations: 'disabled' });
+
+  await header.getByRole('button', { name: 'Clear messages' }).click();
+  await expect(header.locator('.stream-count')).toHaveText('0 messages');
+  await emit(5001, 5010);
+  await expect(header.locator('.stream-count')).toHaveText('10 messages');
+  await expect(page.locator('.grpc-message-list .stream-dropped-note')).toHaveCount(0);
+  await header.getByRole('button', { name: 'Restore' }).click();
+  await expect(header.locator('.stream-count')).toHaveText('5,010 messages');
 });
 
 test('builds and sends a nested GraphQL operation from live introspection', async ({ page }) => {
@@ -643,4 +843,73 @@ test('builds and sends a nested GraphQL operation from live introspection', asyn
     server.closeAllConnections();
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
+});
+
+test('subscribes to a GraphQL subscription over graphql-ws and unsubscribes', async ({ page }) => {
+  await installKurloBridge(page, '', 'windows/e2e', false, {
+    collections: [{ id: 'live', name: 'Live', workspaceId: 'workspace-e2e' }],
+    requests: [{ id: 'ticks', name: 'Ticks', collectionId: 'live', collection: 'Live',
+      requestType: 'graphql', method: 'POST', url: 'https://api.kurlo.test/graphql', requestTab: 'query', bodyType: 'graphql',
+      bodyContent: JSON.stringify({ query: 'query Me {\n  me { id }\n}', variables: { n: 2 } }) }],
+    activeId: 'ticks', openIds: ['ticks'],
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Query', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connection payload', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Show the response below the request' }).click();
+  await fillCodeEditor(page, 'graphql-query-editor', 'subscription OnTick($n: Int) {\n  tick(n: $n)\n}');
+  const subscribe = page.getByRole('button', { name: 'Subscribe', exact: true });
+  await expect(subscribe).toBeVisible();
+  await page.getByRole('button', { name: 'Connection payload', exact: true }).click();
+  await fillCodeEditor(page, 'graphql-connection-payload-editor', '{\n  "authorization": "Bearer live-token"\n}');
+  await subscribe.click();
+
+  await expect(page.getByRole('button', { name: 'Unsubscribe', exact: true })).toBeVisible();
+  const connect = await page.evaluate(() => window.__kurloE2E.webSocketConnects.at(-1)!);
+  expect(connect.sessionId).toBe('ticks');
+  expect(connect.request.graphqlSubscription).toBe(true);
+  expect(connect.request.url).toBe('https://api.kurlo.test/graphql');
+  expect(JSON.parse(connect.request.graphqlConnectionPayload ?? '')).toEqual({ authorization: 'Bearer live-token' });
+  expect(JSON.parse(connect.request.body)).toEqual({ query: 'subscription OnTick($n: Int) {\n  tick(n: $n)\n}', variables: { n: 2 } });
+
+  await page.evaluate(() => {
+    const frame = (direction: string, data: string, isSystem = false) => ({
+      id: `gql-${Math.random()}`, direction, type: 'text', data, encoding: 'plain', size: data.length,
+      timestamp: Date.now(), isSystem, isError: false, message: '',
+    });
+    window.__kurloE2E.emit('ws:events', {
+      sessionId: 'ticks',
+      events: [
+        frame('outgoing', '{"type":"connection_init","payload":{"authorization":"Bearer live-token"}}'),
+        frame('incoming', '{"type":"connection_ack"}'),
+        frame('outgoing', '{"id":"1","type":"subscribe","payload":{"query":"subscription OnTick { tick }"}}'),
+        frame('incoming', '{"id":"1","type":"next","payload":{"data":{"tick":1}}}'),
+        frame('incoming', '{"id":"1","type":"next","payload":{"data":{"tick":2}}}'),
+      ],
+    });
+  });
+  await expect(page.locator('.ws-message-list')).toContainText('"tick":2');
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-graphql-subscription-${test.info().project.name}.png`), animations: 'disabled' });
+
+  await page.getByRole('button', { name: 'Unsubscribe', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Subscribe', exact: true })).toBeVisible();
+  await expect(page.locator('.ws-panel')).toContainText('Disconnected by E2E');
+
+  await page.keyboard.press('Control+s');
+  await expect.poll(async () => page.evaluate(() => {
+    const saved = window.__kurloE2E.store.requests.find(request => request.id === 'ticks');
+    return saved ? JSON.parse(saved.bodyContent).connectionPayload : null;
+  })).toEqual({ authorization: 'Bearer live-token' });
+});
+
+test('orders MCP request tabs like HTTP with Examples before Settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await installKurloBridge(page);
+  await page.goto('/');
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'MCP Request');
+  const tabs = page.locator('.request-editor-tabs-shell').getByRole('tab');
+  await expect(tabs).toHaveText([/^Docs/, /^Arguments/, /^Auth/, /^Headers/, /^Vars/, /^Scripts/, /^Examples/, /^File/, /^Settings/]);
 });

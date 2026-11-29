@@ -1,4 +1,5 @@
 import type { E2EWindow } from './support/bridge';
+import { reviewShot } from './support/reviewShot';
 import { chooseRequestType, clickTabClose, fillCodeEditor } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
@@ -38,7 +39,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       return { labelInside: text.right <= box.right + 0.5, labelCut: label.scrollWidth > label.clientWidth, hintInside: hint.right <= box.right + 0.5 && hint.left >= text.right - 0.5, sameLine: Math.abs(hint.top - text.top) < 4 };
     });
     expect(layout).toEqual({ labelInside: true, labelCut: true, hintInside: true, sameLine: true });
-    await page.screenshot({ path: join(tmpdir(), `kurlo-ai-connection-long-${test.info().project.name}.png`), clip: { x: 330, y: 80, width: 670, height: 60 } });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-connection-long-${test.info().project.name}.png`), clip: { x: 330, y: 80, width: 670, height: 60 } });
   });
 
   test('sends an AI request, streams the answer and shows the tool call', async ({ page }) => {
@@ -146,7 +147,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await panel.getByRole('button', { name: 'New chat' }).click();
     await expect(page.locator('.ai-user')).toHaveCount(0);
-    await expect(panel).toContainText('Send the prompt to start a conversation.');
+    await expect(panel).toContainText('Send the prompt to see the reply');
   });
 
   test('sends an AI request through the Kurlo connection from settings', async ({ page }) => {
@@ -226,7 +227,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(kurloTools).not.toBeChecked();
     await kurloTools.check();
     await expect(page.getByRole('tab', { name: /^Tools/ })).toContainText('1');
-    await page.screenshot({ path: join(tmpdir(), `kurlo-ai-kurlo-tools-${testInfo.project.name}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-kurlo-tools-${testInfo.project.name}.png`), animations: 'disabled' });
 
     await page.getByRole('tab', { name: /^Prompt/ }).click();
     await fillCodeEditor(page, 'ai-prompt-editor', 'Which requests are saved?');
@@ -361,7 +362,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await page.getByRole('button', { name: 'Request section' }).click();
     await page.getByRole('option', { name: 'Settings' }).click();
-    const fits = await page.locator('.request-editor .postman-setting input.setting-number').evaluateAll(inputs => inputs.every(input => {
+    const fits = await page.locator('.request-editor .settings-row input.setting-number').evaluateAll(inputs => inputs.every(input => {
       const rect = input.getBoundingClientRect();
       const panel = input.closest('.request-editor')!.getBoundingClientRect();
       return rect.right <= panel.right + 0.5 && rect.width > 40;
@@ -370,7 +371,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     const rowOffset = () => page.locator('#ai-temperature').evaluate(input => {
       const rect = input.getBoundingClientRect();
-      const row = input.closest('.postman-setting')!.getBoundingClientRect();
+      const row = input.closest('.settings-row')!.getBoundingClientRect();
       return { top: Math.round(rect.top - row.top), right: Math.round(row.right - rect.right) };
     });
     const offsetBefore = await rowOffset();
@@ -530,7 +531,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByLabel('New unsaved request').click();
     await page.getByRole('tab', { name: /Auth/ }).click();
     await page.getByLabel('Auth type').click();
-    await page.locator('.auth-select-menu').getByRole('button', { name: 'Bearer Token' }).click();
+    await page.getByRole('option', { name: 'Bearer Token' }).click();
     const input = page.locator('#bearer-token');
     await input.fill('x'.repeat(200));
     const [field, button] = await Promise.all([input.evaluate(el => {

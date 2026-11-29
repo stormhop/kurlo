@@ -1,6 +1,9 @@
 ---
 title: "Compare and save responses"
+description: "Compare a response with the previous one, and save a response as an example."
 ---
+
+Send a request twice and the **Diff** tab shows what changed between the two responses. It is the quickest way to see what a deploy, a fix or a different parameter did to an endpoint.
 
 ## Diff view
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
@@ -153,8 +154,10 @@ type cliExample struct {
 }
 
 type cliSavedRequest struct {
-	CollectionVariables    map[string]string `json:"-"`
-	CollectionSecretValues []string          `json:"-"`
+	Kafka                  *model.KafkaRequest `json:"kafka,omitempty"`
+	Mqtt                   *model.MqttRequest  `json:"mqtt,omitempty"`
+	CollectionVariables    map[string]string   `json:"-"`
+	CollectionSecretValues []string            `json:"-"`
 
 	WorkspaceID          string   `json:"-"`
 	OpenAPI              string   `json:"openapi"`
@@ -293,7 +296,10 @@ func enabledRowValues(rows []cliKV) map[string]string {
 
 func cliRunnable(req cliSavedRequest) bool {
 	switch strings.ToLower(strings.TrimSpace(req.RequestType)) {
-	case "", "http", "graphql":
+	case "", "http", "graphql", "kafka":
+		if isGraphQLRequest(req) && graphqlOperationKind(req.BodyContent) == "subscription" {
+			return false
+		}
 		return !req.IsDraft && !strings.EqualFold(strings.TrimSpace(req.Method), "SSE")
 	default:
 		return false
@@ -318,8 +324,9 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		}
 	}
 
-	params := make([]model.KeyValue, 0, len(req.Params))
-	for _, p := range req.Params {
+	savedParams := withoutMirroredURLParams(req.URL, req.Params)
+	params := make([]model.KeyValue, 0, len(savedParams))
+	for _, p := range savedParams {
 		if p.Enabled && strings.TrimSpace(p.Key) != "" {
 			params = append(params, model.KeyValue{Key: p.Key, Value: p.Value, Enabled: true})
 		}
@@ -365,7 +372,16 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		timeoutMs = timeoutOverrideMs
 	}
 
+	var kafka *model.KafkaRequest
+	if req.RequestType == "kafka" {
+		kafka = req.Kafka
+		if kafka == nil {
+			kafka = &model.KafkaRequest{}
+		}
+		method = "KAFKA"
+	}
 	return model.HttpRequest{
+		Kafka:       kafka,
 		RequestID:   req.ID,
 		WorkspaceID: req.WorkspaceID,
 		Method:      method,
@@ -462,6 +478,59 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		RequestVariables:        cliRequestVariablesForSend(req.Vars, values),
 		PostResponseVars:        cliPostResponseVars(req.PostResponseVars),
 	}
+}
+
+func withoutMirroredURLParams(rawURL string, rows []cliKV) []cliKV {
+	if len(rows) == 0 {
+		return rows
+	}
+	query := rawQueryFromURL(rawURL)
+	pairs := parseRawQuery(query)
+	if len(pairs) == 0 {
+		return rows
+	}
+	matched := make([]bool, len(rows))
+	usedPairs := make([]bool, len(pairs))
+	for _, exact := range []bool{true, false} {
+		for pairIndex, pair := range pairs {
+			if usedPairs[pairIndex] {
+				continue
+			}
+			for i, row := range rows {
+				if matched[i] || !row.Enabled || strings.TrimSpace(row.Key) == "" {
+					continue
+				}
+				key, value := pair.key, pair.value
+				if !pair.hasValue {
+					value = ""
+				}
+				if !exact {
+					key = unescapeQueryComponent(key)
+					value = unescapeQueryComponent(value)
+				}
+				if key == row.Key && value == row.Value {
+					matched[i] = true
+					usedPairs[pairIndex] = true
+					break
+				}
+			}
+		}
+	}
+	filtered := make([]cliKV, 0, len(rows))
+	for i, row := range rows {
+		if !matched[i] {
+			filtered = append(filtered, row)
+		}
+	}
+	return filtered
+}
+
+func unescapeQueryComponent(raw string) string {
+	decoded, err := url.QueryUnescape(raw)
+	if err != nil {
+		return raw
+	}
+	return decoded
 }
 
 func defaultString(value, fallback string) string {

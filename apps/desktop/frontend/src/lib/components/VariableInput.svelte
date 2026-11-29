@@ -2,6 +2,7 @@
   import type { VariableSuggestion } from '../variables';
   import { VAULT_TEMPLATE_PREFIX, matchVariableSuggestions, templateVariableKey, variableDisplayValue } from '../variables';
   import { isDynamicVariableName } from '../dynamicVariables';
+  import VariableHoverCard from './VariableHoverCard.svelte';
   import { escapeHtml } from '../utils';
   import type { InputGhost } from '../ghostText';
   import { horizontalWheel } from '../horizontalWheel';
@@ -69,6 +70,7 @@
   let ghostDismissedFor = $state<string | null>(null);
 
   const knownKeySet = $derived(new Set(suggestions.map(s => s.key)));
+  const suggestionByKey = $derived(new Map(suggestions.map(s => [s.key, s] as const)));
 
   const activeGhost = $derived.by(() => {
     if (!ghost || !focused || !caretAtEnd || open || pickerOpen || disabled || ghostDismissedFor === value) return null;
@@ -81,14 +83,13 @@
     let result = '';
     let last = 0;
     let m: RegExpExecArray | null;
+    let index = 0;
     while ((m = VAR_RE.exec(value)) !== null) {
       result += escapeHtml(value.slice(last, m.index));
       const key = templateVariableKey(m[1]);
-      if (knownKeySet.has(key) || isDynamicVariableName(key)) {
-        result += escapeHtml(m[0]);
-      } else {
-        result += `<mark class="var-token-err">${escapeHtml(m[0])}</mark>`;
-      }
+      const known = knownKeySet.has(key) || isDynamicVariableName(key);
+      result += `<mark class="${known ? 'var-token' : 'var-token var-token-err'}" data-var-key="${escapeHtml(key)}" data-var-index="${index}">${escapeHtml(m[0])}</mark>`;
+      index += 1;
       last = m.index + m[0].length;
     }
     result += escapeHtml(value.slice(last));
@@ -102,6 +103,99 @@
   });
 
   const hasUnresolved = $derived(highlightHtml.includes('var-token-err'));
+
+  type VariableHover = { key: string; index: number; top: number; bottom: number; left: number };
+  let hover = $state<VariableHover | null>(null);
+  let hoverDirty = $state(false);
+  let popoverEl = $state<HTMLDivElement | undefined>();
+  let hoverShowTimer: ReturnType<typeof setTimeout> | undefined;
+  let hoverHideTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const hoverSuggestion = $derived(hover ? suggestionByKey.get(hover.key) : undefined);
+  const popoverLeft = $derived.by(() => {
+    if (!hover) return 0;
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+    return Math.max(8, Math.min(hover.left, viewportWidth - 328));
+  });
+  const popoverPlacement = $derived.by(() => {
+    if (!hover) return '';
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    if (hover.bottom + 200 > viewportHeight && hover.top > 220) return `bottom: ${viewportHeight - hover.top + 6}px`;
+    return `top: ${hover.bottom + 6}px`;
+  });
+
+  function clearHoverTimers() {
+    clearTimeout(hoverShowTimer);
+    clearTimeout(hoverHideTimer);
+  }
+
+  function tokenAt(x: number, y: number): VariableHover | null {
+    if (!backdropEl || !wrap) return null;
+    const bounds = wrap.getBoundingClientRect();
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null;
+    for (const mark of backdropEl.querySelectorAll<HTMLElement>('mark[data-var-index]')) {
+      for (const rect of mark.getClientRects()) {
+        if (x >= rect.left && x <= rect.right && y >= rect.top - 2 && y <= rect.bottom + 2) {
+          return { key: mark.dataset.varKey ?? '', index: Number(mark.dataset.varIndex), top: rect.top, bottom: rect.bottom, left: rect.left };
+        }
+      }
+    }
+    return null;
+  }
+
+  function showHover(next: VariableHover) {
+    if (hover && hover.index === next.index && hover.key === next.key) {
+      hover = next;
+      return;
+    }
+    hover = next;
+  }
+
+  function scheduleHide() {
+    clearTimeout(hoverShowTimer);
+    clearTimeout(hoverHideTimer);
+    if (!hover) return;
+    hoverHideTimer = setTimeout(() => {
+      if (popoverEl?.matches(':hover') || popoverEl?.contains(document.activeElement)) return;
+      hover = null;
+    }, 220);
+  }
+
+  function onWrapMouseMove(event: MouseEvent) {
+    if (open || pickerOpen || type === 'password') return;
+    const next = tokenAt(event.clientX, event.clientY);
+    if (!next) {
+      scheduleHide();
+      return;
+    }
+    clearHoverTimers();
+    if (hover) {
+      if (!hoverDirty || !popoverEl?.contains(document.activeElement)) showHover(next);
+      return;
+    }
+    hoverShowTimer = setTimeout(() => showHover(next), 350);
+  }
+
+  function closeHover(refocus = false) {
+    clearHoverTimers();
+    hover = null;
+    if (refocus) inputRef?.focus();
+  }
+
+  function onPopoverKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeHover(true);
+  }
+
+  function onPopoverFocusOut(event: FocusEvent) {
+    const next = event.relatedTarget;
+    if (next instanceof Node && popoverEl?.contains(next)) return;
+    scheduleHide();
+  }
+
+  $effect(() => () => clearHoverTimers());
 
   function updateCaret() {
     if (!inputRef) return;
@@ -196,7 +290,10 @@
   function refreshMenu() {
     matches = filteredSuggestions();
     open = matches.length > 0;
-    if (open) pickerOpen = false;
+    if (open) {
+      pickerOpen = false;
+      if (hover) closeHover();
+    }
     activeIndex = Math.min(activeIndex, Math.max(0, matches.length - 1));
   }
 
@@ -219,6 +316,7 @@
     }
     positionPicker();
     pickerOpen = true;
+    if (hover) closeHover();
     pickerActiveIndex = Math.min(pickerActiveIndex, Math.max(0, pickerMatches.length - 1));
   }
 
@@ -262,6 +360,7 @@
   }
 
   function onInput(event: Event) {
+    if (hover) closeHover();
     updateCaret();
     oninput?.(event);
     refreshMenu();
@@ -357,6 +456,9 @@
   class:has-validation-error={Boolean(validationMessage)}
   bind:this={wrap}
   onfocusout={onFocusOut}
+  onmousemove={onWrapMouseMove}
+  onmouseleave={scheduleHide}
+  role="presentation"
 >
   {#if backdropHtml}
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -415,6 +517,25 @@
           <span class="input-picker-value">{option}</span>
         </button>
       {/each}
+    </div>
+  {/if}
+  {#if hover}
+    <div
+      use:portal
+      bind:this={popoverEl}
+      class="var-popover"
+      role="dialog"
+      aria-label={`Variable ${hover.key}`}
+      style="left: {popoverLeft}px; {popoverPlacement}"
+      tabindex="-1"
+      onmouseenter={() => clearTimeout(hoverHideTimer)}
+      onmouseleave={scheduleHide}
+      onkeydown={onPopoverKeydown}
+      onfocusout={onPopoverFocusOut}
+    >
+      {#key hover.index}
+        <VariableHoverCard variableKey={hover.key} suggestion={hoverSuggestion} ondirty={(dirty) => (hoverDirty = dirty)} />
+      {/key}
     </div>
   {/if}
   {#if open && matches.length}

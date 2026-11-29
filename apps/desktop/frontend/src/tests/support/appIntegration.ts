@@ -1,5 +1,5 @@
 import { vi, expect } from 'vitest';
-import { type RequestStore, type GrpcResponse, type KVRow, type Workspace, type Collection, type Environment, type SavedRequest, type RequestHistoryEntry, type ResponseTab, type GrpcResponseTab, type SidebarView, type RequestSettings, type RequestSettingsOverrides, type RequestType, type Method, type RequestTab, type OAuth2GrantType, type BodyType, type RawBodyType, type RequestExample, type SIOArg, type CollectionRunnerResult } from '../../lib/types/models';
+import { type RequestStore, type GrpcResponse, type KVRow, type Workspace, type Collection, type Environment, type SavedRequest, type RequestHistoryEntry, type ResponseTab, type GrpcResponseTab, type GrpcStreamState, type SidebarView, type RequestSettings, type RequestSettingsOverrides, type RequestType, type Method, type RequestTab, type OAuth2GrantType, type BodyType, type RawBodyType, type RequestExample, type SIOArg, type CollectionRunnerResult } from '../../lib/types/models';
 import type { ResponseFormatChoice } from '../../lib/responseFormat';
 import { type HttpRequest, type HttpResponse, type SaveRequestStoreResult, type OAuth2TokenResponse, type CookieJarEntry } from '../../lib/backend';
 import { mkRow, DEFAULT_REQUEST_SETTINGS } from '../../lib/constants';
@@ -75,12 +75,13 @@ const backend = vi.hoisted(() => {
     sendHttpRequest: vi.fn(async (sent: HttpRequest): Promise<HttpResponse> => {
       state.sentHttpRequests.push(sent);
       const req = materializeTemplates(sent);
-      if (req.url.endsWith('/login')) {
+      const url = new URL(req.url, 'https://example.test');
+      if (url.pathname === '/login') {
         expect(req.method).toBe('POST');
-        expect(req.params).toEqual(expect.arrayContaining([
-          expect.objectContaining({ key: 'api_key', value: 'raw-token' }),
-          expect.objectContaining({ key: 'dryRun', value: 'true' }),
-        ]));
+        for (const param of req.params) {
+          if (param.enabled) url.searchParams.append(param.key, param.value);
+        }
+        expect([...url.searchParams]).toEqual([['api_key', 'raw-token'], ['tag', 'a'], ['tag', 'b'], ['dryRun', 'true']]);
         expect(req.headers).toEqual(expect.arrayContaining([
           expect.objectContaining({ key: 'Authorization', value: 'Bearer raw-token' }),
         ]));
@@ -88,7 +89,7 @@ const backend = vi.hoisted(() => {
         state.environment.sessionId = 'session-from-login';
         return { ...response(200, { ok: true, token: 'server-token' }, [{ name: 'status', passed: true }]), environmentUpdates: { sessionId: 'session-from-login' } };
       }
-      if (req.url.endsWith('/graphql')) {
+      if (url.pathname === '/graphql') {
         expect(req.method).toBe('POST');
         expect(req.bodyType).toBe('graphql');
         const payload = JSON.parse(req.body);
@@ -126,6 +127,7 @@ const backend = vi.hoisted(() => {
     hasNativeImportDialog: vi.fn(() => false),
     chooseImportFile: vi.fn(async () => ({ path: '', name: '', content: '', error: '' })),
     readImportFile: vi.fn(async (path: string) => ({ path, name: '', content: '', error: 'missing' })),
+    inspectRequestFile: vi.fn(async (path: string) => ({ path: path.replace(/^\/work\//, ''), absolutePath: path, name: '', size: 0, contentType: '', exists: true, insideWorkspace: path.startsWith('/work/') })),
     openDirectoryDialog: vi.fn(async () => ''),
     readCollectionTextFiles: vi.fn(async (root: string) => ({ root, name: '', files: [] as Array<{ path: string; content: string }>, error: 'missing' })),
     saveFileDialog: vi.fn(async (name: string, content: string) => {
@@ -207,6 +209,7 @@ class TestApp {
   mcpResponse = null;
   mcpResponses = new Map();
   grpcResponseTabs = new Map<string, GrpcResponseTab>();
+  grpcStreams = new Map<string, GrpcStreamState>();
   aiConversations = new Map<string, unknown[]>();
   sseSessions = new Map();
   webSocketSessions = new Map();

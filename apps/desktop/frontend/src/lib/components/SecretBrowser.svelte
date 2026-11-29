@@ -96,7 +96,7 @@
     <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={() => load(prefix, true)} disabled={loading} aria-label="Reload list"><MenuIcon name="refresh" /></button>
   </div>
   {#if (result?.entries.length ?? 0) > 8}
-    <input class="field secret-browser-filter" value={filter} placeholder="Filter" aria-label="Filter secrets" oninput={(event) => (filter = inputValue(event))} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
+    <input class="field secret-browser-filter" value={filter} placeholder="Filter secrets…" aria-label="Filter secrets" oninput={(event) => (filter = inputValue(event))} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
   {/if}
   <div class="secret-browser-list">
     {#if loading}

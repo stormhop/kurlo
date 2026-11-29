@@ -37,6 +37,7 @@
   import { capturedHarSaveProblem, harRequestsFromLog } from '../har';
   import Select from './Select.svelte';
   import VirtualList from './VirtualList.svelte';
+  import PageHeader from './PageHeader.svelte';
   import ProxyIcon from './ProxyIcon.svelte';
   import ProxySettings from './ProxySettings.svelte';
   import ProxyExchangeDetail from './ProxyExchangeDetail.svelte';
@@ -687,37 +688,9 @@
 <div class="mock-shell">
 <section class="mock-workspace capture" aria-label="Capture proxy">
   <header class="mock-head">
-    <div class="mock-head-top">
-      <div class="mock-title">
-        <span class="mock-glyph" class:capture-glyph-live={status.running} aria-hidden="true"><ProxyIcon /></span>
-        <div>
-          <h2>Capture proxy</h2>
-          <p>{rows.length ? `${rows.length} ${rows.length === 1 ? 'exchange' : 'exchanges'} ${status.source && !status.running ? `from ${status.source}` : 'recorded'}` : 'Record what your browser and apps send'}</p>
-        </div>
-      </div>
-      <div class="mock-status" class:running={status.running}>
-        {#if !loaded}
-          <span class="mock-status-state capture-status-pending" aria-hidden="true"></span>
-        {:else if status.running}
-          <span class="mock-status-state"><span class="mock-pulse" aria-hidden="true"></span><span class="mock-live-label">Recording</span></span>
-          <button class="mock-url" type="button" onclick={copyPAC}>
-            <code>{address}</code>
-            <span class="mock-url-action">{copied ? 'Copied' : 'Copy PAC URL'}</span>
-          </button>
-          <span class="mock-status-meta capture-status-meta">
-            {#if status.systemProxy}<span class="capture-pill">System proxy</span>{/if}
-            {#if sslHosts.length}<span class="capture-pill">{sslHosts.length} decrypted {sslHosts.length === 1 ? 'host' : 'hosts'}</span>{/if}
-            {#if status.rules}<button class="capture-pill capture-pill-button" type="button" onclick={() => (rulesOpen = true)}>{status.rules} {status.rules === 1 ? 'rule' : 'rules'} on</button>{/if}
-          </span>
-        {:else if status.source}
-          <span class="mock-status-state">Opened</span>
-          <span class="mock-status-meta capture-status-meta"><span class="capture-pill">{status.source}</span><span class="capture-status-text">Click Record to start a new capture.</span></span>
-        {:else}
-          <span class="mock-status-state">Stopped</span>
-          <span class="mock-status-meta">{systemProxyOn ? 'Click Record, then open a site in any browser.' : 'Connect your browser in Settings, then click Record.'}</span>
-        {/if}
-      </div>
-      <div class="mock-actions">
+    <PageHeader className={status.running ? 'capture-live' : ''} title="Capture proxy" subtitle={rows.length ? `${rows.length} ${rows.length === 1 ? 'exchange' : 'exchanges'} ${status.source && !status.running ? `from ${status.source}` : 'recorded'}` : 'Record what your browser and apps send'}>
+      {#snippet icon()}<ProxyIcon />{/snippet}
+      {#snippet actions()}
         <button class="btn btn-secondary capture-settings-toggle" type="button" aria-label="Capture settings" aria-expanded={settingsOpen} disabled={!loaded} onclick={() => (settingsOpen = !settingsOpen)}>
           <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
           Settings
@@ -735,7 +708,29 @@
         {:else}
           <button class="btn btn-primary capture-record" type="button" onclick={toggle} disabled={busy || !loaded}><span class="capture-record-dot" aria-hidden="true"></span>Record</button>
         {/if}
-      </div>
+      {/snippet}
+    </PageHeader>
+    <div class="mock-status" class:running={status.running}>
+      {#if !loaded}
+        <span class="mock-status-state capture-status-pending" aria-hidden="true"></span>
+      {:else if status.running}
+        <span class="mock-status-state"><span class="mock-pulse" aria-hidden="true"></span><span class="mock-live-label">Recording</span></span>
+        <button class="mock-url" type="button" onclick={copyPAC}>
+          <code>{address}</code>
+          <span class="mock-url-action">{copied ? 'Copied' : 'Copy PAC URL'}</span>
+        </button>
+        <span class="mock-status-meta capture-status-meta">
+          {#if status.systemProxy}<span class="capture-pill">System proxy</span>{/if}
+          {#if sslHosts.length}<span class="capture-pill">{sslHosts.length} decrypted {sslHosts.length === 1 ? 'host' : 'hosts'}</span>{/if}
+          {#if status.rules}<button class="capture-pill capture-pill-button" type="button" onclick={() => (rulesOpen = true)}>{status.rules} {status.rules === 1 ? 'rule' : 'rules'} on</button>{/if}
+        </span>
+      {:else if status.source}
+        <span class="mock-status-state">Opened</span>
+        <span class="mock-status-meta capture-status-meta"><span class="capture-pill">{status.source}</span><span class="capture-status-text">Click Record to start a new capture.</span></span>
+      {:else}
+        <span class="mock-status-state">Stopped</span>
+        <span class="mock-status-meta">{systemProxyOn ? 'Click Record, then open a site in any browser.' : 'Connect your browser in Settings, then click Record.'}</span>
+      {/if}
     </div>
     {#if settingsOpen}
       <ProxySettings bind:config recording={status.running} {support} {certificate} {busy} {pacURL} {qr}

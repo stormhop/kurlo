@@ -2,7 +2,7 @@
   gap: var(--space-3);
 }
 
-.capture-glyph-live {
+.capture-live .page-header-icon {
   border-color: var(--success-border);
   background: var(--success-bg-subtle);
   color: var(--success);
@@ -876,7 +876,7 @@
 }
 
 .capture-row.selected:not(.active) {
-  background: color-mix(in srgb, var(--accent-dim) 55%, transparent);
+  background: var(--accent-mix-8);
 }
 
 .capture-rule-chip {

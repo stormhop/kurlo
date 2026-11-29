@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/pkg/browser"
@@ -709,6 +710,10 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 		method = "gRPC"
 	case kind == "socketio":
 		method = "Socket.IO"
+	case kind == "kafka":
+		method = "Kafka"
+	case kind == "mqtt":
+		method = "MQTT"
 	case kind != "http":
 		method = strings.ToUpper(kind)
 	}
@@ -725,6 +730,41 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 			message.Address = strings.TrimRight(message.Address, "/") + "/" + strings.TrimLeft(req.GrpcMethod, "/")
 		}
 		message.addRows("Metadata", req.GrpcMetadata)
+	case "mqtt":
+		if q := req.Mqtt; q != nil {
+			rows := []cliKV{}
+			for _, topic := range q.Topics {
+				rows = append(rows, cliKV{Key: topic.Name, Value: fmt.Sprintf("QoS %d", topic.QoS), Description: topic.Description, Enabled: topic.Enabled})
+			}
+			message.addRows("Topics", rows)
+			message.addRows("Message", []cliKV{
+				{Key: "Topic", Value: q.Topic, Enabled: q.Topic != ""},
+				{Key: "QoS", Value: strconv.Itoa(q.QoS), Enabled: true},
+				{Key: "Retain", Value: strconv.FormatBool(q.Retain), Enabled: q.Retain},
+				{Key: "MQTT version", Value: defaultString(q.Version, "5"), Enabled: true},
+			})
+		}
+	case "kafka":
+		if k := req.Kafka; k != nil {
+			if k.Mode == "consume" {
+				rows := []cliKV{}
+				for _, topic := range k.Topics {
+					rows = append(rows, cliKV{Key: topic.Name, Value: defaultString(topic.Partitions, "all partitions"), Enabled: true})
+				}
+				message.addRows("Topics", rows)
+				message.addRows("Consumer", []cliKV{
+					{Key: "Start from", Value: strings.TrimSpace(defaultString(k.StartFrom, "latest") + " " + k.StartValue), Enabled: true},
+					{Key: "Stop after", Value: strings.TrimSpace(defaultString(k.StopAfter, "records") + " " + k.StopValue), Enabled: true},
+				})
+			} else {
+				message.addRows("Record", []cliKV{
+					{Key: "Topic", Value: k.Topic, Enabled: k.Topic != ""},
+					{Key: "Key", Value: k.Key, Enabled: k.Key != ""},
+					{Key: "Partition", Value: k.Partition, Enabled: k.Partition != ""},
+					{Key: "Value format", Value: defaultString(k.Format, "json"), Enabled: true},
+				})
+			}
+		}
 	case "mcp":
 		message.addRows("MCP operation", []cliKV{
 			{Key: "Method", Value: req.McpMethod, Enabled: req.McpMethod != ""},

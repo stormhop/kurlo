@@ -10,7 +10,7 @@ export const SAVED_MESSAGE_MAX_BYTES = 256 * 1024;
 export const SAVED_MESSAGES_SEARCH_FROM = 9;
 
 export function requestTypeSupportsSavedMessages(requestType: RequestType | undefined): boolean {
-  return requestType === 'ws' || requestType === 'socketio';
+  return requestType === 'ws' || requestType === 'socketio' || requestType === 'grpc';
 }
 
 function asText(value: unknown): string {
@@ -40,7 +40,9 @@ export function normalizeSavedMessages(input: unknown, requestType: RequestType 
     while (seen.has(id)) id = `msg-${out.length + 1}-${suffix++}`;
     seen.add(id);
     const name = asText(item.name).trim() || `Message ${out.length + 1}`;
-    if (requestType === 'ws') {
+    if (requestType === 'grpc') {
+      out.push({ id, name, content: asText(item.content) });
+    } else if (requestType === 'ws') {
       out.push({ id, name, content: asText(item.content), bodyType: messageType(item.bodyType) });
     } else {
       out.push({
@@ -71,6 +73,10 @@ export function suggestedSavedMessageName(requestType: RequestType | undefined, 
 
 export function webSocketMessageFromDraft(name: string, draft: WebSocketDraft, messages: SavedRealtimeMessage[]): SavedRealtimeMessage {
   return { id: newSavedMessageId(), name: uniqueSavedMessageName(name, messages), content: draft.content, bodyType: draft.type };
+}
+
+export function grpcMessageFromDraft(name: string, content: string, messages: SavedRealtimeMessage[]): SavedRealtimeMessage {
+  return { id: newSavedMessageId(), name: uniqueSavedMessageName(name, messages), content };
 }
 
 export function socketIOMessageFromDraft(name: string, draft: SocketIODraft, messages: SavedRealtimeMessage[]): SavedRealtimeMessage {

@@ -1,30 +1,42 @@
-<g class="tail-back">
-  <path d="M547 413 Q530 435 493 455 Q472 470 466 496 L492 510 Q508 484 533 472 Q559 458 565 424Z" fill="#ba3946" stroke="#fff1da" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M475 481 l24 12" stroke="#f6b68f" stroke-width="7"/>
+---
+const id = `scarf-${Math.random().toString(36).slice(2, 9)}`;
+---
+
+<g class="bird-scarf">
+  <g class="scarf-drape">
+    <path d="M547 413 Q530 438 500 458 Q478 474 474 500 L500 512 Q512 486 536 474 Q560 458 565 424Z" fill="#e4dccb" stroke="#fff1da" stroke-width="7" stroke-linejoin="round" />
+    <path d="M478 502 l-4 14 m12 -9 -4 14 m12 -9 -3 13" fill="none" stroke="#f4b7a0" stroke-width="6" stroke-linecap="round" />
+  </g>
+  <g class="scarf-tail">
+    <path d="M548 400 C522 394 500 400 470 405 Q320 465 170 405 L170 475 Q320 535 470 475 C500 470 522 456 548 440 Z" fill="#f7f3ea" stroke="#fff1da" stroke-width="8" stroke-linejoin="round" />
+    <path d="M200 415 L200 486 M216 419 L216 490 M424 419 L424 490 M440 415 L440 486" fill="none" stroke="#a5abff" stroke-width="7" />
+    <path d="M168 412 l-22 -4 m22 16 -22 -2 m22 14 -22 0 m22 14 -22 2 m22 14 -22 4" fill="none" stroke="#f4b7a0" stroke-width="7" stroke-linecap="round" />
+    <path id={id} d="M190 440 Q320 500 450 440" fill="none" />
+    <g data-scarf-text data-scarf-cx="320">
+      <text font-family="'Geist Variable', ui-sans-serif, system-ui, sans-serif" font-size="50" font-weight="800" letter-spacing="1" fill="#4f5be8" dominant-baseline="central">
+        <textPath href={`#${id}`} startOffset="50%" text-anchor="middle">kurlo</textPath>
+      </text>
+    </g>
+  </g>
+  <path d="M544 387 Q554 380 564 391 C585 420 633 448 693 448 Q704 450 702 459 L694 482 Q691 490 678 488 C619 485 562 461 530 426 Q524 418 530 407Z" fill="#f7f3ea" stroke="#fff1da" stroke-linejoin="round" stroke-width="8" />
+  <path d="M552 394 Q605 454 691 457" stroke="#a5abff" fill="none" stroke-width="7" stroke-linecap="round" />
+  <path d="M532 402 Q544 393 554 407 L561 420 Q563 431 553 437 Q541 442 531 433 L524 419 Q521 410 532 402Z" fill="#e4dccb" stroke="#fff1da" stroke-width="6" />
 </g>
-<g class="tail-front">
-  <path d="M549 405 C510 425 481 418 448 398 C408 373 380 373 340 388 L346 422 C384 408 404 415 435 434 C476 458 515 462 553 433Z" fill="#e95651" stroke="#fff1da" stroke-width="8" stroke-linejoin="round"/>
-  <path d="M362 385 l7 30 M381 382 l7 30" fill="none" stroke="#ffc5a2" stroke-width="7"/>
-  <path d="M342 391 l-10 3 m12 9 -11 3 m13 8 -10 4" fill="none" stroke="#fff1da" stroke-width="6" stroke-linecap="round"/>
-</g>
-<path d="M544 387 Q554 380 564 391 C585 420 633 448 693 448 Q704 450 702 459 L694 482 Q691 490 678 488 C619 485 562 461 530 426 Q524 418 530 407Z" fill="#e95651" stroke="#fff1da" stroke-linejoin="round" stroke-width="8"/>
-<path d="M552 394 Q605 454 691 457" stroke="#ff9a80" fill="none" stroke-width="7" stroke-linecap="round"/>
-<path d="M532 402 Q544 393 554 407 L561 420 Q563 431 553 437 Q541 442 531 433 L524 419 Q521 410 532 402Z" fill="#d34849" stroke="#fff1da" stroke-width="6"/>
 
 <style>
   @media (prefers-reduced-motion: no-preference) {
-    :global(.bird) .tail-front,
-    :global(.bird) .tail-back {
-      transform-origin: 547px 416px;
-      animation: flutter 2.5s ease-in-out infinite alternate;
+    .scarf-tail,
+    .scarf-drape {
+      transform-origin: 547px 418px;
+      animation: scarf-flutter 2.4s ease-in-out infinite alternate;
     }
-    :global(.bird) .tail-back {
+    .scarf-drape {
       animation-direction: alternate-reverse;
-      animation-delay: -.3s;
+      animation-delay: -.4s;
     }
   }
-  @keyframes flutter {
-    from { transform: rotate(-3deg); }
-    to { transform: rotate(6deg); }
+  @keyframes scarf-flutter {
+    from { transform: rotate(-2deg); }
+    to { transform: rotate(4deg); }
   }
 </style>

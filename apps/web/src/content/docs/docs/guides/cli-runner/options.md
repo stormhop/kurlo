@@ -1,6 +1,9 @@
 ---
 title: "Flags and exit codes"
+description: "Every kurlo run flag, how to select collections and folders, and what each exit code means."
 ---
+
+Every flag of `kurlo run`, and the exit codes a CI job can act on.
 
 ## Selecting what to run
 

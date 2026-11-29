@@ -1,6 +1,9 @@
 ---
 title: "Rules and reports"
+description: "When a request passes or fails in a run, and how to read and export the run report."
 ---
+
+After a run, see which requests passed and why the others failed, and save the result as an HTML report.
 
 ## Pass and fail rules
 
@@ -41,3 +44,9 @@ A run where every request was skipped is not recorded. The results live in the e
 - **gRPC request fails immediately:** select a gRPC method before running it.
 - **Environment values changed:** scripts can call `pm.environment.set`; after the run Kurlo merges the final environment state back into the active environment.
 - **Cookies changed:** the cookie jar is refreshed after the run, just like after normal sends.
+
+## See also
+
+- [Run a collection](/docs/guides/collection-runner/start/)
+- [Assertions](/docs/guides/scripting/assertions/)
+- [Reports and exported variables](/docs/guides/cli-runner/reports/)

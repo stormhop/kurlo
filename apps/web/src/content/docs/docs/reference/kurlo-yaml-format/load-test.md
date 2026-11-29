@@ -1,5 +1,6 @@
 ---
 title: "Load test file"
+description: "Fields of a load-test file: the flow, the load profile and the thresholds."
 ---
 
 Path: `workspaces/<workspace>/collections/<collection>/loadtests/<load test filesystemName>.yml`
@@ -85,3 +86,9 @@ passwords come from the environment when the test runs. Unlike other objects,
 a load test keeps only the fields listed here; Kurlo drops unknown fields on
 the next save. Load tests are optional, and a collection without a
 `loadtests/` directory has none.
+
+## See also
+
+- [Build a flow](/docs/guides/load-testing/flow/)
+- [Choose the load](/docs/guides/load-testing/profiles/)
+- [Load tests with k6](/docs/guides/cli-runner/load/)

@@ -1,6 +1,9 @@
 ---
 title: "Filesystem backup"
+description: "Copy Kurlo's data directory for an exact backup, and keep the encrypted profile and its key together."
 ---
+
+For an exact copy of everything Kurlo stores, back up its data directory with the app closed.
 
 Quit Kurlo before copying its data directory:
 
@@ -19,3 +22,9 @@ Keep at least these files together:
 - `preferences.json` and the rest of the app-data directory for the most complete local restore.
 
 Back up folder-backed workspaces and cloned Git repositories separately when they live outside the app-data directory.
+
+## See also
+
+- [Recover an encrypted profile](/docs/guides/backup-recovery/recover/)
+- [Export all data](/docs/guides/backup-recovery/export/)
+- [Data and storage](/docs/troubleshooting/storage/)

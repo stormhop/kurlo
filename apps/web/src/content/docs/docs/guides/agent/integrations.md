@@ -1,6 +1,9 @@
 ---
 title: "MCP servers and Git"
+description: "Give the agent more tools through other MCP servers, and let it work with the workspace's Git repository."
 ---
+
+Connect the agent to other tools, such as GitHub, Jira or a database, through their MCP servers, and let it work with the workspace's Git repository.
 
 ## MCP servers for the agent
 

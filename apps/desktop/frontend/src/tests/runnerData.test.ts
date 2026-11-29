@@ -31,6 +31,6 @@ describe('parseRunnerDataFile', () => {
   });
 
   it('rejects duplicate CSV headers', () => {
-    expect(() => parseRunnerDataFile('token,token\none,two', 'runner.csv')).toThrow('CSV header "token" is duplicated.');
+    expect(() => parseRunnerDataFile('token,token\none,two', 'runner.csv')).toThrow('CSV header “token” is duplicated.');
   });
 });

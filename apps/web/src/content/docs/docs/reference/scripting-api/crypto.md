@@ -1,5 +1,6 @@
 ---
 title: "pm.crypto"
+description: "Hashing, HMAC, random values and encoding helpers for signing requests."
 ---
 
 Hashing, HMAC, and encoding, for signing requests. Every digest function takes an optional encoding — `"hex"` (default), `"base64"`, `"base64url"`, or `"latin1"`.
@@ -33,3 +34,9 @@ A `CryptoJS` global is available for compatibility with scripts imported from Po
 const sig = CryptoJS.HmacSHA256("payload", pm.environment.get("secret")).toString()
 const b64 = CryptoJS.enc.Base64.stringify(CryptoJS.SHA256("payload"))
 ```
+
+## See also
+
+- [Build a request body](/docs/guides/scripting/request-body/)
+- [pm.request](/docs/reference/scripting-api/request/)
+- [OAuth 1.0](/docs/guides/authentication/oauth1/)

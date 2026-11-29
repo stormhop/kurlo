@@ -13,12 +13,12 @@ export const platforms: { id: Platform; label: string }[] = [
 export const apps: App[] = [
   {
     name: 'Kurlo',
-    version: '3.2.0',
-    source: 'https://github.com/stormhop/kurlo/releases/tag/v3.2.0',
+    version: '3.3.0',
+    source: 'https://github.com/stormhop/kurlo/releases/tag/v3.3.0',
     downloads: {
-      macos: { file: 'Universal DMG', bytes: 28061547 },
-      windows: { file: 'x64 installer', bytes: 16653231 },
-      linux: { file: 'x64 AppImage', bytes: 14787776 },
+      macos: { file: 'Universal DMG', bytes: 31415690 },
+      windows: { file: 'x64 installer', bytes: 18407815 },
+      linux: { file: 'x64 AppImage', bytes: 16524480 },
     },
   },
   {

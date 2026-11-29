@@ -1,6 +1,9 @@
 ---
 title: "Set up a Git workspace"
+description: "When to keep a workspace in Git, and how to set one up for review in pull requests."
 ---
+
+Keep a workspace in a Git repository when a team works on the same API: everyone gets the same collections, every change is a readable diff, and secrets stay on each person's computer.
 
 ## When to use Git storage
 
@@ -13,6 +16,8 @@ Use a Git-backed workspace when you want:
 - Diff, conflict, commit, pull, and push workflows inside Kurlo.
 
 Use the default app storage when the workspace is private, short-lived, or not meant to be shared.
+
+![Git workspace tab with branch status, changed YAML files, and diff preview](../../../../../assets/screenshots/git-workspace.png)
 
 ## Requirements
 

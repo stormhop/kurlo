@@ -1,7 +1,7 @@
 import type { E2EWindow } from './support/bridge';
-import { chooseRequestType } from './support/actions';
+import { chooseRequestSection, chooseRequestType } from './support/actions';
 import { installKurloBridge } from './support/bridge';
-import { ALL_THEMES, applyTheme, lowContrastText } from './support/contrast';
+import { ALL_THEMES, applyTheme, contrastRatio, lowContrastText, paints } from './support/contrast';
 import { installSecretProviderBridge } from './support/secretProviders';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -144,5 +144,62 @@ test.describe('new screens in every theme', () => {
     await expect(menu).toBeVisible();
     expect(await audit(page, 'tab-menu', '[role="menu"]')).toEqual([]);
     await page.keyboard.press('Escape');
+  });
+});
+
+async function everyTheme(page: Page, measure: (variant: string) => Promise<string[]>) {
+  const offenders: string[] = [];
+  for (const { theme, variant } of ALL_THEMES) {
+    await applyTheme(page, theme, variant);
+    offenders.push(...await measure(variant));
+  }
+  return offenders;
+}
+
+const below = (value: number, floor: number) => value < floor;
+
+test.describe('controls in every theme', () => {
+  test('keeps the switch knob apart from its track, on and off', async ({ page }) => {
+    await setup(page);
+    await page.getByLabel('New unsaved request').click();
+    await chooseRequestType(page, 'HTTP Request');
+    await chooseRequestSection(page, 'Settings');
+    await expect(page.locator('.request-editor input:checked + .switch-track').first()).toBeVisible();
+    await expect(page.locator('.request-editor input:not(:checked) + .switch-track').first()).toBeVisible();
+    expect(await everyTheme(page, async variant => {
+      const tracks = await paints(page, '.request-editor .switch-track');
+      expect(tracks.every(track => track.knob)).toBe(true);
+      return tracks
+        .map(track => contrastRatio(track.knob!, track.fill))
+        .filter(value => below(value, 3))
+        .map(value => `${variant}: knob ${value.toFixed(2)}`);
+    })).toEqual([]);
+  });
+
+  test('keeps the text of a selected row readable and the row visible', async ({ page }) => {
+    await setup(page);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.locator('.settings-nav-item.active')).toBeVisible();
+    expect(await everyTheme(page, async variant => {
+      const [row] = await paints(page, '.settings-nav-item.active');
+      const found = (await lowContrastText(page, '.settings-nav-item.active')).map(line => `${variant}: ${line}`);
+      if (below(contrastRatio(row.fill, row.behind), 1.1)) found.push(`${variant}: selected fill ${contrastRatio(row.fill, row.behind).toFixed(2)}`);
+      return found;
+    })).toEqual([]);
+  });
+
+  test('keeps a disabled primary button readable and visible', async ({ page }) => {
+    await setup(page);
+    await page.getByRole('button', { name: 'Collection runner', exact: true }).click();
+    const run = page.locator('.runner-run-btn');
+    await expect(run).toBeDisabled();
+    expect(await everyTheme(page, async variant => {
+      const [button] = await paints(page, '.runner-run-btn');
+      const found: string[] = [];
+      if (below(contrastRatio(button.text, button.fill), 3)) found.push(`${variant}: label ${contrastRatio(button.text, button.fill).toFixed(2)}`);
+      if (below(contrastRatio(button.fill, button.behind), 1.2)) found.push(`${variant}: fill ${contrastRatio(button.fill, button.behind).toFixed(2)}`);
+      return found;
+    })).toEqual([]);
+    if (shots) await page.screenshot({ path: `${shots}/disabled-primary.png` });
   });
 });

@@ -9,7 +9,7 @@ import { completeScript, type ScriptScope } from '../lib/scriptCompletion';
 
 function complete(source: string, tests = true) {
   const pos = source.indexOf('|');
-  const state = EditorState.create({ doc: source.replace('|', ''), extensions: [javascript()] });
+  const state = EditorState.create({ doc: source.slice(0, pos) + source.slice(pos + 1), extensions: [javascript()] });
   const names = (scope: ScriptScope) => scope === 'requests' ? ["Login user's account"] : ['baseUrl', 'baseUrl'];
   return completeScript(new CompletionContext(state, pos, true), { tests, names });
 }
@@ -62,6 +62,7 @@ describe('script completions', () => {
     expect(labels('pm.expect(pm.info.requestName).to.eql("Lo|")')).toEqual(["Login user's account"]);
     const s = "pm.info.requestName !== 'Lo|gin'";
     const result = complete(s)!;
-    expect(s.slice(0, result.from) + result.options[0].apply + s.replace('|', '').slice(result.to)).toBe("pm.info.requestName !== 'Login user\\'s account'");
+    const doc = s.slice(0, s.indexOf('|')) + s.slice(s.indexOf('|') + 1);
+    expect(doc.slice(0, result.from) + result.options[0].apply + doc.slice(result.to)).toBe("pm.info.requestName !== 'Login user\\'s account'");
   });
 });

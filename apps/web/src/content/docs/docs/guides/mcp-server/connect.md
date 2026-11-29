@@ -1,5 +1,6 @@
 ---
 title: "Connect an assistant"
+description: "Add Kurlo to Claude Code, Codex, Cursor, VS Code and other AI clients with one command."
 ---
 
 One command adds Kurlo to every AI client it finds on your machine: Claude Code, Claude Desktop, Codex, Cursor, VS Code, Windsurf and Gemini CLI.
@@ -31,3 +32,9 @@ npx -y @kurlo/cli mcp install --project --env Local
 ```
 
 It finds the workspace in the current folder or a folder right inside it, such as `./api-tests`, and records it as a relative path. The entries always start Kurlo with `npx`, so they work on every teammate's machine.
+
+## See also
+
+- [MCP tools](/docs/guides/mcp-server/tools/)
+- [Read-only mode and protected environments](/docs/guides/mcp-server/permissions/)
+- [Configure an MCP client manually](/docs/guides/mcp-server/manual-setup/)

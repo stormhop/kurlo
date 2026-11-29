@@ -1,4 +1,5 @@
 import type { E2EWindow } from './support/bridge';
+import { reviewShot } from './support/reviewShot';
 import { chooseRequestSection, chooseRequestType, clickTabClose, collectionRow, fillCodeEditor, fillPrompt } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
@@ -135,7 +136,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.getByRole('listbox', { name: 'Body types' })).toBeVisible();
     await page.getByRole('option', { name: 'Raw', exact: true }).click();
 
-    const rawTypeButton = page.locator('.raw-type-button');
+    const rawTypeButton = page.locator('.raw-type-menu .app-select-trigger');
     const beautifyButton = bodyModeRow.getByRole('button', { name: 'Beautify', exact: true });
     await expect(rawTypeButton).toBeVisible();
     await expect(beautifyButton).toBeVisible();
@@ -289,7 +290,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       const binaryLabel = Array.from(row.querySelectorAll<HTMLElement>('.body-mode-label'))
         .find((label) => label.textContent?.trim() === 'Binary');
       const rawType = row.querySelector<HTMLElement>('.raw-type-menu');
-      const beautify = row.querySelector<HTMLElement>('.body-mode-beautify');
+      const beautify = row.querySelector<HTMLElement>('.body-mode-actions');
       if (!binaryLabel || !rawType || !beautify) return false;
 
       const rowBox = row.getBoundingClientRect();
@@ -549,12 +550,12 @@ test.describe('Startup screen', () => {
     await form.getByRole('button', { name: 'Test' }).click();
     await expect(form.getByText('The key works. 2 models available.')).toBeVisible();
     await form.getByRole('button', { name: 'Model' }).click();
-    await page.getByRole('textbox', { name: 'Search models' }).fill('haiku');
+    await page.getByRole('textbox', { name: 'Filter models' }).fill('haiku');
     await expect(page.getByRole('option')).toHaveCount(1);
     await page.getByRole('option', { name: /Claude 3 Haiku/ }).click();
     await expect(form.getByRole('button', { name: 'Model' })).toContainText('Claude 3 Haiku');
     await form.getByRole('button', { name: 'Model' }).click();
-    await page.getByRole('textbox', { name: 'Search models' }).fill('sonnet');
+    await page.getByRole('textbox', { name: 'Filter models' }).fill('sonnet');
     await page.keyboard.press('Enter');
     await expect(form.getByRole('button', { name: 'Model' })).toContainText('Claude Sonnet 4.5');
     await form.getByRole('button', { name: 'Save' }).click();
@@ -581,7 +582,7 @@ test.describe('Startup screen', () => {
     await panel.getByRole('region', { name: 'Claude Code connection' }).evaluate(node => node.scrollIntoView({ block: 'start' }));
     await captureDocsScreenshot(page, 'settings-ai');
     await anthropic.getByRole('button', { name: /Model for/ }).click();
-    await expect(page.getByRole('textbox', { name: 'Search models' })).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Filter models' })).toBeFocused();
     const placement = await page.evaluate(() => {
       const menu = document.querySelector('.ai-combo-menu')!.getBoundingClientRect();
       const body = document.querySelector('#settings-panel-ai')!;
@@ -623,7 +624,7 @@ test.describe('Empty states', () => {
     const filter = page.locator('.history-status-filter');
     await filter.getByRole('radio', { name: '5xx', exact: true }).click();
     const empty = page.locator('.history-empty');
-    await expect(empty.getByText('Nothing matches this filter.')).toBeVisible();
+    await expect(empty.getByText('Nothing matches this filter')).toBeVisible();
     const gap = await empty.evaluate(el => el.querySelector('.btn')!.getBoundingClientRect().top - el.querySelector('.empty-state-title')!.getBoundingClientRect().bottom);
     expect(gap).toBeGreaterThanOrEqual(8);
     const widths = await filter.evaluate(el => ({ filter: el.getBoundingClientRect().width, search: el.parentElement!.querySelector('.sidebar-search')!.getBoundingClientRect().width }));
@@ -643,7 +644,7 @@ test.describe('Window title bar', () => {
         await expect(minimise).toBeVisible();
         await expect(page.getByRole('button', { name: 'Maximize' })).toBeVisible();
         expect(await page.locator('.titlebar-drag-region').first().evaluate(el => getComputedStyle(el).getPropertyValue('--wails-draggable').trim())).toBe('drag');
-        await page.screenshot({ path: join(tmpdir(), `kurlo-titlebar-${runtime.split('/')[0]}-${testInfo.project.name}.png`), animations: 'disabled' });
+        await reviewShot(page, { path: join(tmpdir(), `kurlo-titlebar-${runtime.split('/')[0]}-${testInfo.project.name}.png`), animations: 'disabled' });
       } else {
         await expect(minimise).toBeHidden();
       }
@@ -665,9 +666,10 @@ test.describe('Window title bar', () => {
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       return { width: box.width, hit: hit === el, drag: getComputedStyle(el).getPropertyValue('--wails-draggable').trim() };
     });
-    expect(spot.width).toBeGreaterThanOrEqual(48);
+    expect(spot.width).toBeGreaterThanOrEqual(24);
+    expect(spot.width).toBeLessThan(32);
     expect(spot).toMatchObject({ hit: true, drag: 'drag' });
-    await page.screenshot({ path: join(tmpdir(), `kurlo-titlebar-grab-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 1100, height: 60 }, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-titlebar-grab-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 1100, height: 60 }, animations: 'disabled' });
   });
 
   test('keeps one title band with a line across the rail and sidebar on macOS', async ({ page }, testInfo) => {
@@ -715,14 +717,14 @@ test.describe('Window title bar', () => {
     const stripStart = await page.locator('.workspace-searchbar').evaluate(bar => (bar.querySelector('.request-tab-strip') as HTMLElement).getBoundingClientRect().left - bar.getBoundingClientRect().left);
     expect(stripStart).toBeLessThanOrEqual(12.5);
     expect(switcherBox.y + switcherBox.height / 2).toBeCloseTo((open.barLineTop + 1) / 2, 0);
-    await page.screenshot({ path: join(tmpdir(), `kurlo-title-band-darwin-open-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 480, height: 140 }, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-title-band-darwin-open-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 480, height: 140 }, animations: 'disabled' });
     await switcher.click();
     const menu = page.locator('.workspace-menu');
     await expect(menu).toBeVisible();
     const menuBox = (await menu.boundingBox())!;
     expect(menuBox.y).toBeGreaterThan(open.barLineTop);
     expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.workspace-menu')), [menuBox.x + menuBox.width - 8, menuBox.y + 20])).toBe(true);
-    await page.screenshot({ path: join(tmpdir(), `kurlo-title-band-darwin-menu-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 560, height: 320 }, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-title-band-darwin-menu-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 560, height: 320 }, animations: 'disabled' });
     await switcher.click();
     await expect(menu).toHaveCount(0);
     await page.getByRole('button', { name: 'Toggle sidebar' }).click();
@@ -733,7 +735,7 @@ test.describe('Window title bar', () => {
     expect(hidden.railLineTop).toBeCloseTo(hidden.barLineTop, 1);
     expect(hidden.buttonTop).toBe(open.buttonTop);
     await page.getByRole('button', { name: 'Collections' }).hover();
-    await page.screenshot({ path: join(tmpdir(), `kurlo-title-band-darwin-hidden-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 480, height: 140 }, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-title-band-darwin-hidden-${testInfo.project.name}.png`), clip: { x: 0, y: 0, width: 480, height: 140 }, animations: 'disabled' });
   });
 
   test('quits with Ctrl+Q on Linux only', async ({ page }) => {

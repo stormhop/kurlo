@@ -1,5 +1,6 @@
 ---
 title: "Interface issues"
+description: "Fix interface problems: a DEV BUILD label on a release, sidebar drag and drop, and folders that refuse requests."
 ---
 
 ## UI quirks
@@ -15,3 +16,9 @@ Drag-and-drop is disabled while the sidebar search has text in it (because the s
 ### A folder won't accept any more requests
 
 Folders cap at 50 requests for performance. Either move some requests up to the parent collection, or split the folder into subfolders.
+
+## See also
+
+- [Folders and defaults](/docs/guides/workspaces/folders/)
+- [Appearance](/docs/guides/settings/appearance/)
+- [Asking for help](/docs/troubleshooting/support/)

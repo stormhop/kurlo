@@ -1,4 +1,5 @@
 import type { E2EWindow } from './support/bridge';
+import { reviewShot } from './support/reviewShot';
 import { chooseRequestType, collectionRow, fillPrompt, folderRow } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
@@ -78,7 +79,8 @@ test.describe("Kurlo desktop browser E2E", () => {
     await editor.getByRole('tab', { name: 'Data & options' }).click();
     await expect(editor.getByRole('table', { name: 'Test data preview' })).toContainText('ada@shop.test');
     await captureWorkspace('load-testing-data');
-    await editor.getByRole('button', { name: 'Export k6 script' }).click();
+    await editor.getByRole('button', { name: 'More run options' }).click();
+    await editor.getByRole('menuitem', { name: 'Export k6 script' }).click();
     const exportDialog = page.getByRole('dialog', { name: 'Export to k6' });
     await expect(exportDialog.locator('.cm-content')).not.toBeEmpty();
     await captureDocsScreenshot(page, 'load-testing-export');
@@ -156,7 +158,8 @@ test.describe("Kurlo desktop browser E2E", () => {
         return { script: 'export default function () {}', fileName: 'stress.k6.js', warnings: [], steps: [], error: '' };
       };
     });
-    await editor.getByRole('button', { name: 'Export k6 script' }).click();
+    await editor.getByRole('button', { name: 'More run options' }).click();
+    await editor.getByRole('menuitem', { name: 'Export k6 script' }).click();
     await expect.poll(() => page.evaluate(() => window.__kurloE2E.calls.filter(call => call.startsWith('snapshot:')))).toEqual(['snapshot:стресс:http://127.0.0.1:18080/work']);
   });
 
@@ -201,7 +204,72 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(rules.nth(2).locator('.loadtest-errors')).toHaveCount(0);
     await expect(rules.nth(3)).toContainText('expected status');
     await expect(editor.locator('.loadtest-step-picker .loadtest-errors')).toHaveCount(0);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-flow-field-errors.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-flow-field-errors.png'), animations: 'disabled' });
+  });
+
+  test('reorders load steps by dragging or with arrow keys and shows waits between them', async ({ page }) => {
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      collections: [{ id: 'col-order', workspaceId: 'workspace-e2e', name: 'Order API', loadTests: [{
+        id: 'lt-order', name: 'Order flow', scenarios: [{ id: 'main', name: 'Flow', executor: { type: 'constant-vus', vus: 2, durationMs: 60000 }, steps: [
+          { id: 'step-login', requestId: 'req-login', once: true },
+          { id: 'step-list', requestId: 'req-list', thinkTimeMs: 1000, thinkJitterMs: 500 },
+          { id: 'step-buy', requestId: 'req-buy' },
+        ] }],
+      }] }],
+      requests: [
+        { id: 'req-login', collectionId: 'col-order', collection: 'Order API', name: 'Login', requestType: 'http', method: 'POST', url: 'http://127.0.0.1:18080/login' },
+        { id: 'req-list', collectionId: 'col-order', collection: 'Order API', name: 'List items', requestType: 'http', method: 'GET', url: 'http://127.0.0.1:18080/items' },
+        { id: 'req-buy', collectionId: 'col-order', collection: 'Order API', name: 'Buy', requestType: 'http', method: 'POST', url: 'http://127.0.0.1:18080/buy' },
+      ],
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Order flow', exact: true }).click();
+    const editor = page.locator('section[aria-label="Load test"]');
+    const names = editor.locator('.loadtest-step-name');
+    await expect(names).toHaveText(['Login', 'List items', 'Buy']);
+    await expect(editor.locator('.loadtest-step-wait')).toHaveText('wait 1s + up to 500ms');
+    await expect(editor.locator('.loadtest-phase')).toHaveText(['Setup · once per user', 'Every iteration']);
+    await expect(editor.locator('.loadtest-step-main').first()).not.toContainText('wait');
+
+    const handle = editor.getByRole('button', { name: 'Move step 3', exact: true });
+    const target = (await editor.locator('.loadtest-step-card').nth(1).boundingBox())!;
+    await editor.locator('.loadtest-step').nth(2).hover();
+    const from = (await handle.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, target.y + 4, { steps: 6 });
+    await expect(editor.locator('.loadtest-step.drop-before')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(names).toHaveText(['Login', 'Buy', 'List items']);
+    await expect(editor.locator('.loadtest-inspector h2')).toHaveText('Buy');
+
+    await editor.getByRole('button', { name: 'Move step 2', exact: true }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(names).toHaveText(['Login', 'List items', 'Buy']);
+    await expect(editor.getByRole('button', { name: 'Move step 3', exact: true })).toBeFocused();
+    await expect(editor.locator('.loadtest-step-index.once')).toHaveCount(1);
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-flow-timeline.png'), animations: 'disabled' });
+
+    await editor.locator('.loadtest-step-wait').click();
+    await expect(editor.locator('.loadtest-inspector h2')).toHaveText('List items');
+    await expect(editor.getByLabel('Wait', { exact: true })).toHaveValue('1s');
+    await editor.getByRole('button', { name: 'Replace request for step 2', exact: true }).click();
+    await editor.getByRole('listbox', { name: 'Replace request' }).getByRole('option', { name: /Login/ }).click();
+    await expect(names).toHaveText(['Login', 'Login', 'Buy']);
+    await editor.getByRole('button', { name: 'Remove step', exact: true }).click();
+    await expect(names).toHaveText(['Login', 'Buy']);
+    await editor.getByRole('button', { name: 'More run options', exact: true }).click();
+    await expect(editor.getByRole('menuitem', { name: 'Export k6 script' })).toBeFocused();
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'light';
+      document.documentElement.dataset.themeVariant = 'flexoki-paper';
+    });
+    await expect(editor.getByRole('button', { name: 'More run options', exact: true })).toHaveCSS('background-color', 'rgb(28, 81, 143)');
+    await page.keyboard.press('Escape');
+    await expect(editor.getByRole('menu', { name: 'Run options' })).toHaveCount(0);
+    await expect(editor.getByRole('button', { name: 'More run options', exact: true })).toBeFocused();
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-flow-reorder.png'), animations: 'disabled' });
   });
 
   test('keeps load-test navigation responsive during a 60000-line log flood', async ({ page }) => {
@@ -241,7 +309,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.evaluate(() => window.__kurloE2E.emit('load:progress', { running: false, stopping: false, loadTestId: 'lt-flood', collectionId: 'col-flood', startedAt: Date.now() - 10000, plannedMs: 60000, dashboardUrl: '', k6Version: 'v1.4.2', progress: { elapsedMs: 10000, vus: 0, maxVUs: 128, iterations: 10000, interrupted: 0 } }));
     await page.evaluate(() => window.__kurloE2E.emit('load:done', { loadTestId: 'lt-flood', collectionId: 'col-flood', loadTestName: 'Log flood', status: 'stopped', exitCode: 105, k6Version: 'v1.4.2', startedAt: Date.now() - 10000, finishedAt: Date.now(), hasReport: false, hasSummary: false, thresholds: [], steps: [] }));
     await expect(editor.locator('.loadrun-banner')).toContainText('Stopped before the end');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-log-flood.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-log-flood.png'), animations: 'disabled' });
   });
 
   test('keeps load parameter columns stable when a long pool error appears', async ({ page }) => {
@@ -279,7 +347,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       expect(errorBounds.x).toBeGreaterThanOrEqual(before!.x - 1);
       expect(errorBounds.x + errorBounds.width).toBeLessThanOrEqual(before!.x + before!.width + 1);
       expect(errorBounds.y).toBeGreaterThanOrEqual(before!.y + before!.height);
-      await page.screenshot({ path: join(tmpdir(), `kurlo-load-pool-error-${width}.png`), animations: 'disabled' });
+      await reviewShot(page, { path: join(tmpdir(), `kurlo-load-pool-error-${width}.png`), animations: 'disabled' });
     }
   });
 
@@ -320,7 +388,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(custom).toContainText('your own settings, not a preset');
     expect((await tabs.boundingBox())!.y).toBe(top);
     await expect(editor.locator('.loadtest-problems')).toHaveCount(0);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-inline-validation.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-inline-validation.png'), animations: 'disabled' });
     await users.fill('2');
     await expect(users).toHaveAttribute('aria-invalid', 'false');
     await expect(smoke).toHaveAttribute('aria-pressed', 'true');
@@ -335,15 +403,17 @@ test.describe("Kurlo desktop browser E2E", () => {
     await editor.getByRole('tab', { name: /Flow/ }).click();
     await editor.getByRole('tab', { name: /Load & thresholds/ }).click();
     await expect(smoke).toHaveAttribute('aria-pressed', 'true');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-smoke-selected.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-smoke-selected.png'), animations: 'disabled' });
     const name = editor.getByRole('textbox', { name: 'Load test name', exact: true });
     expect((await name.boundingBox())!.width).toBeLessThanOrEqual(190);
     const headerBounds = await editor.locator('.loadtest-head').boundingBox();
     const environmentBounds = await editor.getByRole('button', { name: /^Environment:/ }).boundingBox();
     const runBounds = await editor.getByRole('button', { name: 'Run with k6', exact: true }).boundingBox();
+    const caretBounds = await editor.getByRole('button', { name: 'More run options', exact: true }).boundingBox();
     expect(environmentBounds!.x).toBeGreaterThan((await name.boundingBox())!.x + 190);
     expect(environmentBounds!.x + environmentBounds!.width).toBeLessThanOrEqual(runBounds!.x);
-    expect(Math.round(runBounds!.x + runBounds!.width)).toBe(Math.round(headerBounds!.x + headerBounds!.width));
+    expect(Math.round(runBounds!.x + runBounds!.width)).toBe(Math.round(caretBounds!.x));
+    expect(Math.round(caretBounds!.x + caretBounds!.width)).toBe(Math.round(headerBounds!.x + headerBounds!.width));
     await name.fill('Discard this rename');
     await users.fill('7');
     await editor.getByRole('button', { name: 'Revert unsaved changes', exact: true }).click();
@@ -360,7 +430,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       const store = window.__kurloE2E.store as { collections: Array<{ id: string; loadTests: Array<{ name: string }> }> };
       return store.collections.find(collection => collection.id === 'col-profile')?.loadTests[0]?.name;
     })).toBe('Renamed load test');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-compact-header.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-compact-header.png'), animations: 'disabled' });
   });
 
   test('keeps a new load test in its own tab and asks before closing it once edited', async ({ page }) => {
@@ -384,12 +454,12 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.locator('.collection-request-wrap').filter({ hasText: 'List items' }).locator('.collection-request').click();
     await expect(editor).toHaveCount(0);
     await expect(tab).toContainText('Draft check');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-test-tab.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-test-tab.png'), animations: 'disabled' });
     await tab.getByRole('tab').click();
     await expect(editor.getByLabel('Load test name')).toHaveValue('Draft check');
     await tab.getByRole('button', { name: 'Close load test tab' }).click();
     const dialog = page.getByRole('dialog', { name: 'Unsaved changes' });
-    await expect(dialog).toContainText('Save changes to "Draft check"?');
+    await expect(dialog).toContainText('Save changes to “Draft check”?');
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(tab).toBeVisible();
     await tab.getByRole('button', { name: 'Close load test tab' }).click();
@@ -411,7 +481,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(tab).toHaveCount(0);
     await expect(page.locator('.collection-request-wrap').filter({ hasText: 'Smoke' })).toHaveCount(1);
     await expect(page.locator('.sidebar-loadtest-group')).toContainText('Load tests');
-    await page.locator('.sidebar-loadtest-group').screenshot({ path: join(tmpdir(), 'kurlo-load-sidebar-group.png'), animations: 'disabled' });
+    await reviewShot(page.locator('.sidebar-loadtest-group'), { path: join(tmpdir(), 'kurlo-load-sidebar-group.png'), animations: 'disabled' });
     await folderRow(page, 'Orders').getByLabel('Folder menu').click();
     await folderRow(page, 'Orders').locator('.folder-menu').getByRole('button', { name: 'New load test from folder' }).click();
     await expect(editor.locator('.loadtest-step-main')).toHaveCount(1);
@@ -449,16 +519,12 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(start.getByRole('button', { name: 'Add 40 requests to the flow' })).toBeEnabled();
     await start.getByRole('checkbox', { name: 'Select all 40' }).uncheck();
     await start.getByRole('checkbox', { name: 'Add Request 2', exact: true }).check();
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-start-screen.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-start-screen.png'), animations: 'disabled' });
     await start.getByRole('button', { name: 'Add 1 request to the flow' }).click();
     await expect(editor.locator('.loadtest-errors')).toHaveCount(0);
     await expect(editor.locator('.loadtest-step-main')).toHaveCount(1);
     await expect(editor.locator('.loadtest-step-main')).toContainText('Request 2');
-    const card = (await editor.locator('.loadtest-step-main').boundingBox())!;
-    const actions = (await editor.locator('.loadtest-step-actions').boundingBox())!;
-    const gaps = [actions.y - card.y, card.x + card.width - actions.x - actions.width, card.y + card.height - actions.y - actions.height];
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
-    await editor.locator('.loadtest-step-card').screenshot({ path: join(tmpdir(), 'kurlo-load-step-actions.png'), animations: 'disabled' });
+    await expect(editor.locator('.loadtest-step-handle')).toHaveCount(0);
     const add = editor.getByRole('button', { name: 'Add request from collection' });
     await add.click();
     const menu = editor.getByRole('menu', { name: 'Requests', exact: true });
@@ -476,7 +542,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     const addBounds = await add.boundingBox();
     const menuBounds = await menu.boundingBox();
     expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(addBounds!.y);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-add-menu-bounds.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-add-menu-bounds.png'), animations: 'disabled' });
     await menu.getByRole('menuitem', { name: /Request 40$/ }).click();
     await expect(editor.locator('.loadtest-step-main').last()).toContainText('Request 40');
     await editor.locator('.loadtest-step-main').last().click();
@@ -487,7 +553,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.setViewportSize({ width: 1000, height: 540 });
     await assertContained('.loadtest-request-menu');
     expect((await editor.locator('.loadtest-step-main').last().boundingBox())!.width).toBeGreaterThan(250);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-replace-menu-bounds.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-replace-menu-bounds.png'), animations: 'disabled' });
     await replacements.getByRole('option', { name: /Request 39$/ }).click();
     await expect(editor.locator('.loadtest-step-main').last()).toContainText('Request 39');
   });
@@ -524,9 +590,11 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(steps.nth(1)).toContainText('status 200');
     await expect(editor.locator('.loadtest-phase')).toHaveText(['Setup · once per user', 'Every iteration']);
     const plan = editor.getByRole('group', { name: 'Test plan' });
-    await expect(plan).toContainText('2 steps');
+    await expect(plan).not.toContainText('steps');
     await expect(plan).toContainText('up to 40 users');
-    await expect(plan).toContainText('1 pass criterion');
+    await expect(plan).not.toContainText('pass criterion');
+    await expect(editor.getByRole('tab', { name: /Flow/ }).locator('.badge')).toHaveText('2');
+    await expect(editor.getByRole('tab', { name: /Load & thresholds/ }).locator('.badge')).toHaveText('1');
     await expect(plan).toContainText('users.csv · next row each iteration');
     await plan.getByRole('button', { name: '13m total' }).click();
     await expect(editor.getByRole('tab', { name: /Load & thresholds/ })).toHaveAttribute('aria-selected', 'true');
@@ -536,7 +604,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(plan.getByRole('button', { name: /issue/ })).toHaveCount(0);
     await editor.getByRole('spinbutton', { name: 'Stage 2 target', exact: true }).fill('40');
     await expect(editor.getByRole('tab', { name: /Load & thresholds/ }).locator('.loadtest-tab-issue')).toHaveCount(0);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-plan-strip.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-plan-strip.png'), animations: 'disabled' });
 
     await expect(sidebarRow.locator('.sidebar-loadtest-status')).toHaveCount(0);
     const group = page.locator('.sidebar-loadtest-group');
@@ -571,7 +639,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(sidebarRow.locator('.sidebar-loadtest-status')).toHaveClass(/running/);
     await expect(editor.getByRole('tab', { name: /Results/ })).toHaveAttribute('aria-selected', 'true');
     await expect(editor.locator('.loadrun-progress')).toContainText('Ramping up to 40 users');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-sidebar-running.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-sidebar-running.png'), animations: 'disabled' });
   });
 
   test('builds a load test from collection requests and saves it to the workspace', async ({ page }) => {
@@ -617,46 +685,48 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(editor.locator('.loadtest-step-main')).toHaveCount(2);
     await editor.getByLabel('Wait', { exact: true }).fill('500ms');
     await editor.getByLabel('Wait', { exact: true }).press('Enter');
-    await expect(editor.locator('.loadtest-step-main').nth(1)).toContainText('wait 500ms');
+    await expect(editor.locator('.loadtest-step').nth(1).locator('.loadtest-step-wait')).toHaveText('wait 500ms');
     await expect(editor.getByLabel('Wait', { exact: true })).toHaveValue('500ms');
     await editor.getByLabel('Random extra wait', { exact: true }).fill('250ms');
     await editor.getByLabel('Random extra wait', { exact: true }).press('Tab');
     await expect(editor.getByLabel('Random extra wait', { exact: true })).toHaveValue('250ms');
-    await expect(editor.locator('.loadtest-step-main').nth(1)).toContainText('wait 500ms ± 250ms');
+    await expect(editor.locator('.loadtest-step').nth(1).locator('.loadtest-step-wait')).toHaveText('wait 500ms + up to 250ms');
 
     const stepRows = editor.locator('.loadtest-step-main');
-    const replaceButtons = editor.getByRole('button', { name: /^Replace request for step/ });
+    const replaceButton = editor.getByRole('button', { name: /^Replace request for step/ });
     await stepRows.first().click();
     await expect(editor.getByLabel('Variable name')).toHaveValue('token');
     await expect(editor.getByRole('listbox', { name: 'Replace request' })).toBeHidden();
     await stepRows.nth(1).click();
     await expect(editor.getByLabel('Wait', { exact: true })).toHaveValue('500ms');
     await expect(editor.getByRole('listbox', { name: 'Replace request' })).toBeHidden();
-    await replaceButtons.nth(1).click();
+    await replaceButton.click();
     const replacementMenu = editor.getByRole('listbox', { name: 'Replace request' });
     await expect(replacementMenu).toBeVisible();
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-replace-request.png'), fullPage: true, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-replace-request.png'), fullPage: true, animations: 'disabled' });
     await replacementMenu.getByRole('option', { name: /Login/ }).click();
     await expect(replacementMenu).toBeHidden();
     await expect(stepRows).toHaveCount(2);
     await expect(stepRows.nth(1)).toContainText('Login');
-    await expect(stepRows.nth(1)).toContainText('wait 500ms');
+    await expect(editor.locator('.loadtest-step').nth(1).locator('.loadtest-step-wait')).toContainText('wait 500ms');
     await expect(editor.getByLabel('Wait', { exact: true })).toHaveValue('500ms');
-    await replaceButtons.nth(1).click();
+    await expect(replaceButton).toHaveAccessibleName('Replace request for step 2');
+    await replaceButton.click();
     await page.keyboard.press('Escape');
     await expect(replacementMenu).toBeHidden();
-    await replaceButtons.nth(1).click();
-    await editor.getByRole('heading', { name: 'Step 2', exact: true }).click();
+    await replaceButton.click();
+    await editor.locator('.loadtest-inspector').getByRole('heading', { name: 'Login', exact: true }).click();
     await expect(replacementMenu).toBeHidden();
-    await replaceButtons.nth(1).focus();
+    await replaceButton.focus();
     await page.keyboard.press('Enter');
     await replacementMenu.getByRole('option', { name: /List orders/ }).click();
-    await replaceButtons.first().click();
+    await stepRows.first().click();
+    await replaceButton.click();
     await replacementMenu.getByRole('option', { name: /List orders/ }).click();
     await expect(editor.getByRole('radio', { name: 'Once per user' })).toHaveAttribute('aria-checked', 'true');
     await expect(editor.getByLabel('Variable name')).toHaveValue('token');
     await expect(editor.getByRole('textbox', { name: 'Path' })).toHaveValue('$.access_token');
-    await replaceButtons.first().click();
+    await replaceButton.click();
     await replacementMenu.getByRole('option', { name: /Login/ }).click();
 
     await editor.getByRole('tab', { name: /Load & thresholds/ }).click();
@@ -673,7 +743,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(editor.getByRole('radio', { name: 'Next row each iteration' })).toHaveAttribute('aria-checked', 'true');
     await expect(editor.getByRole('status', { name: 'Reading test data' })).toBeHidden();
     await expect(editor.getByRole('table', { name: 'Test data preview' })).toBeVisible();
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-data-preview.png'), fullPage: true, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-data-preview.png'), fullPage: true, animations: 'disabled' });
     await editor.getByRole('textbox', { name: 'File', exact: true }).fill('data/missing.csv');
     await expect(editor.getByRole('alert')).toContainText('no such file');
     await expect(editor.getByRole('table', { name: 'Test data preview' })).toBeHidden();
@@ -696,7 +766,8 @@ test.describe("Kurlo desktop browser E2E", () => {
       }],
     });
 
-    await editor.getByRole('button', { name: 'Export k6 script' }).click();
+    await editor.getByRole('button', { name: 'More run options' }).click();
+    await editor.getByRole('menuitem', { name: 'Export k6 script' }).click();
     const exportDialog = page.getByRole('dialog', { name: 'Export to k6' });
     await expect(exportDialog).toBeVisible();
     await expect(exportDialog.locator('.k6-export-warnings li')).toHaveCount(1);
@@ -715,7 +786,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(exportDialog.locator('.k6-export-command')).toHaveText('k6 run script.k6.js');
     await exportDialog.getByRole('tab', { name: 'data.json' }).click();
     await expect(exportDialog.locator('.cm-content')).toContainText('ada@shop.test');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-k6-folder-export.png'), fullPage: true, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-k6-folder-export.png'), fullPage: true, animations: 'disabled' });
     await exportDialog.getByRole('button', { name: 'Save folder…' }).click();
     await expect(exportDialog.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.__kurloE2E.calls.filter(call => call.startsWith('SaveLoadTestK6Folder')))).toEqual([
@@ -732,7 +803,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(sidebarRow.getByRole('button', { name: 'Rename', exact: true })).toBeVisible();
     await expect(sidebarRow.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0);
     await expect(sidebarRow.getByRole('button', { name: /Copy as cURL|Load test this request|^Star$/ })).toHaveCount(0);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-sidebar-menu.png'), fullPage: true, animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-sidebar-menu.png'), fullPage: true, animations: 'disabled' });
     await sidebarRow.getByRole('button', { name: 'Rename', exact: true }).click();
     await fillPrompt(page, 'Rename load test', 'Renamed load test');
     await expect(editor.getByLabel('Load test name')).toHaveValue('Renamed load test');
@@ -786,7 +857,8 @@ test.describe("Kurlo desktop browser E2E", () => {
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
 
     await page.evaluate(() => { (window.__kurloE2E as unknown as { k6Found: boolean }).k6Found = false; });
-    await editor.getByRole('button', { name: 'Export k6 script' }).click();
+    await editor.getByRole('button', { name: 'More run options' }).click();
+    await editor.getByRole('menuitem', { name: 'Export k6 script' }).click();
     await page.getByRole('dialog', { name: 'Export to k6' }).getByRole('button', { name: 'Run with local k6' }).click();
     const missing = page.getByRole('dialog', { name: 'k6 is not installed' });
     await expect(missing).toBeVisible();
@@ -795,7 +867,8 @@ test.describe("Kurlo desktop browser E2E", () => {
     await missing.getByRole('button', { name: 'Check again' }).click();
     await expect(missing).toBeHidden();
 
-    await editor.getByRole('button', { name: 'Export k6 script' }).click();
+    await editor.getByRole('button', { name: 'More run options' }).click();
+    await editor.getByRole('menuitem', { name: 'Export k6 script' }).click();
     await page.getByRole('dialog', { name: 'Export to k6' }).getByRole('button', { name: 'Run with local k6' }).click();
     const confirm = page.getByRole('dialog', { name: 'Run load test' });
     await expect(confirm).toContainText('shop.kurlo.test');
@@ -813,7 +886,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(editor.locator('.loadrun-bar')).toHaveAttribute('aria-valuenow', '25');
     await expect(editor.locator('.loadrun-log')).toContainText('42 complete');
     await expect(editor.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(1);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-single-stop.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-single-stop.png'), animations: 'disabled' });
     await editor.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__kurloE2E.calls.includes('StopLoadRun'))).toBe(true);
 
@@ -843,9 +916,9 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(stepRows.nth(1).locator('td')).toHaveText(['Removed step', '0', '—', '—', '—', '—', '—']);
     await expect(stepRows.nth(2).locator('td').nth(2)).toHaveText('0.0 ms');
     await expect(editor.locator('.loadrun-totals')).toContainText('1,200');
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-loadrun-regressions.png'), fullPage: true });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-loadrun-regressions.png'), fullPage: true });
     await stepRows.last().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-loadrun-steps.png'), fullPage: true });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-loadrun-steps.png'), fullPage: true });
     await editor.getByRole('button', { name: 'Open HTML report' }).click();
     await expect.poll(() => page.evaluate(() => window.__kurloE2E.calls.filter(call => call.startsWith('OpenLoadRunReport')))).toEqual([`OpenLoadRunReport:${loadTestId}`]);
     await editor.getByRole('button', { name: 'Save summary JSON' }).click();
@@ -861,7 +934,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     const badgeBounds = await banner.locator('.tag').boundingBox();
     const titleBounds = await banner.locator('strong').boundingBox();
     expect(Math.abs(badgeBounds!.y + badgeBounds!.height / 2 - titleBounds!.y - titleBounds!.height / 2)).toBeLessThan(1);
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-load-stopped-alignment.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-load-stopped-alignment.png'), animations: 'disabled' });
 
   });
 });

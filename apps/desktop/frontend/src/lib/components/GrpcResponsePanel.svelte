@@ -1,13 +1,20 @@
 <script lang="ts">
+  import { chainWheel } from '../chainWheel';
+  import { droppedSummary } from '../streamRetention';
+  import { canonicalGrpcCode } from '../grpcStatus';
+  import Chevron from './Chevron.svelte';
   import ScriptResults from './ScriptResults.svelte';
   import { scriptProblemCount } from '../scriptLogs';
   import KurloBird from './KurloBird.svelte';
-  import Keycaps from './Keycaps.svelte';
-  import { tabListKeyboard } from '../a11y';
+  import EmptyState from './EmptyState.svelte';
+  import ResponseIdleState from './ResponseIdleState.svelte';
+  import ShowMore from './ShowMore.svelte';
+  import StreamHeader from './StreamHeader.svelte';
+  import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
   import { vm } from '../stores/app.svelte';
   import type { GrpcMessage } from '../types/models';
-  import { formatSize } from '../utils';
+  import { byteLength } from '../utils';
 
   type GrpcResponseRow =
     | {
@@ -20,7 +27,7 @@
         body: string;
       }
     | {
-        kind: 'cancelled' | 'error';
+        kind: 'cancelled' | 'error' | 'rejected';
         key: string;
         timestamp: number;
         sortIndex: number;
@@ -28,9 +35,19 @@
         detail: string;
       };
 
+  const PAGE_SIZE = 200;
+  const filterOptions = streamFilterOptions('message', { system: false });
+
   let response = $derived(vm.grpcResponse);
-  let responseSearchInput = $state<HTMLInputElement | undefined>();
   let expandedIds = $state<Set<string>>(new Set());
+  let messageFilter = $state<StreamFilter>('all');
+  let cleared = $state.raw<{ requestId: string; through: number } | null>(null);
+  let visibleCount = $state(PAGE_SIZE);
+  let streamFresh = $derived(!response?.messages?.length);
+  let clearActive = $derived(Boolean(cleared && response && cleared.requestId === vm.activeRequestId));
+  let shownMessages = $derived(clearActive ? (response?.messages ?? []).filter(message => message.index > cleared!.through) : (response?.messages ?? []));
+  let receivedCount = $derived(Math.max(shownMessages.length, (response?.messages?.at(-1)?.index ?? 0) - (clearActive ? cleared!.through : 0)));
+  let streamSize = $derived(clearActive ? shownMessages.reduce((total, message) => total + byteLength(message.body ?? ''), 0) : (response?.size ?? 0));
   let hasScripts = $derived(Boolean(
     response?.testResult?.tests?.length ||
     response?.preRequestResult?.tests?.length ||
@@ -58,15 +75,24 @@
   let grpcRows = $derived.by(() => {
     const current = response;
     if (!current) return [];
-    const rows: GrpcResponseRow[] = (current.messages ?? []).map((message) => ({
-      kind: 'message',
-      key: `message-${message.index}-${message.timestamp}`,
-      timestamp: message.timestamp || current.timestamp || 0,
-      sortIndex: message.index,
-      message,
-      preview: compactGrpcJson(message.body),
-      body: prettyGrpcJson(message.body),
-    }));
+    const rows: GrpcResponseRow[] = shownMessages.map((message): GrpcResponseRow => message.direction === 'error'
+      ? {
+          kind: 'rejected',
+          key: `rejected-${message.index}-${message.timestamp}`,
+          timestamp: message.timestamp || current.timestamp || 0,
+          sortIndex: message.index,
+          title: message.body,
+          detail: message.body,
+        }
+      : {
+          kind: 'message',
+          key: `message-${message.index}-${message.timestamp}`,
+          timestamp: message.timestamp || current.timestamp || 0,
+          sortIndex: message.index,
+          message,
+          preview: compactGrpcJson(message.body),
+          body: prettyGrpcJson(message.body),
+        });
     const terminalTimestamp = current.timestamp || Math.max(0, ...rows.map((row) => row.timestamp)) + 1 || Date.now();
     if (isGrpcCancelled(current.grpcCode, current.error)) {
       rows.push({
@@ -83,7 +109,7 @@
         key: `error-${terminalTimestamp}`,
         timestamp: terminalTimestamp,
         sortIndex: Number.MAX_SAFE_INTEGER,
-        title: 'Operation failed',
+        title: friendlyGrpcError(current.error),
         detail: friendlyGrpcError(current.error),
       });
     }
@@ -91,15 +117,44 @@
   });
   let filteredGrpcRows = $derived.by(() => {
     const query = vm.responseSearch.trim().toLowerCase();
-    if (!query) return grpcRows;
-    return grpcRows.filter((row) => grpcRowSearchText(row).toLowerCase().includes(query));
+    if (!query && messageFilter === 'all') return grpcRows;
+    return grpcRows.filter((row) => {
+      const direction = row.kind === 'message' ? grpcMessageDirection(row.message) : 'system';
+      if (messageFilter !== 'all' && !matchesStreamFilter(messageFilter, direction)) return false;
+      return !query || grpcRowSearchText(row).toLowerCase().includes(query);
+    });
+  });
+  let visibleGrpcRows = $derived(filteredGrpcRows.slice(0, visibleCount));
+
+  $effect(() => {
+    vm.responseSearch;
+    messageFilter;
+    vm.activeRequestId;
+    streamFresh;
+    visibleCount = PAGE_SIZE;
   });
 
   $effect(() => {
-    if (vm.responseSearchOpen) setTimeout(() => responseSearchInput?.focus(), 0);
+    if (streamFresh) cleared = null;
   });
 
-  function grpcStatusClass(code: string) {
+  function clearMessages() {
+    const last = response?.messages?.at(-1);
+    if (last) cleared = { requestId: vm.activeRequestId, through: last.index };
+  }
+
+  function restoreMessages() {
+    cleared = null;
+  }
+
+  function clearFilters() {
+    vm.responseSearch = '';
+    vm.responseSearchOpen = false;
+    messageFilter = 'all';
+  }
+
+  function grpcStatusClass(raw: string) {
+    const code = canonicalGrpcCode(raw);
     if (code === 'OK') return 'status-2xx';
     if (code === 'STREAMING') return 'status-3xx';
     if (code === 'CANCELLED' || code === 'DEADLINE_EXCEEDED' || code === 'UNAVAILABLE') return 'status-5xx';
@@ -107,7 +162,7 @@
   }
 
   function isGrpcCancelled(code = '', error = '') {
-    const normalizedCode = code.toUpperCase();
+    const normalizedCode = canonicalGrpcCode(code);
     const normalizedError = error.toLowerCase();
     return normalizedCode === 'CANCELLED' || normalizedError.includes('request canceled') || normalizedError.includes('context canceled');
   }
@@ -175,10 +230,43 @@
     return count > 0 ? `${count} trailer${count === 1 ? '' : 's'} received.` : 'No trailer received.';
   }
 
-  function onGrpcSearchKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') vm.responseSearchOpen = false;
-  }
 </script>
+
+{#snippet grpcStatus()}
+  {#if response}
+    <span class="status-badge {grpcStatusClass(response.skipped ? 'STREAMING' : response.grpcCode)}">
+      {response.skipped ? 'SKIPPED' : canonicalGrpcCode(response.grpcCode) || 'UNKNOWN'}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet grpcMeta()}
+  {#if response}
+    {#if response.skipped && response.skipReason}<span class="stream-meta-item"><span class="sse-summary-dot"></span><span>{response.skipReason}</span></span>{/if}
+    <span class="stream-meta-item"><span class="sse-summary-dot"></span><span>{response.duration} ms</span></span>
+    {#if response.method?.fullName}<span class="stream-meta-item"><span class="sse-summary-dot"></span><span class="grpc-status-method">{response.method.fullName}</span></span>{/if}
+    {#if allTestSummary}
+      <span class="stream-meta-item"><span class="sse-summary-dot"></span><span class="test-summary-pill" class:all-passed={allTestSummary.allPassed}>{allTestSummary.passed}/{allTestSummary.total} tests</span></span>
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet grpcActions()}
+  <button class="btn btn-icon" class:feedback-ok={vm.copiedBody} aria-label={vm.copiedBody ? 'Copied response' : 'Copy response'} onclick={vm.copyGrpcResponseBody} type="button">
+    {#if vm.copiedBody}
+      <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M2 6.5l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    {:else}
+      <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><rect x="3" y="1" width="8" height="9" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M1 3.5v7a1.2 1.2 0 001.2 1.2H8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+    {/if}
+  </button>
+  <button class="btn btn-icon" class:feedback-ok={vm.savedResponse} aria-label={vm.savedResponse ? 'Saved response' : 'Save to file'} onclick={vm.saveGrpcResponseFile} type="button">
+    {#if vm.savedResponse}
+      <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M2 6.5l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    {:else}
+      <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M6.5 2v7M4 7l2.5 2.5L9 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 11h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    {/if}
+  </button>
+{/snippet}
 
 <div class="response-area ws-panel grpc-response-area">
   {#if vm.loading && !response}
@@ -201,91 +289,40 @@
     </div>
 
   {:else if response}
-    <div class="response-status-bar">
-      <div class="status-left">
-        <span class="status-badge {grpcStatusClass(response.skipped ? 'STREAMING' : response.grpcCode)}">
-          {response.skipped ? 'SKIPPED' : response.grpcCode || 'UNKNOWN'}
-        </span>
-        {#if response.skipped && response.skipReason}<span class="status-meta">{response.skipReason}</span>{/if}
-        <span class="status-meta">{response.duration} ms</span>
-        <span class="status-meta">{formatSize(response.size)}</span>
-        {#if response.method?.fullName}<span class="status-meta grpc-status-method">{response.method.fullName}</span>{/if}
-        {#if allTestSummary}
-          <span class="test-summary-pill" class:all-passed={allTestSummary.allPassed}>{allTestSummary.passed}/{allTestSummary.total} tests</span>
-        {/if}
-      </div>
-      <div class="status-right">
-        {#if vm.grpcResponseTab === 'messages' && vm.responseSearchOpen}
-          <div class="field field-md field-wrap response-search-box">
-            <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-              <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-              <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-            </svg>
-            <input
-              bind:this={responseSearchInput}
-              bind:value={vm.responseSearch}
-              oninput={() => (vm.responseSearchIndex = 0)}
-              onkeydown={onGrpcSearchKeydown}
-              placeholder="Search"
-              aria-label="Search gRPC messages"
-              type="search"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="none"
-              spellcheck={false}
-            />
-            <span class="response-search-count">{filteredGrpcRows.length}/{grpcRows.length}</span>
-          </div>
-        {/if}
-        <div class="resp-actions">
-          {#if vm.grpcResponseTab === 'messages'}
-            <button class="btn btn-icon" aria-label="Search response" aria-pressed={vm.responseSearchOpen} onclick={() => (vm.responseSearchOpen = !vm.responseSearchOpen)} type="button">
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none">
-                <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-                <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-              </svg>
-            </button>
-          {/if}
-          <button class="btn btn-icon" class:feedback-ok={vm.copiedBody} aria-label={vm.copiedBody ? 'Copied response' : 'Copy response'} onclick={vm.copyGrpcResponseBody} type="button">
-            {#if vm.copiedBody}
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M2 6.5l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            {:else}
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><rect x="3" y="1" width="8" height="9" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M1 3.5v7a1.2 1.2 0 001.2 1.2H8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
-            {/if}
-          </button>
-          <button class="btn btn-icon" class:feedback-ok={vm.savedResponse} aria-label={vm.savedResponse ? 'Saved response' : 'Save to file'} onclick={vm.saveGrpcResponseFile} type="button">
-            {#if vm.savedResponse}
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M2 6.5l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            {:else}
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M6.5 2v7M4 7l2.5 2.5L9 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 11h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-            {/if}
-          </button>
-        </div>
-      </div>
-      <div class="tab-bar response-mini-tabs" role="tablist" use:tabListKeyboard>
-        <button class="tab" role="tab" class:active={vm.grpcResponseTab === 'messages'} aria-selected={vm.grpcResponseTab === 'messages'} aria-controls="grpc-response-messages" tabindex={vm.grpcResponseTab === 'messages' ? 0 : -1} onclick={() => vm.setActiveGrpcResponseTab('messages')} type="button">
-          Messages{#if response.messages?.length}<span class="badge">{response.messages.length}</span>{/if}
-        </button>
-        <button class="tab" role="tab" class:active={vm.grpcResponseTab === 'metadata'} aria-selected={vm.grpcResponseTab === 'metadata'} aria-controls="grpc-response-metadata" tabindex={vm.grpcResponseTab === 'metadata' ? 0 : -1} onclick={() => vm.setActiveGrpcResponseTab('metadata')} type="button">
-          Metadata{#if response.headers?.length}<span class="badge">{response.headers.length}</span>{/if}
-        </button>
-        <button class="tab" role="tab" class:active={vm.grpcResponseTab === 'trailers'} aria-selected={vm.grpcResponseTab === 'trailers'} aria-controls="grpc-response-trailers" tabindex={vm.grpcResponseTab === 'trailers' ? 0 : -1} onclick={() => vm.setActiveGrpcResponseTab('trailers')} type="button">
-          Trailers{#if response.trailers?.length}<span class="badge">{response.trailers.length}</span>{/if}
-        </button>
-        {#if hasScripts}
-          <button role="tab" class:active={vm.grpcResponseTab === 'scripts'} class="tab tab-script" aria-selected={vm.grpcResponseTab === 'scripts'} aria-controls="grpc-response-scripts" tabindex={vm.grpcResponseTab === 'scripts' ? 0 : -1} onclick={() => vm.setActiveGrpcResponseTab('scripts')} type="button">
-            Scripts
-            {#if scriptProblems}
-              <span class="badge badge-fail" aria-label={`${scriptProblems} script ${scriptProblems === 1 ? 'error' : 'errors'}`}>{scriptProblems}</span>
-            {:else if allTestSummary}
-              <span class="badge" class:badge-pass={allTestSummary.allPassed} class:badge-fail={!allTestSummary.allPassed}>{allTestSummary.passed}/{allTestSummary.total}</span>
-            {:else if scriptLogCount}
-              <span class="badge">{scriptLogCount}</span>
-            {/if}
-          </button>
-        {/if}
-      </div>
-    </div>
+    <StreamHeader
+      count={shownMessages.length}
+      total={receivedCount}
+      noun="message"
+      size={streamSize}
+      tabs={[
+        { id: 'messages', label: 'Messages', badge: receivedCount, controls: 'grpc-response-messages' },
+        { id: 'metadata', label: 'Metadata', badge: response.headers?.length || undefined, controls: 'grpc-response-metadata' },
+        { id: 'trailers', label: 'Trailers', badge: response.trailers?.length || undefined, controls: 'grpc-response-trailers' },
+        ...(hasScripts ? [{
+          id: 'scripts' as const,
+          label: 'Scripts',
+          className: 'tab-script',
+          controls: 'grpc-response-scripts',
+          badge: scriptProblems || (allTestSummary ? `${allTestSummary.passed}/${allTestSummary.total}` : scriptLogCount || undefined),
+          badgeClass: scriptProblems ? 'badge-fail' : allTestSummary ? (allTestSummary.allPassed ? 'badge-pass' : 'badge-fail') : undefined,
+          badgeLabel: scriptProblems ? `${scriptProblems} script ${scriptProblems === 1 ? 'error' : 'errors'}` : undefined,
+        }] : []),
+      ]}
+      tab={vm.grpcResponseTab}
+      ontab={(id) => vm.setActiveGrpcResponseTab(id)}
+      bind:filter={messageFilter}
+      {filterOptions}
+      bind:query={vm.responseSearch}
+      bind:searchOpen={vm.responseSearchOpen}
+      matched={filteredGrpcRows.length}
+      searchLabel="Search gRPC messages"
+      canRestore={clearActive}
+      onRestore={restoreMessages}
+      onClear={clearMessages}
+      status={grpcStatus}
+      meta={grpcMeta}
+      actions={grpcActions}
+    />
 
     {#if vm.grpcResponseTab === 'messages'}
       <div class="response-tab-panel" id="grpc-response-messages" role="tabpanel">
@@ -296,22 +333,20 @@
           </div>
         {/if}
         {#if grpcRows.length === 0}
-          <div class="response-placeholder response-empty-state" role="status">
-            <span class="response-placeholder-text">{response.skipped ? 'Request skipped before sending' : 'No response messages'}</span>
-          </div>
-        {:else if filteredGrpcRows.length === 0 && vm.responseSearch}
-          <div class="response-placeholder response-empty-state" role="status">
-            <span class="response-placeholder-text">No messages match "{vm.responseSearch}"</span>
-          </div>
+          <EmptyState title={response.skipped ? 'Request skipped before sending' : 'No response messages'} className="response-placeholder response-empty-state" />
+        {:else if filteredGrpcRows.length === 0}
+          <EmptyState title={streamEmptyLabel('message', messageFilter, vm.responseSearch)} className="response-placeholder response-empty-state">
+            <button class="btn btn-ghost btn-sm" type="button" onclick={clearFilters}>Clear filter</button>
+          </EmptyState>
         {:else}
           <div class="sse-event-list ws-message-list grpc-message-list" role="log" aria-live="polite">
-            {#each filteredGrpcRows as row (row.key)}
+            {#each visibleGrpcRows as row (row.key)}
               {@const expanded = rowExpanded(row.key)}
               {@const direction = row.kind === 'message' ? grpcMessageDirection(row.message) : 'system'}
               <div
                 class="sse-event-row"
                 class:sse-event-system={row.kind !== 'message'}
-                class:sse-event-error={row.kind === 'cancelled' || row.kind === 'error'}
+                class:sse-event-error={row.kind !== 'message'}
               >
                 <button
                   class="sse-event-main"
@@ -349,16 +384,18 @@
                   </span>
                   <span class="sse-event-time">{formatGrpcTime(row.timestamp)}</span>
                   <span class="sse-expand-chevron" style="transform: rotate({expanded ? 180 : 0}deg)" aria-hidden="true">
-                    <svg width="0.625rem" height="0.375rem" viewBox="0 0 10 6" fill="none">
-                      <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                    </svg>
+                    <Chevron />
                   </span>
                 </button>
                 {#if expanded}
                   <div class="sse-event-body">
                     {#if row.kind === 'message'}
                       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-                      <pre class="sse-event-data-viewer sse-event-pre sse-event-data-json"><code>{@html renderGrpcBodyHtml(row.body)}</code></pre>
+                      <pre use:chainWheel class="sse-event-data-viewer sse-event-pre sse-event-data-json"><code>{@html renderGrpcBodyHtml(row.body)}</code></pre>
+                    {:else if row.kind === 'rejected'}
+                      <div class="rt-handshake grpc-system-detail">
+                        <p class="grpc-system-reason">{row.detail}</p>
+                      </div>
                     {:else if row.kind === 'cancelled'}
                       <div class="rt-handshake grpc-system-detail">
                         <p>You have cancelled the execution of the method.</p>
@@ -375,6 +412,10 @@
                 {/if}
               </div>
             {/each}
+            <ShowMore older className="sse-pagination-row" shown={visibleGrpcRows.length} total={filteredGrpcRows.length} step={PAGE_SIZE} onmore={() => (visibleCount += PAGE_SIZE)} />
+            {#if receivedCount > shownMessages.length}
+              <div class="show-more sse-pagination-row stream-dropped-note">{droppedSummary(shownMessages.length, receivedCount, 'message')}</div>
+            {/if}
           </div>
         {/if}
       </div>
@@ -389,9 +430,7 @@
             </div>
           {/each}
         {:else}
-          <div class="response-placeholder response-empty-state" role="status">
-            <span class="response-placeholder-text">No response metadata</span>
-          </div>
+          <EmptyState title="No response metadata" className="response-placeholder response-empty-state" />
         {/if}
       </div>
 
@@ -405,9 +444,7 @@
             </div>
           {/each}
         {:else}
-          <div class="response-placeholder response-empty-state" role="status">
-            <span class="response-placeholder-text">No response trailers</span>
-          </div>
+          <EmptyState title="No response trailers" className="response-placeholder response-empty-state" />
         {/if}
       </div>
 
@@ -418,14 +455,7 @@
     {/if}
 
   {:else}
-    <div class="response-placeholder response-empty-state" role="status">
-      <svg width="2rem" height="2rem" viewBox="0 0 32 32" fill="none" opacity="0.35">
-        <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M12 16h8M16 12l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span class="response-placeholder-text">Invoke a method to see the response</span>
-      {#if vm.shortcutCombo('send-request')}<span class="response-placeholder-hint"><Keycaps combo={vm.shortcutCombo('send-request')} runtime={vm.appRuntime} /> to invoke</span>{/if}
-    </div>
+    <ResponseIdleState kind="grpc" />
   {/if}
 </div>
 

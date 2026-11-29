@@ -1,5 +1,6 @@
 ---
 title: "Logging and engine notes"
+description: "Print from scripts to the Scripts panel, and how the script engine runs your code."
 ---
 
 ## Logging

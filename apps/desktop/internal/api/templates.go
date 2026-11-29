@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -114,7 +115,18 @@ func resolveAuthTemplates(cfg model.AuthConfig, values map[string]string) model.
 func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string) (model.HttpRequest, error) {
 	resolve := func(value string) string { return resolveTemplateValue(value, values) }
 	out := req
-	out.URL = resolve(req.URL)
+	out.URL = resolveTemplateURL(req.URL, values)
+	if req.Kafka != nil {
+		k := *req.Kafka
+		k.Topic, k.Key, k.Partition = resolve(k.Topic), resolve(k.Key), resolve(k.Partition)
+		k.SchemaPath, k.Timestamp = resolve(k.SchemaPath), resolve(k.Timestamp)
+		k.StartValue, k.StopValue = resolve(k.StartValue), resolve(k.StopValue)
+		k.Topics = append([]model.KafkaTopic(nil), k.Topics...)
+		for i, t := range k.Topics {
+			k.Topics[i] = model.KafkaTopic{SchemaPath: resolve(t.SchemaPath), Name: resolve(t.Name), Partitions: resolve(t.Partitions), StartOffset: resolve(t.StartOffset), EndOffset: resolve(t.EndOffset)}
+		}
+		out.Kafka = &k
+	}
 	out.Params = resolveTemplateRows(req.Params, values)
 	out.PathParams = resolveTemplateRows(req.PathParams, values)
 	out.Headers = resolveTemplateRows(req.Headers, values)
@@ -146,7 +158,7 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 		out.BodyType = "graphql"
 	} else {
 		out.Body = resolve(req.Body)
-		if _, raw := rawBodyContentTypes[out.BodyType]; raw && strings.TrimSpace(out.Body) == "" {
+		if _, raw := rawBodyContentTypes[out.BodyType]; req.Kafka == nil && raw && strings.TrimSpace(out.Body) == "" {
 			out.BodyType = "none"
 			out.Body = ""
 		}
@@ -155,6 +167,22 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 	out.ResolveTemplates = false
 	out.TemplateValues = nil
 	return out, nil
+}
+
+func resolveTemplateURL(rawURL string, values map[string]string) string {
+	queryStart, queryEnd := rawURLQueryBounds(rawURL)
+	if queryStart < 0 {
+		return resolveTemplateValue(rawURL, values)
+	}
+	prefix := resolveTemplateValue(rawURL[:queryStart], values)
+	query := templatePattern.ReplaceAllStringFunc(rawURL[queryStart+1:queryEnd], func(match string) string {
+		resolved := resolveTemplateValue(match, values)
+		if resolved == match {
+			return match
+		}
+		return url.QueryEscape(resolved)
+	})
+	return prefix + "?" + query + resolveTemplateValue(rawURL[queryEnd:], values)
 }
 
 func buildGraphQLRequestBody(payload model.GraphQLPayload) (string, error) {

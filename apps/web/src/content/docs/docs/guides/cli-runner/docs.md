@@ -3,7 +3,12 @@ title: Build collection documentation
 description: Generate a portable HTML reference from a Kurlo collection and open it offline or publish it to a static host.
 ---
 
-In the sidebar, open the collection’s **⋯** menu and choose **Build documentation**. In **Generate documentation**, keep **All requests** or choose **Select requests**. Search by name, method or URL, or narrow the list with the folder picker, then check individual requests or use **Select visible**. Click **Generate** and choose a folder and filename in the save dialog. Kurlo suggests `<collection>-documentation.html` and opens the saved file in your default browser. You can also use **⋯** on the collection overview. Save any edits you want to include before building.
+Turn a collection into a single HTML page of API documentation that you can send to the people who use the API or publish on a website. It lists every request with its address, parameters, headers, body and notes, and has its own search.
+
+1. Save any edits you want to include.
+2. Open the collection's **⋯** menu in the sidebar, or on the collection overview, and choose **Build documentation**.
+3. In **Generate documentation**, keep **All requests**, or choose **Select requests** and check the ones to include. Search by name, method or URL, narrow the list with the folder picker, or use **Select visible**.
+4. Click **Generate** and choose where to save the file. Kurlo suggests `<collection>-documentation.html` and opens the saved file in your browser.
 
 ![Build documentation in the collection menu](../../../../../assets/screenshots/collection-docs-menu.png)
 
@@ -56,3 +61,9 @@ Open **Variables** to see each name, its saved values, descriptions and scopes. 
 ![Collection and environment values for the same variable, with expandable request links](../../../../../assets/screenshots/collection-docs-variables.png)
 
 Secret rows, credential fields and values from protected environments are hidden. Review ordinary variable values, notes, prompts, request bodies and captured examples before sharing the HTML.
+
+## See also
+
+- [Manage saved requests](/docs/guides/workspaces/requests/)
+- [Save a response example](/docs/guides/examples/capture/)
+- [Export and share](/docs/guides/import-export/export/)

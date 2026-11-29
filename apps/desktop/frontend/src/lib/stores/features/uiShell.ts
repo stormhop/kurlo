@@ -12,6 +12,7 @@ import {
 import type { SettingsTab, TopView } from '../ui';
 import { shortcutComboLabel } from './preferences';
 import { toLogicalPx } from '../../uiScale';
+import { EMPTY_SELECTION, type RequestSelection } from '../../sidebarSelection';
 
 const SIDEBAR_MIN_WIDTH = 260;
 const SIDEBAR_MAX_WIDTH = 460;
@@ -72,6 +73,11 @@ const REQUEST_SCOPED_SHORTCUTS = new Set<ShortcutId>([
   'next-item', 'previous-item', 'expand-item', 'collapse-item', 'expand-all', 'collapse-all',
 ]);
 
+function dismissOnEscape(host: UiShellHost) {
+  host.closeFloatingMenus();
+  if (host.requestSelection.ids.length) host.requestSelection = EMPTY_SELECTION;
+}
+
 export function codePanelMaxWidth(viewportWidth: number, sidebarWidth: number): number {
   const availableWidth = Math.max(0, viewportWidth - ACTIVITY_RAIL_WIDTH - sidebarWidth);
   const balancedWidth = Math.floor(availableWidth / 2);
@@ -121,7 +127,6 @@ type UiShellHost = {
   splitResizeStartX: number;
   splitResizeStartRatio: number;
   splitResizeWidth: number;
-  rawTypeMenuOpen: boolean;
   requestError: string;
   requestPanelHeight: number;
   requestType: RequestType;
@@ -163,6 +168,9 @@ type UiShellHost = {
   copyVisibleResponseOrError: () => Promise<unknown>;
   createNewRequest: () => Promise<unknown>;
   deleteRequest: (id: string) => Promise<unknown>;
+  deleteRequests: (ids: string[]) => Promise<unknown>;
+  duplicateRequests: (ids: string[]) => Promise<unknown>;
+  requestSelection: RequestSelection;
   dismissDialog: () => void;
   duplicateRequest: (id: string) => Promise<unknown>;
   eventToCombo: (event: KeyboardEvent) => string;
@@ -211,7 +219,7 @@ export const uiShellFeature = {
   get codePanelAvailable(): boolean {
     const host = this as unknown as UiShellHost;
     if (host.topView !== 'request' || !host.activeRequestId) return false;
-    return host.requestType !== 'graphql' && host.requestType !== 'ws' && host.requestType !== 'socketio' && host.requestType !== 'grpc';
+    return host.requestType !== 'kafka' && host.requestType !== 'mqtt' && host.requestType !== 'graphql' && host.requestType !== 'ws' && host.requestType !== 'socketio' && host.requestType !== 'grpc';
   },
 
   buildGlobalSearchResults(this: UiShellHost): SavedRequest[] {
@@ -227,6 +235,8 @@ export const uiShellFeature = {
         ws: 'ws websocket web socket realtime',
         socketio: 'sio socketio socket.io socket io realtime',
         graphql: 'graphql gql graph ql',
+        kafka: 'kafka topic broker produce consume',
+        mqtt: 'mqtt iot broker topic publish subscribe',
         grpc: 'grpc protobuf proto reflection rpc service method',
       };
       const searchable = [
@@ -468,6 +478,7 @@ export const uiShellFeature = {
       else if (this.activeRequestId) await this.saveActiveRequest();
       return;
     }
+    const targetRequestId = this.requestSelection.ids.length === 1 ? this.requestSelection.ids[0] : this.activeRequestId;
     if (id === 'close-tab' || id === 'force-close-tab') await this.closeActiveTab(id === 'force-close-tab');
     else if (id === 'next-tab') await this.switchOpenTabByOffset(1);
     else if (id === 'previous-tab') await this.switchOpenTabByOffset(-1);
@@ -479,11 +490,13 @@ export const uiShellFeature = {
     else if (id === 'send-request') await this.runActiveRequest();
     else if (id === 'search-sidebar') this.focusSidebarSearch();
     else if (id === 'search') this.openGlobalSearch();
-    else if (id === 'duplicate-item' && this.activeRequestId) await this.duplicateRequest(this.activeRequestId);
-    else if (id === 'rename-item' && this.activeRequestId) await this.renameRequest(this.activeRequestId);
+    else if (id === 'duplicate-item' && this.requestSelection.ids.length > 1) await this.duplicateRequests(this.requestSelection.ids);
+    else if (id === 'duplicate-item' && targetRequestId) await this.duplicateRequest(targetRequestId);
+    else if (id === 'rename-item' && targetRequestId) await this.renameRequest(targetRequestId);
     else if (id === 'copy-item') this.copyActiveRequestItem();
     else if (id === 'paste-item') await this.pasteCopiedRequestItem();
-    else if (id === 'delete-item' && this.activeRequestId) await this.deleteRequest(this.activeRequestId);
+    else if (id === 'delete-item' && this.requestSelection.ids.length > 1) await this.deleteRequests(this.requestSelection.ids);
+    else if (id === 'delete-item' && targetRequestId) await this.deleteRequest(targetRequestId);
     else if (id === 'next-item') await this.switchSidebarItem(1);
     else if (id === 'previous-item') await this.switchSidebarItem(-1);
     else if (id === 'expand-item') await this.expandActiveCollection();
@@ -577,12 +590,11 @@ export const uiShellFeature = {
     const shortcutId = this.shortcutForEvent(e);
     if (shortcutId === 'send-request' && document.querySelector('[aria-modal="true"]')) return;
     if (shortcutId && this.topView === 'agent' && REQUEST_SCOPED_SHORTCUTS.has(shortcutId)) {
-      if (e.key === 'Escape') this.closeFloatingMenus();
+      if (e.key === 'Escape') dismissOnEscape(this);
       return;
     }
     if (shortcutId === 'cancel-request' && (e.defaultPrevented || !this.inFlightRequestIds.has(this.activeRequestId))) {
-      if (e.key === 'Escape' && this.rawTypeMenuOpen) this.rawTypeMenuOpen = false;
-      if (e.key === 'Escape') this.closeFloatingMenus();
+      if (e.key === 'Escape') dismissOnEscape(this);
       return;
     }
     if (shortcutId) {
@@ -603,7 +615,6 @@ export const uiShellFeature = {
       await this.runShortcut(shortcutId);
       return;
     }
-    if (e.key === 'Escape' && this.rawTypeMenuOpen) this.rawTypeMenuOpen = false;
-    if (e.key === 'Escape') this.closeFloatingMenus();
+    if (e.key === 'Escape') dismissOnEscape(this);
   },
 };

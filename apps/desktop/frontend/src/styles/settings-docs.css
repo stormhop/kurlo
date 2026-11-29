@@ -168,8 +168,7 @@
 }
 .examples-row:hover { background: var(--hover); }
 .examples-row.active {
-  background: var(--elevated);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--selected);
 }
 
 .examples-row-main {

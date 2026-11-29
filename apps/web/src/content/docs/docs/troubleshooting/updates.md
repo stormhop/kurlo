@@ -1,5 +1,6 @@
 ---
 title: "Updates"
+description: "Fix update errors: no compatible package, a download that fails verification, or an AppImage that cannot be replaced."
 ---
 
 ## "No compatible update package is available for this device yet"
@@ -30,3 +31,9 @@ Kurlo updates an AppImage by replacing the `.AppImage` file it was started from,
 ## Update applied but Kurlo didn't restart
 
 Click *Restart now* in Settings → About. If that doesn't work, quit Kurlo manually and reopen it — the new binary is already in place.
+
+## See also
+
+- [Updates and support](/docs/guides/settings/updates/)
+- [Auto-updates](/docs/getting-started/installation/updates/)
+- [Installation](/docs/troubleshooting/installation/)

@@ -1,6 +1,9 @@
 ---
 title: "Precedence"
+description: "How request, folder and collection values combine when the same header, auth or setting is set in several places."
 ---
+
+When the same header, variable, auth or setting is set on the collection, a folder and the request, this page says which one is sent.
 
 ## Headers
 

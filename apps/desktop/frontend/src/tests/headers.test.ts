@@ -43,6 +43,6 @@ describe('header validation', () => {
     ]);
 
     expect(issue).toMatchObject({ field: 'value', rowIndex: 1, key: 'Cookie' });
-    expect(issue ? headerValidationIssueLabel(issue) : '').toBe('Header "Cookie": Value contains non-ISO-8859-1 characters.');
+    expect(issue ? headerValidationIssueLabel(issue) : '').toBe('Header “Cookie”: Value contains non-ISO-8859-1 characters.');
   });
 });

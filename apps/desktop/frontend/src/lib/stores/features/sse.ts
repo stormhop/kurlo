@@ -3,9 +3,10 @@ import { emptyHttpResponse } from '../../wire';
 import type { HttpRequest, HttpResponse } from '../../backend';
 import type { Method, RequestTab, RequestType, SavedRequest, SSEEventEntry, SSESession } from '../../types/models';
 import { requestTitleFrom } from '../../utils';
+import { appendRetained, mergeRetained } from '../../streamRetention';
 
 const SSE_MAX_EVENTS = 3000;
-const SSE_MAX_PENDING_EVENTS = 1000;
+const SSE_MAX_PENDING_EVENTS = SSE_MAX_EVENTS;
 const SSE_EVENT_FLUSH_MS = 50;
 
 export type SSEConnectOptions = {
@@ -18,6 +19,7 @@ type SSEHost = {
   sseSessions: Map<string, SSESession>;
   _sseEntryCounter: number;
   _ssePendingEvents: Map<string, SSEEventEntry[]>;
+  _ssePendingReceived: Map<string, number>;
   _sseFlushTimer: number | undefined;
   _sseStartedAt: Map<string, number>;
   _sseHistoryRecorded: Set<string>;
@@ -51,7 +53,6 @@ type SSEHost = {
   _sseAddEvents: (id: string, incoming: SSEEventEntry[]) => void;
   _sseScheduleEventFlush: () => void;
   _sseFlushEvents: () => void;
-  _sseTrimEvents: (events: SSEEventEntry[]) => SSEEventEntry[];
   _sseHistorySnapshot: (sessionId: string) => SavedRequest | null;
   _recordSSEHistoryOnce: (sessionId: string, statusCode: number, status: string, timestamp: number) => Promise<void>;
 };
@@ -63,6 +64,7 @@ export const sseFeature = {
     next.delete(id);
     this.sseSessions = next;
     this._ssePendingEvents.delete(id);
+    this._ssePendingReceived.delete(id);
     this._sseStartedAt.delete(id);
     this._sseHistoryRecorded.delete(id);
     this._sseTouchedAt.delete(id);
@@ -133,6 +135,7 @@ export const sseFeature = {
       pending.splice(0, pending.length - SSE_MAX_PENDING_EVENTS);
     }
     this._ssePendingEvents.set(id, pending);
+    this._ssePendingReceived.set(id, (this._ssePendingReceived.get(id) ?? 0) + incoming.length);
     this._sseTouchedAt.set(id, Date.now());
     this._sseScheduleEventFlush();
   },
@@ -151,20 +154,12 @@ export const sseFeature = {
     for (const [id, pending] of this._ssePendingEvents) {
       const existing = next.get(id);
       if (!existing || !pending.length) continue;
-      let events = [...existing.events, ...pending];
-      if (events.length > SSE_MAX_EVENTS) {
-        events = events.slice(events.length - SSE_MAX_EVENTS);
-      }
-      next.set(id, { ...existing, events });
+      const log = appendRetained(existing.events, existing.received, pending, this._ssePendingReceived.get(id) ?? pending.length, SSE_MAX_EVENTS);
+      next.set(id, { ...existing, events: log.items, received: log.received });
     }
     this._ssePendingEvents.clear();
+    this._ssePendingReceived.clear();
     this.sseSessions = next;
-  },
-  _sseTrimEvents(this: SSEHost, events: SSEEventEntry[]) {
-    if (events.length > SSE_MAX_EVENTS) {
-      return events.slice(events.length - SSE_MAX_EVENTS);
-    }
-    return events;
   },
   _sseHistorySnapshot(this: SSEHost, sessionId: string): SavedRequest | null {
     const base = sessionId === this.activeRequestId
@@ -210,12 +205,15 @@ export const sseFeature = {
       return;
     }
     this._ssePendingEvents.delete(id);
+    this._ssePendingReceived.delete(id);
     this._sseStartedAt.set(id, Date.now());
     this._sseHistoryRecorded.delete(id);
     this._sseSetSession(id, {
       status: 'connecting',
       events: [],
       clearedEvents: [],
+      received: 0,
+      clearedReceived: 0,
       headers: [],
       statusText: '',
       statusCode: 0,
@@ -249,10 +247,13 @@ export const sseFeature = {
     const next = new Map(this.sseSessions);
     const existing = next.get(id);
     if (existing) {
+      const cleared = mergeRetained(existing.clearedEvents ?? [], existing.clearedReceived, existing.events, existing.received, SSE_MAX_EVENTS);
       next.set(id, {
         ...existing,
         events: [],
-        clearedEvents: this._sseTrimEvents([...(existing.clearedEvents ?? []), ...existing.events]),
+        received: 0,
+        clearedEvents: cleared.items,
+        clearedReceived: cleared.received,
       });
     }
     this.sseSessions = next;
@@ -264,10 +265,13 @@ export const sseFeature = {
     const next = new Map(this.sseSessions);
     const existing = next.get(id);
     if (existing?.clearedEvents?.length) {
+      const restored = mergeRetained(existing.clearedEvents, existing.clearedReceived, existing.events, existing.received, SSE_MAX_EVENTS);
       next.set(id, {
         ...existing,
-        events: this._sseTrimEvents([...(existing.clearedEvents ?? []), ...existing.events]),
+        events: restored.items,
+        received: restored.received,
         clearedEvents: [],
+        clearedReceived: 0,
       });
     }
     this.sseSessions = next;

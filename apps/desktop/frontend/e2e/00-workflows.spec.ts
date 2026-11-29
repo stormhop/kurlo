@@ -1,4 +1,4 @@
-import { addRequestFromFolder, chooseRequestSection, chooseRequestType, clickTabClose, collectionRow, fillCodeEditor, fillPrompt, folderRow } from './support/actions';
+import { addRequestFromFolder, chooseRequestSection, chooseRequestType, clickTabClose, collectionRow, fillCodeEditor, fillPrompt, folderRow, openCollectionImport } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
 
@@ -60,10 +60,10 @@ test.describe("Kurlo desktop browser E2E", () => {
     await captureDocsScreenshot(page, 'environments-panel');
 
     await page.getByRole('button', { name: 'Collections' }).click();
-    await page.locator('.collections-head-actions').getByLabel('Import collection').click();
+    await openCollectionImport(page);
     const importDialog = page.getByRole('dialog', { name: 'Import collection' });
     await expect(importDialog).toBeVisible();
-    for (const source of ['Bruno / OpenCollection', 'Postman collection', 'Insomnia export', 'OpenAPI / Swagger', 'HAR from DevTools']) {
+    for (const source of ['Bruno / OpenCollection', 'Postman collection', 'Insomnia export', 'OpenAPI / Swagger', 'WSDL / SOAP', 'HAR from DevTools']) {
       await expect(importDialog).toContainText(source);
     }
     await captureDocsScreenshot(page, 'import-postman');
@@ -96,7 +96,8 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('.collection-request-wrap').filter({ hasText: 'Login user' })).toHaveCount(1);
     await page.getByLabel('Method and protocol').click();
-    await expect(page.getByRole('option', { name: 'GraphQL' })).toBeVisible();
+    await expect(page.getByText('The protocol is fixed once a saved request has a URL.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'GraphQL' })).toHaveCount(0);
     await page.getByRole('option', { name: 'POST' }).click();
 
     await chooseRequestSection(page, 'Params');
@@ -105,20 +106,20 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await chooseRequestSection(page, 'Authorization');
     await page.getByLabel('Auth Type').click();
-    await page.getByRole('button', { name: 'Bearer token' }).click();
+    await page.getByRole('option', { name: 'Bearer token' }).click();
     await page.locator('#bearer-token').fill('{{token}}');
     await captureDocsScreenshot(page, 'auth-bearer');
     if (docsScreenshotDir) {
       try {
         await page.getByLabel('Auth Type').click();
-        await page.getByRole('button', { name: 'OAuth 2.0' }).click();
+        await page.getByRole('option', { name: 'OAuth 2.0' }).click();
         await page.locator('#oauth2-url').fill('https://auth.kurlo.test/oauth/token');
         await page.locator('#oauth2-id').fill('kurlo-docs-client');
         await page.locator('#oauth2-secret').fill('<redacted>');
         await page.locator('#oauth2-scope').fill('openid profile');
         await captureDocsScreenshot(page, 'auth-oauth2-token-fetch');
         await page.getByLabel('Auth Type').click();
-        await page.getByRole('button', { name: 'Bearer token' }).click();
+        await page.getByRole('option', { name: 'Bearer token' }).click();
         await page.locator('#bearer-token').fill('{{token}}');
       } catch (err) { console.log('docs screenshot auth-oauth2-token-fetch skipped:', err); }
     }
@@ -161,14 +162,14 @@ test.describe("Kurlo desktop browser E2E", () => {
     for (let i = 0; i < dividerSteps; i += 1) await panelDivider.press('ArrowDown');
     await chooseRequestSection(page, 'Settings');
     await captureDocsScreenshot(page, 'request-settings');
-    const browserEmulationSetting = page.locator('label.postman-setting').filter({ hasText: 'Browser request emulation' });
+    const browserEmulationSetting = page.locator('label.settings-row').filter({ hasText: 'Browser request emulation' });
     await browserEmulationSetting.locator('.switch-control').click();
     await page.getByPlaceholder('http://localhost:5173').fill('https://app.kurlo.test');
-    const corsSetting = page.locator('label.postman-setting').filter({ hasText: 'Enforce CORS' });
+    const corsSetting = page.locator('label.settings-row').filter({ hasText: 'Enforce CORS' });
     await corsSetting.locator('.switch-control').click();
-    const cspSetting = page.locator('label.postman-setting').filter({ hasText: 'Enforce CSP connect-src' });
+    const cspSetting = page.locator('label.settings-row').filter({ hasText: 'Enforce CSP connect-src' });
     await cspSetting.locator('.switch-control').click();
-    await page.locator('label.postman-setting-tall textarea').fill("default-src 'self'; connect-src https://api.kurlo.test");
+    await page.locator('label.settings-row-tall textarea').fill("default-src 'self'; connect-src https://api.kurlo.test");
     await captureDocsScreenshot(page, 'browser-security', page.locator('.settings-list'));
     await page.locator('.settings-actions').getByRole('button', { name: 'Reset' }).click();
     for (let i = 0; i < dividerSteps; i += 1) await panelDivider.press('ArrowUp');
@@ -239,8 +240,8 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.locator('.history-entry-main').first().click();
     const historyDetail = page.getByRole('region', { name: 'History entry' });
     await expect(historyDetail).toBeVisible();
-    await expect(historyDetail.locator('.history-detail-title h1')).toContainText('Login user');
-    await expect(historyDetail.locator('.history-detail-title')).toContainText('from Smoke API / Auth');
+    await expect(historyDetail.locator('.history-detail-head h1')).toContainText('Login user');
+    await expect(historyDetail.locator('.history-detail-head')).toContainText('from Smoke API / Auth');
     await expect(historyDetail.locator('.history-detail-stats')).toContainText('200');
     await expect(historyDetail.locator('.history-detail-url')).toContainText('/login?scope=smoke');
     await expect(historyDetail.getByRole('textbox', { name: 'Response body' })).toContainText('"requestId": "login-e2e"');
@@ -347,9 +348,9 @@ test.describe("Kurlo desktop browser E2E", () => {
     await collectionRow(page, 'Smoke API').locator('.collection-menu').getByRole('button', { name: 'Settings' }).click();
     await page.locator('.collection-settings-shell').getByRole('tab', { name: /^Headers/ }).click();
     const collectionHeaderRows = page.locator('.collection-kv-table .kv-row');
-    await collectionHeaderRows.nth(0).locator('input[placeholder="Header"]').fill('X-Client');
+    await collectionHeaderRows.nth(0).locator('input[placeholder="Key"]').fill('X-Client');
     await collectionHeaderRows.nth(0).locator('input[placeholder="Value"]').fill('kurlo-docs');
-    await collectionHeaderRows.nth(1).locator('input[placeholder="Header"]').fill('Accept');
+    await collectionHeaderRows.nth(1).locator('input[placeholder="Key"]').fill('Accept');
     await collectionHeaderRows.nth(1).locator('input[placeholder="Value"]').fill('application/json');
     await page.locator('.collection-workspace-head p').first().click();
     await captureDocsScreenshot(page, 'collection-defaults');
@@ -363,10 +364,10 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByRole('option', { name: /Inventory \/ GetItem/ }).click();
     await fillCodeEditor(page, 'grpc-message-editor', JSON.stringify({ sku: 'sku-42' }, null, 2));
     await chooseRequestSection(page, 'Metadata');
-    await page.locator('.kv-row').first().locator('input[placeholder="Metadata key"]').fill('x-client');
+    await page.locator('.kv-row').first().locator('input[placeholder="Key"]').fill('x-client');
     await page.locator('.kv-row').first().locator('input[placeholder="Value"]').fill('playwright');
     await page.getByRole('button', { name: 'Invoke', exact: true }).click();
-    await expect(page.locator('.response-status-bar')).toContainText('OK');
+    await expect(page.getByTestId('stream-header')).toContainText('OK');
     await expect(page.locator('.grpc-message-list')).toContainText('sku-42');
     await expect(page.locator('.grpc-message-list')).toContainText('stock');
     await captureDocsScreenshot(page, 'request-grpc');
@@ -399,7 +400,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.locator('.sio-panel')).toContainText('Connected');
     await page.locator('.sio-editor-toolbar .ws-message-send').click();
     await expect(page.locator('.sio-panel .ws-message-list')).toContainText('chat:message');
-    await expect(page.locator('.sio-panel .ws-message-list')).toContainText('ack for "chat:message"');
+    await expect(page.locator('.sio-panel .ws-message-list')).toContainText('ack for “chat:message”');
     await captureDocsScreenshot(page, 'request-socketio');
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
@@ -415,7 +416,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       } catch (err) { console.log('docs screenshot workspace-switcher skipped:', err); }
       try {
         await page.getByLabel('Workspace switcher').click({ timeout: 4000 });
-        await page.getByRole('button', { name: 'View all workspaces' }).click({ timeout: 4000 });
+        await page.getByRole('button', { name: 'Workspace overview' }).click({ timeout: 4000 });
         await page.getByRole('button', { name: 'Write README' }).click();
         const readmeRegion = page.getByRole('region', { name: 'README' });
         const workspaceNotes = readmeRegion.getByRole('textbox', { name: 'README', exact: true });

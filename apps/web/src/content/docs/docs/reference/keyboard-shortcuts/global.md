@@ -1,5 +1,6 @@
 ---
 title: "Global shortcuts"
+description: "Keyboard shortcuts that work anywhere in Kurlo, from the command palette to panels."
 ---
 
 ## Global
@@ -24,3 +25,9 @@ title: "Global shortcuts"
 | `Shift Cmd/Ctrl N` | New collection |
 | `Cmd/Ctrl O` | Import a collection |
 | `Shift Cmd/Ctrl R` | Open the collection runner for the current collection |
+
+## See also
+
+- [Remapping](/docs/reference/keyboard-shortcuts/remapping/)
+- [Command palette](/docs/guides/workspaces/command-palette/)
+- [Request editor shortcuts](/docs/reference/keyboard-shortcuts/requests/)

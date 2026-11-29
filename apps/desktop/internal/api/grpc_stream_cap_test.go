@@ -25,3 +25,36 @@ func TestLongGrpcStreamKeepsOnlyTheLatestMessages(t *testing.T) {
 		t.Fatalf("size = %d, want every received byte counted", resp.Size)
 	}
 }
+
+func TestGrpcMessagesReachTheUIInBatchesBeforeTrailers(t *testing.T) {
+	resp := model.GrpcResponse{}
+	var names []string
+	var indexes []int
+	handler := &grpcInvokeHandler{requestID: "req", startedAt: time.Now(), response: &resp, emit: func(name string, payload any) {
+		names = append(names, name)
+		switch event := payload.(type) {
+		case model.GrpcMessageEvent:
+			indexes = append(indexes, event.Message.Index)
+		case model.GrpcMessagesEvent:
+			for _, message := range event.Messages {
+				indexes = append(indexes, message.Index)
+			}
+		}
+	}}
+	total := 2*grpcMessageBatchSize + 50
+	for range total {
+		handler.emitMessage(handler.appendMessage(model.GrpcMessage{Direction: "incoming", Body: "{}", Size: 2}, true))
+	}
+	handler.emitEvent("grpc:trailers", model.GrpcTrailersEvent{RequestID: "req"})
+	if len(indexes) != total {
+		t.Fatalf("delivered %d messages, want %d", len(indexes), total)
+	}
+	for i, index := range indexes {
+		if index != i+1 {
+			t.Fatalf("message %d arrived as #%d", i+1, index)
+		}
+	}
+	if len(names) != 4 || names[len(names)-1] != "grpc:trailers" {
+		t.Fatalf("events = %v, want three batches and then the trailers", names)
+	}
+}

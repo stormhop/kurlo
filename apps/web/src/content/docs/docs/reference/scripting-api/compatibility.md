@@ -1,5 +1,6 @@
 ---
 title: "Bundled modules and compatibility"
+description: "Modules scripts can require, and the Postman and JetBrains HTTP Client globals Kurlo supports."
 ---
 
 ## `require`
@@ -53,3 +54,9 @@ Scripts imported from `.http` files, written for the JetBrains HTTP Client, run 
 | `response.contentType.mimeType` / `charset` | The parsed `Content-Type` header |
 
 A script may declare its own `client`, `request` or `response` (`const response = pm.response.json()` works). `client.exit()` throws, because Kurlo cannot stop a script part-way.
+
+## See also
+
+- [Postman collections](/docs/guides/import-export/postman/)
+- [Import .http or .rest files](/docs/guides/import-export/http-files/)
+- [From Postman](/docs/getting-started/migrating/postman/)

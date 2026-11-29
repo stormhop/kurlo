@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Chevron from './Chevron.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { autoSizeTextarea } from '../textareaSizing';
@@ -825,7 +826,7 @@
                   {@const key = `${turn.id}:${segment.step.index}:${segment.blockIndex}`}
                   <div>
                     <button class="btn btn-ghost btn-sm agent-step-toggle" type="button" aria-expanded={openThinking.has(key)} onclick={() => toggle(openThinking, key)}>
-                      <svg class:open={openThinking.has(key)} width="0.625rem" height="0.625rem" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M3.5 2l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <Chevron direction="right" open={openThinking.has(key)} />
                       Thinking
                     </button>
                     {#if openThinking.has(key)}<div class="agent-thinking">{segment.block.text}</div>{/if}
@@ -859,7 +860,7 @@
                             <span class="agent-tool-name">{summary.detail || item.block.name}</span>
                             {#if summary.status}<span class="agent-tool-status" class:ok={summary.status < 300} class:warn={summary.status >= 300 && summary.status < 500} class:bad={summary.status >= 500}>{summary.status}</span>{/if}
                             {#if summary.durationMs}<span class="agent-tool-time">{summary.durationMs} ms</span>{/if}
-                            <svg class="agent-tool-chevron" class:open={openTools.has(key)} width="0.625rem" height="0.625rem" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M3.5 2l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <Chevron direction="right" class="agent-tool-chevron" open={openTools.has(key)} />
                           </button>
                           {#if target && canOpen(target)}
                             <button class="btn-link agent-tool-open" type="button" onclick={() => openTarget(target)}>{targetLabel(target)}</button>
@@ -940,12 +941,12 @@
                 <div class="agent-context-files" aria-label="Project and attachments">
                   {#if agentStore.projectRoot}
                     <button class="btn btn-secondary btn-sm agent-context-file" type="button" aria-label={`Disconnect project ${contextName(agentStore.projectRoot)}`} disabled={agentStore.running || workspaceBlocked} onclick={() => (agentStore.projectRoot = '')}>
-                      <span>Project · {contextName(agentStore.projectRoot)}</span><span aria-hidden="true">×</span>
+                      <span>Project · {contextName(agentStore.projectRoot)}</span><AddCloseIcon />
                     </button>
                   {/if}
                   {#each draftAttachments as file (file)}
                     <button class="btn btn-secondary btn-sm agent-context-file" type="button" aria-label={`Remove attachment ${contextName(file)}`} disabled={agentStore.running || workspaceBlocked} onclick={() => removeAttachment(file)}>
-                      <span>{contextName(file)}</span><span aria-hidden="true">×</span>
+                      <span>{contextName(file)}</span><AddCloseIcon />
                     </button>
                   {/each}
                 </div>
@@ -966,7 +967,7 @@
                   </span>
                   <span class="agent-composer-chip" class:compact={composerCompact}>
                     <svg class="agent-composer-chip-icon" style:color={environmentColor} width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
-                    <Select value={agentStore.environment} options={environmentOptions} className="agent-chip" searchable={environmentOptions.length > 8} searchPlaceholder="Search environments" ariaLabel="Environment" disabled={agentStore.running} onChange={(value) => (agentStore.environment = value)} />
+                    <Select value={agentStore.environment} options={environmentOptions} className="agent-chip" searchable={environmentOptions.length > 8} searchPlaceholder="Filter environments…" ariaLabel="Environment" disabled={agentStore.running} onChange={(value) => (agentStore.environment = value)} />
                   </span>
                   {#if vm.gitStatus.isRepo}
                     <button class="btn btn-ghost btn-sm agent-branch-toggle" class:on={agentStore.ownBranch} type="button" aria-pressed={agentStore.ownBranch} aria-label="Agent branch" disabled={agentStore.running || workspaceBlocked} onclick={() => (agentStore.ownBranch = !agentStore.ownBranch)}>
@@ -1355,8 +1356,8 @@
   }
 
   .agent-starter:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-    background: color-mix(in srgb, var(--accent) 3%, var(--bg));
+    border-color: var(--accent-border-48);
+    background: var(--accent-tint-bg-4);
   }
   .agent-starter:focus-visible {
     outline: var(--focus-outline);
@@ -1499,7 +1500,7 @@
     padding: var(--space-3);
     object-fit: contain;
   }
-  .agent-file-button svg, .agent-file-label svg {
+  .agent-file-button :global(svg), .agent-file-label :global(svg) {
     flex: 0 0 auto;
   }
   .agent-file-button span, .agent-file-label span {
@@ -1533,12 +1534,12 @@
     gap: var(--space-1-5);
     color: var(--text-2);
   }
-  .agent-step-toggle svg {
+  .agent-step-toggle :global(svg) {
     flex: 0 0 auto;
     color: var(--text-3);
     transition: transform var(--dur-fast);
   }
-  .agent-step-toggle svg.open {
+  .agent-step-toggle :global(svg.open) {
     transform: rotate(90deg);
   }
   .agent-thinking {
@@ -1670,12 +1671,12 @@
     font-family: var(--font-mono);
     font-size: var(--text-caption);
   }
-  .agent-tool-chevron {
+  :global(.agent-tool-chevron) {
     flex: 0 0 auto;
     color: var(--text-3);
     transition: transform var(--dur-fast);
   }
-  .agent-tool-chevron.open {
+  :global(.agent-tool-chevron.open) {
     transform: rotate(90deg);
   }
   .agent-tool-open {
@@ -1794,7 +1795,7 @@
     transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
   }
   .agent-composer-box:focus-within {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    border-color: var(--accent-border-48);
   }
   .agent-composer-box:global(.wails-drop-target-active) {
     border-color: var(--accent);
@@ -2359,8 +2360,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .agent-step-toggle svg,
-    .agent-tool-chevron {
+    .agent-step-toggle :global(svg),
+    :global(.agent-tool-chevron) {
       transition: none;
     }
   }

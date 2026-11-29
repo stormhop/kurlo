@@ -11,6 +11,7 @@ import type {
   WebSocketSession,
 } from '../../types/models';
 import { listenRuntime } from '../../runtimeEvents';
+import { mqttForget } from '../mqtt.svelte';
 
 const REALTIME_MAX_STORED_SESSIONS = 24;
 const REALTIME_IDLE_SESSION_TTL_MS = 30 * 60 * 1000;
@@ -121,6 +122,7 @@ export const realtimeFeature = {
     this.forgetSSESession(id);
     this.forgetWebSocketSession(id);
     this.forgetSocketIOSession(id);
+    mqttForget(id);
   },
 
   cleanupRealtimeSessions(this: RealtimeHost) {
@@ -365,7 +367,7 @@ export const realtimeFeature = {
     });
 
     listenRuntime('sio:ack', (payload: { sessionId: string; ackId: number; eventName: string; args: string[]; namespace: string; timestamp: number }) => {
-      const ackLabel = payload.eventName ? `ack for "${payload.eventName}"` : `ack #${payload.ackId}`;
+      const ackLabel = payload.eventName ? `ack for “${payload.eventName}”` : `ack #${payload.ackId}`;
       const preview = payload.args?.length ? payload.args.join(', ') : '(no args)';
       this._sioAddMessage(payload.sessionId, { id: `sio-ack-${payload.ackId}`, direction: 'incoming', eventName: ackLabel, args: payload.args ?? [], namespace: payload.namespace ?? '/', timestamp: payload.timestamp, isSystem: false, isError: false, message: preview });
     });

@@ -14,9 +14,9 @@ On a new profile, the **Welcome to Kurlo** screen offers **New request**, **Impo
 
 ![Welcome screen with options to create a request, import a collection, or open a workspace](../../../../assets/screenshots/welcome.png)
 
-## 1. Create a workspace
+## 1. Open your workspace
 
-Workspaces are top-level containers — think one per project or per client. On first launch Kurlo creates a **Default** workspace; you can rename it or add more from the workspace switcher in the top-left.
+On first launch, Kurlo creates **My Workspace** with a collection called **Requests**. Use it for this walkthrough. You can rename the workspace or create another one from the workspace switcher in the top-left.
 
 ## 2. Send an ad-hoc request
 
@@ -46,13 +46,12 @@ Authorization:Bearer {{token}}
 //X-Debug:1
 ```
 
-It is the quickest way to paste a block of headers from somewhere else, or to add and reorder a dozen rows at once. Switching back rebuilds the table. Descriptions and attached files stay with their key, so a round trip through bulk edit does not lose them.
+It is the quickest way to paste a block of headers from somewhere else, or to add and reorder a dozen rows at once. Switching back rebuilds the table. Descriptions and attached files stay with their key, so a round trip through bulk edit does not lose them. A line you leave as it is keeps its row exactly, even when the key holds a colon or the value spans several lines.
 
 ## 3. Save it to a collection
 
-- In the Collections sidebar, click **New collection** (`+`) and name it `Examples`.
-- Return to the request tab and name the request `Get with query`.
-- Click **Save** (or press `Cmd/Ctrl S`). In **Save request**, open the collection list, select `Examples`, and click **Save**.
+- Name the request `Get with query`.
+- Click **Save** (or press `Cmd/Ctrl S`). In **Save request**, choose **Requests** and click **Save**.
 
 The request now lives in the sidebar tree. Drag it to reorder it or [move it to another folder in the same collection](/docs/guides/workspaces/requests/#reordering-requests).
 
@@ -91,6 +90,7 @@ Send the request again. Your tests show green in the response **Scripts** panel.
 
 ## Next steps
 
+- [Follow a tutorial](/docs/getting-started/tutorials/) — test an API in CI, reuse a login token, mock an API, or share a workspace through Git.
 - [Configure auth](/docs/guides/authentication/) — Bearer, OAuth2, AWS SigV4, etc.
 - [Import an existing collection](/docs/guides/import-export/).
 - [Full scripting API](/docs/reference/scripting-api/).

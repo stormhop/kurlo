@@ -1,6 +1,9 @@
 ---
 title: "Inspect a recorded request"
+description: "See exactly what a past request sent and received, and open it again in the editor."
 ---
+
+Open a history entry to see exactly what a past request sent and what came back, and to pick up from there.
 
 ## The entry view
 
@@ -20,3 +23,9 @@ If the request it was sent from still exists, the page says where it lives, and 
 ### Stored responses
 
 Kurlo keeps the response of each entry — status, headers and body — in the encrypted profile, up to 2 MB per entry. A larger body is cut to fit and the page says so; a binary body is not kept. A row whose response was kept shows a small dot next to its status code.
+
+## See also
+
+- [Manage history](/docs/guides/history/manage/)
+- [Save a response example](/docs/guides/examples/capture/)
+- [Code snippets](/docs/guides/code-generation/)

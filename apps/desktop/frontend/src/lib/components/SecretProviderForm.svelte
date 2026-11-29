@@ -1,19 +1,22 @@
 <script lang="ts">
+  import Switch from './Switch.svelte';
+  import Chevron from './Chevron.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import ProviderLogo from './ProviderLogo.svelte';
   import SecretStatusPill from './SecretStatusPill.svelte';
-  import SecretProviderDeleteModal from './SecretProviderDeleteModal.svelte';
+  import { vm } from '../stores/app.svelte';
   import SecretProviderEnvExportModal from './SecretProviderEnvExportModal.svelte';
   import { openExternalURL } from '../externalLinks';
   import {
-    SECRET_TOOL_INSTALL_URLS, commandList, joinCommand, secretProviderState, secretProviderTypeInfo, splitCommand, type SecretProviderType,
+    SECRET_TOOL_INSTALL_URLS, SECRET_USAGE_FLAT_LIMIT, SECRET_USAGE_GROUP_PREVIEW, commandList, groupSecretUsages, joinCommand, secretCredentialLabels,
+    secretProviderState, secretProviderTypeInfo, secretUsageTitle, splitCommand, type SecretProviderType,
   } from '../secretProviderTypes';
   import {
-    cancelSecretProviderDraft, checkSecretProvider, forgetProviderCredentials, removeSecretProvider, revokeProviderTrust,
+    cancelSecretProviderDraft, checkSecretProvider, connectProvider, forgetProviderCredentials, removeSecretProvider, revokeProviderTrust,
     saveProviderCredential, saveSecretProviderConfig, secretProviders,
   } from '../stores/secretProviders.svelte';
   import { secretCredentialProblem, validateSecretProviderDraft, type SecretProviderDraft, type SecretProviderDraftErrors } from '../secretProviderValidation';
-  import type { SecretProviderView } from '../wire';
+  import type { SecretProviderUsage, SecretProviderView } from '../wire';
 
   let {
     provider,
@@ -93,10 +96,12 @@
 
   let error = $state('');
   let saving = $state(false);
-  let confirmDelete = $state(false);
-  let deleting = $state(false);
   let moreMenuOpen = $state(false);
   let exportingEnv = $state(false);
+  let connecting = $state(false);
+  let connectError = $state('');
+  let openUsageGroups = $state(new Set<string>());
+  let fullUsageGroups = $state(new Set<string>());
   let credentialDraft = $state<Record<string, string>>({});
   let draft = $state<Draft>(draftFrom(undefined, 'env'));
   let baseline = $state('');
@@ -110,10 +115,23 @@
     draft = draftFrom(provider, type);
     baseline = JSON.stringify(draft);
     error = '';
-    confirmDelete = false;
     touched = new Set();
     submitted = false;
+    openUsageGroups = new Set();
+    fullUsageGroups = new Set();
   });
+
+  const usageGroups = $derived(groupSecretUsages(provider?.usedBy ?? []));
+
+  function usageGroupOpen(environmentId: string) {
+    return usageGroups.length === 1 || openUsageGroups.has(environmentId);
+  }
+
+  function toggleUsageGroup(environmentId: string) {
+    openUsageGroups = openUsageGroups.has(environmentId)
+      ? new Set([...openUsageGroups].filter(id => id !== environmentId))
+      : new Set([...openUsageGroups, environmentId]);
+  }
 
 
   const info = $derived(secretProviderTypeInfo(type));
@@ -248,12 +266,26 @@
     saving = false;
   }
 
+  async function connect() {
+    if (!provider) return;
+    connecting = true;
+    connectError = await connectProvider(provider.id);
+    connecting = false;
+  }
+
   async function remove() {
     if (!provider) return;
-    deleting = true;
-    error = await removeSecretProvider(provider.id);
-    deleting = false;
-    confirmDelete = false;
+    const target = provider;
+    const used = target.usedBy.length;
+    const warning = used ? ` ${used} linked ${used === 1 ? 'variable stops' : 'variables stop'} working until you link ${used === 1 ? 'it' : 'them'} to another provider.` : '';
+    const confirmed = await vm.openConfirmDialog(
+      `Delete “${target.name || target.id}”?`,
+      `Kurlo removes it from workspace.yml and forgets its credentials on this device. Values stay in the secret manager.${warning}`,
+      'Delete provider',
+      true,
+    );
+    if (!confirmed) return;
+    error = await removeSecretProvider(target.id);
   }
 
   function runMenuAction(action: () => unknown) {
@@ -315,7 +347,7 @@
             <div class="menu request-menu env-more-menu" role="menu">
               <button class="menu-item" type="button" role="menuitem" onclick={() => runMenuAction(() => (exportingEnv = true))} disabled={dirty}><MenuIcon name="export" />Export for CI…</button>
               <div class="menu-separator" role="separator"></div>
-              <button class="menu-item danger" type="button" role="menuitem" onclick={() => runMenuAction(() => (confirmDelete = true))}><MenuIcon name="trash" />Delete provider</button>
+              <button class="menu-item danger" type="button" role="menuitem" onclick={() => runMenuAction(remove)}><MenuIcon name="trash" />Delete provider</button>
             </div>
           {/if}
         </div>
@@ -336,7 +368,7 @@
           <strong>Connected.</strong>
           {connectedDetail(statusResult)}
         {:else}
-          <strong>{statusResult.kind === 'not_authenticated' ? 'Sign in required.' : statusResult.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {statusResult.message}
+          <strong>{statusResult.kind === 'not_authenticated' ? (type === 'keepassxc' ? 'Not connected.' : 'Sign in required.') : statusResult.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {statusResult.message}
         {/if}
       </span>
       {#if statusResult.kind === 'tool_missing' && SECRET_TOOL_INSTALL_URLS[type]}
@@ -482,11 +514,7 @@
         <div class="settings-row">
           <div class="settings-row-text"><span class="settings-row-title">Verify TLS certificate</span></div>
           <div class="settings-row-control">
-            <label class="switch-control" aria-label="Verify TLS certificate">
-              <input type="checkbox" checked={draft.verifyTls} onchange={(event) => (draft.verifyTls = (event.currentTarget as HTMLInputElement).checked)} />
-              <span class="switch-track"></span>
-              <span class="switch-state">{draft.verifyTls ? 'ON' : 'OFF'}</span>
-            </label>
+            <Switch standalone aria-label="Verify TLS certificate" checked={draft.verifyTls} onchange={(event) => (draft.verifyTls = (event.currentTarget as HTMLInputElement).checked)} />
           </div>
         </div>
       </div>
@@ -511,6 +539,14 @@
       </div>
     </section>
   {/if}
+
+  {#snippet usageRow(usage: SecretProviderUsage, withEnvironment: boolean)}
+    <button class="settings-row secret-usage-row" class:nested={!withEnvironment} type="button" onclick={() => onOpenEnvironment(usage.environmentId)}>
+      <span class="secret-usage-key">{usage.key}</span>
+      {#if withEnvironment}<span class="secret-usage-env">{usage.environmentName}</span>{/if}
+      <span class="secret-usage-path">{usage.path}{usage.field ? `#${usage.field}` : ''}</span>
+    </button>
+  {/snippet}
 
   {#snippet authMethodRow()}
     {@const methods = AUTH_METHODS[type] ?? []}
@@ -583,9 +619,22 @@
             </div>
           </div>
         {/each}
+        {#if type === 'keepassxc'}
+          {@const connected = provider.savedCredentials.includes('associationId') && provider.savedCredentials.includes('associationKey')}
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <span class="settings-row-title">KeePassXC connection</span>
+              <span class="settings-row-desc">{connecting ? 'Name the connection in KeePassXC and click Save and allow access.' : connected ? 'Connected on this device. Connect again after you open another database.' : 'Open KeePassXC, unlock the database and turn on Browser Integration. KeePassXC asks you to name the connection.'}</span>
+            </div>
+            <div class="settings-row-control">
+              <button class="btn btn-sm" class:btn-primary={!connected} class:btn-secondary={connected} type="button" onclick={() => void connect()} disabled={connecting || !provider.trusted || !provider.valid}>{connecting ? 'Waiting for KeePassXC…' : connected ? 'Connect again' : 'Connect to KeePassXC'}</button>
+              {#if connectError}<span class="secret-field-error" role="alert">{connectError}</span>{/if}
+            </div>
+          </div>
+        {/if}
         {#if provider.savedCredentials.length}
           <div class="settings-row">
-            <div class="settings-row-text"><span class="settings-row-title">Saved credentials</span><span class="settings-row-desc">{provider.savedCredentials.join(', ')}</span></div>
+            <div class="settings-row-text"><span class="settings-row-title">Saved credentials</span><span class="settings-row-desc">{secretCredentialLabels(provider.savedCredentials)}</span></div>
             <div class="settings-row-control"><button class="btn btn-secondary btn-sm" type="button" onclick={() => forgetProviderCredentials(provider.id)}>Forget credentials</button></div>
           </div>
         {/if}
@@ -593,15 +642,31 @@
     </section>
 
     <section class="settings-block">
-      <h4 class="settings-group-label">Used by {provider.usedBy.length} {provider.usedBy.length === 1 ? 'variable' : 'variables'}</h4>
-      {#if provider.usedBy.length}
+      <h4 class="settings-group-label">{secretUsageTitle(provider.usedBy)}</h4>
+      {#if provider.usedBy.length <= SECRET_USAGE_FLAT_LIMIT && provider.usedBy.length}
         <div class="settings-group">
           {#each provider.usedBy as usage (`${usage.environmentId}:${usage.key}`)}
-            <button class="settings-row secret-usage-row" type="button" onclick={() => onOpenEnvironment(usage.environmentId)}>
-              <span class="secret-usage-key">{usage.key}</span>
-              <span class="secret-usage-env">{usage.environmentName}</span>
-              <span class="secret-usage-path">{usage.path}{usage.field ? `#${usage.field}` : ''}</span>
+            {@render usageRow(usage, true)}
+          {/each}
+        </div>
+      {:else if provider.usedBy.length}
+        <div class="settings-group">
+          {#each usageGroups as group (group.environmentId)}
+            {@const open = usageGroupOpen(group.environmentId)}
+            {@const shownUsages = fullUsageGroups.has(group.environmentId) ? group.usages : group.usages.slice(0, SECRET_USAGE_GROUP_PREVIEW)}
+            <button class="settings-row secret-usage-group" type="button" aria-expanded={open} onclick={() => toggleUsageGroup(group.environmentId)} disabled={usageGroups.length === 1}>
+              {#if usageGroups.length > 1}<Chevron direction="right" {open} />{/if}
+              <span class="secret-usage-group-name">{group.environmentName}</span>
+              <span class="secret-usage-group-count">{group.usages.length} {group.usages.length === 1 ? 'variable' : 'variables'}</span>
             </button>
+            {#if open}
+              {#each shownUsages as usage (`${usage.environmentId}:${usage.key}`)}
+                {@render usageRow(usage, false)}
+              {/each}
+              {#if shownUsages.length < group.usages.length}
+                <div class="settings-row secret-usage-more"><button class="btn-link" type="button" onclick={() => (fullUsageGroups = new Set([...fullUsageGroups, group.environmentId]))}>Show all {group.usages.length}</button></div>
+              {/if}
+            {/if}
           {/each}
         </div>
       {:else}
@@ -615,6 +680,3 @@
   <SecretProviderEnvExportModal workspaceId={secretProviders.workspaceId} {provider} onDismiss={() => (exportingEnv = false)} />
 {/if}
 
-{#if confirmDelete && provider}
-  <SecretProviderDeleteModal {provider} busy={deleting} onDelete={remove} onDismiss={() => (confirmDelete = false)} />
-{/if}

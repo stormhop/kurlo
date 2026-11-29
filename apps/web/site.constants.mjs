@@ -11,3 +11,4 @@ export const GITHUB_RELEASES = `${GITHUB_SOURCE}/releases`;
 export const GITHUB_LATEST_RELEASE = `${GITHUB_RELEASES}/latest`;
 export const GITHUB_LATEST_API = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 export const BOOSTY_URL = 'https://boosty.to/kurlo';
+export const WINTER = true;

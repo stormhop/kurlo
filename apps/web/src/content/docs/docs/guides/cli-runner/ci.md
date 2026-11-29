@@ -1,6 +1,9 @@
 ---
 title: "GitHub Actions"
+description: "Run collections in GitHub Actions with secrets from the runner, and publish JUnit results."
 ---
+
+Run your collections on every push or pull request, with credentials from the CI system's secrets. For a full walkthrough from an empty workspace, see [Test an API in CI](/docs/getting-started/tutorials/test-in-ci/).
 
 ## Example: GitHub Actions
 

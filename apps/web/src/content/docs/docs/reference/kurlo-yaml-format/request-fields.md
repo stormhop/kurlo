@@ -1,17 +1,21 @@
 ---
 title: "Request fields"
+description: "Every field a request file can hold, for each request type."
 ---
 
 | Field | Contract |
 |-------|----------|
-| `requestType` | `http`, `graphql`, `ws`, `socketio`, `grpc`, `mcp`, or `ai` |
+| `requestType` | `http`, `graphql`, `ws`, `socketio`, `grpc`, `kafka`, `mqtt`, `mcp`, or `ai` |
+| `kafka` | Producer or consumer configuration. `url` lists the bootstrap brokers. `bodyContent` is the producer value. `kafka.savedMessages` holds the records kept in **Saved**, each with `name`, `topic`, `key`, `keyFormat`, `value` and `format`. See [Kafka requests](/docs/guides/request-types/kafka/) for subscription bounds, schemas and security settings. |
+| `mqtt` | Connection, subscriptions, last will and saved messages. `url` is the broker URL. `bodyContent` is the message to publish. See [MQTT requests](/docs/guides/request-types/mqtt/). |
 | `method` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, or `SSE` |
 | `folderPath` | Display names only. Request files are stored flat; `folderPath` is the UI source of truth. |
 | `params`, `pathParams`, `vars`, `postResponseVars`, `headers`, `formRows`, `sioEvents`, `grpcMetadata` | Arrays of row objects: `id`, `enabled`, `key`, `value`, `description`, optional `secret`, `isFile`, `fileName`. An omitted `enabled` means true. Disabled rows keep `enabled: false`. An omitted `description` means an empty string. A row with `secret: true` keeps its value in the encrypted local store, with a `{{kurloSecret:...}}` placeholder in the file. |
 | `vars` | [Request variables](/docs/guides/environments/request-variables/) set before the send, as rows. They win over environment, collection and global values. Omitted when empty. |
 | `postResponseVars` | Post-response variables, as rows whose `value` is a JavaScript expression over `res`, such as `res.body.token`. HTTP and GraphQL only. Omitted when empty. |
 | `pathParams` | Values of the `:name` path variables in `url`. The names come from the URL; a row whose name the URL no longer has is dropped. |
-| `savedMessages` | WebSocket and Socket.IO only. Messages kept in the **Saved** menu, each with a `name`. A WebSocket message has `content` and `bodyType` (`text`, the default, `json`, `html`, `xml` or `binary`); a Socket.IO message has `event`, `args` (the same shape as `sioArgs`) and `ack: true` when it waits for an acknowledgement. Omitted when empty. |
+| `activeBodyVariant`, `bodyVariants` | HTTP only. `activeBodyVariant` names the body in the ordinary request fields. When present, `bodyVariants` requires an active name and holds up to four other bodies. Each entry has a `name` and can include `bodyType`, `rawBodyType`, `bodyContent`, `bodyFilePath`, `bodyFileName` and `formRows`. All names must be nonblank and unique within the request. Omit both fields for an unnamed body. |
+| `savedMessages` | WebSocket, Socket.IO and gRPC only. Messages kept in the **Saved** menu, each with a `name`. A WebSocket message has `content` and `bodyType` (`text`, the default, `json`, `html`, `xml` or `binary`); a gRPC message has `content` with the JSON message; a Socket.IO message has `event`, `args` (the same shape as `sioArgs`) and `ack: true` when it waits for an acknowledgement. Omitted when empty. |
 | `mcpMethod`, `mcpName`, `mcpArguments` | The MCP call: the method (`tools/list`, `tools/call` and the like), the tool, resource or prompt name, and the arguments as JSON text. |
 | `mcpProtocolVersion` | Pins an MCP protocol revision, such as `2025-06-18`. Empty lets Kurlo find the one the server speaks. |
 | `grpcMethod`, `grpcUseReflection`, `grpcProtoFilePath`, `grpcProtoFileName`, `grpcProtoImportPaths` | gRPC method and service-definition source metadata. |
@@ -25,6 +29,7 @@ title: "Request fields"
 | `aiConnectionId` | With `aiProvider: kurlo`, the id of the AI connection from Settings → AI to use; omitted for the default connection. |
 | `bodyType` | `none`, `json`, `text`, `xml`, `html`, `form`, `urlencoded`, `binary`, or `graphql`. |
 | `rawBodyType` | `text`, `json`, `html`, or `xml`. |
+| `bodyContent` (GraphQL) | A JSON string with `query`, `variables`, an optional `operationName` and an optional `connectionPayload` object that a [subscription](/docs/guides/request-types/graphql/#subscriptions) sends in `connection_init`. |
 | `preRequestScriptJs`, `testScriptJs` | JavaScript pre-request/test scripts. |
 | `assertions` | HTTP and GraphQL only. A list of [assertions](/docs/guides/scripting/assertions/), each with `enabled`, `target` (`status`, `responseTime`, `size`, `header.<Name>`, `body`, `body.<path>` or `$.<path>`), `operator` (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `notIn`, `contains`, `notContains`, `matches`, `exists`, `notExists`, `type`, `length`) and `value`, a string. Rows without a target are dropped on save. |
 | `auth.type` | `inherit`, `none`, `bearer`, `basic`, `apikey`, `jwt`, `oauth1`, `oauth2`, `aws`, `digest`, or `ntlm`. NTLM uses `basicUser` and `basicPass`. |

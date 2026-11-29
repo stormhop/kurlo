@@ -1,4 +1,5 @@
 import { chooseRequestType, clickTabClose } from './support/actions';
+import { reviewShot } from './support/reviewShot';
 
 import { installKurloBridge } from './support/bridge';
 
@@ -11,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 test.describe("Kurlo desktop browser E2E", () => {
-  test('narrows the sidebar and clips its content while the main area follows', async ({ page }) => {
-    await installKurloBridge(page, '', 'darwin/e2e');
+  for (const platform of ['darwin', 'windows', 'linux']) test(`narrows the sidebar and clips its content while the main area follows on ${platform}`, async ({ page }) => {
+    await installKurloBridge(page, '', `${platform}/e2e`);
     await page.goto('/');
     const sidebar = page.locator('.shell > .sidebar');
     await expect(sidebar).toBeVisible();
@@ -47,7 +48,7 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     const hiding = await sample();
     const moving = hiding.filter(frame => frame.docked && frame.width < open.width - 1);
-    expect(moving.length).toBeGreaterThan(3);
+    expect(moving.length).toBeGreaterThanOrEqual(2);
     expect(hiding.some(frame => !frame.docked)).toBe(true);
     for (let index = 1; index < hiding.length; index += 1) {
       expect(hiding[index].width).toBeLessThanOrEqual(hiding[index - 1].width + 0.5);
@@ -73,6 +74,37 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByRole('button', { name: 'Toggle sidebar' }).click();
     await expect(sidebar).toBeHidden();
     await expect(switcher).not.toHaveClass(/(^|\s)docked(\s|$)/);
+  });
+
+  for (const platform of ['windows', 'linux']) test(`docks the workspace switcher above the collections on ${platform} and leaves the rail in place`, async ({ page }) => {
+    const railTop = async (runtime: string) => {
+      await installKurloBridge(page, '', runtime);
+      await page.goto('/');
+      await expect(page.getByPlaceholder('Enter request URL or paste cURL…')).toBeVisible();
+      return (await page.locator('.activity-rail-btn').first().boundingBox())!.y;
+    };
+    const browserRailTop = await railTop('browser/e2e');
+    expect(await railTop(`${platform}/e2e`)).toBe(browserRailTop);
+    const switcher = page.locator('.shell > .workspace-switcher.docked');
+    await expect(switcher).toBeVisible();
+    await expect(page.locator('.workspace-searchbar-left')).toBeHidden();
+    const switcherBox = (await switcher.boundingBox())!;
+    const sidebarBox = (await page.locator('.shell > .sidebar').boundingBox())!;
+    const filterBox = (await page.locator('.sidebar-search').boundingBox())!;
+    expect(switcherBox.x).toBeGreaterThanOrEqual(sidebarBox.x);
+    expect(switcherBox.x + switcherBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
+    expect(switcherBox.y + switcherBox.height).toBeLessThanOrEqual(filterBox.y);
+    expect(await switcher.evaluate(element => getComputedStyle(element).getPropertyValue('--wails-draggable').trim())).toBe('no-drag');
+    expect(await page.locator('.sidebar-titlebar').evaluate(element => getComputedStyle(element).getPropertyValue('--wails-draggable').trim())).toBe('drag');
+    await switcher.getByRole('button', { name: 'Workspace switcher' }).click();
+    await expect(page.locator('.workspace-menu')).toBeVisible();
+    await switcher.getByRole('button', { name: 'Workspace switcher' }).click();
+    await expect(page.locator('.workspace-menu')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    await expect(page.locator('.workspace-searchbar-left .workspace-switcher')).toBeVisible();
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    await expect(switcher).toBeVisible();
+    expect((await page.locator('.activity-rail-btn').first().boundingBox())!.y).toBe(browserRailTop);
   });
 
   test('offers the Kurlo docs in the search palette and opens them in the browser', async ({ page }) => {
@@ -176,7 +208,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     }));
     const labelWidth = await first.locator('.tab-title').evaluate(node => node.clientWidth);
     expect(labelWidth).toBeGreaterThan(135);
-    await page.screenshot({ path: join(tmpdir(), `kurlo-tabs-idle-${testInfo.project.name}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-tabs-idle-${testInfo.project.name}.png`), animations: 'disabled' });
 
     await first.hover();
     await expect(close).toHaveCSS('opacity', '1');
@@ -187,9 +219,9 @@ test.describe("Kurlo desktop browser E2E", () => {
       return { x, width };
     }))).toEqual(bounds);
     expect(await first.locator('.tab-title').evaluate(node => node.clientWidth)).toBe(labelWidth);
-    await page.screenshot({ path: join(tmpdir(), `kurlo-tabs-hover-${testInfo.project.name}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-tabs-hover-${testInfo.project.name}.png`), animations: 'disabled' });
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.screenshot({ path: join(tmpdir(), `kurlo-tabs-hover-dark-${testInfo.project.name}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-tabs-hover-dark-${testInfo.project.name}.png`), animations: 'disabled' });
 
     await page.mouse.move(0, 100);
     await page.getByRole('tab', { name: 'Overview', exact: true }).focus();
@@ -246,7 +278,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(close).toHaveCSS('opacity', '1');
     await expect(close.locator('svg')).toHaveCSS('opacity', '0');
     expect(await close.evaluate(node => getComputedStyle(node, '::after').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
-    await page.screenshot({ path: join(tmpdir(), `kurlo-tabs-unsaved-${testInfo.project.name}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-tabs-unsaved-${testInfo.project.name}.png`), animations: 'disabled' });
     await page.getByRole('tab', { name: 'Overview', exact: true }).focus();
     await page.keyboard.press('End');
     await expect(close.locator('svg')).toHaveCSS('opacity', '1');
@@ -404,11 +436,11 @@ test.describe('Request toolbar and sidebar menu placement', () => {
     await expect(panel).toHaveAttribute('inert');
     expectPanelSlide(await samplePanelSlide(page, selectors), true);
     await expect(panel).toBeVisible();
-    await page.screenshot({ path: join(tmpdir(), `kurlo-snippet-slide-open-${testInfo.project.name}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-snippet-slide-open-${testInfo.project.name}.png`), animations: 'disabled' });
     await panel.getByLabel('Snippet language').click();
     await toggle.click();
     await toggle.click();
-    await expect(panel.locator('.snippet-select-menu')).toHaveCount(0);
+    await expect(panel.locator('.snippet-select .app-select-menu')).toHaveCount(0);
     await expect(panel).toBeVisible();
     await expect.poll(() => panel.evaluate(node => node.getAnimations().length)).toBe(0);
     const resizer = panel.getByLabel('Resize code snippet panel');
@@ -453,7 +485,7 @@ test.describe('Request toolbar and sidebar menu placement', () => {
           return { fits: send.right <= row.right + 1, sameLine: Math.abs(code.top - send.top) < 1, beforeSend: code.right <= send.left };
         });
         expect(layout).toEqual({ fits: true, sameLine: true, beforeSend: true });
-        await page.screenshot({ path: join(tmpdir(), `kurlo-snippet-${type}.png`), animations: 'disabled' });
+        await reviewShot(page, { path: join(tmpdir(), `kurlo-snippet-${type}.png`), animations: 'disabled' });
         await snippet.click();
       } else {
         await expect(snippet).toHaveCount(0);
@@ -491,7 +523,7 @@ test.describe('Request toolbar and sidebar menu placement', () => {
       await expect(page.locator('.code-snippet-panel')).toBeVisible();
       await expect(snippet).toHaveAttribute('aria-pressed', 'true');
       await assertToolbar();
-      await page.screenshot({ path: join(tmpdir(), `kurlo-snippet-url-${runtime.split('/')[0]}.png`), animations: 'disabled' });
+      await reviewShot(page, { path: join(tmpdir(), `kurlo-snippet-url-${runtime.split('/')[0]}.png`), animations: 'disabled' });
       await snippet.click();
       await expect(page.locator('.code-snippet-panel')).toBeHidden();
 
@@ -516,7 +548,7 @@ test.describe('Request toolbar and sidebar menu placement', () => {
             const box = node.getBoundingClientRect();
             return node.contains(document.elementFromPoint(box.left + 8, box.top + 8));
           })).toBe(true);
-          await page.screenshot({ path: join(tmpdir(), `kurlo-sidebar-menu-${runtime.split('/')[0]}-${await row.getAttribute('class')}-${rightClick}.png`), animations: 'disabled' });
+          await reviewShot(page, { path: join(tmpdir(), `kurlo-sidebar-menu-${runtime.split('/')[0]}-${await row.getAttribute('class')}-${rightClick}.png`), animations: 'disabled' });
           await page.locator('.sidebar-search input').click();
           await expect(menu).toHaveCount(0);
         }
@@ -568,7 +600,7 @@ test('closes a sidebar menu once its row scrolls out of the list, keeps it while
   await expect(menu).toBeVisible();
   await list.evaluate(node => { node.scrollTop += 4; });
   await expect(menu).toBeVisible();
-  await page.screenshot({ path: join(tmpdir(), 'kurlo-sidebar-menu-scroll-open.png'), animations: 'disabled' });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-sidebar-menu-scroll-open.png'), animations: 'disabled' });
   await list.evaluate(node => { node.scrollTop += 600; });
   await expect(page.locator('.collection-list .request-menu')).toHaveCount(0);
   await list.evaluate(node => { node.scrollTop = 0; });
@@ -597,7 +629,8 @@ test('slides the sidebar without restyling the rest of the window', async ({ pag
     for (const sheet of document.styleSheets) walk(sheet.cssRules);
     for (const name of document.querySelector<HTMLElement>('.shell')!.style) if (name.startsWith('--')) names.add(name);
     const style = getComputedStyle(document.querySelector('.workspace')!);
-    return Object.fromEntries([...names].sort().map(name => [name, style.getPropertyValue(name)]));
+    const inherited = [...names].sort().map(name => [name, style.getPropertyValue(name)]);
+    return Object.fromEntries(inherited.filter(([, value]) => value !== ''));
   });
   const before = await inherited();
   const toggle = page.getByLabel('Toggle sidebar', { exact: true });

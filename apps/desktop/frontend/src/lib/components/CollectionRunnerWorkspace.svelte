@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from './PageHeader.svelte';
   import VirtualList from './VirtualList.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { useClock } from '../clock.svelte';
@@ -7,7 +8,8 @@
   import type { Collection, CollectionRunnerResult, SavedRequest } from '../types/models';
   import { MAX_RUNNER_CONCURRENCY, MIN_RUNNER_CONCURRENCY } from '../concurrency';
   import Select from './Select.svelte';
-  import { requestKindShortLabel } from '../utils';
+  import { requestKindFromTransportLabel, requestKindShortLabel } from '../utils';
+  import RequestTypeIcon from './RequestTypeIcon.svelte';
   import { relativeTime } from '../collectionRuns';
   import BirdSpinner from './BirdSpinner.svelte';
 
@@ -29,7 +31,7 @@
     running,
     preflighting = false,
     preflightFailures = [],
-    title,
+    heading,
     results,
     summary,
     lastRunAt = 0,
@@ -73,7 +75,7 @@
     running: boolean;
     preflighting?: boolean;
     preflightFailures?: { requestId: string; name: string; failures: LinkedSecretFailure[] }[];
-    title: string;
+    heading: string;
     results: CollectionRunnerResult[];
     summary: { total: number; completed: number; passed: number; failed: number; skipped: number; testsPassed: number; testsTotal: number; duration: number; allPassed: boolean };
     lastRunAt?: number;
@@ -152,16 +154,17 @@
   <aside class="collection-runner-config">
     <div class="runner-group">
       <div class="runner-section-title">What to run</div>
-      <label class="runner-field">
+      <div class="runner-field">
         <span>Collection</span>
         <Select
           value={selectedCollectionId}
           options={collectionOptions}
+          ariaLabel="Collection"
           className="runner-select"
           disabled={running || !collections.length}
           onChange={onSelectCollection}
         />
-      </label>
+      </div>
       <label class="runner-field">
         <span>Only requests tagged</span>
         <input class="field" value={includeTags} placeholder="e.g. smoke, regression" aria-label="Include tags" oninput={(event) => onSetIncludeTags(inputValue(event))} disabled={running} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
@@ -233,12 +236,9 @@
     </div>
   </aside>
   <section class="collection-runner-main">
-    <header class="runner-page-head">
-      <div class="runner-page-title">
-        <h1>{title}</h1>
-        <p><b>{selectedCount}</b> of {runnableCount} {runnableCount === 1 ? 'request' : 'requests'} × <b>{Math.max(1, iterations)}</b> {iterations === 1 ? 'iteration' : 'iterations'} = <b>{runCount}</b> {runCount === 1 ? 'call' : 'calls'} · {parallel ? 'in parallel' : 'one by one'}{delayMs ? ` · ${delayMs} ms apart` : ''}</p>
-      </div>
-      <div class="runner-page-actions">
+    <PageHeader title={heading} className="runner-page-head">
+      {#snippet subtitle()}<b>{selectedCount}</b> of {runnableCount} {runnableCount === 1 ? 'request' : 'requests'} × <b>{Math.max(1, iterations)}</b> {iterations === 1 ? 'iteration' : 'iterations'} = <b>{runCount}</b> {runCount === 1 ? 'call' : 'calls'} · {parallel ? 'in parallel' : 'one by one'}{delayMs ? ` · ${delayMs} ms apart` : ''}{/snippet}
+      {#snippet actions()}
         {#if hasResults}
           <button class="btn btn-secondary runner-report-btn" type="button" onclick={onDownloadReport} disabled={running}>
             <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -258,13 +258,13 @@
             Run {runCount} request{runCount === 1 ? '' : 's'}
           </button>
         {/if}
-      </div>
-    </header>
+      {/snippet}
+    </PageHeader>
     {#if preflightFailures.length}
       <section class="runner-preflight-alert" role="alert" aria-label="Linked secret preflight errors">
         <div class="runner-preflight-heading">
           <strong>Run stopped before sending requests</strong>
-          <button class="btn btn-ghost btn-icon" type="button" aria-label="Dismiss linked secret errors" onclick={onDismissPreflightFailures}>×</button>
+          <button class="btn btn-ghost btn-icon" type="button" aria-label="Dismiss linked secret errors" onclick={onDismissPreflightFailures}><AddCloseIcon /></button>
         </div>
         <p>Resolve the linked secrets below, then run the collection again.</p>
         <ul>
@@ -339,7 +339,7 @@
           <VirtualList rows={resultRows} rowHeight={RUNNER_ROW_HEIGHT} scroller={pageBody}>
             {#snippet row({ result })}
             <div class="runner-result-row" data-testid="runner-result-row" class:running={result.status === 'running'} class:pass={result.status === 'passed'} class:fail={result.status === 'failed' || result.status === 'error'}>
-              <span class="collection-method {methodColor(result.method)}">{requestKindShortLabel(result.method)}</span>
+              <span class="collection-method {methodColor(result.method)}">{#if ['http', 'sse'].includes(requestKindFromTransportLabel(result.method))}{requestKindShortLabel(result.method)}{:else}<RequestTypeIcon kind={requestKindFromTransportLabel(result.method)} label={result.method} />{/if}</span>
               <div class="runner-request-main">
                 <span>{result.name}</span>
                 {#if iterations > 1}<small>iteration {result.iteration}</small>{/if}
@@ -376,6 +376,8 @@
       <div class="runner-request-list">
         {#if !collections.length}
           <div class="empty-state runner-empty"><span class="empty-state-title">No collections in this workspace</span></div>
+        {:else if !filteredRequests.length && !includeTags.trim() && !excludeTags.trim()}
+          <div class="empty-state runner-empty"><span class="empty-state-title">No requests in this collection</span></div>
         {:else if !filteredRequests.length}
           <div class="empty-state runner-empty"><span class="empty-state-title">No requests match the current filters</span></div>
         {:else}
@@ -397,7 +399,7 @@
                 aria-label={`Select ${requestTabLabel(request)}`}
                 onchange={() => onToggleRequest(request.id)}
               />
-              <span class="collection-method {methodColor(transportLabel)}">{requestKindShortLabel(transportLabel)}</span>
+              <span class="collection-method {methodColor(transportLabel)}">{#if ['http', 'sse'].includes(requestKindFromTransportLabel(transportLabel))}{requestKindShortLabel(transportLabel)}{:else}<RequestTypeIcon kind={requestKindFromTransportLabel(transportLabel)} label={transportLabel} />{/if}</span>
               <span class="runner-request-copy">
                 <strong>{requestTabLabel(request)}</strong>
                 <small>{request.url}</small>

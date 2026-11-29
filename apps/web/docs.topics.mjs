@@ -12,6 +12,12 @@ export const DOCS_TOPICS = {
     ['bruno', 'From Bruno'],
     ['verify', 'Verifying the import'],
   ],
+  '/docs/getting-started/tutorials/': [
+    ['test-in-ci', 'Test an API in CI'],
+    ['login-token', 'Log in once, reuse the token'],
+    ['mock-for-frontend', 'Mock an API for your frontend'],
+    ['share-with-git', 'Share a workspace through Git'],
+  ],
   '/docs/guides/request-types/': [
     ['choose', 'Choose a request type'],
     ['http', 'HTTP'],
@@ -20,6 +26,8 @@ export const DOCS_TOPICS = {
     ['websocket', 'WebSocket'],
     ['socket-io', 'Socket.IO'],
     ['grpc', 'gRPC'],
+    ['kafka', 'Kafka requests'],
+    ['mqtt', 'MQTT requests'],
     ['mcp', 'MCP requests'],
     ['ai', 'AI requests'],
     ['portability', 'Import and export by protocol'],
@@ -115,6 +123,8 @@ export const DOCS_TOPICS = {
   '/docs/guides/import-export/': [
     ['postman', 'Postman collections'],
     ['openapi', 'Import OpenAPI or Swagger'],
+    ['asyncapi', 'Import AsyncAPI for Kafka and MQTT'],
+    ['wsdl', 'Import WSDL for SOAP'],
     ['http-files', 'Import .http or .rest files'],
     ['curl', 'Import a cURL command'],
     ['bruno', 'Import from Bruno'],

@@ -1,5 +1,6 @@
 ---
 title: "Asking for help"
+description: "Collect your version, logs and steps to reproduce, and where to report a problem."
 ---
 
 If you're stuck, the fastest path is:
@@ -9,3 +10,9 @@ If you're stuck, the fastest path is:
 3. File a [GitHub issue](https://github.com/stormhop/kurlo/issues/new) with the version, platform, console output, and a reproduction.
 
 For security issues, please use [SECURITY.md](https://github.com/stormhop/kurlo/blob/main/SECURITY.md) instead of public issues.
+
+## See also
+
+- [Performance dock](/docs/reference/performance/)
+- [FAQ](/docs/faq/)
+- [Support Kurlo](/docs/support/)

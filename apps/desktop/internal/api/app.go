@@ -49,6 +49,7 @@ type App struct {
 	sse                *sseManager
 	ws                 *websocketManager
 	sio                *socketIOManager
+	mqtt               *mqttManager
 	mock               *mockServer
 	cookieSync         *cookieSyncServer
 	binaryBodies       *binaryResponseCache
@@ -59,6 +60,7 @@ type App struct {
 	agentEmit          aiEmitter
 	globalsRevision    atomic.Pointer[string]
 	realtimeWorkspaces sync.Map
+	grpcStreams        sync.Map
 }
 
 type SaveRequestStoreResult struct {
@@ -88,6 +90,7 @@ func NewApp() *App {
 		sse:            newSSEManager(jars),
 		ws:             newWebSocketManager(jars),
 		sio:            newSocketIOManager(jars),
+		mqtt:           newMqttManager(),
 		mock:           newMockServer(),
 		cookieSync:     newCookieSyncServer(jars),
 	}
@@ -147,6 +150,9 @@ func (a *App) Shutdown(_ context.Context) {
 	}
 	if a.sio != nil {
 		a.sio.disconnectAll()
+	}
+	if a.mqtt != nil {
+		a.mqtt.disconnectAll()
 	}
 	if a.sse != nil {
 		a.sse.disconnectAll()
@@ -683,6 +689,20 @@ func (a *App) SendRequest(req model.HttpRequest) model.HttpResponse {
 	if failed != nil {
 		return *failed
 	}
+	if req.KafkaStreamID != "" && req.Kafka != nil && a.ctx != nil {
+		ctx = context.WithValue(ctx, kafkaStreamKey{}, func(records []kafkaRecord) {
+			if len(linked.values) > 0 {
+				body, _ := json.Marshal(records)
+				records = nil
+				masked := model.HttpResponse{Body: string(body)}
+				linked.finish(&masked)
+				if json.Unmarshal([]byte(masked.Body), &records) != nil {
+					return
+				}
+			}
+			runtime.EventsEmit(a.ctx, "kafka:records:"+req.KafkaStreamID, records)
+		})
+	}
 	resp := a.keepBinaryBodyOutOfTheWindow(req.RequestID, sendRequest(ctx, req, a.state, a.cookieJars, a.preflightCache))
 	linked.finish(&resp)
 	return resp
@@ -920,9 +940,37 @@ func (a *App) SendGrpcRequest(req model.GrpcRequest) model.GrpcResponse {
 	if err != nil {
 		return model.GrpcResponse{Error: linkedSecretErrorMessage(err)}
 	}
-	resp := sendGrpcRequest(ctx, req, a.state, a.grpcEventEmitter())
+	invoke := doGrpcRequest
+	var session *grpcStreamSession
+	if req.Interactive && req.RequestID != "" {
+		session = &grpcStreamSession{input: newGrpcStreamInput(), workspaceID: req.WorkspaceID, ctx: ctx}
+		a.grpcStreams.Store(req.RequestID, session)
+		defer a.grpcStreams.CompareAndDelete(req.RequestID, session)
+		invoke = doInteractiveGrpcRequest(session.input)
+	}
+	resp := sendGrpcRequestWith(ctx, req, a.state, a.grpcEventEmitter(), invoke, grpcRunIteration{})
+	if session != nil {
+		linked = append(linked, session.linkedValues()...)
+	}
 	redactLinkedSecretValues(&resp, linked)
 	return resp
+}
+
+func (a *App) GrpcStreamSend(requestID string, message string) model.GrpcStreamSendResult {
+	value, ok := a.grpcStreams.Load(requestID)
+	if !ok {
+		return model.GrpcStreamSendResult{Error: errGrpcStreamAbsent.Error()}
+	}
+	return value.(*grpcStreamSession).send(message)
+}
+
+func (a *App) GrpcStreamEnd(requestID string) model.GrpcStreamSendResult {
+	value, ok := a.grpcStreams.Load(requestID)
+	if !ok {
+		return model.GrpcStreamSendResult{Error: errGrpcStreamAbsent.Error()}
+	}
+	value.(*grpcStreamSession).input.closeSend()
+	return model.GrpcStreamSendResult{OK: true}
 }
 
 func (a *App) grpcEventEmitter() grpcEventEmitter {
@@ -1063,6 +1111,40 @@ func (a *App) SocketIOEmit(sessionID string, msg model.SocketIOEmitMessage) mode
 		return model.SocketIOEmitResult{Error: linkedSecretErrorMessage(err)}
 	}
 	return a.sio.emit(sessionID, msg)
+}
+
+func (a *App) MqttConnect(sessionID string, req model.HttpRequest) {
+	if a.ctx == nil {
+		return
+	}
+	linked, failed := a.linkSecretsIntoHTTP(a.ctx, &req)
+	if failed != nil {
+		runtime.EventsEmit(a.ctx, "mqtt:error", model.MqttErrorEvent{SessionID: sessionID, Message: failed.Error, Timestamp: time.Now().UnixMilli()})
+		return
+	}
+	a.realtimeWorkspaces.Store(sessionID, req.WorkspaceID)
+	rememberRealtimeSecrets(sessionID, linked.values)
+	a.mqtt.connect(a.ctx, sessionID, req, a.mqtt.runtimeCallbacks(a.ctx, sessionID))
+}
+
+func (a *App) MqttDisconnect(sessionID string) {
+	linkedRealtimeValues.Delete(sessionID)
+	a.mqtt.disconnect(sessionID)
+}
+
+func (a *App) MqttPublish(sessionID string, msg model.MqttPublishMessage) model.MqttResult {
+	if err := a.linkSecretsIntoRealtime(sessionID, &msg); err != nil {
+		return model.MqttResult{Error: linkedSecretErrorMessage(err)}
+	}
+	return a.mqtt.publish(sessionID, msg)
+}
+
+func (a *App) MqttSubscribe(sessionID string, topic model.MqttTopic) model.MqttResult {
+	return a.mqtt.subscribe(sessionID, topic)
+}
+
+func (a *App) MqttUnsubscribe(sessionID string, topic string) model.MqttResult {
+	return a.mqtt.unsubscribe(sessionID, topic)
 }
 
 func (a *App) StartMockServer(config model.MockServerConfig) model.MockServerStatus {

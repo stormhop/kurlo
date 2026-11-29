@@ -1,10 +1,13 @@
 ---
 title: "Build a request body"
+description: "Read and rewrite the request body in a pre-request script, for example to sign it."
 ---
+
+Some APIs want a signature or a nonce computed over the exact body you send. A pre-request script can read the body and rewrite it before it goes out.
 
 ## Building the request body
 
-A pre-request script can read and rewrite the body that goes on the wire, which is what request signing needs:
+For example, add a nonce to a JSON body and sign the result:
 
 ```js
 const payload = pm.request.body.json()

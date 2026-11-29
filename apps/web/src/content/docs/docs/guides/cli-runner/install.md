@@ -1,6 +1,9 @@
 ---
 title: "Install the CLI"
+description: "Install the Kurlo CLI from npm on a CI runner or any machine with Node.js, without the desktop app."
 ---
+
+The `kurlo` command runs collections, load tests and the MCP server without the app window, on your machine or a CI runner.
 
 ## Install
 
@@ -30,3 +33,9 @@ npm install -g @kurlo/cli
 ```
 
 Node installed with Homebrew, Volta or nvm keeps global packages in your home folder already. Avoid `sudo npm install -g`: it works, but leaves root-owned files that break later installs.
+
+## See also
+
+- [Run a collection with kurlo run](/docs/guides/cli-runner/run/)
+- [GitHub Actions](/docs/guides/cli-runner/ci/)
+- [Connect an assistant](/docs/guides/mcp-server/connect/)

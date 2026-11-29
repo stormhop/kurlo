@@ -1,6 +1,9 @@
 ---
 title: "Recover an encrypted profile"
+description: "Fix a Decryption failed error by restoring the profile together with the key it was created with."
 ---
+
+Kurlo encrypts its local data. If it cannot decrypt the profile, for example after copying it to another computer without the key, here is how to get it back.
 
 If Kurlo reports **Decryption failed**, restore `requests.json` and the `request-store.key` created with it. The recovery file is owner-readable only and normally has `0600` permissions on Unix-like systems.
 

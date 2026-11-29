@@ -1,6 +1,9 @@
 ---
 title: "Timeouts and scripts"
+description: "Set how long a request may take, and allow scripts to send requests of their own."
 ---
+
+Set how long a request may take before Kurlo gives up, and what its scripts may do.
 
 ## Timeout
 

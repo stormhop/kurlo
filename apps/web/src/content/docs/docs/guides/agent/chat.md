@@ -1,6 +1,9 @@
 ---
 title: "Ask the agent"
+description: "Ask the agent a question, pick the collection and environment it works on, and manage your chats."
 ---
+
+Ask the agent in plain words to find, run, fix or create requests. It works on the collection and environment you choose, and shows every step it takes.
 
 ## Ask
 

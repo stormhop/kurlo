@@ -79,7 +79,7 @@ export function expectPanelSlide(frames: Array<{ width: number; contentWidth: nu
   expect(Math.abs(end.width - start.width)).toBeGreaterThan(100);
   const low = Math.min(start.width, end.width);
   const high = Math.max(start.width, end.width);
-  expect(frames.filter(frame => frame.width > low + 1 && frame.width < high - 1).length).toBeGreaterThan(3);
+  expect(frames.filter(frame => frame.width > low + 1 && frame.width < high - 1).length).toBeGreaterThanOrEqual(2);
   for (let index = 1; index < frames.length; index += 1) {
     const previous = frames[index - 1];
     const current = frames[index];

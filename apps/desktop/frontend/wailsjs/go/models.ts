@@ -2534,6 +2534,7 @@ export namespace model {
 	    }
 	}
 	export class HttpResponse {
+	    kafkaStopReason?: string;
 	    statusCode: number;
 	    status: string;
 	    headers: KeyValue[];
@@ -2573,6 +2574,7 @@ export namespace model {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kafkaStopReason = source["kafkaStopReason"];
 	        this.statusCode = source["statusCode"];
 	        this.status = source["status"];
 	        this.headers = this.convertValues(source["headers"], KeyValue);
@@ -3147,7 +3149,300 @@ export namespace model {
 	        this.jwtQueryParam = source["jwtQueryParam"];
 	    }
 	}
+	export class MqttWill {
+	    enabled?: boolean;
+	    topic?: string;
+	    payload?: string;
+	    format?: string;
+	    qos?: number;
+	    retain?: boolean;
+	    delayInterval?: string;
+	    properties?: MqttPublishProperties;
+	
+	    static createFrom(source: any = {}) {
+	        return new MqttWill(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.topic = source["topic"];
+	        this.payload = source["payload"];
+	        this.format = source["format"];
+	        this.qos = source["qos"];
+	        this.retain = source["retain"];
+	        this.delayInterval = source["delayInterval"];
+	        this.properties = this.convertValues(source["properties"], MqttPublishProperties);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class MqttConnectProperties {
+	    sessionExpiryInterval?: string;
+	    receiveMaximum?: string;
+	    maximumPacketSize?: string;
+	    topicAliasMaximum?: string;
+	    requestResponseInformation?: boolean;
+	    requestProblemInformation?: boolean;
+	    userProperties?: KeyValue[];
+	
+	    static createFrom(source: any = {}) {
+	        return new MqttConnectProperties(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sessionExpiryInterval = source["sessionExpiryInterval"];
+	        this.receiveMaximum = source["receiveMaximum"];
+	        this.maximumPacketSize = source["maximumPacketSize"];
+	        this.topicAliasMaximum = source["topicAliasMaximum"];
+	        this.requestResponseInformation = source["requestResponseInformation"];
+	        this.requestProblemInformation = source["requestProblemInformation"];
+	        this.userProperties = this.convertValues(source["userProperties"], KeyValue);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class MqttPublishProperties {
+	    contentType?: string;
+	    responseTopic?: string;
+	    correlationData?: string;
+	    messageExpiryInterval?: string;
+	    topicAlias?: string;
+	    payloadFormatIndicator?: boolean;
+	    userProperties?: KeyValue[];
+	
+	    static createFrom(source: any = {}) {
+	        return new MqttPublishProperties(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.contentType = source["contentType"];
+	        this.responseTopic = source["responseTopic"];
+	        this.correlationData = source["correlationData"];
+	        this.messageExpiryInterval = source["messageExpiryInterval"];
+	        this.topicAlias = source["topicAlias"];
+	        this.payloadFormatIndicator = source["payloadFormatIndicator"];
+	        this.userProperties = this.convertValues(source["userProperties"], KeyValue);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class MqttTopic {
+	    name: string;
+	    qos: number;
+	    enabled: boolean;
+	    description?: string;
+	    noLocal?: boolean;
+	    retainAsPublished?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new MqttTopic(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.qos = source["qos"];
+	        this.enabled = source["enabled"];
+	        this.description = source["description"];
+	        this.noLocal = source["noLocal"];
+	        this.retainAsPublished = source["retainAsPublished"];
+	    }
+	}
+	export class MqttRequest {
+	    version?: string;
+	    clientId?: string;
+	    cleanSession: boolean;
+	    keepAliveSec?: number;
+	    connectTimeoutMs?: number;
+	    autoReconnect?: boolean;
+	    topic?: string;
+	    qos?: number;
+	    retain?: boolean;
+	    format?: string;
+	    topics?: MqttTopic[];
+	    properties?: MqttPublishProperties;
+	    connectProperties?: MqttConnectProperties;
+	    will?: MqttWill;
+	
+	    static createFrom(source: any = {}) {
+	        return new MqttRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.clientId = source["clientId"];
+	        this.cleanSession = source["cleanSession"];
+	        this.keepAliveSec = source["keepAliveSec"];
+	        this.connectTimeoutMs = source["connectTimeoutMs"];
+	        this.autoReconnect = source["autoReconnect"];
+	        this.topic = source["topic"];
+	        this.qos = source["qos"];
+	        this.retain = source["retain"];
+	        this.format = source["format"];
+	        this.topics = this.convertValues(source["topics"], MqttTopic);
+	        this.properties = this.convertValues(source["properties"], MqttPublishProperties);
+	        this.connectProperties = this.convertValues(source["connectProperties"], MqttConnectProperties);
+	        this.will = this.convertValues(source["will"], MqttWill);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class KafkaTopic {
+	    schemaPath?: string;
+	    name: string;
+	    partitions?: string;
+	    startOffset?: string;
+	    endOffset?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new KafkaTopic(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.schemaPath = source["schemaPath"];
+	        this.name = source["name"];
+	        this.partitions = source["partitions"];
+	        this.startOffset = source["startOffset"];
+	        this.endOffset = source["endOffset"];
+	    }
+	}
+	export class KafkaRequest {
+	    onMessage?: string;
+	    schemaPath?: string;
+	    timestamp?: string;
+	    mode?: string;
+	    topic?: string;
+	    topics?: KafkaTopic[];
+	    keyFormat?: string;
+	    key?: string;
+	    partition?: string;
+	    format?: string;
+	    acks?: string;
+	    compression?: string;
+	    tls?: boolean;
+	    mechanism?: string;
+	    startFrom?: string;
+	    startValue?: string;
+	    stopAfter?: string;
+	    stopValue?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new KafkaRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.onMessage = source["onMessage"];
+	        this.schemaPath = source["schemaPath"];
+	        this.timestamp = source["timestamp"];
+	        this.mode = source["mode"];
+	        this.topic = source["topic"];
+	        this.topics = this.convertValues(source["topics"], KafkaTopic);
+	        this.keyFormat = source["keyFormat"];
+	        this.key = source["key"];
+	        this.partition = source["partition"];
+	        this.format = source["format"];
+	        this.acks = source["acks"];
+	        this.compression = source["compression"];
+	        this.tls = source["tls"];
+	        this.mechanism = source["mechanism"];
+	        this.startFrom = source["startFrom"];
+	        this.startValue = source["startValue"];
+	        this.stopAfter = source["stopAfter"];
+	        this.stopValue = source["stopValue"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class HttpRequest {
+	    kafkaStreamId?: string;
+	    kafka?: KafkaRequest;
+	    mqtt?: MqttRequest;
 	    requestId: string;
 	    workspaceId: string;
 	    method: string;
@@ -3189,6 +3484,8 @@ export namespace model {
 	    resolveTemplates?: boolean;
 	    templateValues?: Record<string, string>;
 	    graphql?: GraphQLPayload;
+	    graphqlSubscription?: boolean;
+	    graphqlConnectionPayload?: string;
 	    proxyUrl: string;
 	    proxyMode: string;
 	    proxyBypass: string;
@@ -3228,6 +3525,9 @@ export namespace model {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kafkaStreamId = source["kafkaStreamId"];
+	        this.kafka = this.convertValues(source["kafka"], KafkaRequest);
+	        this.mqtt = this.convertValues(source["mqtt"], MqttRequest);
 	        this.requestId = source["requestId"];
 	        this.workspaceId = source["workspaceId"];
 	        this.method = source["method"];
@@ -3269,6 +3569,8 @@ export namespace model {
 	        this.resolveTemplates = source["resolveTemplates"];
 	        this.templateValues = source["templateValues"];
 	        this.graphql = this.convertValues(source["graphql"], GraphQLPayload);
+	        this.graphqlSubscription = source["graphqlSubscription"];
+	        this.graphqlConnectionPayload = source["graphqlConnectionPayload"];
 	        this.proxyUrl = source["proxyUrl"];
 	        this.proxyMode = source["proxyMode"];
 	        this.proxyBypass = source["proxyBypass"];
@@ -3928,6 +4230,7 @@ export namespace model {
 	    target: string;
 	    fullMethod: string;
 	    message: string;
+	    interactive?: boolean;
 	    metadata: KeyValue[];
 	    auth: AuthConfig;
 	    useReflection: boolean;
@@ -3965,6 +4268,7 @@ export namespace model {
 	        this.target = source["target"];
 	        this.fullMethod = source["fullMethod"];
 	        this.message = source["message"];
+	        this.interactive = source["interactive"];
 	        this.metadata = this.convertValues(source["metadata"], KeyValue);
 	        this.auth = this.convertValues(source["auth"], AuthConfig);
 	        this.useReflection = source["useReflection"];
@@ -4118,6 +4422,24 @@ export namespace model {
 		    return a;
 		}
 	}
+	export class GrpcStreamSendResult {
+	    ok: boolean;
+	    sent: number;
+	    error?: string;
+	    recorded?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new GrpcStreamSendResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.sent = source["sent"];
+	        this.error = source["error"];
+	        this.recorded = source["recorded"];
+	    }
+	}
 	
 	
 	export class JWTBearerPreview {
@@ -4238,6 +4560,8 @@ export namespace model {
 	        this.error = source["error"];
 	    }
 	}
+	
+	
 	
 	
 	export class LoadCheck {
@@ -5134,6 +5458,65 @@ export namespace model {
 	        this.error = source["error"];
 	    }
 	}
+	
+	export class MqttPublishMessage {
+	    topic: string;
+	    payload: string;
+	    format?: string;
+	    qos: number;
+	    retain: boolean;
+	    properties?: MqttPublishProperties;
+	
+	    static createFrom(source: any = {}) {
+	        return new MqttPublishMessage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.topic = source["topic"];
+	        this.payload = source["payload"];
+	        this.format = source["format"];
+	        this.qos = source["qos"];
+	        this.retain = source["retain"];
+	        this.properties = this.convertValues(source["properties"], MqttPublishProperties);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	export class MqttResult {
+	    ok: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new MqttResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.error = source["error"];
+	    }
+	}
+	
+	
 	export class OAuth2TokenResponse {
 	    access_token: string;
 	    token_type: string;

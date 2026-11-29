@@ -1,10 +1,13 @@
 ---
 title: "Browser cookie sync"
+description: "Send requests with the session you already have in your browser, without copying Cookie headers by hand."
 ---
+
+Browser sync copies the cookies of sites you choose from your browser into Kurlo, so requests go out with the session you are already signed in to. To set it up, follow [Connect a browser](/docs/guides/cookies/connect-browser/).
 
 ## Sync cookies from your browser
 
-**Browser sync**, at the top of the cookie sidebar, pairs Kurlo with a browser extension, so a session you already
+**Browser sync**, at the top of the domain list on the Cookies page, pairs Kurlo with a browser extension, so a session you already
 have in Chrome, Edge, Brave or Firefox is the session Kurlo sends with. It is the local
 answer to copying a `Cookie:` header out of DevTools after every login.
 

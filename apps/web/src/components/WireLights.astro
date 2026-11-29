@@ -1,0 +1,80 @@
+---
+interface Props {
+  wire: { x0: number; y0: number; cx: number; cy: number; x1: number; y1: number };
+}
+
+const { wire } = Astro.props;
+const at = (t: number) => ({
+  x: (1 - t) ** 2 * wire.x0 + 2 * (1 - t) * t * wire.cx + t ** 2 * wire.x1,
+  y: (1 - t) ** 2 * wire.y0 + 2 * (1 - t) * t * wire.cy + t ** 2 * wire.y1,
+});
+const normal = (t: number) => {
+  const dx = 2 * (1 - t) * (wire.cx - wire.x0) + 2 * t * (wire.x1 - wire.cx);
+  const dy = 2 * (1 - t) * (wire.cy - wire.y0) + 2 * t * (wire.y1 - wire.cy);
+  const length = Math.hypot(dx, dy);
+  return { x: -dy / length, y: dx / length };
+};
+const turns = 46;
+const amplitude = 4.2;
+const steps = 900;
+const strand = Array.from({ length: steps + 1 }, (_, i) => {
+  const t = i / steps;
+  const p = at(t);
+  const n = normal(t);
+  const offset = Math.sin(t * turns * Math.PI * 2) * amplitude;
+  return `${(p.x + n.x * offset).toFixed(1)} ${(p.y + n.y * offset).toFixed(1)}`;
+});
+const colors = ['#ffe2a8', '#e9787a', '#ffd27e', '#86c9a0', '#ffe2a8', '#93b7e6'];
+const bulbs = Array.from({ length: turns }, (_, k) => {
+  const t = (k + 0.25) / turns;
+  const p = at(t);
+  const n = normal(t);
+  const x = p.x + n.x * amplitude;
+  const y = p.y + n.y * amplitude;
+  const angle = Math.atan2(n.y, n.x) * (180 / Math.PI) - 90;
+  return { x, y, angle, color: colors[k % colors.length], delay: ((k * 0.61) % 4.8).toFixed(2) };
+});
+---
+
+<g class="wire-lights">
+  <polyline class="wire-strand" points={strand.join(' ')} />
+  {bulbs.map(bulb => (
+    <g class="wire-bulb" style={`color:${bulb.color};--d:-${bulb.delay}s`} transform={`translate(${bulb.x.toFixed(1)} ${bulb.y.toFixed(1)}) rotate(${bulb.angle.toFixed(1)})`}>
+      <circle class="wire-glow" cy="7" r="12" />
+      <rect x="-1.6" y="-0.5" width="3.2" height="3" rx="0.8" fill="#272a44" />
+      <ellipse cy="7" rx="3.2" ry="4.6" fill="currentColor" />
+      <ellipse cx="-1.1" cy="5.5" rx="0.7" ry="1.5" fill="#fff" opacity="0.55" />
+    </g>
+  ))}
+</g>
+
+<style>
+  .wire-strand {
+    fill: none;
+    stroke: #2f3150;
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+    opacity: 0.9;
+  }
+
+  .wire-glow {
+    fill: currentColor;
+    opacity: 0.22;
+    filter: blur(3px);
+  }
+
+  .wire-bulb {
+    animation: wire-twinkle 4.8s ease-in-out var(--d) infinite;
+  }
+
+  @keyframes wire-twinkle {
+    0%, 100% { opacity: 0.95; }
+    50% { opacity: 0.55; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wire-bulb {
+      animation: none;
+    }
+  }
+</style>

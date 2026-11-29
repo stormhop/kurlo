@@ -1,5 +1,6 @@
 ---
 title: "Installation"
+description: "Get past macOS Gatekeeper and Windows SmartScreen warnings, and fix AppImage and GTK errors on Linux."
 ---
 
 ## macOS: "Kurlo Not Opened" or "Apple could not verify Kurlo"
@@ -58,3 +59,9 @@ sudo dnf install gtk3 webkit2gtk4.1
 ```
 
 Kurlo 2.2.2 and earlier linked against WebKitGTK 4.0, which Ubuntu 24.04 and later no longer ship, so those versions fail on them with `libwebkit2gtk-4.0.so.37: cannot open shared object file`. Use a newer release.
+
+## See also
+
+- [Installation](/docs/getting-started/installation/)
+- [Verify the download](/docs/getting-started/installation/verify/)
+- [Updates](/docs/troubleshooting/updates/)

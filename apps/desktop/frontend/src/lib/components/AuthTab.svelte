@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import { vm } from '../stores/app.svelte';
   import { AUTH_OPTIONS, JWT_ALGORITHM_OPTIONS, OAUTH1_SIGNATURE_OPTIONS } from '../constants';
@@ -25,7 +26,13 @@
     { value: 'oauth2', label: 'OAuth 2.0' },
     { value: 'none', label: 'No auth' },
   ] as const;
-  let authOptions = $derived(vm.requestType === 'grpc' ? GRPC_AUTH_OPTIONS : AUTH_OPTIONS.filter(option => option.value !== 'ntlm' || vm.requestType === 'http' || vm.requestType === 'graphql'));
+  const KAFKA_AUTH_OPTIONS = [
+    { value: 'inherit', label: 'Inherit auth' }, { value: 'none', label: 'No auth' },
+    { value: 'basic', label: 'SASL' }, { value: 'bearer', label: 'Bearer token' },
+    { value: 'oauth2', label: 'OAuth 2.0' }, { value: 'aws', label: 'AWS MSK IAM' },
+  ];
+  const MQTT_AUTH_OPTIONS = [{ value: 'inherit', label: 'Inherit auth' }, { value: 'none', label: 'No auth' }, { value: 'basic', label: 'Username and password' }];
+  let authOptions = $derived(vm.requestType === 'mqtt' ? MQTT_AUTH_OPTIONS : vm.requestType === 'kafka' ? KAFKA_AUTH_OPTIONS : vm.requestType === 'grpc' ? GRPC_AUTH_OPTIONS : AUTH_OPTIONS.filter(option => option.value !== 'ntlm' || vm.requestType === 'http' || vm.requestType === 'graphql'));
   const OAUTH2_GRANT_OPTIONS = [
     { value: 'client_credentials', label: 'Client credentials' },
     { value: 'authorization_code', label: 'Authorization code' },
@@ -156,24 +163,14 @@
 <div class="auth-section">
   <div class="auth-type-column">
     <span class="field-label">Auth type</span>
-    <div class="auth-select">
-      <button class="field select-trigger auth-select-trigger" type="button" onclick={vm.toggleAuthMenu} aria-label="Auth type" aria-expanded={vm.authMenuOpen}>
-        <span>{vm.authLabel()}</span>
-        <svg width="0.625rem" height="0.4375rem" viewBox="0 0 10 7" fill="none" aria-hidden="true">
-          <path d="M1.5 2L5 5.5L8.5 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-      </button>
-      {#if vm.authMenuOpen}
-        <div class="menu auth-select-menu" class:grpc-auth-menu={vm.requestType === 'grpc'}>
-          {#each authOptions as option, eachIndex (eachIndex)}
-            <button class="menu-item" class:active={vm.authType === option.value} class:auth-option-separated={vm.requestType === 'grpc' && option.value === 'none'} type="button" onclick={() => vm.selectAuthType(option.value)}>
-              {#if vm.authType === option.value}<span class="auth-check">✓</span>{:else}<span class="auth-check"></span>{/if}
-              <span>{option.label}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
+    <Select
+      className="auth-select"
+  floating
+      ariaLabel="Auth type"
+      value={vm.authType}
+      options={authOptions.map(option => ({ value: option.value, label: option.label, separated: vm.requestType === 'grpc' && option.value === 'none' }))}
+      onChange={type => vm.selectAuthType(type as typeof vm.authType)}
+    />
   </div>
   <div class="auth-fields">
     {#if vm.authType === 'bearer'}
@@ -213,6 +210,10 @@
       {/if}
 
     {:else if vm.authType === 'basic' || vm.authType === 'digest' || vm.authType === 'ntlm'}
+      {#if vm.requestType === 'kafka'}
+        <span class="field-label">Mechanism</span>
+        <Select bind:value={vm.kafka.mechanism} ariaLabel="SASL mechanism" options={['PLAIN', 'SCRAM-SHA-256', 'SCRAM-SHA-512'].map(value => ({ value, label: value }))} />
+      {/if}
       <label class="field-label" for="auth-user">Username</label>
       <VariableInput id="auth-user" className="field field-input" bind:value={vm.basicUser} suggestions={vm.variableSuggestions} placeholder="Enter username" />
       <label class="field-label" for="auth-pass">Password</label>
@@ -306,7 +307,7 @@
         {#if vm.oauth2RefreshToken && !isWorkspaceSecretReference(vm.oauth2RefreshToken)}
           <button class="btn btn-secondary" type="button" disabled={vm.oauth2Loading} onclick={vm.refreshOAuth2Token}>Refresh token</button>
         {/if}
-        {#if vm.oauth2Token && !isWorkspaceSecretReference(vm.oauth2Token)}<span class="oauth2-token-badge">Token acquired ✓</span>{/if}
+        {#if vm.oauth2Token && !isWorkspaceSecretReference(vm.oauth2Token)}<span class="oauth2-token-badge">Token acquired <CheckIcon /></span>{/if}
       </div>
       {#if isWorkspaceSecretReference(vm.oauth2Token)}
         <span class="field-label-hint">The access token is unavailable on this device.</span>
@@ -490,6 +491,7 @@
           <label class="field-label" for="aws-session-token">Session token <span class="field-label-hint">(temporary credentials from STS / SSO)</span></label>
           <SecretInput id="aws-session-token" className="field field-input field-mono" bind:value={vm.awsSessionToken} suggestions={vm.variableSuggestions} />
         </div>
+        {#if vm.requestType !== 'kafka'}
         <div>
           <label class="field-label" for="aws-region">Region</label>
           <VariableInput id="aws-region" className="field field-input" bind:value={vm.awsRegion} suggestions={vm.variableSuggestions} placeholder="us-east-1" />
@@ -498,6 +500,7 @@
           <label class="field-label" for="aws-service">Service</label>
           <VariableInput id="aws-service" className="field field-input" bind:value={vm.awsService} suggestions={vm.variableSuggestions} placeholder="execute-api" />
         </div>
+        {/if}
       </div>
 
     {:else if vm.authType === 'inherit'}

@@ -131,10 +131,10 @@
     white-space: normal;
   }
   .welcome-action-primary {
-    background: color-mix(in srgb, var(--accent) 9%, var(--bg));
-    border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    background: var(--accent-tint-bg-8);
+    border-color: var(--accent-border-32);
   }
-  .welcome-action-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 15%, var(--bg)); }
+  .welcome-action-primary:hover:not(:disabled) { background: var(--accent-tint-bg-16); }
   .welcome-action-icon {
     display: flex;
     width: 1.6875rem;

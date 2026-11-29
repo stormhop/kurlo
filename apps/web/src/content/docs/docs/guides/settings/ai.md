@@ -1,6 +1,9 @@
 ---
 title: "AI connections"
+description: "Connect Codex, Claude Code and model providers, and add MCP servers for the agent."
 ---
+
+Connect the models and coding agents that power Kurlo's agent and AI requests.
 
 ## AI
 

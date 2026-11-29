@@ -23,6 +23,7 @@ function host() {
     buildRequest: vi.fn(() => { throw new Error('must not read the visible request'); }),
     headerValidationErrorForRequest: vi.fn(),
     _ssePendingEvents: new Map(),
+    _ssePendingReceived: new Map(),
     _sseStartedAt: new Map(),
     _sseHistoryRecorded: new Set(),
     _sseSetSession: vi.fn(),

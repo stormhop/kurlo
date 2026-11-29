@@ -1,8 +1,11 @@
 ---
 title: "Build a flow"
+description: "Arrange the requests each virtual user runs, pass values between steps, and add checks."
 ---
 
-Each virtual user, or **VU**, runs the steps from top to bottom. One pass through the flow is an **iteration**. Steps that run once per user are grouped under **Setup**, the rest under **Every iteration**. Each step shows the values it saves, the saved values it uses from earlier steps, its checks and its wait. Add a request with **+ Add request from collection**, click a step to edit its settings, and use the move buttons that appear on the selected or hovered step to change the order. To replace its request, use the **Replace request** button beside the move and remove buttons. Replacing a request keeps the step’s checks, saved values and waits. The compact name field and **Save** / **Revert unsaved changes** controls above the flow work like those on saved requests. Revert restores the whole test to its saved state. Use the load test’s sidebar menu to **Run with k6**, **Export k6 script**, **Rename**, **Duplicate** or **Delete** it; **Run with k6** there runs the saved version. A dot beside the name shows the last result: green for passed, red for failed, amber for stopped, and a pulsing blue dot while it runs; double-click its sidebar name to rename it inline. **Open request** opens the linked request itself.
+The flow is what each virtual user does: the requests it sends, in order, with the values passed between them and the checks on each response.
+
+Each virtual user, or **VU**, runs the steps from top to bottom. One pass through the flow is an **iteration**. Steps that run once per user are grouped under **Setup**, the rest under **Every iteration**. Each step shows the values it saves, the saved values it uses from earlier steps and its checks, and a wait after a step appears between it and the next one; click the wait to edit it. Add a request with **+ Add request from collection** and click a step to edit its settings. To change the order, drag a step by the handle that appears on the selected or hovered step, or focus the handle and press ↑ or ↓. Moving a step does not change whether it runs once per user. The buttons at the top of the step settings open the linked request, replace it or remove the step. Replacing a request keeps the step’s checks, saved values and waits. The compact name field and **Save** / **Revert unsaved changes** controls above the flow work like those on saved requests. Revert restores the whole test to its saved state. Choose **Export k6 script** from the arrow beside **Run with k6**, or use the load test’s sidebar menu to **Run with k6**, **Export k6 script**, **Rename**, **Duplicate** or **Delete** it; **Run with k6** there runs the saved version. A dot beside the name shows the last result: green for passed, red for failed, amber for stopped, and a pulsing blue dot while it runs; double-click its sidebar name to rename it inline.
 
 ## Run once per user
 
@@ -39,3 +42,9 @@ A failed check lowers the **Checks passed** rate; it does not stop the flow or m
 ## Wait between requests
 
 **Wait after this step** is a minimum delay. **Random extra wait** adds a random amount on top. A wait of `500ms` plus up to `1s` pauses for between half a second and one and a half seconds. For a once-per-user step, the wait happens only when that step runs.
+
+## See also
+
+- [Choose the load](/docs/guides/load-testing/profiles/)
+- [Use CSV or JSON data](/docs/guides/load-testing/data/)
+- [Test scripts](/docs/guides/scripting/tests/)

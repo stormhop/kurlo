@@ -115,7 +115,7 @@ describe('full application e2e smoke', () => {
     expect(app.requestHistory).toHaveLength(1);
     expect(backend.state.sentHttpRequests[0]).toMatchObject({
       method: 'POST',
-      url: '{{baseUrl}}/login',
+      url: '{{baseUrl}}/login?api_key={{token}}&tag=a&tag=b',
       resolveTemplates: true,
       templateValues: expect.objectContaining({ baseUrl: 'https://api.example.test' }),
       bodyType: 'json',
@@ -176,7 +176,7 @@ describe('full application e2e smoke', () => {
     expect(app.collectionRunnerShowingLastRun).toBe(true);
     expect(app.collectionRunnerResults.every(result => result.status === 'passed')).toBe(true);
     expect(app.collectionRunnerSummary).toMatchObject({ total: 4, passed: 4, failed: 0, allPassed: true });
-    expect(app.collectionImportToast).toContain('Skipped 1 realtime request');
+    expect(app.collectionImportToast).toContain("Skipped 1 request that can't run here");
     expect(app.activeEnvironmentValues()).toMatchObject({ sessionId: 'session-from-login', viewerId: 'viewer-1' });
 
     await app.downloadCollectionRunnerReport();

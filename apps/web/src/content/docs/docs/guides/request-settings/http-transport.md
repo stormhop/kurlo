@@ -3,6 +3,8 @@ title: "HTTP transport"
 description: "Configure HTTP version, redirects, and server certificate verification."
 ---
 
+These settings control how an HTTP request travels: which protocol version it uses, whether it follows redirects, and whether it checks the server's certificate. The defaults suit most APIs; change them when you debug a proxy, a redirect chain or a staging server with its own certificate.
+
 ## HTTP version
 
 Choose how Kurlo negotiates the protocol:
@@ -13,7 +15,7 @@ Choose how Kurlo negotiates the protocol:
 | `1.1` | Force HTTP/1.1. Useful when an upstream proxy mishandles HTTP/2. |
 | `2` | Require HTTP/2 over TLS. Connect fails if the server doesn't speak it. |
 
-HTTP/3 is not yet supported.
+HTTP/3 is not supported yet.
 
 ## Redirect policy
 
@@ -36,3 +38,9 @@ Disabling SSL verification opens you to MITM attacks on that request. Only use i
 :::
 
 For corporate root CAs, the cleaner fix is to install the CA into your system trust store — Kurlo uses the OS trust roots, so once the CA is trusted system-wide it works in Kurlo too.
+
+## See also
+
+- [Client certificates (mTLS)](/docs/guides/request-settings/client-certificates/)
+- [Timeouts and scripts](/docs/guides/request-settings/timeouts-and-scripts/)
+- [Connectivity](/docs/troubleshooting/connectivity/)

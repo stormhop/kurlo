@@ -60,12 +60,12 @@ test('AI request settings stay in place while errors come and go', async ({ page
   for (const [id, bad] of [['#ai-temperature', '2132312231'], ['#ai-max-tokens', '-5'], ['#ai-top-p', '7'], ['#ai-idle-timeout', 'soon']]) {
     const field = page.locator(id);
     await field.scrollIntoViewIfNeeded();
-    const before = await offsetInRow(field, '.postman-setting');
+    const before = await offsetInRow(field, '.settings-row');
     await field.fill(bad);
     await expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect.soft({ id, ...(await offsetInRow(field, '.postman-setting')) }).toEqual({ id, ...before });
+    expect.soft({ id, ...(await offsetInRow(field, '.settings-row')) }).toEqual({ id, ...before });
     await field.fill('');
     await expect(field).not.toHaveAttribute('aria-invalid', 'true');
-    expect.soft({ id, ...(await offsetInRow(field, '.postman-setting')) }).toEqual({ id, ...before });
+    expect.soft({ id, ...(await offsetInRow(field, '.settings-row')) }).toEqual({ id, ...before });
   }
 });

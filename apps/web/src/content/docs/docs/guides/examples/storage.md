@@ -1,6 +1,9 @@
 ---
 title: "Example storage and imports"
+description: "Where examples are stored in a Git workspace, and how they come in from Postman and OpenAPI."
 ---
+
+Examples are files in the workspace, so they are shared and reviewed with the rest of the collection. Imports from Postman and OpenAPI bring their examples along.
 
 ## Where examples live
 

@@ -14,6 +14,18 @@
     { "$ref": "#/definitions/loadTestFile" }
   ],
   "definitions": {
+    "mqttPublishProperties": {
+      "type": "object",
+      "properties": {
+        "contentType": { "type": "string" },
+        "responseTopic": { "type": "string" },
+        "correlationData": { "type": "string" },
+        "messageExpiryInterval": { "type": "string" },
+        "topicAlias": { "type": "string" },
+        "payloadFormatIndicator": { "type": "boolean" },
+        "userProperties": { "type": "array", "items": { "$ref": "#/definitions/kvRow" } }
+      }
+    },
     "fileVersion": {
       "type": "integer",
       "const": 1
@@ -236,7 +248,7 @@
       "required": ["id", "type"],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
-        "type": { "type": "string", "enum": ["vault", "1password", "aws-secrets-manager", "aws-ssm", "gcp-secret-manager", "azure-key-vault", "bitwarden", "doppler", "infisical", "command", "env"] },
+        "type": { "type": "string", "enum": ["vault", "1password", "aws-secrets-manager", "aws-ssm", "gcp-secret-manager", "azure-key-vault", "bitwarden", "doppler", "infisical", "command", "env", "keepassxc"] },
         "name": { "type": "string" },
         "address": { "type": "string", "description": "Vault server URL, Azure Key Vault URL, or a self-hosted Bitwarden, Doppler or Infisical server." },
         "namespace": { "type": "string", "description": "Vault Enterprise or HCP namespace." },
@@ -335,8 +347,33 @@
         "settings": { "$ref": "#/definitions/requestSettings" }
       }
     },
+    "bodyVariant": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "[^\\s]" },
+        "bodyType": { "type": "string", "enum": ["none", "json", "text", "xml", "html", "form", "urlencoded", "binary"] },
+        "rawBodyType": { "type": "string", "enum": ["text", "json", "html", "xml"] },
+        "bodyContent": { "type": "string" },
+        "bodyFilePath": { "type": "string" },
+        "bodyFileName": { "type": "string" },
+        "formRows": { "type": "array", "items": { "$ref": "#/definitions/kvRow" } }
+      }
+    },
     "request": {
       "type": "object",
+      "dependencies": {
+        "bodyVariants": ["activeBodyVariant"],
+        "activeBodyVariant": {
+          "properties": {
+            "requestType": { "const": "http" },
+            "bodyType": { "$ref": "#/definitions/bodyVariant/properties/bodyType" }
+          },
+          "if": { "not": { "required": ["requestType"] } },
+          "then": { "properties": { "url": { "not": { "pattern": "^[wW][sS][sS]?://" } } } }
+        }
+      },
       "additionalProperties": true,
       "required": ["id"],
       "properties": {
@@ -344,7 +381,7 @@
         "name": { "type": "string" },
         "filesystemName": { "$ref": "#/definitions/filesystemName" },
         "nameAuto": { "type": "boolean" },
-        "requestType": { "type": "string", "enum": ["http", "graphql", "ws", "socketio", "grpc", "mcp", "ai"] },
+        "requestType": { "type": "string", "enum": ["http", "graphql", "ws", "socketio", "grpc", "kafka", "mqtt", "mcp", "ai"] },
         "isDraft": { "type": "boolean" },
         "isPinned": { "type": "boolean" },
         "collectionId": { "$ref": "#/definitions/id" },
@@ -354,7 +391,7 @@
         },
         "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "SSE"] },
         "url": { "type": "string" },
-        "requestTab": { "type": "string", "description": "Legacy editor section. Kurlo remembers the selection locally for each request.", "enum": ["docs", "params", "query", "auth", "headers", "vars", "metadata", "body", "schema", "service", "events", "scripts", "settings", "examples", "tools"] },
+        "requestTab": { "type": "string", "description": "Legacy editor section. Kurlo remembers the selection locally for each request.", "enum": ["docs", "params", "query", "auth", "headers", "vars", "metadata", "body", "schema", "service", "events", "scripts", "settings", "examples", "tools", "properties", "will"] },
         "params": {
           "type": "array",
           "items": { "$ref": "#/definitions/kvRow" }
@@ -385,6 +422,8 @@
           "type": "array",
           "items": { "$ref": "#/definitions/kvRow" }
         },
+        "activeBodyVariant": { "description": "Name of the HTTP body stored in the request’s ordinary body fields.", "type": "string", "pattern": "[^\\s]" },
+        "bodyVariants": { "description": "Up to four other HTTP bodies. Each name must be unique within the request, including the active body.", "type": "array", "maxItems": 4, "items": { "$ref": "#/definitions/bodyVariant" } },
         "graphqlSchema": { "type": "string" },
         "preRequestScriptJs": { "type": "string" },
         "testScriptJs": { "type": "string" },
@@ -419,7 +458,7 @@
         "sioAck": { "type": "boolean" },
         "savedMessages": {
           "type": "array",
-          "description": "WebSocket and Socket.IO messages saved with the request.",
+          "description": "WebSocket, Socket.IO and gRPC messages saved with the request.",
           "items": { "$ref": "#/definitions/savedMessage" }
         },
         "grpcMethod": { "type": "string" },
@@ -433,6 +472,70 @@
         "grpcProtoImportPaths": {
           "type": "array",
           "items": { "type": "string" }
+        },
+        "kafka": {
+          "type": "object",
+          "properties": {
+            "mode": { "type": "string", "enum": ["produce", "consume"] },
+            "keyFormat": { "type": "string", "enum": ["text", "json", "hex", "base64"] },
+            "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "tombstone"] },
+            "schemaPath": { "type": "string" },
+            "onMessage": { "type": "string" },
+            "timestamp": { "type": "string" },
+            "acks": { "type": "string", "enum": ["none", "leader", "all"] },
+            "compression": { "type": "string", "enum": ["none", "gzip", "snappy", "lz4", "zstd"] },
+            "mechanism": { "type": "string", "enum": ["PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512"] },
+            "startFrom": { "type": "string", "enum": ["earliest", "latest", "offset", "timestamp"] },
+            "stopAfter": { "type": "string", "enum": ["records", "duration", "idle", "timestamp"] },
+            "topic": { "type": "string" },
+            "key": { "type": "string" },
+            "partition": { "type": "string" },
+            "startValue": { "type": "string" },
+            "stopValue": { "type": "string" },
+            "tls": { "type": "boolean" },
+            "topics": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": {
+              "name": { "type": "string" }, "partitions": { "type": "string" }, "schemaPath": { "type": "string" },
+              "startOffset": { "type": "string" }, "endOffset": { "type": "string" }
+            } } },
+            "savedMessages": { "type": "array", "description": "Kafka messages saved with the request.", "items": { "type": "object", "required": ["name"], "properties": {
+              "id": { "type": "string" }, "name": { "type": "string" }, "topic": { "type": "string" }, "key": { "type": "string" },
+              "keyFormat": { "type": "string", "enum": ["text", "json", "hex", "base64"] }, "value": { "type": "string" },
+              "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "tombstone"] }
+            } } }
+          }
+        },
+        "mqtt": {
+          "type": "object",
+          "properties": {
+            "version": { "type": "string", "enum": ["3.1", "3.1.1", "5"] },
+            "clientId": { "type": "string" },
+            "cleanSession": { "type": "boolean" },
+            "keepAliveSec": { "type": "integer", "minimum": 0, "maximum": 65535 },
+            "connectTimeoutMs": { "type": "integer", "minimum": 0 },
+            "autoReconnect": { "type": "boolean" },
+            "topic": { "type": "string" },
+            "qos": { "type": "integer", "enum": [0, 1, 2] },
+            "retain": { "type": "boolean" },
+            "format": { "type": "string", "enum": ["text", "json", "base64", "hex"] },
+            "topics": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": {
+              "name": { "type": "string" }, "qos": { "type": "integer", "enum": [0, 1, 2] }, "enabled": { "type": "boolean" },
+              "description": { "type": "string" }, "noLocal": { "type": "boolean" }, "retainAsPublished": { "type": "boolean" }
+            } } },
+            "properties": { "$ref": "#/definitions/mqttPublishProperties" },
+            "connectProperties": { "type": "object", "properties": {
+              "sessionExpiryInterval": { "type": "string" }, "receiveMaximum": { "type": "string" },
+              "maximumPacketSize": { "type": "string" }, "topicAliasMaximum": { "type": "string" },
+              "requestResponseInformation": { "type": "boolean" }, "requestProblemInformation": { "type": "boolean" },
+              "userProperties": { "type": "array", "items": { "$ref": "#/definitions/kvRow" } }
+            } },
+            "will": { "type": "object", "properties": {
+              "enabled": { "type": "boolean" }, "topic": { "type": "string" }, "payload": { "type": "string" },
+              "format": { "type": "string", "enum": ["text", "json", "base64", "hex"] },
+              "qos": { "type": "integer", "enum": [0, 1, 2] }, "retain": { "type": "boolean" },
+              "delayInterval": { "type": "string" },
+              "properties": { "$ref": "#/definitions/mqttPublishProperties" }
+            } }
+          }
         },
         "mcpMethod": { "type": "string" },
         "mcpName": { "type": "string" },

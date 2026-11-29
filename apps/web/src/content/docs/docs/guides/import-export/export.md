@@ -1,6 +1,9 @@
 ---
 title: "Export and share"
+description: "Share collections through Git as YAML, or export them to Postman, OpenAPI and other formats."
 ---
+
+Choose how to share collections: through Git for a team, as an all-data backup for yourself, or as a file in another tool's format.
 
 ## Git-backed YAML workspaces
 

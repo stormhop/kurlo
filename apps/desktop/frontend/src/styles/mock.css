@@ -21,53 +21,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-6) var(--space-8) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.mock-head-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-}
-
-.mock-title {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-2-5);
-}
-
-.mock-glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.125rem;
-  height: 2.125rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--elevated);
-  color: var(--text-2);
-}
-
-.mock-title h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-title);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-tight);
-}
-
-.mock-title p {
-  margin: var(--space-0-5) 0 0;
-  color: var(--text-3);
-  font-size: var(--text-caption);
 }
 
 .mock-status {
   display: flex;
-  flex: 1 1 22rem;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
@@ -169,12 +129,6 @@
 .mock-status-meta strong {
   color: var(--text-2);
   font-weight: var(--weight-medium);
-}
-
-.mock-actions {
-  display: flex;
-  flex-shrink: 0;
-  gap: var(--space-2);
 }
 
 .mock-settings {

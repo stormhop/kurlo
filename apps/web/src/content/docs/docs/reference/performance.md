@@ -23,3 +23,9 @@ CPU usage is measured relative to one logical core, so a process using several c
 A dash (**—**) means the metric is unavailable. CPU usage needs two samples, so the first sample has no CPU value. A newly started process also needs a second sample. An empty process group shows dashes.
 
 Native sensors support macOS, Windows and Linux without installing another tool. On other platforms, or macOS builds without cgo, the dock identifies the main process and shows a limited-metrics notice. Operating-system permissions can also make individual metrics unavailable.
+
+## See also
+
+- [Performance fixtures](/docs/reference/performance-fixtures/)
+- [Performance](/docs/troubleshooting/performance/)
+- [Asking for help](/docs/troubleshooting/support/)

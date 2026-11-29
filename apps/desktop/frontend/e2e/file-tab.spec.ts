@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { reviewShot } from './support/reviewShot';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { SavedRequest } from '../src/lib/types/models';
@@ -236,7 +237,7 @@ test('places File before Settings in wide and compact tabs and wraps long tokens
   await expect.poll(() => scroller.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(2);
   await page.locator('.file-tab').getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window.__kurloE2E as RequestFileE2EState).requestFileLastSaved?.content ?? '')).toBe(content.replace(/^ {2}/gm, '    ').replace(/\n/g, '\r\n'));
-  await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-wrap-order-${test.info().project.name}.png`), animations: 'disabled' });
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-wrap-order-${test.info().project.name}.png`), animations: 'disabled' });
 });
 
 test('clears reverted URL edits and keeps a formatted file clean before and after saving', async ({ page }) => {
@@ -307,7 +308,7 @@ test('saves a newly created request file from the File tab and updates the reque
   await page.locator('.file-tab').getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.requests.find(request => request.name === 'Created in editor')?.url)).toBe('https://updated.kurlo.test');
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.calls.some(call => call.startsWith('request-file-save:')))).toBe(true);
-  await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-created-${testInfo.project.name}.png`), animations: 'disabled' });
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-created-${testInfo.project.name}.png`), animations: 'disabled' });
 });
 
 test('saves the file with Cmd+S and synchronizes its request fields', async ({ page }) => {
@@ -344,7 +345,10 @@ test('keeps the request bar and YAML in sync while editing URL, method, protocol
   await expect(methodLine()).toContainText('method: "DELETE"');
 
   await method.click();
-  await page.getByRole('option', { name: 'gRPC', exact: true }).click();
+  await expect(page.getByText('The protocol is fixed once a saved request has a URL.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'gRPC', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await fillCodeEditor(page, 'request-file-editor', editedFromFile.replace('"PATCH"', '"POST"').replace('requestType: "http"', 'requestType: "grpc"'));
   const target = page.getByLabel('gRPC target');
   const grpcMethod = page.getByLabel('gRPC method');
   await expect(target).toHaveValue('https://yaml.kurlo.test/next');
@@ -360,7 +364,7 @@ test('keeps the request bar and YAML in sync while editing URL, method, protocol
     return [request?.name, request?.requestType, request?.method, request?.url].join('|');
   })).toBe('One|grpc|POST|localhost:50051');
   await expect.poll(() => page.evaluate(() => (window.__kurloE2E as RequestFileE2EState).requestFileLastSaved?.content ?? '')).toContain('grpcMethod: "/inventory.v1.Inventory/GetItem"');
-  await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-request-bar-sync-${testInfo.project.name}.png`), animations: 'disabled' });
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-request-bar-sync-${testInfo.project.name}.png`), animations: 'disabled' });
 
   await target.fill('localhost:50052');
   await expect(urlLine()).toContainText('localhost:50052');
@@ -373,13 +377,13 @@ test('keeps the request bar and YAML in sync while editing URL, method, protocol
   await expect(urlLine()).toContainText('url: "localhost:50051" # keep URL note');
 });
 
-test('switches File to AI and back to HTTP while keeping edits reversible', async ({ page }) => {
+test('switches File to AI from YAML and reverts to HTTP', async ({ page }) => {
   await openSeededFileTab(page);
   const editor = page.getByTestId('request-file-editor');
   const file = page.locator('.file-tab');
   const protocol = page.getByRole('button', { name: 'Method and protocol' });
-  await protocol.click();
-  await page.getByRole('option', { name: 'AI', exact: true }).click();
+  const yaml = 'version: 1\nrequest:\n  id: file-one\n  name: "One"\n  requestType: "ai"\n  url: "https://one.kurlo.test"\n';
+  await fillCodeEditor(page, 'request-file-editor', yaml);
   await expect(page.getByLabel('Provider base URL')).toHaveValue('https://one.kurlo.test');
 
   await page.getByRole('button', { name: 'Provider and model' }).click();
@@ -393,11 +397,8 @@ test('switches File to AI and back to HTTP while keeping edits reversible', asyn
   await expect(editor.locator('.cm-line').filter({ hasText: /^\s*aiModel:/ })).toContainText('aiModel: "claude-3-5-haiku-latest"');
 
   await protocol.click();
-  await page.getByRole('option', { name: 'GET', exact: true }).click();
-  await expect(page.getByLabel('Request URL')).toHaveValue('https://api.anthropic.com/v1');
-  await expect(editor.locator('.cm-line').filter({ hasText: /^\s*requestType:/ })).toContainText('requestType: http');
-  await expect(editor.locator('.cm-line').filter({ hasText: /^\s*method:/ })).toContainText('method: "GET"');
-  await expect(editor.locator('.cm-line').filter({ hasText: /^\s*aiProvider:/ })).toContainText('aiProvider: "anthropic"');
+  await expect(page.getByRole('option', { name: 'GET', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
 
   await file.getByRole('button', { name: 'Revert', exact: true }).click();
   await expect(page.getByLabel('Method and protocol')).toContainText('GET');
@@ -484,14 +485,14 @@ test('keeps File controls inside a narrow side-by-side request panel', async ({ 
   const actionBounds = await page.locator('.file-tab-actions').boundingBox();
   if (!toolbarBounds || !actionBounds) throw new Error('File tab controls are not visible');
   expect(actionBounds.x + actionBounds.width).toBeLessThanOrEqual(toolbarBounds.x + toolbarBounds.width);
-  await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-narrow-split-${testInfo.project.name}.png`), animations: 'disabled' });
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-narrow-split-${testInfo.project.name}.png`), animations: 'disabled' });
 });
 
 test('retains invalid YAML across requests and reviews it before leaving or closing the file', async ({ page }) => {
   await openSeededFileTab(page);
   await fillCodeEditor(page, 'request-file-editor', 'version: 1\nrequest:\n  id: file-one\n  name: "One"\n  method: GET\n  url: [broken\n');
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.calls.includes('request-file-check'))).toBe(true);
-  await expect(page.locator('.file-tab').getByRole('status')).toContainText('Invalid URL value');
+  await expect(page.locator('.file-tab .cm-kurlo-issue-announcer')).toContainText('Invalid URL value');
   await expect(page.locator('.cm-lintRange-error').first()).toBeVisible();
   await expect(page.locator('.file-tab').getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await page.locator('.file-tab').getByRole('button', { name: 'Revert', exact: true }).click();
@@ -546,7 +547,7 @@ test('checks edited fields before Save and formats the draft as one undoable edi
   await marked.hover();
   await expect(page.locator('.cm-tooltip-lint .cm-diagnosticText')).toContainText('true or false');
   await expect(file.getByRole('alert')).toHaveCount(0);
-  await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `request-file-live-validation-${test.info().project.name}.png`), animations: 'disabled' });
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `request-file-live-validation-${test.info().project.name}.png`), animations: 'disabled' });
   const valid = invalid.replace('isPinned: nope', 'isPinned: false');
   await fillCodeEditor(page, 'request-file-editor', valid);
   await expect(marked).toHaveCount(0);
@@ -635,7 +636,7 @@ test('completes YAML fields for the selected auth type without saving the draft'
   await page.keyboard.press('Enter');
   await page.keyboard.press('Control+Space');
   await expect(options).toHaveText(['basicUser', 'basicPass']);
-  await page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-auth-completion-${test.info().project.name}.png`), animations: 'disabled' });
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-auth-completion-${test.info().project.name}.png`), animations: 'disabled' });
   await page.getByRole('option', { name: 'basicUser', exact: true }).click({ timeout: 10_000 });
   await page.keyboard.type('user@example.test');
   await page.keyboard.press('Enter');

@@ -1,5 +1,6 @@
 ---
 title: "Agent shortcuts"
+description: "Keyboard shortcuts for the agent's chat, message box and chat list."
 ---
 
 ## Agent
@@ -8,7 +9,7 @@ title: "Agent shortcuts"
 |----------|--------|
 | `Enter` or `Cmd/Ctrl Enter` | Send the message |
 | `Shift Enter` | New line in the message |
-| `Cmd/Ctrl F` | Search chats |
+| `Cmd/Ctrl F` | Filter chats |
 | `F2` | Rename the selected chat |
 | `Cmd/Ctrl W` | Close the Agent tab and keep its draft |
 | `Escape` | Close the agent picker, a menu or chat details |

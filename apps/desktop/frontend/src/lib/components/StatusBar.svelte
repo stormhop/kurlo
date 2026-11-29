@@ -352,7 +352,7 @@
 
   .theme-menu-mode.active {
     color: var(--accent-hover, var(--accent));
-    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    background: var(--accent-tint-surface-16);
   }
 
   .theme-menu-list {

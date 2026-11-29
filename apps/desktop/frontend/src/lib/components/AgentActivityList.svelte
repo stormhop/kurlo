@@ -37,7 +37,7 @@
       <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
       <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
     </svg>
-    <input value={activity.text} oninput={(event) => activity.setText(event.currentTarget.value)} placeholder="Search tools and files" aria-label="Filter activity" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
+    <input value={activity.text} oninput={(event) => activity.setText(event.currentTarget.value)} placeholder="Filter tools and files…" aria-label="Filter activity" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
   </div>
   <div class="agent-activity-selects">
     <Select value={activity.allWorkspaces ? 'all' : 'workspace'} options={AGENT_ACTIVITY_SCOPES} className="agent-activity-select" ariaLabel="Workspaces" onChange={value => activity.setAllWorkspaces(value === 'all')} />
@@ -77,12 +77,12 @@
   </VirtualList>
 {:else if filtered}
   <div class="empty-state history-empty">
-    <span class="empty-state-title">Nothing matches these filters.</span>
+    <span class="empty-state-title">Nothing matches these filters</span>
     <button class="btn btn-secondary" type="button" onclick={clearFilters}>Clear filters</button>
   </div>
 {:else if activity.loaded}
   <div class="empty-state history-empty">
-    <span class="empty-state-title">No activity yet.</span>
+    <span class="empty-state-title">No activity yet</span>
     <small class="empty-state-text">{activity.allWorkspaces ? 'Tool calls from the Kurlo agent, Codex, Claude Code and MCP clients show up here, with the files they changed.' : 'Nothing was recorded in this workspace yet. Choose All workspaces to see the rest.'}</small>
   </div>
 {/if}
@@ -129,8 +129,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .agent-activity-row.active {
-    background: var(--bg);
-    box-shadow: inset 0 0 0 1px var(--border);
+    background: var(--selected);
   }
   .agent-activity-main {
     grid-template-columns: auto minmax(0, 1fr) auto;

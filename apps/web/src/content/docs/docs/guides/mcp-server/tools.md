@@ -1,6 +1,9 @@
 ---
 title: "MCP tools"
+description: "Every tool the Kurlo MCP server offers, with what it reads, runs or changes."
 ---
+
+Every tool `kurlo mcp` offers to a connected assistant. Assistants pick the tools themselves; this list helps you know what to ask for.
 
 ## Tools
 

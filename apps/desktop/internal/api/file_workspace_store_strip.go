@@ -186,11 +186,14 @@ var grpcRequestSettingFields = []string{
 var httpRequestSettingFieldSet = stringSet(httpRequestSettingFields)
 var webSocketRequestSettingFieldSet = stringSet(webSocketRequestSettingFields)
 var socketIORequestSettingFieldSet = stringSet(socketIORequestSettingFields)
+var kafkaRequestSettingFieldSet = stringSet([]string{"timeoutMs", "enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "scriptTimeoutMs", "allowSendRequest"})
+var mqttRequestSettingFieldSet = stringSet([]string{"enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "proxyMode", "proxyUrl", "proxyBypass"})
+
 var grpcRequestSettingFieldSet = stringSet(grpcRequestSettingFields)
 
 func omitRequestEditorDefaults(request map[string]any) {
 	delete(request, "requestTab")
-	updateWorkspaceRows(request, omitWorkspaceRowDefaults, requestRowFieldsForStrip...)
+	updateRequestRows(request, omitWorkspaceRowDefaults)
 }
 
 func stripRequestForFilesystem(request map[string]any) {
@@ -198,6 +201,11 @@ func stripRequestForFilesystem(request map[string]any) {
 	delete(request, "isPinned")
 	requestType := stringValue(request, "requestType")
 	stripBodyFieldsForType(request, requestType)
+	for _, variant := range mapSlice(request["bodyVariants"]) {
+		stripBodyFieldsForType(variant, "http")
+		stripAndCompactKVRows(variant["formRows"])
+		stripEmptyAndDefaults(variant, nil)
+	}
 	stripRealtimeFieldsForType(request, requestType)
 	stripMethodForType(request, requestType)
 	delete(request, "requestTab")
@@ -252,7 +260,7 @@ func stripBodyFieldsForType(request map[string]any, requestType string) {
 		delete(request, "formRows")
 		return
 	}
-	if requestType == "ws" {
+	if requestType == "ws" || requestType == "mqtt" {
 		delete(request, "bodyFilePath")
 		delete(request, "bodyFileName")
 		delete(request, "formRows")
@@ -273,6 +281,12 @@ func stripBodyFieldsForType(request map[string]any, requestType string) {
 }
 
 func stripRealtimeFieldsForType(request map[string]any, requestType string) {
+	if requestType != "kafka" {
+		delete(request, "kafka")
+	}
+	if requestType != "mqtt" {
+		delete(request, "mqtt")
+	}
 	if requestType != "socketio" {
 		delete(request, "sioEvents")
 		delete(request, "sioEventName")
@@ -312,7 +326,7 @@ var aiRequestFields = []string{
 func stripMethodForType(request map[string]any, requestType string) {
 	method := stringValue(request, "method")
 	switch requestType {
-	case "ws", "socketio", "grpc", "mcp", "ai":
+	case "ws", "socketio", "grpc", "mcp", "ai", "kafka", "mqtt":
 		delete(request, "method")
 	case "graphql":
 		if method == "POST" {
@@ -327,7 +341,7 @@ func stripMethodForType(request map[string]any, requestType string) {
 
 func stripSavedMessagesForType(request map[string]any, requestType string) {
 	rows, ok := request["savedMessages"].([]any)
-	if !ok || (requestType != "ws" && requestType != "socketio") {
+	if !ok || (requestType != "ws" && requestType != "socketio" && requestType != "grpc") {
 		delete(request, "savedMessages")
 		return
 	}
@@ -338,7 +352,12 @@ func stripSavedMessagesForType(request map[string]any, requestType string) {
 			continue
 		}
 		delete(row, "id")
-		if requestType == "ws" {
+		if requestType == "grpc" {
+			delete(row, "event")
+			delete(row, "args")
+			delete(row, "ack")
+			delete(row, "bodyType")
+		} else if requestType == "ws" {
 			delete(row, "event")
 			delete(row, "args")
 			delete(row, "ack")
@@ -406,6 +425,10 @@ func stripRequestSettingsForType(request map[string]any, requestType string) {
 
 func requestSettingFieldsForType(requestType string) map[string]bool {
 	switch requestType {
+	case "kafka":
+		return kafkaRequestSettingFieldSet
+	case "mqtt":
+		return mqttRequestSettingFieldSet
 	case "", "http", "graphql", "mcp", "ai":
 		return httpRequestSettingFieldSet
 	case "ws":
@@ -599,6 +622,13 @@ func stripEmptyAndDefaults(item map[string]any, defaults map[string]any) {
 		if isEmptyValue(value) {
 			delete(item, key)
 		}
+	}
+}
+
+func updateRequestRows(request map[string]any, update func(map[string]any)) {
+	updateWorkspaceRows(request, update, requestRowFieldsForStrip...)
+	for _, variant := range mapSlice(request["bodyVariants"]) {
+		updateWorkspaceRows(variant, update, "formRows")
 	}
 }
 

@@ -668,7 +668,7 @@
                 <input class="field field-md"
                   bind:value={branchFilter}
                   type="search"
-                  placeholder="Filter branches"
+                  placeholder="Filter branches…"
                   aria-label="Filter branches"
                   spellcheck="false"
                   use:focusOnMount

@@ -228,7 +228,7 @@
         <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
         <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
       </svg>
-      <input bind:value={query} placeholder="Search chats" aria-label="Filter chats" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
+      <input bind:value={query} placeholder="Filter chats…" aria-label="Filter chats" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
     </div>
   {/if}
 
@@ -304,7 +304,7 @@
     </div>
   {:else if visibleChats.length > 0}
     <div class="empty-state history-empty">
-      <span class="empty-state-title">No chat matches this filter.</span>
+      <span class="empty-state-title">No chat matches this filter</span>
       <button class="btn btn-secondary" type="button" onclick={() => (query = '')}>Clear filter</button>
     </div>
   {:else if loaded}
@@ -359,8 +359,7 @@
     padding-right: var(--space-1);
   }
   .agent-chat.active {
-    background: var(--bg);
-    box-shadow: inset 0 0 0 1px var(--border);
+    background: var(--selected);
   }
   .agent-chat:focus-within .agent-chat-menu-btn,
   .agent-chat-menu-btn[aria-expanded="true"] {

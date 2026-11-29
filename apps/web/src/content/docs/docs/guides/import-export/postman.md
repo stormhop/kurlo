@@ -1,6 +1,9 @@
 ---
 title: "Postman collections"
+description: "Import and export Postman v2.1 collections and v3 folders, and what carries over."
 ---
+
+Move Postman collections into Kurlo and back, with their folders, auth, scripts, variables and examples. For a step-by-step move, see [Migrating from Postman](/docs/getting-started/migrating/postman/).
 
 ## From Postman
 
@@ -10,7 +13,7 @@ Kurlo reads both Postman formats and tells them apart on its own:
 - **v3** — the folder of YAML files Postman v12 uses for local collections (Native Git). Use it to import native gRPC, WebSocket, Socket.IO, and MCP requests. See [Postman v3 folders](#postman-v3-folders).
 
 1. In Postman: right-click the collection → **Export** → choose v2.1.
-2. In Kurlo, click **Import collection** in the sidebar. Select **Postman collection**, click **Import**, then pick the JSON file. You can also drop the file into the window.
+2. In the Collections sidebar, choose **⋯ → Import collection…**. Select **Postman collection**, click **Import**, then pick the JSON file. You can also drop the file into the window.
 3. Kurlo creates a new collection in the current workspace, preserving the folder tree.
 
 What carries over:
@@ -43,7 +46,7 @@ What the v3 folder import keeps:
 - Saved examples of HTTP and GraphQL requests.
 - Scripts written for HTTP requests at collection and folder level. Collection and folder scripts that Postman runs only for gRPC or Kafka are left out, so they cannot run on your HTTP requests.
 
-The importer skips Postman MQTT, Kafka, LLM, data, and stdio MCP items and reports the count. Secrets that Postman keeps in a vault import as empty secret variables for you to fill in.
+The importer skips Postman's own MQTT, Kafka, LLM, data, and stdio MCP items and reports the count. Secrets that Postman keeps in a vault import as empty secret variables for you to fill in.
 
 What doesn't carry over:
 

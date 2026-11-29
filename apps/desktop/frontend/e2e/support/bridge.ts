@@ -21,9 +21,11 @@ export type KurloE2EState = {
   sentMcpRequests: HttpRequest[];
   sentAiRequests: AiRequest[];
   sentGrpcRequests: GrpcRequest[];
+  grpcStreamMessages: Array<{ requestId: string; message: string }>;
   webSocketConnects: Array<{ sessionId: string; request: HttpRequest }>;
   webSocketMessages: Array<{ sessionId: string; message: WebSocketSendMessage }>;
   socketIOConnects: Array<{ sessionId: string; request: HttpRequest }>;
+  mqttConnects: Array<{ sessionId: string; request: HttpRequest }>;
   socketIOEmits: Array<{ sessionId: string; message: SocketIOEmitMessage }>;
   savedFiles: Array<{ name: string; content: string; path: string }>;
   environment: Record<string, string>;
@@ -52,7 +54,7 @@ declare global {
   }
 }
 
-export async function installKurloBridge(page: Page, largeResponseBody = '', runtime = 'browser/e2e', docsMode = Boolean(docsScreenshotDir), storeOverride: Record<string, unknown> | null = null, options: { firstLaunch?: boolean; preserveStorage?: boolean } = {}) {
+export async function installKurloBridge(page: Page, largeResponseBody = '', runtime = docsScreenshotDir ? 'darwin/e2e' : 'browser/e2e', docsMode = Boolean(docsScreenshotDir), storeOverride: Record<string, unknown> | null = null, options: { firstLaunch?: boolean; preserveStorage?: boolean } = {}) {
   await page.addInitScript(({ largeResponseBody, runtime, docsMode, storeOverride, options }) => {
     if (!options.preserveStorage) localStorage.clear();
     if (!options.firstLaunch) localStorage.setItem('kurlo:welcome-seen', '1');
@@ -131,9 +133,11 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
       sentMcpRequests: [],
       sentAiRequests: [],
       sentGrpcRequests: [],
+      grpcStreamMessages: [],
       webSocketConnects: [],
       webSocketMessages: [],
       socketIOConnects: [],
+      mqttConnects: [],
       socketIOEmits: [],
       savedFiles: [],
       environment: {},
@@ -179,6 +183,17 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
       clientStreaming: false,
       serverStreaming: false,
     };
+    const grpcWatchMethod = {
+      fullName: 'shop.Inventory/WatchStock',
+      service: 'shop.Inventory',
+      name: 'WatchStock',
+      requestType: 'shop.WatchStockRequest',
+      responseType: 'shop.StockUpdate',
+      exampleMessage: JSON.stringify({ sku: 'sku-example' }, null, 2),
+      clientStreaming: true,
+      serverStreaming: true,
+    };
+    const grpcStreams = new Map<string, { index: number; finish: () => void }>();
 
     function parseStore(payload: string): E2EStore {
       try {
@@ -307,6 +322,32 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
           statusCode: 200, status: '200 OK', body,
           headers: [{ key: 'Content-Type', value: 'text/plain', enabled: true }],
           duration: 900, size: body.length, timings: {}, preRequestResult: { logs: [], tests: [] }, testResult: { logs: [], tests: [] }, connection: {},
+        };
+      }
+      if (req.url.startsWith('https://api.shop.test/v1/orders/1042')) {
+        const body = JSON.stringify({ id: 'ord_1042', status: 'paid' });
+        return {
+          statusCode: 200, status: '200 OK', body,
+          headers: [{ key: 'Content-Type', value: 'application/json', enabled: true }],
+          duration: 184, size: body.length, timings: {}, preRequestResult: { logs: [], tests: [] }, testResult: { logs: [], tests: [] },
+          connection: { reused: false, wasIdle: false, localAddr: '192.168.1.24:53122', remoteAddr: '203.0.113.10:443', protocol: 'HTTP/2.0', tlsVersion: 'TLS 1.3', tlsCipher: 'TLS_AES_128_GCM_SHA256', alpn: 'h2', serverName: 'api.shop.test', addresses: ['203.0.113.10', '2001:db8::10'] },
+          timeline: [
+            { label: 'Connection requested', atMs: 0, detail: 'api.shop.test:443' },
+            { label: 'DNS lookup started', atMs: 0.42, detail: 'api.shop.test' },
+            { label: 'DNS lookup done', atMs: 18.6, detail: '203.0.113.10, 2001:db8::10' },
+            { label: 'TCP connecting', atMs: 18.9, detail: 'tcp 203.0.113.10:443' },
+            { label: 'TCP connected', atMs: 52.3, detail: 'tcp 203.0.113.10:443' },
+            { label: 'TLS handshake started', atMs: 52.4 },
+            { label: 'TLS handshake done', atMs: 97.8, detail: 'TLS 1.3, TLS_AES_128_GCM_SHA256' },
+            { label: 'Connection ready', atMs: 98.1, detail: 'new connection — 203.0.113.10:443' },
+            { label: 'Request sent', atMs: 98.9, detail: 'GET /v1/orders/1042' },
+            { label: 'First response byte', atMs: 181 },
+          ],
+          sentRequests: [{ method: 'GET', url: 'https://api.shop.test/v1/orders/1042', proto: 'HTTP/2.0', headers: [
+            { key: 'Accept', value: 'application/json', enabled: true },
+            { key: 'Authorization', value: 'Bearer [secret]', enabled: true },
+            { key: 'User-Agent', value: 'Kurlo/3', enabled: true },
+          ] }],
         };
       }
       if (req.url.includes('/binary-response')) {
@@ -646,11 +687,67 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
         return {
           source: req.useReflection ? 'reflection' : 'proto',
           services: [grpcInventoryMethod.service],
-          methods: [grpcInventoryMethod],
+          methods: [grpcInventoryMethod, grpcWatchMethod],
         };
+      },
+      GrpcStreamSend: async (requestId, message) => {
+        const stream = grpcStreams.get(requestId);
+        if (!stream) return { ok: false, sent: 0, error: 'no gRPC stream is open for this request' };
+        const parsed = parseJsonMaybe(message, null);
+        if (!parsed) return { ok: false, sent: 0, error: 'invalid JSON message' };
+        if (parsed.warehouse) {
+          const error = 'message has no field "warehouse"';
+          stream.index += 1;
+          emit('grpc:message', { requestId, message: { index: stream.index, direction: 'error', body: error, size: error.length, timestamp: Date.now() }, size: 0, duration: 1, timestamp: Date.now() });
+          return { ok: false, sent: 0, error, recorded: true };
+        }
+        state.grpcStreamMessages.push({ requestId, message });
+        const timestamp = Date.now();
+        stream.index += 1;
+        emit('grpc:message', { requestId, message: { index: stream.index, direction: 'outgoing', body: message, size: byteLength(message), timestamp }, size: 0, duration: 1, timestamp });
+        const reply = JSON.stringify({ sku: parsed.sku ?? 'sku-example', stock: 7 - stream.index }, null, 2);
+        stream.index += 1;
+        emit('grpc:message', { requestId, message: { index: stream.index, direction: 'incoming', body: reply, size: byteLength(reply), timestamp }, size: byteLength(reply), duration: 2, timestamp });
+        return { ok: true, sent: 1 };
+      },
+      GrpcStreamEnd: async (requestId) => {
+        const stream = grpcStreams.get(requestId);
+        if (!stream) return { ok: false, sent: 0, error: 'no gRPC stream is open for this request' };
+        stream.finish();
+        return { ok: true, sent: 0 };
       },
       SendGrpcRequest: async (req) => {
         state.sentGrpcRequests.push(clone(req));
+        if (req.interactive && req.fullMethod === grpcWatchMethod.fullName) {
+          emit('grpc:stream', { requestId: req.requestId, method: grpcWatchMethod, timestamp: Date.now() });
+          await new Promise<void>(resolve => grpcStreams.set(req.requestId, { index: 0, finish: resolve }));
+          grpcStreams.delete(req.requestId);
+          const messages = state.grpcStreamMessages.filter(item => item.requestId === req.requestId);
+          const timestamp = Date.now();
+          emit('grpc:trailers', { requestId: req.requestId, grpcCode: 'OK', grpcMessage: '', status: 'OK', trailers: [], duration: 30, timestamp });
+          return {
+            grpcCode: 'OK',
+            grpcMessage: '',
+            status: 'OK',
+            headers: [],
+            trailers: [],
+            messages: messages.flatMap((item, position) => {
+              const reply = JSON.stringify({ sku: parseJsonMaybe(item.message, {})?.sku ?? 'sku-example', stock: 7 - (position * 2 + 1) }, null, 2);
+              return [
+                { index: position * 2 + 1, direction: 'outgoing', body: item.message, size: byteLength(item.message), timestamp },
+                { index: position * 2 + 2, direction: 'incoming', body: reply, size: byteLength(reply), timestamp },
+              ];
+            }),
+            body: '',
+            duration: 30,
+            size: 0,
+            timestamp,
+            error: '',
+            method: grpcWatchMethod,
+            preRequestResult: { tests: [] },
+            testResult: { tests: [] },
+          };
+        }
         const message = parseJsonMaybe(req.message, {});
         const sku = message?.sku ?? 'sku-example';
         const responseBody = JSON.stringify({ sku, stock: 7, warehouse: 'e2e-main' }, null, 2);
@@ -718,6 +815,13 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
           },
         });
         return { ok: true };
+      },
+      MqttConnect: async (sessionId, req) => {
+        state.mqttConnects.push({ sessionId, request: clone(req) });
+        emit('mqtt:open', { sessionId, url: req.url, clientId: 'kurlo-e2e', version: req.mqtt?.version || '5', sessionPresent: false, timestamp: Date.now() });
+      },
+      MqttDisconnect: async (sessionId) => {
+        emit('mqtt:close', { sessionId, message: 'Disconnected by E2E', timestamp: Date.now() });
       },
       SocketIOConnect: async (sessionId, req) => {
         const namespace = req.sioNamespace || '/';

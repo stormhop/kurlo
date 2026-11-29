@@ -256,7 +256,13 @@ func (m *sseManager) runStreamAttempt(
 
 	applyQueryParams(u, req)
 
-	httpReq, err := http.NewRequestWithContext(sseCtx, "GET", u.String(), nil)
+	connectCtx, cancelConnect := context.WithCancelCause(sseCtx)
+	defer cancelConnect(nil)
+	stopConnectTimeout := func() bool { return false }
+	if timeout := effectiveRequestTimeout(req); timeout > 0 {
+		stopConnectTimeout = time.AfterFunc(timeout, func() { cancelConnect(context.DeadlineExceeded) }).Stop
+	}
+	httpReq, err := http.NewRequestWithContext(connectCtx, "GET", u.String(), nil)
 	if err != nil {
 		return fail(fmt.Sprintf("Failed to build request: %s", err), false)
 	}
@@ -305,20 +311,23 @@ func (m *sseManager) runStreamAttempt(
 	client := &http.Client{
 		Transport: buildHTTPRoundTripper(sseReq, transport),
 		Jar:       jar,
-		CheckRedirect: func(next *http.Request, via []*http.Request) error {
-			if len(via) >= 10 {
-				return errors.New("stopped after 10 redirects")
-			}
-			return browserCtx.followRedirect(sseReq, next, via, nil)
-		},
 	}
+	maxRedirects := sseReq.MaxRedirects
+	if maxRedirects <= 0 {
+		maxRedirects = 10
+	}
+	client.CheckRedirect = buildRedirectPolicy(sseReq, maxRedirects, &browserCtx, nil)
 	traceCtx, timings := withResponseTiming(httpReq.Context(), start)
 	httpReq = httpReq.WithContext(traceCtx)
 	timings.markPrepared()
 	resp, err := client.Do(httpReq)
+	stopConnectTimeout()
 	if err != nil {
 		if sseCtx.Err() != nil {
 			return closed("Disconnected", false)
+		}
+		if errors.Is(context.Cause(connectCtx), context.DeadlineExceeded) {
+			err = context.DeadlineExceeded
 		}
 		var blocked browserBlockedError
 		if errors.As(err, &blocked) {

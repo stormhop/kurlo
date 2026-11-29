@@ -80,7 +80,7 @@ function parseCsvRows(text: string): RunnerDataRow[] {
   const used = new Set<string>();
   for (const header of headers) {
     if (!header) continue;
-    if (used.has(header)) throw new Error(`CSV header "${header}" is duplicated.`);
+    if (used.has(header)) throw new Error(`CSV header “${header}” is duplicated.`);
     used.add(header);
   }
   return records.slice(1).map(record => {

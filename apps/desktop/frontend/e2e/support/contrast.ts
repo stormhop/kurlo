@@ -87,3 +87,59 @@ export async function lowContrastText(page: Page, root: string, minimum = 4.5): 
     return [...found];
   }, [root, minimum] as const);
 }
+
+export type Paint = { label: string; text: number[]; fill: number[]; knob: number[] | null; behind: number[] };
+
+export async function paints(page: Page, selector: string): Promise<Paint[]> {
+  return page.evaluate((query) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    const rgba = (value: string): number[] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const over = (top: number[], alpha: number, bottom: number[]) => [0, 1, 2].map(i => top[i] * alpha + bottom[i] * (1 - alpha));
+    const fillOf = (element: Element | null): number[] => {
+      const chain: Element[] = [];
+      for (let node = element; node; node = node.parentElement) chain.unshift(node);
+      let result = [255, 255, 255];
+      for (const node of chain) {
+        const color = rgba(getComputedStyle(node).backgroundColor);
+        result = over(color, color[3] * Number(getComputedStyle(node).opacity), result);
+      }
+      return result;
+    };
+    const opacity = (element: Element) => {
+      let value = 1;
+      for (let node: Element | null = element; node; node = node.parentElement) value *= Number(getComputedStyle(node).opacity);
+      return value;
+    };
+    return [...document.querySelectorAll(query)].map(element => {
+      const fill = fillOf(element);
+      const color = rgba(getComputedStyle(element).color);
+      const knobColor = rgba(getComputedStyle(element, '::after').backgroundColor);
+      const knob = getComputedStyle(element, '::after').content === 'none' || knobColor[3] === 0 ? null : over(knobColor, knobColor[3] * opacity(element), fill);
+      return {
+        label: (element.getAttribute('aria-label') || element.textContent || element.className).toString().trim().replace(/\s+/g, ' ').slice(0, 40),
+        text: over(color, color[3] * opacity(element), fill),
+        fill,
+        knob,
+        behind: fillOf(element.parentElement),
+      };
+    });
+  }, selector);
+}
+
+export function contrastRatio(a: number[], b: number[]): number {
+  const luminance = (c: number[]) => {
+    const [r, g, bl] = c.slice(0, 3).map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}

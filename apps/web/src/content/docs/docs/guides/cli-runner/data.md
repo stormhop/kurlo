@@ -1,6 +1,9 @@
 ---
 title: "Variables and data files"
+description: "Pass environments, variable files and data files to kurlo run, and see which value wins."
 ---
+
+Pass the values a run needs from outside the workspace, such as the target server and the tokens, and run requests once per row of a data file.
 
 ## Variables
 

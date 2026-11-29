@@ -2,18 +2,20 @@ import { cancelQuit, confirmQuit, loadRequestExamples } from '../../backend';
 import { normalizeRequestExamples, requestExamplesPending } from '../../examples';
 import type { HttpResponse, McpResponse } from '../../backend';
 import type { ResponseFormatChoice } from '../../responseFormat';
-import { DEFAULT_COLLECTION, clampName } from '../../constants';
+import { DEFAULT_COLLECTION, MAX_FOLDER_REQUESTS, RAW_BODY_TYPES, clampName } from '../../constants';
 import { addCollectionFolderPath } from '../../collections';
 import {
   DEFAULT_GRAPHQL_QUERY,
   DEFAULT_GRAPHQL_VARIABLES,
+  graphQLOperationType,
   parseGraphQLPayload,
 } from '../../graphql';
 import { resolveFormRequestTab } from '../../requestTabPreferences';
 import { makeCollection } from '../../normalizers';
 import { requestMatchesSidebarQuery } from './collections';
 import { AI_DEFAULT_PRESET, aiDefaultAuthFor, type AiTurn } from './ai';
-import { defaultBodyContentFor, requestBodyDefaultsFor } from '../../requestBodyDefaults';
+import { defaultBodyContentFor, newRequestBodyDefaultsFor } from '../../requestBodyDefaults';
+import { mqttConfigIsDefault, newMqttConfig } from '../../mqtt';
 import type { DialogOption } from '../../types/dialog';
 import type {
   AuthType,
@@ -41,8 +43,10 @@ type RequestCrudHost = {
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   ensureRequestExamples: (ids: string[]) => Promise<void>;
   draftTargets: Map<string, DraftTarget>;
+  mqtt: import('../../mqtt').MqttConfig;
   draftBaselines: Map<string, SavedRequest>;
   trashRequest: (request: import('../../types/models').SavedRequest, workspaceId: string) => void;
+  trashRequests: (requests: import('../../types/models').SavedRequest[], workspaceId: string) => void;
   starredRequestIds: Set<string>;
   reviewWorkspaceEditsBeforeQuit: () => Promise<boolean>;
   unsavedRequestSnapshots: Map<string, SavedRequest>;
@@ -67,6 +71,7 @@ type RequestCrudHost = {
   graphqlSchemaError: string;
   graphqlSchemaStatus: string;
   graphqlVariables: string;
+  graphqlConnectionPayload: string;
   grpcResponseTabs: Map<string, GrpcResponseTab>;
   grpcResponses: Map<string, GrpcResponse>;
   mcpResponses: Map<string, McpResponse>;
@@ -107,6 +112,7 @@ type RequestCrudHost = {
   closeGitTab: () => void;
   closeProxyTab: () => void;
   closeMockServerTab: () => void;
+  closeCookiesTab: () => void;
   closeHistoryDetail: () => void;
   closeActiveRequestTab: (force?: boolean) => Promise<void>;
   closeRequestTab: (id: string, force?: boolean) => Promise<void>;
@@ -129,7 +135,8 @@ type RequestCrudHost = {
   isRequestType: (value: unknown) => value is RequestType;
   normalizeRequestTypeValue: (value: unknown, url?: string) => RequestType;
   normalizeSavedRequestCtx: (input: Partial<SavedRequest>) => SavedRequest;
-  openConfirmDialog: (title: string, message: string, confirmLabel?: string) => Promise<boolean>;
+  openConfirmDialog: (title: string, message: string, confirmLabel?: string, danger?: boolean) => Promise<boolean>;
+  openAlertDialog: (title: string, message: string) => Promise<void>;
   openDraftRequests: () => SavedRequest[];
   openPromptDialog: (title: string, initialValue?: string, message?: string) => Promise<string | null>;
   openNameDialog: (title: string, initialValue?: string, message?: string) => Promise<string | null>;
@@ -168,6 +175,27 @@ type RequestCrudHost = {
   workspaceIdForCollection: (collectionId: string) => string;
 };
 
+async function refuseFolderOverflow(host: RequestCrudHost, additions: SavedRequest[]): Promise<boolean> {
+  const incoming = new Map<string, { collectionId: string; folderPath: string[]; count: number }>();
+  for (const req of additions) {
+    const folderPath = req.folderPath ?? [];
+    if (req.isDraft || !folderPath.length) continue;
+    const key = JSON.stringify([req.collectionId, folderPath]);
+    const entry = incoming.get(key) ?? { collectionId: req.collectionId, folderPath, count: 0 };
+    entry.count++;
+    incoming.set(key, entry);
+  }
+  for (const { collectionId, folderPath, count } of incoming.values()) {
+    const key = JSON.stringify([collectionId, folderPath]);
+    const present = host.requests.filter(req => !req.isDraft && JSON.stringify([req.collectionId, req.folderPath ?? []]) === key).length;
+    if (present + count > MAX_FOLDER_REQUESTS) {
+      await host.openAlertDialog('Folder limit', `A folder can contain up to ${MAX_FOLDER_REQUESTS} requests.`);
+      return true;
+    }
+  }
+  return false;
+}
+
 export const requestCrudFeature = {
   get openRequests(): SavedRequest[] {
     const host = this as unknown as RequestCrudHost;
@@ -199,7 +227,10 @@ export const requestCrudFeature = {
 
   get requestTypeEditable(): boolean {
     const host = this as unknown as RequestCrudHost;
-    return !!host.activeRequest && !host.requestIsRunning(host.activeRequestId);
+    const active = host.activeRequest;
+    if (!active || host.requestIsRunning(host.activeRequestId)) return false;
+    if (active.isDraft) return true;
+    return !host.url.trim() && !(host.requestType === 'ai' && host.aiProvider === 'kurlo');
   },
 
   get pinnedRequests(): SavedRequest[] {
@@ -220,10 +251,12 @@ export const requestCrudFeature = {
   },
 
   isRequestType(this: RequestCrudHost, value: unknown): value is RequestType {
-    return value === 'http' || value === 'graphql' || value === 'ws' || value === 'socketio' || value === 'grpc' || value === 'mcp' || value === 'ai';
+    return value === 'kafka' || value === 'mqtt' || value === 'http' || value === 'graphql' || value === 'ws' || value === 'socketio' || value === 'grpc' || value === 'mcp' || value === 'ai';
   },
 
   normalizeRequestTypeValue(this: RequestCrudHost, value: unknown, url = ''): RequestType {
+    if (value === 'kafka') return 'kafka';
+    if (value === 'mqtt') return 'mqtt';
     if (value === 'mcp') return 'mcp';
     if (value === 'ai') return 'ai';
     if (value === 'grpc') return 'grpc';
@@ -243,9 +276,10 @@ export const requestCrudFeature = {
     return type === 'ws' || type === 'socketio';
   },
 
-  savedRequestIsRunnerSkipped(this: RequestCrudHost, req: Pick<SavedRequest, 'requestType' | 'url' | 'method'>) {
+  savedRequestIsRunnerSkipped(this: RequestCrudHost, req: Pick<SavedRequest, 'requestType' | 'url' | 'method' | 'bodyContent'>) {
     const type = this.normalizeRequestTypeValue(req.requestType, req.url);
-    return this.savedRequestIsRealtime(req) || type === 'ai' || type === 'mcp' || (type === 'http' && req.method === 'SSE');
+    if (type === 'graphql' && graphQLOperationType(parseGraphQLPayload(req.bodyContent ?? '')) === 'subscription') return true;
+    return this.savedRequestIsRealtime(req) || type === 'ai' || type === 'mcp' || type === 'mqtt' || (type === 'http' && req.method === 'SSE');
   },
 
   savedRequestIsGraphQL(this: RequestCrudHost, req: Pick<SavedRequest, 'requestType' | 'url' | 'bodyType'>) {
@@ -253,6 +287,8 @@ export const requestCrudFeature = {
   },
 
   requestTypeLabel(this: RequestCrudHost, type: RequestType = this.requestType) {
+    if (type === 'kafka') return 'Kafka';
+    if (type === 'mqtt') return 'MQTT';
     if (this.normalizeRequestTypeValue(type) === 'grpc') return 'gRPC';
     if (this.normalizeRequestTypeValue(type) === 'socketio') return 'Socket.IO';
     if (this.normalizeRequestTypeValue(type) === 'graphql') return 'GraphQL';
@@ -286,7 +322,13 @@ export const requestCrudFeature = {
     const blank = !this.url.trim();
     const previousType = this.requestType;
     const wasGraphQL = previousType === 'graphql';
-    const graphQLBody = wasGraphQL ? this.graphQLBodyContentForStore() : '';
+    const graphQLUntouched = wasGraphQL
+      && this.graphqlQuery.trim() === DEFAULT_GRAPHQL_QUERY.trim()
+      && ['', '{}', DEFAULT_GRAPHQL_VARIABLES.replace(/\s+/g, '')].includes(this.graphqlVariables.replace(/\s+/g, ''))
+      && !this.graphqlOperationName.trim()
+      && !this.graphqlConnectionPayload.trim();
+    const graphQLBody = wasGraphQL && !graphQLUntouched ? this.graphQLBodyContentForStore() : '';
+    const carriesGraphQL = Boolean(graphQLBody);
     this.requestType = this.normalizeRequestTypeValue(type);
     if (this.requestType === 'graphql') {
       if (this.method === 'SSE') void this.sseDisconnect();
@@ -303,44 +345,67 @@ export const requestCrudFeature = {
         this.graphqlQuery = parsed.query;
         this.graphqlVariables = parsed.variables;
         this.graphqlOperationName = parsed.operationName;
+        this.graphqlConnectionPayload = parsed.connectionPayload ?? '';
         this.graphqlSchema = '';
         this.graphqlSchemaStatus = '';
         this.graphqlSchemaError = '';
       }
     } else if (this.requestType === 'ws') {
-      const bodyDefaults = requestBodyDefaultsFor('ws');
+      const bodyDefaults = newRequestBodyDefaultsFor('ws');
       if (this.method === 'SSE') void this.sseDisconnect();
       if (previousType === 'socketio') void this.socketIODisconnect();
       this.method = 'GET';
       if (this.requestTab === 'auth' || this.requestTab === 'scripts' || this.requestTab === 'events' || this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'body';
-      if (wasGraphQL) {
+      if (carriesGraphQL) {
         this.bodyContent = graphQLBody;
         this.rawBodyType = 'json';
-        this.bodyType = 'text';
-      } else if (this.bodyType === 'none') {
+        this.bodyType = 'json';
+      } else if (wasGraphQL || this.bodyType === 'none') {
         this.bodyType = bodyDefaults.bodyType;
         this.rawBodyType = bodyDefaults.rawBodyType;
         this.bodyContent = bodyDefaults.bodyContent;
       } else if (this.bodyType === 'graphql') this.bodyType = this.rawBodyType;
       if (/^https?:\/\//i.test(this.url)) this.url = this.url.replace(/^http/i, 'ws');
     } else if (this.requestType === 'socketio') {
-      const bodyDefaults = requestBodyDefaultsFor('socketio');
+      const bodyDefaults = newRequestBodyDefaultsFor('socketio');
       if (this.method === 'SSE') void this.sseDisconnect();
-      if (previousType === 'ws') void this.webSocketDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
       this.method = 'GET';
       if (this.requestTab === 'auth' || this.requestTab === 'scripts' || this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'body';
-      if (wasGraphQL) {
+      if (carriesGraphQL) {
         this.bodyContent = graphQLBody;
         this.rawBodyType = 'json';
-        this.bodyType = 'text';
-      } else if (this.bodyType === 'none') {
+        this.bodyType = 'json';
+      } else if (wasGraphQL || this.bodyType === 'none') {
         this.bodyType = bodyDefaults.bodyType;
         this.rawBodyType = bodyDefaults.rawBodyType;
         this.bodyContent = bodyDefaults.bodyContent;
       } else if (this.bodyType === 'graphql') this.bodyType = this.rawBodyType;
+    } else if (this.requestType === 'mqtt') {
+      if (this.method === 'SSE') void this.sseDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
+      if (previousType === 'socketio') void this.socketIODisconnect();
+      this.requestTab = ['docs', 'body', 'events', 'auth', 'properties', 'will', 'vars', 'settings'].includes(this.requestTab) ? this.requestTab : 'body';
+      if (!RAW_BODY_TYPES.includes(this.bodyType as RawBodyType)) {
+        this.bodyType = 'json';
+        this.rawBodyType = 'json';
+      }
+      if (mqttConfigIsDefault(this.mqtt)) this.mqtt = newMqttConfig();
+      if (wasGraphQL) this.bodyContent = '';
+      if (!['none', 'inherit', 'basic'].includes(this.authType)) this.authType = 'none';
+    } else if (this.requestType === 'kafka') {
+      if (this.method === 'SSE') void this.sseDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
+      if (previousType === 'socketio') void this.socketIODisconnect();
+      this.method = 'POST';
+      this.requestTab = 'body';
+      this.bodyType = 'text';
+      this.rawBodyType = 'text';
+      if (wasGraphQL) this.bodyContent = '';
+      if (!['none', 'inherit', 'basic', 'bearer', 'oauth2', 'aws'].includes(this.authType)) this.authType = 'none';
     } else if (this.requestType === 'grpc') {
       if (this.method === 'SSE') void this.sseDisconnect();
-      if (previousType === 'ws') void this.webSocketDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
       if (previousType === 'socketio') void this.socketIODisconnect();
       this.method = 'POST';
       this.requestTab = ['docs', 'body', 'auth', 'metadata', 'service', 'scripts', 'settings'].includes(this.requestTab) ? this.requestTab : 'body';
@@ -352,7 +417,7 @@ export const requestCrudFeature = {
       else if (!this.bodyContent.trim()) this.bodyContent = defaultBodyContentFor('grpc');
     } else if (this.requestType === 'mcp') {
       if (this.method === 'SSE') void this.sseDisconnect();
-      if (previousType === 'ws') void this.webSocketDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
       if (previousType === 'socketio') void this.socketIODisconnect();
       if (/^wss?:\/\//i.test(this.url)) this.url = this.url.replace(/^ws/i, 'http');
       this.method = 'POST';
@@ -363,7 +428,7 @@ export const requestCrudFeature = {
       if (!this.mcpMethod) this.mcpMethod = 'tools/list';
     } else if (this.requestType === 'ai') {
       if (this.method === 'SSE') void this.sseDisconnect();
-      if (previousType === 'ws') void this.webSocketDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
       if (previousType === 'socketio') void this.socketIODisconnect();
       this.method = 'POST';
       this.requestTab = ['docs', 'body', 'auth', 'headers', 'tools', 'scripts', 'settings'].includes(this.requestTab) ? this.requestTab : 'body';
@@ -378,14 +443,19 @@ export const requestCrudFeature = {
         this.bearerToken = auth.bearerToken;
       }
     } else {
-      if (previousType === 'ws') void this.webSocketDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
       if (previousType === 'socketio') void this.socketIODisconnect();
       if (/^wss?:\/\//i.test(this.url)) this.url = this.url.replace(/^ws/i, 'http');
-      if (wasGraphQL) {
+      if (carriesGraphQL) {
         this.bodyContent = graphQLBody;
         this.bodyType = 'json';
         this.rawBodyType = 'json';
         if (this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'body';
+      } else if (wasGraphQL) {
+        this.bodyContent = '';
+        this.bodyType = 'none';
+        this.rawBodyType = 'json';
+        if (this.requestTab === 'query' || this.requestTab === 'schema') this.requestTab = 'params';
       } else if (this.requestTab === 'body' && this.bodyType !== 'none') this.requestTab = 'params';
       if (this.requestTab === 'events' || this.requestTab === 'query' || this.requestTab === 'schema' || this.requestTab === 'tools') this.requestTab = 'params';
     }
@@ -393,6 +463,7 @@ export const requestCrudFeature = {
       this.graphqlQuery = DEFAULT_GRAPHQL_QUERY;
       this.graphqlVariables = DEFAULT_GRAPHQL_VARIABLES;
       this.graphqlOperationName = '';
+      this.graphqlConnectionPayload = '';
       this.graphqlSchema = '';
       this.graphqlSchemaStatus = '';
       this.graphqlSchemaError = '';
@@ -494,7 +565,7 @@ export const requestCrudFeature = {
       wsCols.push(createdCollection);
     }
     if (!collectionId) {
-      const selectedId = await this.openSelectDialog('Save request', `Choose a collection to save "${requestTabLabel(draft)}" into:`, wsCols.map(c => ({ value: c.id, label: c.name })), 'Save', cancelLabel);
+      const selectedId = await this.openSelectDialog('Save request', `Choose a collection to save “${requestTabLabel(draft)}” into:`, wsCols.map(c => ({ value: c.id, label: c.name })), 'Save', cancelLabel);
       if (!selectedId) return selectedId;
       collectionId = selectedId;
       folderPath = undefined;
@@ -607,7 +678,8 @@ export const requestCrudFeature = {
         const quitAnyway = await this.openConfirmDialog(
           'Quit without saving?',
           'Kurlo could not save your latest changes. Quit anyway and lose them, or stay and fix the problem first.',
-          'Quit without saving'
+          'Quit without saving',
+          true,
         );
         if (quitAnyway) await confirmQuit();
         else await cancelQuit();
@@ -762,6 +834,8 @@ export const requestCrudFeature = {
       this.closeProxyTab();
     } else if (this.topView === 'mock') {
       this.closeMockServerTab();
+    } else if (this.topView === 'cookies') {
+      this.closeCookiesTab();
     }
   },
 
@@ -801,11 +875,11 @@ export const requestCrudFeature = {
     };
     for (const g of this.collectionGroups) {
       if (g.collection.collapsed && !forceExpanded) continue;
-      visible.push(...g.rootRequests);
       for (const f of g.folders) {
         if (f.collapsed && !forceExpanded) continue;
         addFolderRequests(f);
       }
+      visible.push(...g.rootRequests);
     }
     return visible;
   },
@@ -842,6 +916,13 @@ export const requestCrudFeature = {
       if (!current) return;
       const updated = { ...current, name, nameAuto: false };
       if (!this.autosave && !current.isDraft && !this.draftRequestIds.has(id)) {
+        const renamed = (req: SavedRequest) => ({ ...req, name, nameAuto: false });
+        const saved = this.savedRequestSnapshots.get(id);
+        if (saved) this.savedRequestSnapshots = new Map(this.savedRequestSnapshots).set(id, renamed(saved));
+        const unsaved = this.unsavedRequestSnapshots.get(id);
+        if (unsaved) this.unsavedRequestSnapshots = new Map(this.unsavedRequestSnapshots).set(id, renamed(unsaved));
+        this.requests = this.requests.map(r => r.id === id ? renamed(r) : r);
+        await this.persistRequestStore();
         this.updateRequestDirtyState(id, updated);
         return;
       }
@@ -862,6 +943,7 @@ export const requestCrudFeature = {
       : this.requestForEditing(id) ?? this.requestsById.get(id);
     if (!req) return;
     const copy = this.normalizeSavedRequestCtx({ ...req, id: newRequestId(), filesystemName: undefined, openapi: undefined, name: `${requestTabLabel(req)} Copy`, nameAuto: false });
+    if (await refuseFolderOverflow(this, [copy])) return;
     this.requests = [...this.requests, copy];
     this.openRequestIds = [...new Set([...this.openRequestIds, copy.id])];
     this.openRequestMenuId = '';
@@ -891,21 +973,50 @@ export const requestCrudFeature = {
     const req = this.requestsById.get(id);
     if (!req) return;
     this.openRequestMenuId = '';
-    const confirmed = await this.openConfirmDialog('Delete request', `Delete "${requestTabLabel(req)}"? You can restore it from Recently deleted until you quit Kurlo.`);
+    const confirmed = await this.openConfirmDialog('Delete request', `Delete “${requestTabLabel(req)}”? You can restore it from Recently deleted until you quit Kurlo.`, 'Delete', true);
     if (!confirmed) return;
-    if (this.requestFiles && !await this.requestFiles.review([id])) return;
-    this.trashRequest(this.requestsById.get(id) ?? req, this.workspaceIdForCollection(req.collectionId));
-    this.removeDirtyRequest(id);
-    if ((req.folderPath ?? []).length) {
-      this.collections = this.collections.map(collection =>
-        collection.id === req.collectionId ? addCollectionFolderPath(collection, req.folderPath) : collection
-      );
+    await requestCrudFeature.removeRequests.call(this, [req]);
+  },
+
+  async deleteRequests(this: RequestCrudHost, ids: string[]) {
+    const reqs = [...new Set(ids)].flatMap(id => this.requestsById.get(id) ?? []).filter(req => !req.isInvalid);
+    if (reqs.length <= 1) {
+      if (reqs.length) await requestCrudFeature.deleteRequest.call(this, reqs[0].id);
+      return;
     }
-    this.requests = this.requests.filter(r => r.id !== id);
-    this.openRequestIds = this.openRequestIds.filter(oid => oid !== id);
-    this.disposeRealtimeSession(id);
-    this.forgetRequestResponses([id]);
-    if (id === this.activeRequestId) {
+    if (!this.guardWorkspaceWritable('Deleting requests')) return;
+    this.openRequestMenuId = '';
+    const confirmed = await this.openConfirmDialog('Delete requests', `Delete ${reqs.length} requests? You can restore them from Recently deleted until you quit Kurlo.`, `Delete ${reqs.length}`, true);
+    if (!confirmed) return;
+    await requestCrudFeature.removeRequests.call(this, reqs);
+  },
+
+  async removeRequests(this: RequestCrudHost, reqs: SavedRequest[]) {
+    const ids = reqs.map(req => req.id);
+    if (this.requestFiles && !await this.requestFiles.review(ids)) return;
+    const current = reqs.flatMap(req => this.requestsById.get(req.id) ?? []);
+    if (!current.length) return;
+    const byWorkspace = new Map<string, SavedRequest[]>();
+    for (const req of current) {
+      const workspaceId = this.workspaceIdForCollection(req.collectionId);
+      byWorkspace.set(workspaceId, [...(byWorkspace.get(workspaceId) ?? []), req]);
+    }
+    for (const [workspaceId, group] of byWorkspace) this.trashRequests(group, workspaceId);
+    const gone = new Set(current.map(req => req.id));
+    for (const id of gone) this.removeDirtyRequest(id);
+    const folders = current.filter(req => (req.folderPath ?? []).length);
+    if (folders.length) {
+      this.collections = this.collections.map(collection => folders.reduce(
+        (next, req) => req.collectionId === collection.id ? addCollectionFolderPath(next, req.folderPath) : next,
+        collection,
+      ));
+    }
+    this.requests = this.requests.filter(r => !gone.has(r.id));
+    this.openRequestIds = this.openRequestIds.filter(oid => !gone.has(oid));
+    for (const id of gone) this.disposeRealtimeSession(id);
+    this.forgetRequestResponses([...gone]);
+    if (gone.has(this.activeRequestId)) {
+      const removedActive = this.activeRequestId;
       const next = this.requests.find(r => this.openRequestIds.includes(r.id)) ?? this.requests[0];
       if (next) {
         this.openRequestIds = [...new Set([...this.openRequestIds, next.id])];
@@ -914,11 +1025,51 @@ export const requestCrudFeature = {
         this.topView = 'request';
       } else {
         this.activeRequestId = '';
-        this.setActiveResponse(null, id);
+        this.setActiveResponse(null, removedActive);
         this.requestError = '';
         this.topView = 'overview';
       }
     }
+    await this.persistRequestStore();
+  },
+
+  async duplicateRequests(this: RequestCrudHost, ids: string[]) {
+    const unique = [...new Set(ids)].filter(id => this.requestsById.has(id));
+    if (unique.length <= 1) {
+      if (unique.length) await requestCrudFeature.duplicateRequest.call(this, unique[0]);
+      return;
+    }
+    if (!this.guardWorkspaceWritable('Duplicating requests')) return;
+    await this.persistActiveRequestNow();
+    await this.ensureRequestExamples(unique);
+    const copies = unique.flatMap(id => {
+      const req = id === this.activeRequestId
+        ? this.snapshotActiveRequest({ forPersistence: true })
+        : this.requestForEditing(id) ?? this.requestsById.get(id);
+      if (!req || req.isInvalid) return [];
+      return [this.normalizeSavedRequestCtx({ ...req, id: newRequestId(), filesystemName: undefined, openapi: undefined, name: `${requestTabLabel(req)} Copy`, nameAuto: false })];
+    });
+    if (!copies.length || await refuseFolderOverflow(this, copies)) return;
+    this.openRequestMenuId = '';
+    this.requests = [...this.requests, ...copies];
+    await this.persistRequestStore();
+    return copies.map(copy => copy.id);
+  },
+
+  async setRequestsStarred(this: RequestCrudHost, ids: string[], starred: boolean) {
+    if (!this.guardWorkspaceWritable('Updating requests')) return;
+    const eligible = ids.filter(id => {
+      const req = this.requestsById.get(id);
+      return req && !req.isDraft && !req.isInvalid;
+    });
+    const next = new Set(this.starredRequestIds);
+    for (const id of eligible) {
+      if (starred) next.add(id);
+      else next.delete(id);
+    }
+    if (next.size === this.starredRequestIds.size && eligible.every(id => this.starredRequestIds.has(id) === starred)) return;
+    this.starredRequestIds = next;
+    this.openRequestMenuId = '';
     await this.persistRequestStore();
   },
 
@@ -955,6 +1106,7 @@ export const requestCrudFeature = {
     }
     const colId = this.activeCollectionId() || source.collectionId;
     const copy = this.normalizeSavedRequestCtx({ ...source, id: newRequestId(), filesystemName: undefined, collectionId: colId, collection: this.collectionNameById(colId), name: `${requestTabLabel(source)} Copy`, nameAuto: false });
+    if (await refuseFolderOverflow(this, [copy])) return;
     this.requests = [...this.requests, copy];
     this.openRequestIds = [...new Set([...this.openRequestIds, copy.id])];
     this.applySavedRequest(copy);

@@ -16,7 +16,7 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
 const pageUrl = new URL('agent/', site).href;
 
 const title = 'Agent mode: an AI agent for your API requests — Kurlo';
-const description = 'Agent mode in Kurlo 3.0: ask in plain words and the Kurlo agent with any model, Claude Code or Codex runs your API requests, explains failures and writes tests. Every change waits for your Apply, secrets reach the model only as [secret], and chats stay encrypted on your computer.';
+const description = 'Agent mode in Kurlo: ask in plain words and the Kurlo agent with any model, Claude Code or Codex runs your API requests, explains failures and writes tests. Every change waits for your Apply, secrets reach the model only as [secret], and chats stay encrypted on your computer.';
 
 const terms = /(\[secret\]|kurlo mcp|@kurlo\/cli|\/usage|\bGET\b|\bHEAD\b|\bOPTIONS\b|\bPOST\b|\bDELETE\b|Alt Cmd\/Ctrl 4|Cmd\/Ctrl K)/g;
 
@@ -91,10 +91,10 @@ const ldJson = structuredData({
 
 <SiteLayout title={title} description={description} canonical={pageUrl} ldJson={ldJson} links={[{ label: 'Agents', href: '#agents' }, { label: 'Ask', href: '#ask' }, { label: 'Rules', href: '#rules' }, { label: 'Terminal', href: '#terminal' }, { label: 'FAQ', href: '#faq' }]}>
   <section class="k-hero" data-hero data-replies="Applied · 1 file|tests 3/3|Asked first · POST|[secret] stays secret|Ran Orders · 12 passed" aria-labelledby="hero-title">
-    <Scene variant="night" bird winter />
+    <Scene variant="night" bird />
     <p class="k-hint" data-hint aria-hidden="true">Click the sky <svg width="38" height="22" viewBox="0 0 38 22" fill="none"><path d="M2 4c10 0 22 2 32 14m0 0-1-8m1 8-8-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
     <div class="k-hero-copy">
-      <p class="k-label k-label-hero">Agent mode · New in Kurlo 3.0</p>
+      <p class="k-label k-label-hero">Agent mode · Built into Kurlo</p>
       <h1 id="hero-title"><span>Just</span><span>ask.</span></h1>
       <p class="k-lead">Ask in plain words. The agent runs your requests, finds out why one failed and writes the missing test. Bring any model, Claude Code or Codex, and approve every change.</p>
       <div class="k-cta">
@@ -209,5 +209,5 @@ const ldJson = structuredData({
     </div>
   </section>
 
-  <EndCta label="Agent mode · Kurlo 3.0 · Free" title="Ask it." lead="Your requests, your model, your Apply. Nothing changes until you say so." />
+  <EndCta label="Agent mode · Free · Open source" title="Ask it." lead="Your requests, your model, your Apply. Nothing changes until you say so." />
 </SiteLayout>

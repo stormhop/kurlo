@@ -1,8 +1,19 @@
 ---
 title: "Enforce CORS"
+description: "Send preflights and validate CORS responses the way a browser does, before your frontend hits the same error."
 ---
 
-For cross-origin HTTP requests, **Enforce CORS** validates the response as a browser would.
+With **Enforce CORS** on, Kurlo checks a cross-origin HTTP request the way a browser would: it sends the preflight when one is needed, checks every redirect, and fails the request when the browser would block it. The response says which rule failed.
+
+## Common failures
+
+- Missing or duplicate `Access-Control-Allow-Origin`.
+- A different allowed origin than the one configured in Kurlo.
+- Wildcard origin on a credentialed request.
+- Missing method or header permission in the preflight response.
+- `Authorization` covered only by a wildcard header rule; it must be named explicitly.
+
+## Preflight requests
 
 For standard HTTP requests, Kurlo sends an `OPTIONS` preflight when the method or request headers are not CORS-safelisted. Safelisting looks at the value as well as the name, as the Fetch standard does:
 
@@ -44,12 +55,12 @@ A browser hands page script only part of a cross-origin response: `Cache-Control
 
 With **Enforce CORS** on, the response's Headers tab marks every other header *hidden from page*. They are still shown, and test scripts still see them, so a script can assert on `Access-Control-Allow-Origin`; the mark is there to explain why `response.headers.get("X-Total-Count")` returns `null` in the browser.
 
+## SSE, WebSocket and Socket.IO
+
 SSE validates the actual cross-origin response and follows the redirect rules above but does not run the separate preflight path. WebSocket and Socket.IO settings expose origin/CSP emulation but not browser CORS enforcement; browsers apply their handshake-origin rules instead of Fetch CORS preflights.
 
-Common failures include:
+## See also
 
-- Missing or duplicate `Access-Control-Allow-Origin`.
-- A different allowed origin than the one configured in Kurlo.
-- Wildcard origin on a credentialed request.
-- Missing method or header permission in the preflight response.
-- `Authorization` covered only by a wildcard header rule; it must be named explicitly.
+- [Browser origin and credentials](/docs/guides/browser-security/configure/)
+- [Mixed content and local networks](/docs/guides/browser-security/mixed-content/)
+- [Run a collection with kurlo run](/docs/guides/cli-runner/run/)

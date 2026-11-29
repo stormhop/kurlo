@@ -862,6 +862,8 @@ test('show timing phases and the client protocol of a captured exchange', async 
   await expect(popover).toContainText('36 ms');
   const shot = process.env.KURLO_PROXY_TIMING_SCREENSHOT;
   if (shot) await page.screenshot({ path: shot, animations: 'disabled' });
+  await page.mouse.move(0, 0);
+  await expect(popover).toBeHidden();
   await page.locator('.capture-row').nth(1).click();
   await expect(detail.locator('.capture-protocol')).toHaveText('HTTP/1.1');
   await expect(detail.getByRole('button', { name: 'Response time details' })).toHaveCount(0);

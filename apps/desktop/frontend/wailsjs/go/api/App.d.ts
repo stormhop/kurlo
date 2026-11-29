@@ -88,6 +88,8 @@ export function ConnectClaudeCode(arg1:model.ClaudeConnection):Promise<model.Cla
 
 export function ConnectCodex(arg1:model.CodexConnection):Promise<model.CodexStatus>;
 
+export function ConnectSecretProvider(arg1:string,arg2:string):Promise<api.SecretProviderStatus>;
+
 export function CookieSyncStatus():Promise<model.CookieSyncStatus>;
 
 export function CreateLocalWorkspaceRoot(arg1:string,arg2:string,arg3:string):Promise<api.WorkspaceOpenResult>;
@@ -232,6 +234,10 @@ export function GitTokenInfo(arg1:string):Promise<api.GitTokenInfoResult>;
 
 export function GrpcDiscover(arg1:model.GrpcRequest):Promise<model.GrpcServiceDefinition>;
 
+export function GrpcStreamEnd(arg1:string):Promise<model.GrpcStreamSendResult>;
+
+export function GrpcStreamSend(arg1:string,arg2:string):Promise<model.GrpcStreamSendResult>;
+
 export function InspectRequestFile(arg1:string):Promise<api.RequestFileInfo>;
 
 export function InstallBrowserExtension(arg1:string):Promise<api.BrowserExtensionResult>;
@@ -241,6 +247,8 @@ export function K6Info(arg1:string):Promise<model.K6Info>;
 export function LastLoadRun(arg1:string,arg2:string):Promise<model.LoadRunResult>;
 
 export function ListCookies(arg1:string):Promise<Array<model.Cookie>>;
+
+export function ListKafkaTopics(arg1:model.HttpRequest):Promise<Array<string>>;
 
 export function ListSecretImportKeys(arg1:string):Promise<Array<api.SecretImportKeys>>;
 
@@ -275,6 +283,16 @@ export function MenuZoom(arg1:string):Promise<void>;
 export function MockServerLog():Promise<Array<model.MockRequestLog>>;
 
 export function MockServerStatus():Promise<model.MockServerStatus>;
+
+export function MqttConnect(arg1:string,arg2:model.HttpRequest):Promise<void>;
+
+export function MqttDisconnect(arg1:string):Promise<void>;
+
+export function MqttPublish(arg1:string,arg2:model.MqttPublishMessage):Promise<model.MqttResult>;
+
+export function MqttSubscribe(arg1:string,arg2:model.MqttTopic):Promise<model.MqttResult>;
+
+export function MqttUnsubscribe(arg1:string,arg2:string):Promise<model.MqttResult>;
 
 export function OpenDirectoryDialog(arg1:string):Promise<string>;
 

@@ -1,6 +1,9 @@
 ---
 title: "Large responses"
+description: "Page through responses over 10 MB and keep the editor responsive."
 ---
+
+Kurlo stays responsive with responses of tens or hundreds of megabytes by showing them in pages and stopping at a size cap.
 
 ## Paging through large responses
 
@@ -16,4 +19,10 @@ Page navigation buttons (or the keyboard shortcuts mapped to "next/prev response
 
 If the server returns more than **100 MB**, Kurlo stops reading after the first 100 MB and marks the response with a banner such as *"response truncated — showing 100 MB of 450 MB"*. The status code and headers are unaffected.
 
-The response-panel **Save to file** action and **Send and download** currently write the body Kurlo retained, so they do not recover bytes beyond this 100 MB cap.
+**Save to file** and **Send and download** write the body Kurlo kept, so they do not recover bytes beyond this 100 MB cap.
+
+## See also
+
+- [Search and filter a response](/docs/guides/response-viewer/search-and-filter/)
+- [Binary responses and previews](/docs/guides/response-viewer/preview/)
+- [Performance](/docs/troubleshooting/performance/)

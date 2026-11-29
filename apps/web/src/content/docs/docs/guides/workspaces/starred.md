@@ -1,6 +1,9 @@
 ---
 title: "Starred and deleted items"
+description: "Star requests you use often, and restore deleted requests, folders and collections."
 ---
+
+Star the requests you use every day to keep them at the top of the sidebar, and get back what you deleted by mistake.
 
 ## Starred (favourites)
 

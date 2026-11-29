@@ -1,6 +1,9 @@
 ---
 title: "Binary responses and previews"
+description: "How Kurlo recognizes images, PDFs and other binary responses, previews them, and saves them to a file."
 ---
+
+Images, PDFs, archives and other binary responses are not shown as text. Kurlo tells you what the bytes are and lets you preview or save them.
 
 ## Binary responses
 
@@ -13,7 +16,7 @@ A **Preview** tab appears next to Body when the response is something worth rend
 - **Images** (PNG, JPEG, GIF, WebP, BMP, AVIF, SVG, ICO) render on a checkerboard with their dimensions and size. An image response opens on this tab automatically, since the raw bytes are meaningless in the text view. An image served as `application/octet-stream` is still detected by sniffing its contents.
 - **HTML** renders in a fully sandboxed frame. Scripts do not run and the page cannot reach the network or the app around it, so the preview is safe for a response from any server. It is a rendering aid, not a browser.
 
-Images travel to the viewer through a separate lossless channel, because the response body crosses to the interface as text and binary bytes would not survive intact. Images over 16 MB, and any truncated response, are not previewed.
+Images over 16 MB, and any [truncated](/docs/guides/response-viewer/large-responses/#truncation) response, are not previewed.
 
 ## Related
 

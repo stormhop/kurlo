@@ -3,7 +3,7 @@ import type { LoadTest } from '../wire';
 
 export type { CookieJarEntry, KeyValue, ResponseTimings, ScriptResult };
 
-export type RequestType = 'http' | 'graphql' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
+export type RequestType = 'kafka' | 'mqtt' | 'http' | 'graphql' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'SSE';
 
 export type SSEStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'error';
@@ -69,6 +69,8 @@ export type SocketIOSession = {
   connectedAt: number;
   messages: SocketIOMessageEntry[];
   clearedMessages: SocketIOMessageEntry[];
+  received?: number;
+  clearedReceived?: number;
   headers: { key: string; value: string }[];
   error: string;
 };
@@ -95,6 +97,8 @@ export type SSESession = {
   timings?: ResponseTimings | null;
   events: SSEEventEntry[];
   clearedEvents: SSEEventEntry[];
+  received?: number;
+  clearedReceived?: number;
   headers: KeyValue[];
   error: string;
 };
@@ -121,6 +125,8 @@ export type WebSocketSession = {
   connectedAt: number;
   messages: WebSocketMessageEntry[];
   clearedMessages: WebSocketMessageEntry[];
+  received?: number;
+  clearedReceived?: number;
   headers: KeyValue[];
   protocol: string;
   error: string;
@@ -129,12 +135,13 @@ export type BodyType = 'none' | 'json' | 'text' | 'xml' | 'html' | 'form' | 'url
 export type BodyMode = 'none' | 'form' | 'urlencoded' | 'raw' | 'binary' | 'graphql';
 export type RawBodyType = 'text' | 'json' | 'html' | 'xml';
 export type HttpVersion = 'auto' | '1.1' | '2';
-export type RequestTab = 'docs' | 'params' | 'query' | 'auth' | 'headers' | 'vars' | 'metadata' | 'body' | 'schema' | 'service' | 'events' | 'scripts' | 'settings' | 'examples' | 'tools';
+export type RequestTab = 'docs' | 'params' | 'query' | 'auth' | 'headers' | 'vars' | 'metadata' | 'body' | 'schema' | 'service' | 'events' | 'scripts' | 'settings' | 'examples' | 'tools' | 'properties' | 'will';
 export type ScriptTab = 'pre-request' | 'tests' | 'assertions';
 export type ResponseTab = 'body' | 'preview' | 'headers' | 'cookies' | 'test-results' | 'timeline' | 'diff';
 export type GrpcResponseTab = 'messages' | 'metadata' | 'trailers' | 'scripts';
 export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'jwt' | 'oauth2' | 'oauth1' | 'aws' | 'digest' | 'ntlm';
-export type SidebarView = 'collections' | 'environments' | 'history' | 'agent' | 'cookies';
+export type SidebarView = 'collections' | 'environments' | 'history' | 'agent';
+export type RequestSortMode = 'manual' | 'name';
 export type ShortcutId =
   | 'close-tab' | 'force-close-tab' | 'next-tab' | 'previous-tab'
   | 'tab-1' | 'tab-2' | 'tab-3' | 'tab-4' | 'tab-5' | 'tab-6' | 'tab-7' | 'tab-8' | 'last-tab'
@@ -284,6 +291,9 @@ export type RequestExample = {
   response: RequestExampleResponse;
   match: RequestExampleMatch;
 };
+export type BodyVariant = Pick<SavedRequest, 'name' | 'rawBodyType' | 'bodyContent' | 'bodyFilePath' | 'bodyFileName' | 'formRows'> & {
+  bodyType: Exclude<BodyType, 'graphql'>;
+};
 export type SavedRequest = {
   id: string; name: string; filesystemName: string; nameAuto?: boolean; requestType?: RequestType; isDraft?: boolean; collectionId: string; collection: string;
   openapi?: string;
@@ -295,6 +305,7 @@ export type SavedRequest = {
   auth: AuthState;
   bodyType: BodyType; rawBodyType: RawBodyType; bodyContent: string;
   bodyFilePath: string; bodyFileName: string; formRows: KVRow[];
+  activeBodyVariant?: string; bodyVariants?: BodyVariant[];
   graphqlSchema?: string;
   preRequestScriptJs?: string; testScriptJs?: string; requestNotes: string; settings: RequestSettings; settingsOverrides?: RequestSettingsOverrides;
   sioEvents?: KVRow[];
@@ -303,6 +314,8 @@ export type SavedRequest = {
   sioAck?: boolean;
   savedMessages?: SavedRealtimeMessage[];
   assertions?: import('../assertions').AssertionRow[];
+  kafka?: NonNullable<import('../wire').HttpRequest['kafka']>;
+  mqtt?: import('../mqtt').MqttConfig;
   grpcMethod?: string;
   grpcMetadata?: KVRow[];
   grpcUseReflection?: boolean;
@@ -392,6 +405,13 @@ export type GrpcMessageEvent = {
   duration: number;
   timestamp: number;
 };
+export type GrpcMessagesEvent = {
+  requestId: string;
+  messages: GrpcMessage[];
+  size: number;
+  duration: number;
+  timestamp: number;
+};
 export type GrpcTrailersEvent = {
   requestId: string;
   grpcCode: string;
@@ -401,6 +421,15 @@ export type GrpcTrailersEvent = {
   error?: string;
   duration: number;
   timestamp: number;
+};
+export type GrpcStreamEvent = {
+  requestId: string;
+  method: GrpcMethodInfo;
+  timestamp: number;
+};
+export type GrpcStreamState = {
+  status: 'open' | 'ended';
+  sent: number;
 };
 export type GrpcDoneEvent = {
   requestId: string;

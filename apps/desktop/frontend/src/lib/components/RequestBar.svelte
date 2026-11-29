@@ -1,4 +1,11 @@
 <script lang="ts">
+  import KafkaConnection from './KafkaConnection.svelte';
+  import KafkaMode from './KafkaMode.svelte';
+  import MqttVersion from './MqttVersion.svelte';
+  import { mqttSession } from '../stores/mqtt.svelte';
+  import RequestTypeIcon from './RequestTypeIcon.svelte';
+  import Chevron from './Chevron.svelte';
+  import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import { NAME_MAX_LENGTH } from '../constants';
   import { onMount } from 'svelte';
@@ -11,6 +18,7 @@
   import { aiConnectionsStore } from '../stores/aiConnections.svelte';
   import { vm } from '../stores/app.svelte';
   import { aiEndpointParts } from '../stores/features/ai';
+  import { requestKindFor } from '../utils';
   import type { VariableSuggestion } from '../variables';
   import type { GrpcMethodInfo, RequestType, SSEStatus, WebSocketStatus, SocketIOStatus } from '../types/models';
 
@@ -46,6 +54,7 @@
     onSendAndDownload = () => {},
     sseStatus = undefined,
     wsStatus = undefined,
+    graphqlSubscription = false,
     sioStatus = undefined,
     grpcMethod = '',
     grpcMethods = [],
@@ -84,6 +93,7 @@
     onSendAndDownload?: () => void;
     sseStatus?: SSEStatus;
     wsStatus?: WebSocketStatus;
+    graphqlSubscription?: boolean;
     sioStatus?: SocketIOStatus;
     grpcMethod?: string;
     grpcMethods?: GrpcMethodInfo[];
@@ -106,7 +116,8 @@
   const chosenAiConnection = $derived(aiConnectionsStore.list.find(connection => connection.id === connectionId));
   const running = $derived(vm.requestIsRunning(vm.activeRequestId));
   const sendType = $derived(running ? vm.requestType : requestType);
-  const connectionStatus = $derived(sendType === 'ws' ? wsStatus : sendType === 'socketio' ? sioStatus : sseStatus);
+  const graphqlSubscribing = $derived(sendType === 'graphql' && graphqlSubscription);
+  const connectionStatus = $derived(sendType === 'mqtt' ? mqttSession(vm.activeRequestId).status : sendType === 'ws' || graphqlSubscribing ? wsStatus : sendType === 'socketio' ? sioStatus : sseStatus);
   const connecting = $derived(connectionStatus === 'connecting' || connectionStatus === 'reconnecting');
   const connectionActive = $derived(connecting || connectionStatus === 'connected');
   const showSSEControls = $derived(sendType === 'http' && ((running ? vm.method : method) === 'SSE' || connectionActive));
@@ -174,6 +185,8 @@
     graphql: 'GraphQL',
     ws: 'WebSocket',
     socketio: 'Socket.IO',
+    kafka: 'Kafka',
+    mqtt: 'MQTT',
     grpc: 'gRPC',
     mcp: 'MCP',
     ai: 'AI',
@@ -252,7 +265,7 @@
     {/if}
   </div>
 
-  <div class="request-bar" class:request-bar-ws={requestType === 'ws' || requestType === 'socketio' || requestType === 'graphql' || requestType === 'mcp'} class:request-bar-code={codePanelAvailable} class:request-bar-grpc={requestType === 'grpc'} class:request-bar-ai={requestType === 'ai'}>
+  <div class="request-bar" class:request-bar-ws={requestType === 'ws' || requestType === 'socketio' || requestType === 'graphql' || requestType === 'mcp' || requestType === 'kafka' || requestType === 'mqtt'} class:request-bar-code={codePanelAvailable} class:request-bar-grpc={requestType === 'grpc'} class:request-bar-ai={requestType === 'ai'}>
     <div class="url-field" inert={!!fileDraft && !fileDraft.ready}>
       <div class="method-wrap" onfocusout={closeMethodMenuOnFocusOut}>
         <button
@@ -264,10 +277,9 @@
           aria-expanded={methodMenuOpen}
           onclick={() => { methodMenuOpen = !methodMenuOpen; }}
         >
+          {#if !isHTTP}<RequestTypeIcon kind={requestKindFor({ requestType })} />{/if}
           <span>{pickerLabel}</span>
-          <svg width="0.625rem" height="0.375rem" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-            <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+          <Chevron />
         </button>
         {#if methodMenuOpen}
           <div class="menu method-menu" role="listbox" aria-label="Method and protocol">
@@ -283,7 +295,7 @@
                   type="button"
                   onclick={() => selectMethod(option)}
                 >
-                  <span class="method-check">{isHTTP && method === option ? '✓' : ''}</span>
+                  <span class="method-check">{#if isHTTP && method === option}<CheckIcon />{/if}</span>
                   <span>{option}</span>
                 </button>
               {/each}
@@ -300,18 +312,26 @@
                     type="button"
                     onclick={() => selectRequestType(option)}
                   >
-                    <span class="method-check">{requestType === option ? '✓' : ''}</span>
-                    <span>{PROTOCOL_NAMES[option] ?? requestTypeLabel(option)}</span>
+                    <span class="method-check">{#if requestType === option}<CheckIcon />{/if}</span>
+                    <span class="method-menu-name"><RequestTypeIcon kind={requestKindFor({ requestType: option })} />{PROTOCOL_NAMES[option] ?? requestTypeLabel(option)}</span>
                   </button>
                 {/each}
-              {:else}
+              {:else if running}
                 <p class="method-menu-note">Stop the running request to change its protocol.</p>
+              {:else}
+                <p class="method-menu-note">{isAI && aiProvider === 'kurlo' ? 'The protocol is fixed once a request using a Kurlo AI connection is saved.' : 'The protocol is fixed once a saved request has a URL.'} Create a new request to use another protocol.</p>
               {/if}
             </div>
           </div>
         {/if}
       </div>
 
+      {#if requestType === 'mqtt' && !fileDraft}
+        <MqttVersion disabled={connectionActive} />
+      {/if}
+      {#if requestType === 'kafka' && !fileDraft}
+        <KafkaMode disabled={loading} />
+      {/if}
       {#if isAI && aiProvider === 'kurlo'}
       <button class="field url-input ai-connection-url" type="button" aria-label={connectionId ? 'AI connection' : 'Default AI connection'} onclick={() => { aiConnectionsStore.reveal = 'models'; vm.openSettings('ai'); }}>
         <span class="ai-connection-url-label" class:missing={connectionId && !chosenAiConnection}>{connectionId ? chosenAiConnection?.label ?? 'Removed connection' : aiConnectionsStore.defaultConnection?.label ?? 'No AI connection yet'}</span>
@@ -325,13 +345,14 @@
         wheelScroll
         suggestions={variableSuggestions}
         ghost={urlGhostFor}
-        placeholder={requestType === 'graphql' ? 'Enter GraphQL endpoint URL…' : requestType === 'ws' ? 'Enter WebSocket URL…' : requestType === 'socketio' ? 'Enter Socket.IO URL…' : requestType === 'grpc' ? 'Enter gRPC target, e.g. localhost:50051…' : requestType === 'mcp' ? 'Enter the MCP endpoint URL…' : requestType === 'ai' ? 'Base URL' : 'Enter request URL or paste cURL…'}
-        ariaLabel={requestType === 'grpc' ? 'gRPC target' : requestType === 'ai' ? 'Provider base URL' : 'Request URL'}
+        placeholder={requestType === 'mqtt' ? 'Broker URL, e.g. mqtt://localhost:1883' : requestType === 'kafka' ? 'Bootstrap brokers, e.g. localhost:9092' : requestType === 'graphql' ? 'Enter GraphQL endpoint URL…' : requestType === 'ws' ? 'Enter WebSocket URL…' : requestType === 'socketio' ? 'Enter Socket.IO URL…' : requestType === 'grpc' ? 'Enter gRPC target, e.g. localhost:50051…' : requestType === 'mcp' ? 'Enter the MCP endpoint URL…' : requestType === 'ai' ? 'Base URL' : 'Enter request URL or paste cURL…'}
+        ariaLabel={requestType === 'mqtt' ? 'Broker URL' : requestType === 'kafka' ? 'Bootstrap brokers' : requestType === 'grpc' ? 'gRPC target' : requestType === 'ai' ? 'Provider base URL' : 'Request URL'}
         oninput={onUrlInput}
         onpaste={(event) => { onUrlPaste(event); keepHostVisible(); }}
         onenter={sendFromUrl}
       />
       {/if}
+      {#if requestType === 'kafka' && !fileDraft}<KafkaConnection disabled={loading} />{/if}
     </div>
 
     {#if isAI}
@@ -361,9 +382,7 @@
         >
           <span class="grpc-method-icon" aria-hidden="true">↕</span>
           <span class="grpc-method-label">{grpcSelectedLabel}</span>
-          <svg width="0.625rem" height="0.375rem" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-            <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+          <Chevron />
         </button>
 
         {#if grpcMethodMenuOpen}
@@ -373,7 +392,7 @@
                 <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
                 <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
               </svg>
-              <input bind:value={grpcMethodFilter} onkeydown={onGrpcMethodSearchKeydown} placeholder="Search methods" aria-label="Search gRPC methods" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
+              <input bind:value={grpcMethodFilter} onkeydown={onGrpcMethodSearchKeydown} placeholder="Filter methods…" aria-label="Filter gRPC methods" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
             </div>
 
             <button class="btn btn-secondary grpc-method-refresh" type="button" disabled={grpcServiceLoading} onclick={() => onGrpcDiscover()}>
@@ -391,7 +410,7 @@
                     type="button"
                     onclick={() => selectGrpcMethod(option.fullName)}
                   >
-                    <span class="method-check">{grpcMethod === option.fullName ? '✓' : ''}</span>
+                    <span class="method-check">{#if grpcMethod === option.fullName}<CheckIcon />{/if}</span>
                     <span class="grpc-option-main">
                       <strong>{grpcMethodLabel(option.fullName)}</strong>
                       <small>{option.requestType} -> {option.responseType}</small>
@@ -415,7 +434,20 @@
       </button>
     {/if}
 
-    {#if sendType === 'graphql' || sendType === 'grpc' || sendType === 'ai'}
+    {#if graphqlSubscribing}
+      <button
+        class="btn-send"
+        class:btn-graphql-query={!connectionActive}
+        class:btn-ws-disconnect={connectionActive}
+        onclick={onSend}
+        type="button"
+      >
+        {#if connecting}<BirdSpinner tone="current" />
+        {:else if connectionActive}<span class="sse-dot-live"></span>{/if}
+        {connectionActive ? 'Unsubscribe' : 'Subscribe'}
+        <RequestShortcutHint />
+      </button>
+    {:else if sendType === 'kafka' || sendType === 'graphql' || sendType === 'grpc' || sendType === 'ai'}
       <button
         class="btn-send"
         class:btn-graphql-query={sendType === 'graphql' || sendType === 'grpc'}
@@ -424,13 +456,13 @@
         type="button"
       >
         {#if loading}
-          <BirdSpinner tone="current" />{sendType === 'ai' ? 'Stop' : 'Cancel'}
+          <BirdSpinner tone="current" />{sendType === 'ai' || sendType === 'kafka' ? 'Stop' : 'Cancel'}
         {:else}
-          {sendType === 'graphql' ? 'Query' : sendType === 'grpc' ? 'Invoke' : 'Send'}
+          {sendType === 'kafka' ? (vm.kafka.mode === 'consume' ? 'Consume' : 'Produce') : sendType === 'graphql' ? 'Query' : sendType === 'grpc' ? 'Invoke' : 'Send'}
         {/if}
         <RequestShortcutHint cancel={loading} />
       </button>
-    {:else if sendType === 'ws' || sendType === 'socketio' || showSSEControls}
+    {:else if sendType === 'ws' || sendType === 'socketio' || sendType === 'mqtt' || showSSEControls}
       <button
         class="btn-send"
         class:btn-sse-connect={showSSEControls && !connectionActive}
@@ -469,9 +501,7 @@
             aria-expanded={sendMenuOpen}
             onclick={() => (sendMenuOpen = !sendMenuOpen)}
           >
-            <svg width="0.5rem" height="0.3125rem" viewBox="0 0 10 7" fill="none" aria-hidden="true">
-              <path d="M1.5 2L5 5.5L8.5 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <Chevron />
           </button>
           {#if sendMenuOpen}
             <div class="menu send-menu" role="menu" aria-label="Send options">

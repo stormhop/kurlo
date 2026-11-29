@@ -1,6 +1,9 @@
 ---
 title: "Import OpenAPI or Swagger"
+description: "Turn an OpenAPI or Swagger spec into a collection with one request per operation."
 ---
+
+Import an OpenAPI or Swagger spec to get a collection you can send straight away: one request per operation, with the server address, path parameters, auth and example responses already set up.
 
 ## From OpenAPI / Swagger
 

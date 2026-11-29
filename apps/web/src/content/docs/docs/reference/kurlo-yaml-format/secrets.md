@@ -1,5 +1,6 @@
 ---
 title: "Secrets and Git behavior"
+description: "How secret values become placeholders in YAML and stay out of Git."
 ---
 
 ## Secrets
@@ -23,3 +24,9 @@ Kurlo treats these paths as managed Git content:
 - `workspaces/**/*.yml`
 
 Other files in the repository are intentionally left alone by commit, discard, stash, and conflict-resolution operations unless Kurlo explicitly adds support for them in a future format version.
+
+## See also
+
+- [Secret variables and environment safety](/docs/guides/environments/secrets/)
+- [Set up a Git workspace](/docs/guides/git-workspaces/setup/)
+- [Recover an encrypted profile](/docs/guides/backup-recovery/recover/)

@@ -48,14 +48,23 @@ Run this before pushing — it covers most of what CI checks:
 make check
 ```
 
+While working on a change, `make check-fast` runs the same checks with Go in `-short`
+mode: it skips the tests that run git, k6 or the native file watcher, the scale and
+crash runs, the 100 MB body tests and other long waits, and takes about 70 seconds
+instead of two minutes. `make test-fast` runs only that Go part. Run `make check`
+before pushing; CI always runs the full suite.
+
 Local `make` targets run up to four parallel Go tests per package. Use
 `make test GO_TEST_PARALLEL=2` to reduce concurrency, or
 `make test GO_TEST_FLAGS="-run TestGit"` to select tests. Independent Git tests use
 their own temporary repositories. Crypto, history and Git credential tests use
 explicit store instances, paths and key sources. Filesystem tests share a read-only
 key created in the temporary test home; they do not replace process-wide providers.
-Tests that change process environment or global fault injection hooks, and the
-scale benchmark, remain sequential. Crash helpers receive their key through an
+Tests that change process environment or global fault injection hooks, measure
+process-wide allocations, assert timing budgets, and the scale benchmark, remain
+sequential. Network tests that start their own server or broker run in parallel;
+an MQTT test broker listens on a socket the test opened, so parallel tests never
+race for a port. Crash helpers receive their key through an
 explicit temporary fixture file.
 
 Browser tests live in `apps/desktop/frontend/e2e`, grouped by feature. Shared bridge,
@@ -64,6 +73,10 @@ fixtures and UI helpers live in `e2e/support`. Run a feature on its own with
 The normal configuration already runs tests within each file in parallel.
 `00-workflows.spec.ts` runs first in serial screenshot mode: later feature tests
 refine some documentation captures from that initial walkthrough.
+Screenshots a test takes for review, saved as `kurlo-*.png` in the temporary
+directory, are written only with `KURLO_E2E_SHOTS=1`, for example
+`KURLO_E2E_SHOTS=1 npm run test:e2e -- e2e/mqtt.spec.ts --workers=2`. Use
+`reviewShot` from `e2e/support/reviewShot.ts` for new ones.
 
 Frontend unit tests live in `src/tests`. Import/export tests are grouped by format
 in `importers*.test.ts`; application integration tests use `appIntegration*.test.ts`.
@@ -99,10 +112,13 @@ The full pipeline in [`ci.yml`](.github/workflows/ci.yml) runs:
 | Dead code | `golang.org/x/tools/cmd/deadcode` must report nothing |
 | End-to-end | `npm run test:e2e:all` (Playwright, Chromium and WebKit) |
 
-CI runs Chromium and WebKit in separate jobs with two workers each. A third job
-runs only `@scale` tests in both browsers with one worker. Each job uploads its own
-`playwright-report-<suite>` artifact. The required `E2E (Playwright)` check succeeds
-only when all three jobs pass; a failure in one suite does not cancel the others.
+CI builds the npm CLI for macOS, Linux and Windows on x64 and arm64 in parallel
+with the desktop and web checks. The required `Build & Test` check passes when both jobs succeed.
+
+CI runs Chromium in one job and splits WebKit across two parallel jobs, with two
+workers per job. A fourth job runs the `@scale` tests in both browsers with one worker.
+Each job uploads its own `playwright-report-<suite>` artifact. All four jobs run to
+completion even if one fails. The required `E2E (Playwright)` check passes when all four succeed.
 
 `make test-extension` is not in that list: it drives the real Cookie Sync extension in a
 headless Chromium against a Go-hosted bridge, and it is run locally when `apps/desktop/extension`

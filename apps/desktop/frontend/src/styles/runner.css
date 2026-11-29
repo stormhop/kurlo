@@ -61,7 +61,7 @@
   padding: var(--space-3) var(--space-5);
 }
 
-.runner-page-title p b {
+.runner-page-head .page-header-title > p b {
   color: var(--text);
   font-weight: var(--weight-medium);
 }

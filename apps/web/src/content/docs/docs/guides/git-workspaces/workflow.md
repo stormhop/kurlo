@@ -1,6 +1,9 @@
 ---
 title: "Daily Git flow"
+description: "Fetch, pull, commit, push and switch branches from Kurlo's Git screen."
 ---
+
+Day to day, a Git workspace works like any other repository: pull, change, review, commit and push, all from inside Kurlo.
 
 Open the Git workspace screen from the branch at the left of the status bar. The status bar also shows commits to push and pull (↑ ↓), how many Kurlo files changed, and a flag while a merge or rebase is in progress or when the tracked remote branch is gone. The screen covers the common loop:
 
@@ -33,3 +36,9 @@ Branch tools include:
 - Set tracking/upstream where needed.
 
 Stash tools are available when local changes would block a pull or branch operation. You can stash, pop a stash, or let Kurlo offer an autostash-style flow before pulling.
+
+## See also
+
+- [Conflicts and diagnostics](/docs/guides/git-workspaces/conflicts/)
+- [Set up a Git workspace](/docs/guides/git-workspaces/setup/)
+- [Share a workspace through Git](/docs/getting-started/tutorials/share-with-git/)

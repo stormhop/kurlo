@@ -1,4 +1,5 @@
 import { chooseRequestType } from './support/actions';
+import { reviewShot } from './support/reviewShot';
 import { installKurloBridge } from './support/bridge';
 import { captureDocsScreenshot } from './support/screenshots';
 import { installSecretProviderBridge } from './support/secretProviders';
@@ -6,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const shot = (page: Page, name: string) => page.screenshot({ path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `${name}.png`), animations: 'disabled' });
+const shot = (page: Page, name: string) => reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `${name}.png`), animations: 'disabled' });
 
 async function openProdEnvironment(page: Page, values: Array<{ id: number; key: string; value: string; enabled: boolean }> = [{ id: 1, key: 'apiToken', value: '', enabled: true }]) {
   await installKurloBridge(page, '', 'browser/e2e', false, {
@@ -232,6 +233,63 @@ test.describe('secret providers', () => {
     expect(box!.y + box!.height).toBeGreaterThan(viewport.height - 80);
     await page.getByRole('button', { name: 'Clear cache' }).click();
     await expect(page.getByText('Secret cache cleared · 3 values')).toBeVisible();
+  });
+
+  test('connects a KeePassXC provider with the Connect button', async ({ page }) => {
+    await installKurloBridge(page);
+    await installSecretProviderBridge(page, { secrets: { 'keepassxc:https://api.example.com': { password: 's3cret', username: 'ci-bot' } } });
+    await page.goto('/');
+    await openSecretProviders(page);
+    await page.getByRole('button', { name: 'Add provider' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Add a secret provider' });
+    await dialog.getByRole('radio', { name: /KeePassXC/ }).click();
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('heading', { name: /New .*KeePassXC/ })).toBeVisible();
+    await expect(page.locator('#secret-provider-address')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Not connected.')).toBeVisible();
+
+    const connect = page.getByRole('button', { name: 'Connect to KeePassXC' });
+    await expect(page.getByText('Open KeePassXC, unlock the database and turn on Browser Integration.', { exact: false })).toBeVisible();
+    await connect.click();
+    await expect(page.getByRole('button', { name: 'Connect again' })).toBeVisible();
+    await expect(page.getByText('Connected to KeePassXC 2.7.10 as kurlo laptop')).toBeVisible();
+    expect(await page.evaluate(() => window.__kurloSecrets.calls)).toEqual(expect.arrayContaining(['connect:keepassxc', 'test:keepassxc']));
+    await shot(page, 'secret-providers-keepassxc');
+  });
+
+  test('groups a long list of linked variables by environment', async ({ page }) => {
+    const linked = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => ({ id: index + 1, key: `${prefix}Secret${index + 1}`, value: '', enabled: true, secret: true, secretRef: { provider: 'vault-prod', path: `secret/data/${prefix}/${index + 1}`, field: 'value' } }));
+    await installKurloBridge(page, '', 'browser/e2e', undefined, {
+      environments: [
+        { id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: linked(3, 'dev') },
+        { id: 'env-prod', workspaceId: 'workspace-e2e', name: 'Prod', values: linked(25, 'prod') },
+      ],
+    });
+    await installSecretProviderBridge(page, { providers: [{ ...vaultProvider, savedCredentials: ['token'] }] });
+    await page.goto('/');
+    await openSecretProviders(page);
+    await page.getByRole('button', { name: /Vault prod/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'Used by 28 variables in 2 environments' })).toBeVisible();
+    await expect(page.getByText('Saved credentials')).toBeVisible();
+    await expect(page.locator('.settings-row-desc').filter({ hasText: /^Token$/ })).toBeVisible();
+    const rows = page.locator('.secret-usage-row');
+    await expect(rows).toHaveCount(0);
+    const groups = page.locator('.secret-usage-group');
+    const prod = groups.filter({ hasText: 'Prod' });
+    await expect(prod).toHaveAttribute('aria-expanded', 'false');
+    await prod.click();
+    await expect(prod).toHaveAttribute('aria-expanded', 'true');
+    await expect(rows).toHaveCount(20);
+    await page.getByRole('heading', { name: 'Used by 28 variables in 2 environments' }).evaluate(element => element.scrollIntoView({ block: 'start' }));
+    await shot(page, 'secret-providers-usage-groups');
+    await page.getByRole('button', { name: 'Show all 25' }).click();
+    await expect(rows).toHaveCount(25);
+    await expect(groups.filter({ hasText: 'Dev' })).toContainText('3 variables');
+    await groups.filter({ hasText: 'Dev' }).click();
+    await expect(rows).toHaveCount(28);
+    await prod.click();
+    await expect(rows).toHaveCount(3);
   });
 
   test('links an environment variable to a secret through Browse', async ({ page }) => {
@@ -577,9 +635,16 @@ test.describe('secret providers', () => {
     await url.fill('{{baseUrl}}/t/{{vault:tenant}}?token={{vault:apiToken}}');
     await page.keyboard.press('Escape');
     await url.press('Enter');
-    await expect.poll(() => page.evaluate(() => (window.__kurloE2E.sentRequests.at(-1) as { url?: string } | undefined)?.url ?? '')).toBe('https://api.kurlo.test/t/acme');
-    const token = await page.evaluate(() => (window.__kurloE2E.sentRequests.at(-1) as { params?: Array<{ key: string; value: string }> }).params?.find(param => param.key === 'token')?.value);
-    expect(token).toMatch(/^\{\{kurloRef:[A-Za-z0-9_-]+\}\}$/);
+    await expect.poll(() => page.evaluate(() => {
+      const sent = window.__kurloE2E.sentRequests.at(-1) as { url: string; params: Array<{ key: string }> } | undefined;
+      if (!sent) return null;
+      const target = new URL(sent.url);
+      return { endpoint: target.origin + target.pathname, tokens: target.searchParams.getAll('token'), extra: sent.params.filter(row => row.key === 'token').length };
+    })).toEqual({
+      endpoint: 'https://api.kurlo.test/t/acme',
+      tokens: [expect.stringMatching(/^\{\{kurloRef:[A-Za-z0-9_-]+\}\}$/)],
+      extra: 0,
+    });
 
     await url.fill('{{vault:nothing}}');
     await expect(page.locator('.var-token-err').filter({ hasText: '{{vault:nothing}}' })).toHaveCount(1);

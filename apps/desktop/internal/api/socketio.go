@@ -511,11 +511,13 @@ func (m *socketIOManager) runConnectionOnce(ctx context.Context, sessionID strin
 			}
 		}
 	}
-	if !req.EnableSSLVerification {
-		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
-	} else {
-		dialer.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: !req.EnableSSLVerification, MinVersion: tls.VersionTLS12}
+	certs, err := requestClientCertificates(req)
+	if err != nil {
+		emitError(err.Error())
+		return false
 	}
+	dialer.TLSClientConfig.Certificates = certs
 
 	reqHeadersList := headersToList(httpReq.Header)
 	conn, resp, err := dialer.DialContext(ctx, wsURL.String(), httpReq.Header)

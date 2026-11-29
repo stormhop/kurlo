@@ -1,3 +1,5 @@
+import { kafkaConfig } from '../kafka';
+import { mqttConfig } from '../mqtt';
 import {
   loadRequestStore, loadWorkspace, loadWorkspaceDiagnostics, storedHistoryResponseIds,
   openDirectoryDialog, saveFileDialog, defaultWorkspaceLocation, setDefaultWorkspaceLocation,
@@ -32,27 +34,29 @@ import {
   DEFAULT_PROXY_CONFIG,
 } from '../constants';
 import {
-  safeFileName, downloadTextFile, clipboardCopy, restoreRows, requestSupportsCurl,
+   safeFileName, downloadTextFile, clipboardCopy, restoreRows, requestSupportsCurl, removeRow,
   oauth1FieldsFromAuth, type OAuth1Fields,
   jwtFieldsFromAuth, type JwtFields,
 } from '../utils';
 import type {
-  Method, BodyType, RawBodyType, HttpVersion, RequestTab, ScriptTab, ResponseTab, GrpcResponseTab,
+  Method, BodyType, RawBodyType, HttpVersion, RequestTab, ScriptTab, ResponseTab, GrpcResponseTab, GrpcStreamState,
   AuthType, OAuth2GrantType, OAuth2ClientAuth, SidebarView, ShortcutId, KVRow,
   Workspace, Collection, Environment,
-   RequestSettingsOverrides, ProxyConfig, SavedRequest, RequestHistoryEntry, RequestStore,
+   RequestSettingsOverrides, ProxyConfig, SavedRequest, BodyVariant, RequestHistoryEntry, RequestStore,
   CollectionGroup, HistoryDayGroup,
   CollectionRunnerResult, RenderedSnippetLine, RequestType, SIOArg, SavedRealtimeMessage, GrpcResponse, GrpcServiceDefinition,
   RequestExample,
 } from '../types/models';
-import type { VariableSuggestion } from '../variables';
+import type { VariableSource, VariableSuggestion } from '../variables';
+import { registerVariableEditor } from '../variableEditor';
 import type { SettingsTab, SnippetLanguage, TopView } from './ui';
 import type { AppDialogState } from '../types/dialog';
 import { authFeature } from './features/auth';
 import { cookieFeature } from './features/cookies';
 import { cookieSyncFeature, DEFAULT_COOKIE_SYNC_PORT } from './features/cookieSync';
 import { collectionDefaultsFeature } from './features/collectionDefaults';
-import { collectionFeature, SidebarRequestMemo } from './features/collections';
+import { collectionFeature, readRequestSortMode, SidebarRequestMemo } from './features/collections';
+import { EMPTY_SELECTION, type RequestSelection } from '../sidebarSelection';
 import { collectionRunnerFeature } from './features/collectionRunner';
 import { collectionRunnerDerivedFeature } from './features/collectionRunnerDerived';
 import { dataBackupFeature } from './features/dataBackup';
@@ -83,6 +87,7 @@ import { snippetsFeature } from './features/snippets';
 import { sseFeature } from './features/sse';
 import { websocketFeature } from './features/websocket';
 import { socketioFeature } from './features/socketio';
+import { mqttRequestFeature } from './features/mqttRequest';
 import { savedMessagesFeature } from './features/savedMessages';
 import { trashFeature, type TrashEntry } from './features/trash';
 import { mkSioEventRow, socketioFormFeature } from './features/socketioForm';
@@ -110,7 +115,7 @@ import { starredRequestIdsFromStore } from '../starredRequests';
 const SIDEBAR_DEFAULT_WIDTH = 280;
 const TOP_VIEW_STORAGE_KEY = 'kurlo.topView.v1';
 const TOP_VIEW_VALUES: TopView[] = ['overview', 'request', 'environment', 'git', 'runner', 'collection', 'agent', 'cookies'];
-const SIDEBAR_VIEW_VALUES: SidebarView[] = ['collections', 'environments', 'history', 'agent', 'cookies'];
+const SIDEBAR_VIEW_VALUES: SidebarView[] = ['collections', 'environments', 'history', 'agent'];
 const INITIAL_BODY_DEFAULTS = requestBodyDefaultsFor('http');
 
 type ImportSource = 'bruno' | 'postman' | 'insomnia' | 'openapi' | 'har';
@@ -155,6 +160,12 @@ function normalizeTopViewState(value: unknown): TopViewState | null {
 
 export type { GitAuthChoice, GitAuthRequest } from './features/git';
 
+function lastRowPerKey<T extends { key: string; enabled: boolean }>(rows: T[]): T[] {
+  const last: Record<string, number> = Object.create(null);
+  rows.forEach((row, index) => { if (row.enabled && row.key.trim()) last[row.key.trim()] = index; });
+  return rows.filter((row, index) => row.enabled && last[row.key.trim()] === index);
+}
+
 class AppVM {
   constructor() {
     const proto = Object.getPrototypeOf(this);
@@ -178,6 +189,7 @@ class AppVM {
   declare restoreCookieJar: typeof cookieFeature.restoreCookieJar;
   declare refreshCookieJar: typeof cookieFeature.refreshCookieJar;
   declare openCookieJar: typeof cookieFeature.openCookieJar;
+  declare closeCookiesTab: typeof cookieFeature.closeCookiesTab;
   declare importCookieHeaderForUrl: typeof cookieFeature.importCookieHeaderForUrl;
   declare saveCookie: typeof cookieFeature.saveCookie;
   declare removeCookie: typeof cookieFeature.removeCookie;
@@ -212,7 +224,6 @@ class AppVM {
   declare _sseAddEvents: typeof sseFeature._sseAddEvents;
   declare _sseScheduleEventFlush: typeof sseFeature._sseScheduleEventFlush;
   declare _sseFlushEvents: typeof sseFeature._sseFlushEvents;
-  declare _sseTrimEvents: typeof sseFeature._sseTrimEvents;
   declare _sseHistorySnapshot: typeof sseFeature._sseHistorySnapshot;
   declare _recordSSEHistoryOnce: typeof sseFeature._recordSSEHistoryOnce;
   declare sseConnect: typeof sseFeature.sseConnect;
@@ -227,7 +238,6 @@ class AppVM {
   declare _wsAddMessages: typeof websocketFeature._wsAddMessages;
   declare _wsScheduleMessageFlush: typeof websocketFeature._wsScheduleMessageFlush;
   declare _wsFlushMessages: typeof websocketFeature._wsFlushMessages;
-  declare _wsTrimMessages: typeof websocketFeature._wsTrimMessages;
   declare _wsHistorySnapshot: typeof websocketFeature._wsHistorySnapshot;
   declare _recordWebSocketHistoryOnce: typeof websocketFeature._recordWebSocketHistoryOnce;
   declare webSocketConnect: typeof websocketFeature.webSocketConnect;
@@ -245,9 +255,17 @@ class AppVM {
   declare _sioAddMessages: typeof socketioFeature._sioAddMessages;
   declare _sioScheduleMessageFlush: typeof socketioFeature._sioScheduleMessageFlush;
   declare _sioFlushMessages: typeof socketioFeature._sioFlushMessages;
-  declare _sioTrimMessages: typeof socketioFeature._sioTrimMessages;
   declare _sioHistorySnapshot: typeof socketioFeature._sioHistorySnapshot;
   declare _recordSocketIOHistoryOnce: typeof socketioFeature._recordSocketIOHistoryOnce;
+  declare mqttConnected: typeof mqttRequestFeature.mqttConnected;
+  declare mqttToggleConnection: typeof mqttRequestFeature.mqttToggleConnection;
+  declare mqttResolve: typeof mqttRequestFeature.mqttResolve;
+  declare mqttPublishCurrent: typeof mqttRequestFeature.mqttPublishCurrent;
+  declare mqttSetSubscribed: typeof mqttRequestFeature.mqttSetSubscribed;
+  declare mqttRemoveTopic: typeof mqttRequestFeature.mqttRemoveTopic;
+  declare mqttSaveMessage: typeof mqttRequestFeature.mqttSaveMessage;
+  declare mqttLoadMessage: typeof mqttRequestFeature.mqttLoadMessage;
+  declare mqttDeleteMessage: typeof mqttRequestFeature.mqttDeleteMessage;
   declare socketIOConnect: typeof socketioFeature.socketIOConnect;
   declare socketIODisconnect: typeof socketioFeature.socketIODisconnect;
   declare socketIOEmitCurrentMessage: typeof socketioFeature.socketIOEmitCurrentMessage;
@@ -261,6 +279,7 @@ class AppVM {
   declare deleteSavedMessage: typeof savedMessagesFeature.deleteSavedMessage;
   declare rememberDeleted: typeof trashFeature.rememberDeleted;
   declare trashRequest: typeof trashFeature.trashRequest;
+  declare trashRequests: typeof trashFeature.trashRequests;
   declare trashFolder: typeof trashFeature.trashFolder;
   declare trashCollection: typeof trashFeature.trashCollection;
   declare trashEnvironment: typeof trashFeature.trashEnvironment;
@@ -302,6 +321,7 @@ class AppVM {
   };
 
   mockServerTabOpen = $state(false);
+  cookiesTabOpen = $state(false);
   agentTabOpen = $state(false);
   agentReturnSidebar: Exclude<SidebarView, 'agent'> = 'collections';
   mockServerRunningSignature = $state('');
@@ -441,8 +461,10 @@ class AppVM {
   declare resetCollectionSettings: typeof collectionFeature.resetCollectionSettings;
   declare deleteCollection: typeof collectionFeature.deleteCollection;
   declare moveCollection: typeof collectionFeature.moveCollection;
+  declare setRequestSortMode: typeof collectionFeature.setRequestSortMode;
   declare moveRequest: typeof collectionFeature.moveRequest;
   declare moveRequestToFolder: typeof collectionFeature.moveRequestToFolder;
+  declare moveRequests: typeof collectionFeature.moveRequests;
   declare invalidCollectionFromDiagnostic: typeof collectionFeature.invalidCollectionFromDiagnostic;
   declare invalidRequestFromDiagnostic: typeof collectionFeature.invalidRequestFromDiagnostic;
   declare buildCollectionGroups: typeof collectionFeature.buildCollectionGroups;
@@ -477,6 +499,8 @@ class AppVM {
   declare graphQLBodyForSend: typeof graphqlFeature.graphQLBodyForSend;
   declare graphQLPayloadFromRequest: typeof graphqlFeature.graphQLPayloadFromRequest;
   declare graphQLPayloadError: typeof graphqlFeature.graphQLPayloadError;
+  declare graphqlIsSubscription: typeof graphqlFeature.graphqlIsSubscription;
+  declare graphQLSubscriptionError: typeof graphqlFeature.graphQLSubscriptionError;
   declare beautifyGraphQLQuery: typeof graphqlFeature.beautifyGraphQLQuery;
   declare graphQLPayloadHasContent: typeof graphqlFeature.graphQLPayloadHasContent;
   declare fetchGraphQLSchemaUrl: typeof graphqlFeature.fetchGraphQLSchemaUrl;
@@ -507,10 +531,18 @@ class AppVM {
   declare ensureActiveGrpcResponse: typeof grpcFeature.ensureActiveGrpcResponse;
   declare applyGrpcHeadersEvent: typeof grpcFeature.applyGrpcHeadersEvent;
   declare applyGrpcMessageEvent: typeof grpcFeature.applyGrpcMessageEvent;
+  declare applyGrpcMessagesEvent: typeof grpcFeature.applyGrpcMessagesEvent;
   declare applyGrpcTrailersEvent: typeof grpcFeature.applyGrpcTrailersEvent;
   declare applyGrpcDoneEvent: typeof grpcFeature.applyGrpcDoneEvent;
   declare discoverGrpcServices: typeof grpcFeature.discoverGrpcServices;
   declare invokeGrpc: typeof grpcFeature.invokeGrpc;
+  declare invokeGrpcWithCurrentMessage: typeof grpcFeature.invokeGrpcWithCurrentMessage;
+  declare grpcStreamState: typeof grpcFeature.grpcStreamState;
+  declare setGrpcStreamState: typeof grpcFeature.setGrpcStreamState;
+  declare applyGrpcStreamEvent: typeof grpcFeature.applyGrpcStreamEvent;
+  declare grpcStreamSendCurrentMessage: typeof grpcFeature.grpcStreamSendCurrentMessage;
+  declare grpcStreamEnd: typeof grpcFeature.grpcStreamEnd;
+  declare appendGrpcStreamError: typeof grpcFeature.appendGrpcStreamError;
   declare initGrpcListeners: typeof grpcFeature.initGrpcListeners;
   declare setActiveMcpResponse: typeof mcpFeature.setActiveMcpResponse;
   declare mcpSelectableTools: typeof mcpFeature.mcpSelectableTools;
@@ -556,7 +588,6 @@ class AppVM {
   declare requestBodyPlaceholder: typeof requestBodyFeature.requestBodyPlaceholder;
   declare webSocketMessagePlaceholder: typeof requestBodyFeature.webSocketMessagePlaceholder;
   declare bodyHasContent: typeof requestBodyFeature.bodyHasContent;
-  declare bodyBadgeLabel: typeof requestBodyFeature.bodyBadgeLabel;
   declare resetBodyState: typeof requestBodyFeature.resetBodyState;
   declare setFormRowKind: typeof requestBodyFeature.setFormRowKind;
   declare markBodyFormatted: typeof requestBodyFeature.markBodyFormatted;
@@ -566,7 +597,7 @@ class AppVM {
   declare requestBodyForSend: typeof requestBodyFeature.requestBodyForSend;
   declare bodyContentType: typeof requestBodyFeature.bodyContentType;
   declare bodyLengthLabel: typeof requestBodyFeature.bodyLengthLabel;
-  declare pickFileForRow: typeof requestBodyFeature.pickFileForRow;
+  declare setFormRowFile: typeof requestBodyFeature.setFormRowFile;
   declare setBinaryFilePath: typeof requestBodyFeature.setBinaryFilePath;
   declare binaryContentTypeHeader: typeof requestBodyFeature.binaryContentTypeHeader;
   declare useBinaryContentType: typeof requestBodyFeature.useBinaryContentType;
@@ -616,6 +647,7 @@ class AppVM {
   declare requestIsRunning: typeof requestTabsFeature.requestIsRunning;
   declare requestTabNeedsKeeping: typeof requestTabsFeature.requestTabNeedsKeeping;
   declare openRequestTab: typeof requestTabsFeature.openRequestTab;
+  declare moveRequestTab: typeof requestTabsFeature.moveRequestTab;
   declare closeRequestTab: typeof requestCrudFeature.closeRequestTab;
   declare closeActiveRequestTab: typeof requestCrudFeature.closeActiveRequestTab;
   declare closeRequestTabs: typeof requestCrudFeature.closeRequestTabs;
@@ -631,6 +663,10 @@ class AppVM {
   declare renameRequest: typeof requestCrudFeature.renameRequest;
   declare duplicateRequest: typeof requestCrudFeature.duplicateRequest;
   declare deleteRequest: typeof requestCrudFeature.deleteRequest;
+  declare deleteRequests: typeof requestCrudFeature.deleteRequests;
+  declare removeRequests: typeof requestCrudFeature.removeRequests;
+  declare duplicateRequests: typeof requestCrudFeature.duplicateRequests;
+  declare setRequestsStarred: typeof requestCrudFeature.setRequestsStarred;
   declare forgetRequestResponses: typeof requestCrudFeature.forgetRequestResponses;
   declare toggleRequestPinned: typeof requestCrudFeature.toggleRequestPinned;
   declare copyActiveRequestItem: typeof requestCrudFeature.copyActiveRequestItem;
@@ -795,6 +831,10 @@ class AppVM {
   declare importPostmanV3Files: typeof importExportFeature.importPostmanV3Files;
   declare importOpenCollectionFiles: typeof importExportFeature.importOpenCollectionFiles;
   declare importHarPayload: typeof importExportFeature.importHarPayload;
+  declare importAsyncApiPayload: typeof importExportFeature.importAsyncApiPayload;
+  declare importWsdlPayload: typeof importExportFeature.importWsdlPayload;
+  declare importWsdlFromUrl: typeof importExportFeature.importWsdlFromUrl;
+  declare openWsdlUrlImport: typeof importExportFeature.openWsdlUrlImport;
   declare importRequestsPayload: typeof importExportFeature.importRequestsPayload;
   declare importCollectionBundle: typeof importExportFeature.importCollectionBundle;
   declare importPostmanVariableBundle: typeof importExportFeature.importPostmanVariableBundle;
@@ -879,7 +919,6 @@ class AppVM {
   declare toggleHistoryEntryMenu: typeof menuFeature.toggleHistoryEntryMenu;
   declare toggleWorkspaceMenu: typeof menuFeature.toggleWorkspaceMenu;
   declare toggleEnvironmentMenu: typeof menuFeature.toggleEnvironmentMenu;
-  declare toggleAuthMenu: typeof menuFeature.toggleAuthMenu;
   declare toggleFormTypeMenu: typeof menuFeature.toggleFormTypeMenu;
   declare onWindowMouseDown: typeof menuFeature.onWindowMouseDown;
 
@@ -996,6 +1035,7 @@ class AppVM {
   declare updateGlobalVariableRow: typeof globalsFeature.updateGlobalVariableRow;
   declare removeGlobalVariableRow: typeof globalsFeature.removeGlobalVariableRow;
   declare clearGlobalVariables: typeof globalsFeature.clearGlobalVariables;
+  declare setGlobalVariableValue: typeof globalsFeature.setGlobalVariableValue;
   declare scheduleGlobalsPersist: typeof globalsFeature.scheduleGlobalsPersist;
   declare saveGlobals: typeof globalsFeature.saveGlobals;
   declare editGlobals: typeof globalsFeature.editGlobals;
@@ -1014,6 +1054,7 @@ class AppVM {
   declare discardEnvironmentChanges: typeof environmentFeature.discardEnvironmentChanges;
   declare applyScriptChangesToSavedEnvironment: typeof environmentFeature.applyScriptChangesToSavedEnvironment;
   declare updateEnvironmentRow: typeof environmentFeature.updateEnvironmentRow;
+  declare replaceEnvironmentRows: typeof environmentFeature.replaceEnvironmentRows;
   declare setEnvironmentView: typeof environmentFeature.setEnvironmentView;
   declare updateWorkspaceEnvironments: typeof environmentFeature.updateWorkspaceEnvironments;
   declare setEnvironmentMatrixValue: typeof environmentFeature.setEnvironmentMatrixValue;
@@ -1161,7 +1202,7 @@ class AppVM {
   postResponseVars = $state<KVRow[]>([mkRow()]);
   reqHeaders = $state<KVRow[]>([mkRow()]);
   formRows = $state<KVRow[]>([mkRow()]);
-  bulkEditTables = $state<{ params: boolean; headers: boolean; form: boolean }>({ params: false, headers: false, form: false });
+  bulkEditTables = $state<{ params: boolean; headers: boolean; form: boolean; vars: boolean; postVars: boolean; metadata: boolean }>({ params: false, headers: false, form: false, vars: false, postVars: false, metadata: false });
 
   authType = $state<AuthType>('none');
   bearerToken = $state('');
@@ -1205,15 +1246,16 @@ class AppVM {
   graphqlQuery = $state(DEFAULT_GRAPHQL_QUERY);
   graphqlVariables = $state(DEFAULT_GRAPHQL_VARIABLES);
   graphqlOperationName = $state('');
+  graphqlConnectionPayload = $state('');
   graphqlSchema = $state('');
   graphqlSchemaLoading = $state(false);
   graphqlSchemaOperationToken = 0;
   graphqlSchemaStatus = $state('');
   graphqlSchemaError = $state('');
+  activeBodyVariant = $state('');
+  bodyVariants = $state.raw<BodyVariant[]>([]);
   bodyFilePath = $state('');
   bodyFileName = $state('');
-  rawTypeMenuOpen = $state(false);
-  authMenuOpen = $state(false);
 
   preRequestScriptJs = $state('');
   testScriptJs = $state('');
@@ -1241,6 +1283,7 @@ class AppVM {
   grpcResponseTab = $state<GrpcResponseTab>('messages');
   grpcResponses = $state<Map<string, GrpcResponse>>(new Map());
   grpcResponseTabs = $state<Map<string, GrpcResponseTab>>(new Map());
+  grpcStreams = $state<Map<string, GrpcStreamState>>(new Map());
   grpcServiceDefinition = $state<GrpcServiceDefinition>({ source: '', services: [], methods: [] });
   grpcServiceLoading = $state(false);
   grpcServiceOperationToken = 0;
@@ -1264,6 +1307,7 @@ class AppVM {
   sseSessions = $state<Map<string, SSESession>>(new Map());
   _sseEntryCounter = 0;
   _ssePendingEvents = new Map<string, SSEEventEntry[]>();
+  _ssePendingReceived = new Map<string, number>();
   _sseFlushTimer: number | undefined = undefined;
   _sseStartedAt = new Map<string, number>();
   _sseHistoryRecorded = new Set<string>();
@@ -1271,15 +1315,16 @@ class AppVM {
   webSocketSessions = $state<Map<string, WebSocketSession>>(new Map());
   _wsEntryCounter = 0;
   _wsPendingMessages = new Map<string, WebSocketMessageEntry[]>();
+  _wsPendingReceived = new Map<string, number>();
   _wsFlushTimer: number | undefined = undefined;
   _wsStartedAt = new Map<string, number>();
   _wsHistoryRecorded = new Set<string>();
   _wsTouchedAt = new Map<string, number>();
   wsResponseTab = $state<'messages' | 'headers'>('messages');
-  wsMessageTypeMenuOpen = $state(false);
   socketIOSessions = $state<Map<string, SocketIOSession>>(new Map());
   _sioEntryCounter = 0;
   _sioPendingMessages = new Map<string, SocketIOMessageEntry[]>();
+  _sioPendingReceived = new Map<string, number>();
   _sioFlushTimer: number | undefined = undefined;
   _sioStartedAt = new Map<string, number>();
   _sioHistoryRecorded = new Set<string>();
@@ -1295,6 +1340,8 @@ class AppVM {
   assertions = $state<AssertionRow[]>([]);
   sioSelectedArgId = $state('1');
   sioAck = $state(false);
+  kafka = $state(kafkaConfig());
+  mqtt = $state(mqttConfig());
   grpcMethod = $state('');
   mcpMethod = $state('tools/list');
   mcpName = $state('');
@@ -1352,13 +1399,13 @@ class AppVM {
   folderCollapseState = $state<Record<string, boolean>>({});
   starredRequestIds = $state<Set<string>>(new Set());
   sidebarSearch = $state('');
+  requestSortMode = $state(readRequestSortMode());
   workspaceMenuOpen = $state(false);
   workspaceSearch = $state('');
   environmentMenuOpen = $state(false);
   codePanelOpen = $state(false);
   codePanelWidth = $state(330);
   snippetLanguage = $state<SnippetLanguage>('curl');
-  snippetMenuOpen = $state(false);
   snippetTextCache = $state('');
   snippetRenderedLinesCache = $state<RenderedSnippetLine[]>([]);
   snippetRenderKey = '';
@@ -1367,6 +1414,7 @@ class AppVM {
   openFormTypeMenuId = $state<number | null>(null);
   copiedSnippet = $state(false);
   openRequestMenuId = $state('');
+  requestSelection = $state<RequestSelection>(EMPTY_SELECTION);
   openCollectionMenuId = $state('');
   activeCollectionSettingsId = $state('');
   activeFolderSettingsPath = $state<string[]>([]);
@@ -1689,28 +1737,78 @@ class AppVM {
       ? this.activeCollectionSettingsId
       : this.activeCollectionId();
     const collection = this.collections.find(candidate => candidate.id === collectionId);
-    const collectionSuggestions = (collection?.defaults.variables ?? [])
-      .filter(row => row.enabled && row.key.trim())
+    const collectionSuggestions = lastRowPerKey(collection?.defaults.variables ?? [])
       .map(row => ({
         key: row.key.trim(),
         value: row.value,
         description: row.description || `Collection: ${collection?.name ?? ''}`.trim(),
         secret: row.secret ?? false,
+        source: { kind: 'collection' as const, id: collection?.id ?? '', name: collection?.name ?? '' },
       }));
-    const globalSuggestions = this.globalVariableRows().map(row => ({
+    const globalSuggestions = lastRowPerKey(this.globalVariableRows()).map(row => ({
       key: row.key.trim(),
       value: row.value,
       description: row.description || 'Global',
       secret: row.secret ?? false,
+      source: { kind: 'global' as const, id: '', name: 'Globals' },
     }));
     const requestSuggestions = this.topView === 'request'
-      ? this.requestVars
-        .filter(row => row.enabled && row.key.trim())
-        .map(row => ({ key: row.key.trim(), value: row.value, description: row.description || 'Request', secret: row.secret ?? false }))
+      ? lastRowPerKey(this.requestVars)
+        .map(row => ({ key: row.key.trim(), value: row.value, description: row.description || 'Request', secret: row.secret ?? false, source: { kind: 'request' as const, id: this.activeRequestId, name: 'Request vars' } }))
       : [];
     const rows = [...requestSuggestions, ...this.environmentVariableSuggestions(), ...collectionSuggestions, ...globalSuggestions];
     const firstIndex = new Map(rows.map((row, index) => [row.key, index] as const).reverse());
     return rows.filter((row, index) => firstIndex.get(row.key) === index);
+  }
+  variableAddTarget(): VariableSource {
+    const environment = this.activeEnvironment;
+    if (environment) return { kind: 'environment', id: environment.id, name: environment.name };
+    return { kind: 'global', id: '', name: 'Globals' };
+  }
+  async setVariableValue(key: string, value: string, source: VariableSource = this.variableAddTarget()): Promise<boolean> {
+    const name = key.trim();
+    if (!name || source.readonly) return false;
+    if (source.kind === 'request') {
+      if (source.id !== this.activeRequestId) return false;
+      const index = this.requestVars.findLastIndex(row => row.enabled && row.key.trim() === name);
+      if (index < 0) return false;
+      this.requestVars[index] = { ...this.requestVars[index], value };
+      return true;
+    }
+    if (source.kind === 'environment') {
+      if (!this.guardWorkspaceWritable('Environment changes')) return false;
+      this.setEnvironmentMatrixValue(source.id, name, value);
+      return true;
+    }
+    if (source.kind === 'collection') {
+      return this.applyCollectionVariableUpdates({ collectionId: source.id }, { [name]: value }, undefined);
+    }
+    if (!this.guardWorkspaceWritable('Global variables')) return false;
+    this.setGlobalVariableValue(name, value);
+    return true;
+  }
+  async removeVariable(key: string, source: VariableSource): Promise<boolean> {
+    const name = key.trim();
+    if (!name || source.readonly) return false;
+    if (source.kind === 'request') {
+      if (source.id !== this.activeRequestId) return false;
+      const index = this.requestVars.findLastIndex(row => row.enabled && row.key.trim() === name);
+      if (index < 0) return false;
+      removeRow(this.requestVars, index);
+      return true;
+    }
+    if (source.kind === 'environment') {
+      if (!this.guardWorkspaceWritable('Environment changes')) return false;
+      this.unsetEnvironmentMatrixValue(source.id, name);
+      return true;
+    }
+    if (source.kind === 'collection') {
+      return this.applyCollectionVariableUpdates({ collectionId: source.id }, undefined, [name]);
+    }
+    const index = this.globalVariables.findLastIndex(row => row.enabled && row.key.trim() === name);
+    if (index < 0 || !this.guardWorkspaceWritable('Global variables')) return false;
+    this.removeGlobalVariableRow(index);
+    return true;
   }
   async copyHistoryEntryCurl(historyId: string) {
     const entry = this.requestHistory.find(candidate => candidate.id === historyId);
@@ -2017,7 +2115,7 @@ class AppVM {
     const directoryName = await this.openPromptDialog('New folder workspace', baseName, 'Kurlo will create a workspace folder inside the parent directory you choose next.');
     if (!directoryName) return;
     const initMode = await this.openSelectDialog('Folder workspace setup', 'Choose what Kurlo should write into the new folder:', [
-      { value: 'empty', label: 'Create empty workspace', description: `Create a clean workspace named "${directoryName}".` },
+      { value: 'empty', label: 'Create empty workspace', description: `Create a clean workspace named “${directoryName}”.` },
       { value: 'copy', label: 'Copy current workspaces', description: 'Copy all workspaces in the current folder, including their collections, requests, and environments.' },
     ], 'Create', 'Cancel');
     if (!initMode) return;
@@ -2135,6 +2233,7 @@ class AppVM {
       return;
     }
     if (state.topView === 'cookies') {
+      this.cookiesTabOpen = true;
       this.topView = 'cookies';
       return;
     }
@@ -2186,6 +2285,7 @@ applyFeatures(
   sseFeature,
   websocketFeature,
   socketioFeature,
+  mqttRequestFeature,
   socketioFormFeature,
   savedMessagesFeature,
   trashFeature,
@@ -2230,3 +2330,9 @@ applyFeatures(
 );
 
 export const vm = new AppVM();
+
+registerVariableEditor({
+  save: (key, value, source) => vm.setVariableValue(key, value, source),
+  remove: (key, source) => vm.removeVariable(key, source),
+  addTarget: () => vm.variableAddTarget(),
+});

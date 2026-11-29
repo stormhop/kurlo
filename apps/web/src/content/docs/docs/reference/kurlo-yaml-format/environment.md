@@ -1,5 +1,6 @@
 ---
 title: "Environment file"
+description: "Fields of an environment file: variables, secret placeholders and inheritance."
 ---
 
 Path: `workspaces/<workspace>/environments/<environment filesystemName>.yml`

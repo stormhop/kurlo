@@ -1,6 +1,9 @@
 ---
 title: "Import from Bruno"
+description: "Import Bruno and OpenCollection folders with their requests, folder defaults and scripts."
 ---
+
+Bring Bruno collections into Kurlo with their folders, defaults, variables and scripts. For a step-by-step move, see [Migrating from Bruno](/docs/getting-started/migrating/bruno/).
 
 ## From Bruno/OpenCollection
 

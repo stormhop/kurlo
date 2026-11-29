@@ -1,4 +1,5 @@
-import { chooseRequestSection, clickTabClose, collectionRow, folderRow } from './support/actions';
+import { chooseRequestSection, clickTabClose, collectionRow, folderRow, openCollectionImport } from './support/actions';
+import { reviewShot } from './support/reviewShot';
 
 import { installKurloBridge, type E2EWindow } from './support/bridge';
 
@@ -21,7 +22,7 @@ test.describe('Import destination and save errors', () => {
   async function prepareImport(page: Page, source: string) {
     await page.goto('/');
     await page.getByRole('button', { name: 'Collections', exact: true }).click();
-    await page.getByLabel('Import collection').first().click();
+    await openCollectionImport(page);
     const dialog = page.getByRole('dialog', { name: 'Import collection' });
     await dialog.getByText(source, { exact: true }).click();
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
@@ -130,7 +131,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.getByRole('button', { name: 'Collections' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Collections' }).click();
-    await page.getByLabel('Import collection').first().click();
+    await openCollectionImport(page);
 
     const sourceDialog = page.getByRole('dialog', { name: 'Import collection' });
     await expect(sourceDialog).toBeVisible();
@@ -168,7 +169,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(collectionRow(page, 'Billing API').getByLabel('Expand collection')).toBeVisible();
     await expect(page.getByRole('button', { name: 'GET List invoices' })).toBeHidden();
     await expect(folderRow(page, 'Invoices')).toBeHidden();
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-import-collapsed.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-import-collapsed.png'), animations: 'disabled' });
     await page.evaluate(() => sessionStorage.setItem('import-collapse-store', JSON.stringify(window.__kurloE2E.store)));
     await page.reload();
     await expect(collectionRow(page, 'Billing API').getByLabel('Expand collection')).toBeVisible();
@@ -191,7 +192,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.reload();
     await expect(page.getByRole('button', { name: 'POST Create invoice' })).toBeVisible();
     await expect(folderRow(page, 'Empty folder').getByLabel('Expand folder')).toBeVisible();
-    await page.screenshot({ path: join(tmpdir(), 'kurlo-import-expanded-restored.png'), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-import-expanded-restored.png'), animations: 'disabled' });
 
     const store = await page.evaluate(() => window.__kurloE2E.store as {
       collections: Array<{ id: string; name: string }>;
@@ -210,7 +211,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await installKurloBridge(page);
     await page.goto('/');
     await page.getByRole('button', { name: 'Collections' }).click();
-    await page.getByLabel('Import collection').first().click();
+    await openCollectionImport(page);
     const sourceDialog = page.getByRole('dialog', { name: 'Import collection' });
     await sourceDialog.getByText('Postman collection').click();
     await sourceDialog.getByRole('button', { name: 'Import', exact: true }).click();
@@ -271,7 +272,7 @@ for (const source of ['file', 'URL']) {
     }, { spec });
     await page.goto('/');
     await page.getByRole('button', { name: 'Collections', exact: true }).click();
-    await page.getByLabel('Import collection').first().click();
+    await openCollectionImport(page);
     const dialog = page.getByRole('dialog', { name: 'Import collection' });
     await dialog.getByText(source === 'file' ? 'OpenAPI / Swagger' : 'OpenAPI / Swagger from URL', { exact: true }).click();
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
@@ -295,13 +296,13 @@ for (const source of ['file', 'URL']) {
     await chooseRequestSection(page, 'Vars');
     const servers = page.locator('.request-vars-table').first().locator('.kv-row');
     await expect(servers).toHaveCount(3);
-    await expect(servers.nth(0).getByPlaceholder('userId')).toHaveValue('baseUrl');
+    await expect(servers.nth(0).getByPlaceholder('Name', { exact: true })).toHaveValue('baseUrl');
     await expect(servers.nth(0).getByRole('textbox', { name: 'Value' })).toHaveValue('https://production.kurlo.test/api');
     await expect(servers.nth(0).getByPlaceholder('Description')).toHaveValue('Production server from the spec');
     await expect(servers.nth(1).getByRole('textbox', { name: 'Value' })).toHaveValue('https://sandbox.kurlo.test/secured');
     await expect(servers.nth(0).getByRole('checkbox')).toBeChecked();
     await expect(servers.nth(1).getByRole('checkbox')).not.toBeChecked();
-    await page.screenshot({ path: join(tmpdir(), `kurlo-openapi-server-variables-${source}.png`), animations: 'disabled' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-openapi-server-variables-${source}.png`), animations: 'disabled' });
     await servers.nth(0).getByRole('checkbox').uncheck();
     await servers.nth(1).getByRole('checkbox').check();
     const saveRequest = page.getByRole('button', { name: 'Save', exact: true });
@@ -364,7 +365,7 @@ test('keeps an imported OpenAPI collection in sync with its URL and applies revi
   }, { first, second });
   await page.goto('/');
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
-  await page.getByLabel('Import collection').first().click();
+  await openCollectionImport(page);
   const dialog = page.getByRole('dialog', { name: 'Import collection' });
   await dialog.getByText('OpenAPI / Swagger from URL', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Import', exact: true }).click();
@@ -399,7 +400,7 @@ test('keeps an imported OpenAPI collection in sync with its URL and applies revi
   await expect(removed.getByRole('checkbox')).not.toBeChecked();
   await review.getByRole('button', { name: /\/pets\/\{id\}/ }).click();
   await expect(review.locator('.openapi-review-field').filter({ hasText: 'Docs' })).toContainText('Returns one pet by id.');
-  await page.screenshot({ path: join(tmpdir(), 'kurlo-openapi-sync-review.png'), animations: 'disabled' });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-openapi-sync-review.png'), animations: 'disabled' });
   await captureDocsScreenshot(page, 'openapi-sync-review');
   await removed.getByRole('checkbox').check();
   await review.getByRole('button', { name: 'Apply 3', exact: true }).click();
@@ -411,7 +412,7 @@ test('keeps an imported OpenAPI collection in sync with its URL and applies revi
   await expect(page.locator('.openapi-sync-status')).toContainText('In sync');
   const base = await page.evaluate(() => Object.values((window as unknown as { __openapi: { base: Record<string, string> } }).__openapi.base)[0]);
   expect(JSON.parse(base).paths['/owners']).toBeTruthy();
-  await page.screenshot({ path: join(tmpdir(), 'kurlo-openapi-sync-panel.png'), animations: 'disabled' });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-openapi-sync-panel.png'), animations: 'disabled' });
   await page.locator('.undo-toast').getByRole('button', { name: 'Dismiss' }).click();
   await expect(page.locator('.undo-toast')).toHaveCount(0);
   await captureDocsScreenshot(page, 'openapi-sync-panel');
@@ -441,5 +442,105 @@ test('keeps an imported OpenAPI collection in sync with its URL and applies revi
   await chooseRequestSection(page, 'Params');
   await expect.poll(() => page.locator('.kv-row input').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))).toContain('limit');
   await expect(page.locator('.saved-request-tab.active')).not.toHaveClass(/unsaved/);
-  await page.screenshot({ path: join(tmpdir(), 'kurlo-openapi-sync-saved-params.png'), animations: 'disabled' });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-openapi-sync-saved-params.png'), animations: 'disabled' });
+});
+
+test('imports an AsyncAPI document as a Kafka collection and produces its example', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installKurloBridge(page);
+  const spec = {
+    asyncapi: '3.0.0',
+    info: { title: 'Order events', version: '1.0.0' },
+    servers: { dev: { host: 'localhost:9092', protocol: 'kafka', description: 'Local cluster' } },
+    channels: {
+      orders: {
+        address: 'orders', description: 'Orders placed in the shop',
+        messages: {
+          created: {
+            name: 'OrderCreated', title: 'Order created', contentType: 'application/json',
+            headers: { type: 'object', properties: { 'trace-id': { type: 'string', example: 'trace-7f2c' } } },
+            bindings: { kafka: { key: { type: 'string', example: 'order-1042' } } },
+            payload: { type: 'object', properties: { id: { type: 'integer', example: 1042 }, total: { type: 'number', example: 59.9 }, currency: { type: 'string', enum: ['EUR', 'USD'] } } },
+          },
+        },
+      },
+      shipments: {
+        address: 'shipments',
+        messages: { shipped: { name: 'OrderShipped', payload: { type: 'object', properties: { orderId: { type: 'integer' }, carrier: { type: 'string', example: 'DHL' } } } } },
+      },
+    },
+    operations: {
+      placeOrder: { action: 'receive', title: 'Place an order', channel: { $ref: '#/channels/orders' } },
+      watchOrders: { action: 'send', title: 'Watch new orders', channel: { $ref: '#/channels/orders' } },
+      watchShipments: { action: 'send', title: 'Watch shipments', channel: { $ref: '#/channels/shipments' } },
+    },
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await openCollectionImport(page);
+  const dialog = page.getByRole('dialog', { name: 'Import collection' });
+  await dialog.getByText('AsyncAPI', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.setInputFiles('input[type="file"]', { name: 'orders.asyncapi.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(spec)) });
+  const collection = collectionRow(page, 'Order events');
+  await expect(collection).toBeVisible();
+  if (await collection.getByLabel('Expand collection').count()) await collection.getByLabel('Expand collection').click();
+  for (const folder of ['orders', 'shipments']) {
+    const row = folderRow(page, folder);
+    await expect(row).toBeVisible();
+    if (await row.getByLabel('Expand folder').count()) await row.getByLabel('Expand folder').click();
+  }
+  await page.locator('.collection-list .collection-request').filter({ hasText: 'Place an order' }).click();
+  await expect(page.getByLabel('Bootstrap brokers')).toHaveValue('{{brokers}}');
+  await expect(page.getByLabel('Producer topic')).toHaveValue('orders');
+  await expect(page.getByTestId('kafka-message-editor').locator('.cm-content')).toContainText('"currency": "EUR"');
+  await captureDocsScreenshot(page, 'import-asyncapi');
+  await page.getByRole('button', { name: 'Produce', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const sent = window.__kurloE2E.sentRequests.at(-1);
+    return sent ? { topic: sent.kafka?.topic, key: sent.kafka?.key, headers: sent.headers?.map(h => h.key) } : null;
+  })).toEqual({ topic: 'orders', key: 'order-1042', headers: ['trace-id'] });
+  await page.locator('.collection-list .collection-request').filter({ hasText: 'Watch shipments' }).click();
+  await expect(page.getByRole('button', { name: 'Consume', exact: true })).toBeVisible();
+});
+
+test('imports an MQTT AsyncAPI document as one session with subscriptions and saved messages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installKurloBridge(page);
+  const spec = {
+    asyncapi: '2.6.0',
+    info: { title: 'Streetlights', version: '1.0.0', description: 'Control and monitor the streetlights of a city.' },
+    servers: { production: { url: 'broker.example.com:1883', protocol: 'mqtt', protocolVersion: '3.1.1' } },
+    channels: {
+      'smartylighting/streetlights/{streetlightId}/lighting/measured': {
+        parameters: { streetlightId: { schema: { type: 'string', examples: ['42'] } } },
+        subscribe: { operationId: 'receiveLightMeasurement', summary: 'Lighting measured', bindings: { mqtt: { qos: 1 } }, message: { name: 'LightMeasured', payload: { type: 'object', properties: { lumens: { type: 'integer', example: 120 } } } } },
+      },
+      'smartylighting/streetlights/{streetlightId}/command/turn': {
+        parameters: { streetlightId: { schema: { type: 'string', examples: ['42'] } } },
+        publish: { operationId: 'turnOn', summary: 'Turn on', bindings: { mqtt: { qos: 1 } }, message: { name: 'TurnOn', payload: { type: 'object', properties: { command: { type: 'string', enum: ['on', 'off'] }, sentAt: { type: 'string', format: 'date-time' } } } } },
+      },
+    },
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await openCollectionImport(page);
+  const dialog = page.getByRole('dialog', { name: 'Import collection' });
+  await dialog.getByText('AsyncAPI', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.setInputFiles('input[type="file"]', { name: 'streetlights.yaml', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(spec)) });
+  const collection = collectionRow(page, 'Streetlights');
+  await expect(collection).toBeVisible();
+  if (await collection.getByLabel('Expand collection').count()) await collection.getByLabel('Expand collection').click();
+  await page.locator('.collection-list .collection-request').filter({ hasText: 'Streetlights' }).click();
+  await expect(page.getByLabel('Broker URL')).toHaveValue('{{mqttBroker}}');
+  await expect(page.getByLabel('Publish topic')).toHaveValue('smartylighting/streetlights/{{streetlightId}}/command/turn');
+  await expect(page.getByTestId('mqtt-message-editor').locator('.cm-content')).toContainText('"command": "on"');
+  await expect(page.getByRole('tab', { name: /Topics\s*1/ })).toBeVisible();
+  await captureDocsScreenshot(page, 'import-asyncapi-mqtt');
+  await page.locator('.btn-send').click();
+  await expect.poll(() => page.evaluate(() => {
+    const connect = window.__kurloE2E.mqttConnects.at(-1)?.request;
+    return connect ? { version: connect.mqtt?.version, topics: connect.mqtt?.topics?.map(topic => `${topic.name} ${topic.qos}`) } : null;
+  })).toEqual({ version: '3.1.1', topics: ['smartylighting/streetlights/+/lighting/measured 1'] });
 });
