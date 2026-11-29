@@ -54,7 +54,7 @@ declare global {
   }
 }
 
-export async function installKurloBridge(page: Page, largeResponseBody = '', runtime = 'browser/e2e', docsMode = Boolean(docsScreenshotDir), storeOverride: Record<string, unknown> | null = null, options: { firstLaunch?: boolean; preserveStorage?: boolean } = {}) {
+export async function installKurloBridge(page: Page, largeResponseBody = '', runtime = docsScreenshotDir ? 'darwin/e2e' : 'browser/e2e', docsMode = Boolean(docsScreenshotDir), storeOverride: Record<string, unknown> | null = null, options: { firstLaunch?: boolean; preserveStorage?: boolean } = {}) {
   await page.addInitScript(({ largeResponseBody, runtime, docsMode, storeOverride, options }) => {
     if (!options.preserveStorage) localStorage.clear();
     if (!options.firstLaunch) localStorage.setItem('kurlo:welcome-seen', '1');
@@ -322,6 +322,32 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
           statusCode: 200, status: '200 OK', body,
           headers: [{ key: 'Content-Type', value: 'text/plain', enabled: true }],
           duration: 900, size: body.length, timings: {}, preRequestResult: { logs: [], tests: [] }, testResult: { logs: [], tests: [] }, connection: {},
+        };
+      }
+      if (req.url.startsWith('https://api.shop.test/v1/orders/1042')) {
+        const body = JSON.stringify({ id: 'ord_1042', status: 'paid' });
+        return {
+          statusCode: 200, status: '200 OK', body,
+          headers: [{ key: 'Content-Type', value: 'application/json', enabled: true }],
+          duration: 184, size: body.length, timings: {}, preRequestResult: { logs: [], tests: [] }, testResult: { logs: [], tests: [] },
+          connection: { reused: false, wasIdle: false, localAddr: '192.168.1.24:53122', remoteAddr: '203.0.113.10:443', protocol: 'HTTP/2.0', tlsVersion: 'TLS 1.3', tlsCipher: 'TLS_AES_128_GCM_SHA256', alpn: 'h2', serverName: 'api.shop.test', addresses: ['203.0.113.10', '2001:db8::10'] },
+          timeline: [
+            { label: 'Connection requested', atMs: 0, detail: 'api.shop.test:443' },
+            { label: 'DNS lookup started', atMs: 0.42, detail: 'api.shop.test' },
+            { label: 'DNS lookup done', atMs: 18.6, detail: '203.0.113.10, 2001:db8::10' },
+            { label: 'TCP connecting', atMs: 18.9, detail: 'tcp 203.0.113.10:443' },
+            { label: 'TCP connected', atMs: 52.3, detail: 'tcp 203.0.113.10:443' },
+            { label: 'TLS handshake started', atMs: 52.4 },
+            { label: 'TLS handshake done', atMs: 97.8, detail: 'TLS 1.3, TLS_AES_128_GCM_SHA256' },
+            { label: 'Connection ready', atMs: 98.1, detail: 'new connection — 203.0.113.10:443' },
+            { label: 'Request sent', atMs: 98.9, detail: 'GET /v1/orders/1042' },
+            { label: 'First response byte', atMs: 181 },
+          ],
+          sentRequests: [{ method: 'GET', url: 'https://api.shop.test/v1/orders/1042', proto: 'HTTP/2.0', headers: [
+            { key: 'Accept', value: 'application/json', enabled: true },
+            { key: 'Authorization', value: 'Bearer [secret]', enabled: true },
+            { key: 'User-Agent', value: 'Kurlo/3', enabled: true },
+          ] }],
         };
       }
       if (req.url.includes('/binary-response')) {

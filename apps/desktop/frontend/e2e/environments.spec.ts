@@ -745,7 +745,7 @@ test('keeps the variable being added in view past one hundred', async ({ page })
 
 test('keeps the secret provider picker within the minimum window at 125% scale', async ({ page }) => {
   await page.setViewportSize({ width: 1120, height: 680 });
-  await installKurloBridge(page);
+  await installKurloBridge(page, '', 'browser/e2e');
   await page.goto('/');
   await page.keyboard.press('Control+=');
   await page.keyboard.press('Control+=');

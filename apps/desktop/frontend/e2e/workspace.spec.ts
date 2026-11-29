@@ -593,7 +593,7 @@ test.describe('Real workspace round trip', () => {
 });
 
 test('undoes a deletion and restores items from Recently deleted', async ({ page }, testInfo) => {
-  await installKurloBridge(page);
+  await installKurloBridge(page, '', 'browser/e2e');
   await page.goto('/');
   await page.getByLabel('New collection').click();
   await fillPrompt(page, 'New collection', 'Billing API');
