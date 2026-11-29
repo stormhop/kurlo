@@ -195,8 +195,9 @@ test.describe("Kurlo desktop browser E2E", () => {
       await expect(send).toBeDisabled();
       await page.keyboard.press('Meta+Enter');
       await expect(connect).toHaveAccessibleName('Disconnect');
-      await expect(connect.locator('kbd')).toBeHidden();
-      await expect(send.locator('kbd')).toBeVisible();
+      await expect(connect.locator('kbd')).toBeVisible();
+      await expect(connect.locator('kbd')).toHaveCSS('opacity', '0.4');
+      await expect(send.locator('kbd')).toHaveCSS('opacity', '1');
       await expect(send.locator('kbd')).toHaveText('⌘↵');
       await page.keyboard.press('Meta+Enter');
       if (isWebSocket) {
@@ -206,8 +207,10 @@ test.describe("Kurlo desktop browser E2E", () => {
         await expect.poll(() => page.evaluate(() => window.__kurloE2E.socketIOEmits.map(m => [m.message.eventName, m.message.args]))).toEqual([['greeting', ['"hello"']]]);
       }
       await url.focus();
-      await expect(connect.locator('kbd')).toBeVisible();
-      await expect(send.locator('kbd')).toBeHidden();
+      await expect(connect.locator('kbd')).toHaveCSS('opacity', '1');
+      await expect(send.locator('kbd')).toBeVisible();
+      await expect(send.locator('kbd')).toHaveCSS('opacity', '0.4');
+      if (!isWebSocket) await reviewShot(send, { path: join(tmpdir(), 'kurlo-socketio-send-idle-shortcut.png') });
       if (isWebSocket) await reviewShot(connect, { path: join(tmpdir(), 'kurlo-websocket-disconnect-shortcut.png') });
       await page.keyboard.press('Meta+Enter');
       await expect(connect).toHaveAccessibleName('Connect');

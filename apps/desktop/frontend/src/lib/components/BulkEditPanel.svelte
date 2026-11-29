@@ -43,5 +43,27 @@
     aria-label="Bulk edit"
     oninput={onInput}
   ></textarea>
-  <p class="bulk-edit-hint">{hint}{#if hiddenCount} {hiddenCount === 1 ? 'One secret variable is' : `${hiddenCount} secret variables are`} not shown here and stay as they are.{/if}</p>
+  <p class="bulk-edit-hint">{hint}{#if hiddenCount} {hiddenCount === 1 ? 'One secret variable is not shown here and stays as it is.' : `${hiddenCount} secret variables are not shown here and stay as they are.`}{/if}</p>
 </div>
+
+<style>
+  .bulk-edit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3) var(--space-3);
+  }
+
+  .bulk-edit-input {
+    min-height: 11.875rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-code);
+    resize: vertical;
+  }
+
+  .bulk-edit-hint {
+    margin: 0;
+    color: var(--text-3);
+    font-size: var(--text-caption);
+  }
+</style>

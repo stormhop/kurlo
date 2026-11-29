@@ -704,10 +704,11 @@
   font-size: var(--text-micro);
   font-weight: var(--weight-medium);
   line-height: 1rem;
+  transition: opacity var(--dur-fast);
 }
 .workspace:has(.connected-message-editor:focus-within) .btn-ws-disconnect .btn-send-kbd,
 .connected-message-editor:not(:focus-within) .ws-message-send .btn-send-kbd {
-  visibility: hidden;
+  opacity: 0.4;
 }
 @container workspace (max-width: 51.25rem) {
   .btn-send-kbd { display: none; }
@@ -1000,26 +1001,6 @@
   color: var(--accent-badge-text);
   border-color: var(--accent-mix-48);
   background: var(--accent-mix-12);
-}
-
-.bulk-edit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2-5) var(--space-3) var(--space-3);
-}
-
-.bulk-edit-input {
-  min-height: 11.875rem;
-  font-family: var(--font-mono);
-  font-size: var(--text-code);
-  resize: vertical;
-}
-
-.bulk-edit-hint {
-  margin: 0;
-  color: var(--text-3);
-  font-size: var(--text-caption);
 }
 
 .request-panel-empty {
