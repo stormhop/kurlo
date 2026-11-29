@@ -1,6 +1,9 @@
 ---
 title: "Reports and exported variables"
+description: "Write CLI, JSON and JUnit reports, and export variables a run sets for later steps."
 ---
+
+Get the results of a run in the form your CI understands, and pass values a run produced on to later steps.
 
 ## Reporters
 
@@ -30,3 +33,9 @@ kurlo run . --env CI --export-environment final-env.json --export-globals final-
 ```
 
 The exported file reads back through `--env-file` or `--globals`, and imports into Postman.
+
+## See also
+
+- [Flags and exit codes](/docs/guides/cli-runner/options/)
+- [GitHub Actions](/docs/guides/cli-runner/ci/)
+- [Rules and reports](/docs/guides/collection-runner/reports/)

@@ -1,6 +1,9 @@
 ---
 title: "Session behavior and secrets"
+description: "How the MCP server shares a workspace with the open app, carries values between calls and hides secrets."
 ---
+
+How `kurlo mcp` works next to the open app, carries values from one call to the next, and keeps secrets out of what an assistant sees.
 
 ## Working alongside the app
 

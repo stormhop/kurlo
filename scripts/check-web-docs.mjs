@@ -92,6 +92,26 @@ function checkInternalLinks(files) {
   }
 }
 
+function checkInternalFragments(files) {
+  const ids = new Map();
+  const idsOf = href => {
+    if (!ids.has(href)) {
+      const file = distCandidates(href).find(candidate => existsSync(candidate) && statSync(candidate).isFile());
+      ids.set(href, new Set(file ? [...read(file).matchAll(/\bid="([^"]+)"/g)].map(match => match[1]) : []));
+    }
+    return ids.get(href);
+  };
+  const pattern = /\[[^\]]+]\((\/docs\/[^)\s#?]*)#([^)\s]+)\)/g;
+  for (const file of files) {
+    for (const [, href, fragment] of read(file).matchAll(pattern)) {
+      if (!distPathExists(href)) continue;
+      if (!idsOf(href).has(decodeURIComponent(fragment))) {
+        fail(`${relative(root, file)} links to a missing heading: ${href}#${fragment}`);
+      }
+    }
+  }
+}
+
 function checkBasePrefixedLinks() {
   const base = process.env.KURLO_SITE_BASE ?? '/';
   const normalized = base.endsWith('/') ? base.slice(0, -1) : base;
@@ -216,6 +236,33 @@ function checkDocumentationNavigation(contentFiles) {
         if (!html.includes(`id="${id}"`)) fail(`The documentation homepage is missing the existing #${id} anchor`);
       }
     }
+  }
+}
+
+function checkPageDescriptions(contentFiles) {
+  const seen = new Map();
+  for (const file of contentFiles.filter(path => /\.mdx?$/i.test(path))) {
+    const rel = relative(contentRoot, file).replaceAll('\\', '/');
+    const frontmatter = read(file).match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
+    const raw = frontmatter.match(/^description:\s*(.*)$/m)?.[1]?.trim() ?? '';
+    const description = raw.replace(/^(['"])(.*)\1$/, '$2').trim();
+    const title = (frontmatter.match(/^title:\s*(.*)$/m)?.[1]?.trim() ?? '').replace(/^(['"])(.*)\1$/, '$2').trim();
+    if (!description) {
+      fail(`Documentation page has no description: ${rel}`);
+      continue;
+    }
+    if (description.length > 160) fail(`Description is longer than 160 characters: ${rel}`);
+    if (description.toLowerCase() === title.toLowerCase()) fail(`Description repeats the title: ${rel}`);
+    if (seen.has(description)) fail(`Description is shared by ${seen.get(description)} and ${rel}`);
+    seen.set(description, rel);
+  }
+}
+
+function checkCrossLinks(contentFiles) {
+  for (const file of contentFiles.filter(path => /\.md$/i.test(path))) {
+    const rel = relative(contentRoot, file).replaceAll('\\', '/');
+    if (!rel.startsWith('docs/')) continue;
+    if (!/\]\(\/docs\//.test(read(file))) fail(`Documentation page links to no other documentation page: ${rel}`);
   }
 }
 
@@ -360,12 +407,12 @@ function expandShortcutRanges(text) {
 }
 
 function checkWinterLandingPages() {
-  for (const [route, scarves] of [['/', 1], ['/mcp/', 1], ['/agent/', 2], ['/pricing/', 0], [DOCS_HOME, 0]]) {
+  for (const [route, snow, scarves] of [['/', 2, 2], ['/mcp/', 2, 2], ['/agent/', 2, 3], ['/pricing/', 1, 1], ['/vs/postman/', 2, 2], ['/vs/insomnia/', 2, 2], ['/vs/bruno/', 2, 2], [DOCS_HOME, 0, 0]]) {
     const file = distCandidates(route).find(existsSync);
     const html = file ? read(file) : '';
     const layers = html.match(/<div class="landing-snow(?:\s|")/g) ?? [];
-    const birds = html.match(/<g class="tail-front(?:\s|")/g) ?? [];
-    if (!file || layers.length !== Number(scarves > 0) || birds.length !== scarves) {
+    const birds = html.match(/<g class="bird-hat(?:\s|")/g) ?? [];
+    if (!file || layers.length !== snow || birds.length !== scarves) {
       fail(`Unexpected snow or scarf count on ${route}`);
     }
   }
@@ -392,6 +439,7 @@ function checkScreenshotInventory() {
     'response-viewer-large-body.png',
     'graphql-query-builder.png', 'graphql-builder-variables.png',
     'scripting-pre-request.png', 'script-completion-api.png', 'script-completion-environment.png', 'script-completion-requests.png',
+    'response-timeline.png', 'find-replace.png', 'environment-pinned-switcher.png', 'collection-runner-setup.png',
   ];
   for (const name of expected) {
     const path = join(screenshotsRoot, name);
@@ -406,8 +454,11 @@ if (!existsSync(distRoot)) {
   const contentFiles = walk(contentRoot, path => /\.(mdx?|astro)$/i.test(path));
   checkMarkdownAssets(contentFiles);
   checkInternalLinks(contentFiles);
+  checkInternalFragments(contentFiles);
   checkBasePrefixedLinks();
   checkDocumentationNavigation(contentFiles);
+  checkPageDescriptions(contentFiles);
+  checkCrossLinks(contentFiles);
   checkLegacyFragments();
   checkPagefind();
   checkCodeBackedDocs();

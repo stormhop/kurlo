@@ -1,6 +1,9 @@
 ---
 title: "Cookie sync behavior"
+description: "What live changes and reconciliation do to the cookie jar while the browser extension is connected."
 ---
+
+While the extension is connected, cookies for the allowlisted domains keep flowing from the browser into Kurlo. This page explains what that does to the jar and when it stops.
 
 ## What a sync does to the jar
 
@@ -38,3 +41,9 @@ same from the other side.
   you to wonder why nothing arrives.
 - **Kurlo is closed or sync is off.** The extension retries with a backoff and reconnects
   when the bridge comes back.
+
+## See also
+
+- [Connect a browser](/docs/guides/cookies/connect-browser/)
+- [Manage the cookie jar](/docs/guides/cookies/manage/)
+- [Browser emulation and privacy](/docs/guides/cookies/privacy/)

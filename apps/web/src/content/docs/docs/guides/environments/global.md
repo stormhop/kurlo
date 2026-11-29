@@ -1,6 +1,9 @@
 ---
 title: "Global variables and saving"
+description: "Keep variables that apply in every workspace, and choose between autosave and manual save for environments."
 ---
+
+Global variables hold values that belong to you rather than to one environment, such as a personal API key. This page also explains when environment edits are saved.
 
 ## Global variables
 

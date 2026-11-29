@@ -9,6 +9,16 @@ Kurlo normally behaves like an API client, so it is not restricted by browser CO
 
 Configure them in a request's **Settings** tab or as [collection defaults](/docs/guides/collection-defaults/).
 
+## Check a request the way your frontend would
+
+1. Send the request with browser security off, to make sure the server answers at all.
+2. In **Settings**, enter the [origin](/docs/guides/browser-security/configure/#browser-origin) of your frontend page, such as `http://localhost:5173`, and turn on **Browser request emulation**.
+3. Turn on **Enforce CORS** and send again. Fix the server's response headers until the request passes.
+4. To check the deployed page's policy, paste its `Content-Security-Policy` and turn on **Enforce CSP connect-src**.
+5. Turn on **Include browser credentials** only if the frontend sends cookies across origins on purpose.
+
+Keep the settings on the requests your frontend makes: [`kurlo run`](/docs/guides/cli-runner/) then fails in CI when a CORS change would break the page.
+
 ![Browser security controls in the request Settings tab](../../../../assets/screenshots/browser-security.png)
 
 <DocsTopicIndex />

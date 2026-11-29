@@ -1,10 +1,15 @@
 ---
 title: "Use a saved example"
+description: "Compare a response against a saved example, get body key suggestions from examples, and serve them from the mock server."
 ---
+
+Once saved, examples work for you in three places: comparing responses, suggesting body keys, and answering requests on the mock server.
 
 ## Comparing a response against an example
 
 The response panel's **Diff** tab can use a saved example as its baseline instead of the previous response. This is what stops an example from quietly going stale: an endpoint that no longer matches the contract shows up as a diff rather than passing unnoticed.
+
+![The Diff tab comparing a fresh response against a saved example chosen as the baseline](../../../../../assets/screenshots/response-diff-example.png)
 
 The baseline is chosen per request, and falls back to the previous response if the example it pointed at is deleted. See [Response viewer](/docs/guides/response-viewer/).
 

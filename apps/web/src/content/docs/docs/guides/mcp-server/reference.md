@@ -1,6 +1,9 @@
 ---
 title: "CLI flags and protocol"
+description: "Every kurlo mcp flag, the docs it serves to agents, and the protocol it speaks."
 ---
+
+The command-line flags of `kurlo mcp`, and what it implements of the Model Context Protocol.
 
 ## Flags
 
@@ -26,3 +29,9 @@ To try the server by hand, pipe JSON-RPC into it:
 ```bash
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_requests","arguments":{}}}' | kurlo mcp
 ```
+
+## See also
+
+- [Connect an assistant](/docs/guides/mcp-server/connect/)
+- [MCP tools](/docs/guides/mcp-server/tools/)
+- [Flags and exit codes](/docs/guides/cli-runner/options/)

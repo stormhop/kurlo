@@ -1,5 +1,6 @@
 ---
 title: "Sidebar shortcuts"
+description: "Keyboard shortcuts for moving through, renaming and organizing items in the sidebar."
 ---
 
 ## Sidebar
@@ -16,3 +17,9 @@ title: "Sidebar shortcuts"
 | `Backspace` | Delete selected item |
 
 The arrow keys and `Backspace` leave the sidebar alone while a text field, the response body, a dialog, a menu or a tab bar has focus — there they scroll, edit or move between choices instead.
+
+## See also
+
+- [Remapping](/docs/reference/keyboard-shortcuts/remapping/)
+- [Manage saved requests](/docs/guides/workspaces/requests/)
+- [Global shortcuts](/docs/reference/keyboard-shortcuts/global/)

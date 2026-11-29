@@ -1,6 +1,9 @@
 ---
 title: "Updates and support"
+description: "Check for and install updates, choose an update mode, and reach support from the About tab."
 ---
+
+Choose how Kurlo updates, and find what you need to report a problem.
 
 ## Updates
 

@@ -1,6 +1,9 @@
 ---
 title: "Retention and privacy"
+description: "How long Kurlo keeps request history, how to filter it, and where it is stored."
 ---
+
+History cleans up after itself: old entries are removed on their own, and everything stays encrypted on your computer.
 
 ## Retention
 
@@ -11,7 +14,7 @@ By default Kurlo keeps:
 
 When you exceed either cap, the oldest entries are pruned the next time the request store is saved. Pruning happens silently in the background; you don't need to clear history manually unless you want to.
 
-These caps aren't exposed in Settings yet — they're constants in the source. If you find yourself wanting longer retention, file a request on GitHub.
+These limits cannot be changed in Settings. If you need longer retention, [open an issue](https://github.com/stormhop/kurlo/issues).
 
 ## Finding an entry
 

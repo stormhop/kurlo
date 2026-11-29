@@ -60,3 +60,9 @@ Use the fixtures to smoke-test these surfaces after storage, sidebar, import/exp
 - Load `huge-response.json` into the response viewer and check raw view, paging, and search.
 - Open `kurlo-yaml-large/` as a Git-backed workspace and confirm diagnostics stay clean.
 - Toggle autosave/manual-save and verify request and environment dirty states behave the same way on large data.
+
+## See also
+
+- [Performance dock](/docs/reference/performance/)
+- [Performance](/docs/troubleshooting/performance/)
+- [Large responses](/docs/guides/response-viewer/large-responses/)

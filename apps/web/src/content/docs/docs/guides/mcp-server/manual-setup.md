@@ -1,6 +1,9 @@
 ---
 title: "Configure an MCP client manually"
+description: "Add the Kurlo MCP server to Claude Code, Codex, Cursor and other clients by editing their config."
 ---
+
+If `kurlo mcp install` does not support your client, or you prefer to edit its configuration yourself, add the server by hand.
 
 ## By hand
 

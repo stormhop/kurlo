@@ -1,5 +1,6 @@
 ---
 title: "Example file"
+description: "Fields of an example file: the saved response and the request that produced it."
 ---
 
 Path: `workspaces/<workspace>/collections/<collection>/examples/<request filesystemName>/<example filesystemName>.yml`
@@ -54,3 +55,9 @@ the start so that serving examples later needs no change to stored workspaces.
 Examples are optional. A workspace written before they existed has no
 `examples/` directory, and readers must treat that as "no examples" rather than
 an error.
+
+## See also
+
+- [Example storage and imports](/docs/guides/examples/storage/)
+- [Match requests to examples](/docs/guides/mock-server/matching/)
+- [Request file](/docs/reference/kurlo-yaml-format/request/)

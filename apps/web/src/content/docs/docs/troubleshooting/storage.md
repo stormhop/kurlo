@@ -1,5 +1,6 @@
 ---
 title: "Data and storage"
+description: "Find missing collections and environments, and fix decryption and saving errors."
 ---
 
 ## My collections / environments are gone

@@ -1,6 +1,9 @@
 ---
 title: "Install and run k6"
+description: "Install k6 on macOS, Windows or Linux and run a load test from Kurlo."
 ---
+
+Kurlo runs load tests with Grafana k6, which you install once.
 
 Kurlo uses an independently installed k6 program. On macOS with Homebrew:
 
@@ -39,3 +42,9 @@ When the run finishes, Kurlo shows **Passed**, **Failed**, **Stopped** or **Did 
 Use **Open HTML report** for k6's exported dashboard report and **Save summary JSON** for the raw k6 summary. The HTML report is available when k6 generated it; very short runs may not collect enough dashboard samples.
 
 Kurlo keeps only the last result for each test, on this device. A new run replaces it. The result, summary and HTML report are local app data, not part of the workspace YAML. There is no run history or baseline comparison.
+
+## See also
+
+- [Choose the load](/docs/guides/load-testing/profiles/)
+- [Export to k6](/docs/guides/load-testing/export/)
+- [Load tests with k6](/docs/guides/cli-runner/load/)

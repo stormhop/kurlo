@@ -1,6 +1,9 @@
 ---
 title: "Start the mock server"
+description: "Serve a collection's saved examples on a local mock server and point your client at it."
 ---
+
+The mock server answers requests with the examples saved in a collection, so a frontend or another client can work while the real API is unavailable, unfinished or hard to put into the state you need. For a walkthrough, see [Mock an API for your frontend](/docs/getting-started/tutorials/mock-for-frontend/).
 
 ## Starting it
 

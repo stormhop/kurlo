@@ -1,6 +1,9 @@
 ---
 title: "Postman collections"
+description: "Import and export Postman v2.1 collections and v3 folders, and what carries over."
 ---
+
+Move Postman collections into Kurlo and back, with their folders, auth, scripts, variables and examples. For a step-by-step move, see [Migrating from Postman](/docs/getting-started/migrating/postman/).
 
 ## From Postman
 

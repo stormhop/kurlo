@@ -1,6 +1,9 @@
 ---
 title: "Check OpenAPI drift"
+description: "Fail a CI job when the API's OpenAPI spec has changed since the collection was last synced."
 ---
+
+Catch the moment a backend changes its API: `kurlo openapi check` fails a CI job when the spec has moved on since the collection was last synced.
 
 ## Contract drift with kurlo openapi check
 

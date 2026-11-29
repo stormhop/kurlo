@@ -1,5 +1,6 @@
 ---
 title: "Performance"
+description: "Fix slow typing in the URL bar and huge responses that slow Kurlo down."
 ---
 
 ## "App feels sluggish when typing in the URL"
@@ -11,3 +12,9 @@ To remove stored history, open **History** in the activity rail and choose **⋯
 ## Huge response slows everything down
 
 Responses over 100 MB are truncated while being read; bytes beyond the cap are not kept in memory and cannot be recovered with **Save to file**. For very large downloads, use a dedicated download tool until Kurlo supports uncapped streaming-to-file.
+
+## See also
+
+- [Saving](/docs/guides/settings/saving/)
+- [Large responses](/docs/guides/response-viewer/large-responses/)
+- [Performance dock](/docs/reference/performance/)

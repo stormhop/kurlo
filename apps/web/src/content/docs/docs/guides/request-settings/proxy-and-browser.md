@@ -1,6 +1,9 @@
 ---
 title: "Proxy and browser emulation"
+description: "Set a proxy for one request and check it the way a browser on a given origin would."
 ---
+
+Two groups of settings change how a single request reaches the server: the proxy it goes through, and whether Kurlo checks it the way a browser would.
 
 ## Proxy
 

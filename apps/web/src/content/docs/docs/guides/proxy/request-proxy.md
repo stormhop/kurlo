@@ -1,6 +1,9 @@
 ---
 title: "Collection and request proxies"
+description: "Route one collection or request through its own HTTP, HTTPS or SOCKS5 proxy."
 ---
+
+Send one collection or request through a different proxy than the rest, for example to route a single service through a debugging proxy such as mitmproxy or Charles.
 
 ## Collection and request URLs
 

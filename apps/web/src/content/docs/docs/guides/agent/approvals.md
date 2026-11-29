@@ -1,6 +1,9 @@
 ---
 title: "Approvals and permissions"
+description: "Choose what the agent may do on its own and which requests and changes wait for your approval."
 ---
+
+You decide how much the agent may do on its own: only read, run requests, or also change the workspace. Anything beyond that waits for your approval in the chat.
 
 ## What it may do without asking
 

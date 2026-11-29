@@ -1,6 +1,9 @@
 ---
 title: "Team notes"
+description: "Share conventions with the agent through kurlo-agent.md, kept in Git with the workspace."
 ---
+
+Write down your team's conventions once, and the agent follows them in every chat: which environment to test against, how to name requests, what never to touch.
 
 ## Team notes in kurlo-agent.md
 

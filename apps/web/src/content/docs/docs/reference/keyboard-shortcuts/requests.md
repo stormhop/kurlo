@@ -1,5 +1,6 @@
 ---
 title: "Request editor shortcuts"
+description: "Keyboard shortcuts for sending requests, managing tabs and editing in the request editor."
 ---
 
 ## Requests
@@ -24,10 +25,18 @@ title: "Request editor shortcuts"
 
 `Cmd/Ctrl Enter` runs the open request. It sends HTTP, MCP and AI requests, runs a GraphQL query, invokes a gRPC method, and connects or disconnects an SSE stream.
 
-For WebSocket and Socket.IO, press the same shortcut to connect. Once connected, press it in the Message editor to send the current message or event. Focus the URL field and press it to disconnect. On macOS the active button shows your configured shortcut when the workspace is wide enough.
+For WebSocket and Socket.IO, press the same shortcut to connect. Once connected, press it in the Message editor to send the current message or event. Focus the URL field and press it to disconnect. On macOS both buttons show your configured shortcut when the workspace is wide enough; the one the shortcut does not trigger right now shows it dimmed.
 
 `Escape` cancels only while the open request is running; otherwise it closes menus as before. Closing several tabs asks about unsaved changes and drafts one tab at a time, and stops if you cancel.
 
-The `Alt` shortcuts other than the tab ones leave text fields alone, so `AltGr` combinations still type characters such as `€` there.
+The `Alt` shortcuts other than the tab ones leave text fields alone, so `AltGr` combinations still type characters such as `€` there. On Windows and Linux a character typed with `AltGr`, such as `\` on a German keyboard, never triggers a shortcut, even one allowed in text fields.
+
+The tab shortcuts follow the digit keys, not the characters they type, so `Cmd/Ctrl 1` … `Cmd/Ctrl 9` work on AZERTY keyboards too.
 
 Two more work without a binding and cannot be remapped: `Enter` in the URL field sends the request — or connects a WebSocket, Socket.IO or SSE request — and a middle click on a tab closes it.
+
+## See also
+
+- [Remapping](/docs/reference/keyboard-shortcuts/remapping/)
+- [Manage saved requests](/docs/guides/workspaces/requests/)
+- [Sidebar shortcuts](/docs/reference/keyboard-shortcuts/sidebar/)

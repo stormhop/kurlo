@@ -1,6 +1,9 @@
 ---
 title: "Inspect requests and edit examples"
+description: "Watch requests reach the mock server, find unmatched ones, and edit the examples that answer them."
 ---
+
+While your client talks to the mock, the request log shows what it asked for and which example answered, so you can see at once what is missing.
 
 ## The request log
 
@@ -28,3 +31,9 @@ Clicking a route, or a matched row in the log, opens the example behind it.
 ## Reproducing recorded response times
 
 Each example knows how long the real call took. **Reproduce recorded response times** replays that delay, which is a cheap way to see a loading state that a local mock otherwise never shows. It is off by default.
+
+## See also
+
+- [Match requests to examples](/docs/guides/mock-server/matching/)
+- [Save a response example](/docs/guides/examples/capture/)
+- [Mock an API for your frontend](/docs/getting-started/tutorials/mock-for-frontend/)

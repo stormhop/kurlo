@@ -1,6 +1,9 @@
 ---
 title: "Mock server scope and limits"
+description: "What the mock server answers, who can reach it, and what it does not simulate."
 ---
+
+The mock server is built for local development: it is reachable only from your computer and serves exactly what you recorded.
 
 ## Scope and safety
 
@@ -18,3 +21,9 @@ If the port is taken, Kurlo says so rather than failing silently — pick anothe
 - It does not serve HTTPS, and it does not match on the request body.
 
 If you need any of those, [open an issue](https://github.com/stormhop/kurlo/issues) — they are all extensions of the same matching, not rewrites of it.
+
+## See also
+
+- [Start the mock server](/docs/guides/mock-server/start/)
+- [Match requests to examples](/docs/guides/mock-server/matching/)
+- [Enforce CORS](/docs/guides/browser-security/cors/)

@@ -1,5 +1,6 @@
 ---
 title: "Run context and cookies"
+description: "pm.info, pm.cookies and pm.execution.skipRequest() for reading the current run and skipping a request."
 ---
 
 ## `pm.info`
@@ -35,3 +36,9 @@ Called from a **pre-request** script, skips the send entirely. The request is re
 // Only hit the billing API when the environment opts in.
 if (pm.environment.get("mode") !== "live") pm.execution.skipRequest()
 ```
+
+## See also
+
+- [Variable scopes](/docs/reference/scripting-api/variables/)
+- [Sending and receiving cookies](/docs/guides/cookies/sending/)
+- [Data-driven runs](/docs/guides/collection-runner/data/)

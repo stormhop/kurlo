@@ -1,5 +1,6 @@
 ---
 title: "OAuth 2.0 in CI"
+description: "Get a fresh OAuth 2.0 access token in each CLI run, and which grants work without a person present."
 ---
 
 A run gets its own access token rather than relying on one the app saved. The saved token lives in the machine-local secret store and never reaches a checkout, so relying on it would mean an OAuth-protected collection simply could not run in CI.
@@ -21,3 +22,9 @@ Keep the client secret out of the workspace and pass it in:
 ```bash
 kurlo run . --env CI --var oauthClientSecret="$OAUTH_CLIENT_SECRET"
 ```
+
+## See also
+
+- [OAuth 2.0](/docs/guides/authentication/oauth2/)
+- [GitHub Actions](/docs/guides/cli-runner/ci/)
+- [Variables and data files](/docs/guides/cli-runner/data/)

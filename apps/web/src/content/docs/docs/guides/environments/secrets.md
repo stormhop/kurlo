@@ -1,6 +1,9 @@
 ---
 title: "Secret variables and environment safety"
+description: "Mask secret values, delete and color environments, and keep environments away from AI agents."
 ---
+
+Keep tokens out of sight and out of exports, and protect the environments where a mistake would hurt, such as production.
 
 ## Secret variables
 

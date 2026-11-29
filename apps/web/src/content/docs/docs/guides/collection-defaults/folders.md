@@ -1,6 +1,9 @@
 ---
 title: "Folder defaults"
+description: "Give a folder its own headers, auth, scripts and tests for every request inside it."
 ---
+
+When part of a collection talks to a different service or needs other credentials, give that folder its own defaults instead of splitting the collection.
 
 Open a folder's `...` menu and choose **Settings**. The folder gets the same **Headers**, **Auth**, **Script**, and **Tests** tabs as the collection, and they apply to every request in the folder, subfolders included.
 

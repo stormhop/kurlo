@@ -1,6 +1,17 @@
 ---
 title: "Configure collection defaults"
+description: "Set the headers, variables, auth, scripts and settings every request in a collection inherits."
 ---
+
+Collection defaults are the settings every request in a collection shares: the base headers, the auth, common variables and scripts. Set them once here instead of on each request.
+
+1. Open the collection's **⋯** menu and choose **Settings**.
+2. Pick the tab for what you want to share, such as **Headers** or **Auth**, and fill it in.
+3. With manual saving, click **Save**.
+
+![Collection settings with reusable default HTTP headers](../../../../../assets/screenshots/collection-defaults.png)
+
+Requests pick the defaults up when they are sent. A request can still override a header or a setting, and uses the collection's auth when its own is set to **Inherit auth**.
 
 ## Available defaults
 

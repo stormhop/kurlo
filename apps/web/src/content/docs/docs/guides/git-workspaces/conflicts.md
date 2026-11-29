@@ -1,6 +1,9 @@
 ---
 title: "Conflicts and diagnostics"
+description: "Resolve merge conflicts inside Kurlo and diagnose problems with a Git workspace."
 ---
+
+When two people change the same file, or a file stops loading after a hand edit, Kurlo stops and shows you what is wrong instead of guessing.
 
 ## Conflicts
 
@@ -21,3 +24,9 @@ Diagnostics appear when YAML exists but is incomplete, invalid, or references so
 The Git screen lists problems from every workspace in the folder, not only the open one, and names the workspace each problem locks. A file Kurlo cannot read is never rewritten or deleted while it is broken; the rest of the workspace saves as usual.
 
 Use diagnostics to jump to the affected workspace, collection, request, or environment. After you fix a file with **Edit YAML**, the workspace reloads by itself.
+
+## See also
+
+- [Daily Git flow](/docs/guides/git-workspaces/workflow/)
+- [Changes made outside Kurlo](/docs/guides/git-workspaces/external-changes/)
+- [Kurlo YAML format](/docs/reference/kurlo-yaml-format/)

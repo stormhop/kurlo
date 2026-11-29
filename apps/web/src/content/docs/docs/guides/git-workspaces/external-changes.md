@@ -1,6 +1,9 @@
 ---
 title: "Changes made outside Kurlo"
+description: "How Kurlo picks up files edited in another editor or pulled from Git, and how it names files."
 ---
+
+A Git workspace is plain files, so they can change outside Kurlo: in an editor, through a `git pull` in the terminal, or by a script. This page explains how Kurlo names those files and picks up such changes.
 
 A folder or file is always named after the workspace, collection, request, or environment it holds, so paths in Git read like the names in the app. When a name changes, in the app, by editing the YAML, or in a pulled commit, Kurlo moves the file on its next save and Git shows a rename under Changes; commit it like any other change. Opening or pulling never moves files by itself. An object's ID never changes with its name.
 
@@ -27,3 +30,9 @@ When this happens, the Git screen lists one entry per problem and pauses editing
 - Destructive actions such as discard and force-push are explicit UI actions.
 - Pull, checkout, stash, commit, discard and conflict resolution wait while `kurlo mcp` or another Kurlo process is writing the workspace, so a commit never captures half of an agent's batch of changes.
 - Unknown YAML fields are preserved where possible so future versions and third-party tools can coexist.
+
+## See also
+
+- [Conflicts and diagnostics](/docs/guides/git-workspaces/conflicts/)
+- [Directory layout and root index](/docs/reference/kurlo-yaml-format/layout/)
+- [Session behavior and secrets](/docs/guides/mcp-server/sessions/)

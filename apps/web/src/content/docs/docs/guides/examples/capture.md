@@ -1,6 +1,9 @@
 ---
 title: "Save a response example"
+description: "Save a response as a named example from the response panel or from request history."
 ---
+
+An example is a saved response: a known-good answer, an error case, or a reply you cannot easily reproduce. Examples document the API, feed the [mock server](/docs/guides/mock-server/) and serve as a baseline to compare new responses with.
 
 ## Saving an example
 

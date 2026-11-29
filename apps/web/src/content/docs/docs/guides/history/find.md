@@ -1,6 +1,9 @@
 ---
 title: "Find a request in history"
+description: "Open request history in the sidebar and browse entries grouped by day."
 ---
+
+Every request you send is recorded in history, with its response. Use it to get back to a call you made earlier, including one you never saved.
 
 ## Opening history
 
@@ -21,3 +24,13 @@ Each row shows the time, method, status, and URL. The status is color-coded with
 Toggle a day open or closed with the chevron. Days collapse independently — you can keep "Today" open and the rest minimized.
 
 ![History panel with a successful request grouped under Today](../../../../../assets/screenshots/history.png)
+
+## Filter the list
+
+The filter at the top of the History panel matches URLs and request names, and the status buttons narrow the list to `2xx`, `3xx`, `4xx` or `5xx`. The command palette (`Cmd/Ctrl K`) searches saved requests, not history.
+
+## See also
+
+- [Inspect a recorded request](/docs/guides/history/inspect/)
+- [Manage history](/docs/guides/history/manage/)
+- [Retention and privacy](/docs/guides/history/retention/)

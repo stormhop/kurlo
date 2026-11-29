@@ -1,6 +1,9 @@
 ---
 title: "Choose the load"
+description: "Pick a load preset or shape your own stages, and set the thresholds a test must meet."
 ---
+
+Decide how much load the test puts on the API and over what time, and set the thresholds that decide whether it passed.
 
 Open **Load & thresholds**. Set **Normal load** and pick a preset — each card shows the shape it applies — then adjust its duration or stages. The test stores only the resulting load, not the preset's name: a card stays highlighted while the settings match that preset exactly, and **Custom** is highlighted as soon as you change a value. The chart shows the planned load over time; hovering or editing a stage highlights its part of the chart. Applying a preset replaces the load profile; it keeps your flow, checks, data and thresholds.
 
@@ -35,3 +38,9 @@ Add thresholds under the load profile. Each reads as a sentence, such as *p(95) 
 Response-time statistics include median, average, minimum, maximum, p90, p95 and p99. The UI uses milliseconds for durations and percentages for rates. In YAML and k6 scripts, rates use fractions: `1%` becomes `0.01`.
 
 A failed threshold makes the run **Failed**, even if the process finishes normally. Enable **Stop the test early** to let k6 stop a run when that threshold fails. A failed check and a failed HTTP request are separate metrics; set thresholds for both when both matter to your test.
+
+## See also
+
+- [Build a flow](/docs/guides/load-testing/flow/)
+- [Install and run k6](/docs/guides/load-testing/run/)
+- [Load test file](/docs/reference/kurlo-yaml-format/load-test/)

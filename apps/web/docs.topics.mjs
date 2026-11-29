@@ -12,6 +12,12 @@ export const DOCS_TOPICS = {
     ['bruno', 'From Bruno'],
     ['verify', 'Verifying the import'],
   ],
+  '/docs/getting-started/tutorials/': [
+    ['test-in-ci', 'Test an API in CI'],
+    ['login-token', 'Log in once, reuse the token'],
+    ['mock-for-frontend', 'Mock an API for your frontend'],
+    ['share-with-git', 'Share a workspace through Git'],
+  ],
   '/docs/guides/request-types/': [
     ['choose', 'Choose a request type'],
     ['http', 'HTTP'],

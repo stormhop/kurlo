@@ -1,8 +1,9 @@
 ---
 title: "Request variables"
+description: "Set variables for a single request that override environment, collection and global values."
 ---
 
-The **Vars** tab of a request holds variables that belong to that request only. It has two tables, as in Bruno.
+The **Vars** tab of a request holds variables that belong to that request only: values it needs without touching the shared environment, and values it takes from its own response. It has two tables, as in Bruno.
 
 ![The Vars tab with a Pre Request variable and a Post Response variable taken from the response](../../../../../assets/screenshots/request-vars.png)
 

@@ -1,6 +1,9 @@
 ---
 title: "Project context and limits"
+description: "Connect a project folder, attach files and imports, and learn what the agent can and cannot read."
 ---
+
+Give the agent more to work with, such as your project's source code or a spec file, and keep an eye on how much of the model's context a chat uses.
 
 ## Project folders, files and imports
 

@@ -1,5 +1,6 @@
 ---
 title: "Variable scopes"
+description: "Which scope a variable's value comes from, how to check and edit it in place, and how nested variables resolve."
 ---
 
 ## Scopes

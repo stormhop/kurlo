@@ -1,6 +1,9 @@
 ---
 title: "Default location and data"
+description: "Set the default folder for new workspaces and exports, and export or import all data."
 ---
+
+Choose where new workspaces go by default, and back up or restore all of Kurlo's data.
 
 ## Default location
 

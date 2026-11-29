@@ -1,6 +1,9 @@
 ---
 title: "Cookies and URL encoding"
+description: "Turn the cookie jar on or off for a request, and control how URLs are encoded."
 ---
+
+Two settings decide what Kurlo adds to a request on its way out: cookies from the jar, and percent-encoding of the URL. Both are on by default.
 
 ## Cookie jar
 
@@ -20,4 +23,4 @@ See [Cookies](/docs/guides/cookies/) for manual cookie editing, matching rules, 
 - A space typed in a query value (`q=hello world`) becomes `q=hello+world`. An existing escape such as `%20` or `%2B` keeps its spelling.
 - Cyrillic / emoji / other non-ASCII characters are encoded per RFC 3986.
 
-Turn this off if your server uses non-standard encoding rules — Kurlo will then transmit your URL byte-for-byte as you typed it.
+Turn it off when a server expects non-standard encoding, or to test how it handles a raw URL: Kurlo then sends the URL byte for byte as you typed it.

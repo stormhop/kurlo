@@ -1,6 +1,11 @@
 ---
 title: "Saving"
+description: "Choose between autosave and manual save, and set the autosave delay."
 ---
+
+Choose whether Kurlo saves your edits as you type or waits until you save.
+
+![General settings with the Saving row and the autosave delay](../../../../../assets/screenshots/settings-general.png)
 
 Under **Editing**, the **Saving** row switches between two modes:
 
@@ -14,3 +19,9 @@ The mode covers every editor that has a **Save** button: requests, collection an
 Some things are saved right away in both modes, because they are actions rather than edits: creating, renaming from the sidebar, moving and deleting collections, folders and workspaces; **Protect from AI agents** and **Sandbox for the agent**; the environment in use; history, cookies and run results; and values that scripts write with `pm.environment.set(...)`, `pm.globals.set(...)` and similar calls. A value a script writes is saved on its own, without the unsaved edits next to it.
 
 In manual-save mode, an all-data export contains the last saved version of each request, not unsaved editor changes. Kurlo warns you before exporting when dirty requests exist.
+
+## See also
+
+- [Global variables and saving](/docs/guides/environments/global/)
+- [Startup and tabs](/docs/guides/settings/start-and-tabs/)
+- [Performance](/docs/troubleshooting/performance/)

@@ -1,10 +1,18 @@
 ---
 title: "Manage the cookie jar"
+description: "View, add, edit and delete cookies in each workspace's cookie jar."
 ---
+
+The Cookies page shows every cookie in the workspace's jar. Use it to check what a login stored, to add a cookie by hand, or to clear a session and start over.
 
 ## Managing cookies
 
-Open cookies from the cookie icon at the bottom of the activity rail, on the far left of the window. Cookies open as a page in their own **Cookies** tab, like the Collection Runner and the mock server, and the sidebar keeps showing your collections. The left column of the page lists **Browser sync** and every domain in the jar; scroll it to reach any domain, however many there are. The rest of the page shows the domain you pick, with its cookie count, how many last only for this session and how many have expired. Click a request tab to go back to your request, and close the **Cookies** tab when you are done.
+Click the cookie icon at the bottom of the activity rail. The **Cookies** tab opens beside your requests:
+
+- The left column lists **Browser sync** and every domain in the jar.
+- The rest of the page shows the domain you pick, with its cookie count, how many last only for this session and how many have expired.
+
+Click a request tab to go back to your request, and close the **Cookies** tab when you are done.
 
 - **Find a domain** with the filter above the list. A yellow dot and *some without a value* under a domain mean one of its cookies has no value on this computer.
 - **Add a domain** with **+** next to the **Domains** heading; Kurlo opens a new cookie for it straight away. When the jar is empty, the main area offers to add a cookie for the domain of the open request or any domain you type.
@@ -38,3 +46,9 @@ Cookie: debug=true; session=manual
 ```
 
 This is useful when reproducing a production request exactly from a copied cURL command.
+
+## See also
+
+- [Sending and receiving cookies](/docs/guides/cookies/sending/)
+- [Browser cookie sync](/docs/guides/cookies/sync/)
+- [Cookies and URL encoding](/docs/guides/request-settings/cookies-and-encoding/)

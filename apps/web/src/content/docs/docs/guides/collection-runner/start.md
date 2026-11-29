@@ -1,6 +1,17 @@
 ---
 title: "Run a collection"
+description: "Open the Collection Runner, choose the requests to run, and start a run."
 ---
+
+Run every request of a collection or folder in one go and get a pass or fail for each, for example as a smoke test after a deploy.
+
+1. Click the collection name in the sidebar and click **Run**.
+2. Check which requests are selected.
+3. Press **Run N requests**.
+
+![Collection Runner with four selected requests grouped by folder, ready to run](../../../../../assets/screenshots/collection-runner-setup.png)
+
+The rest of this page lists every way to open the runner and choose its requests.
 
 ## Opening the runner
 
@@ -23,3 +34,9 @@ The runner list groups requests by folder and shows each request's method/transp
 - Run just a folder by launching from that folder's menu.
 
 Tags are inferred from folder path, transport label, and request type. For example, `Billing / Refunds / POST / http` gives you useful filters without adding a separate tagging UI.
+
+## See also
+
+- [Timing and iterations](/docs/guides/collection-runner/execution/)
+- [Data-driven runs](/docs/guides/collection-runner/data/)
+- [Run a collection with kurlo run](/docs/guides/cli-runner/run/)

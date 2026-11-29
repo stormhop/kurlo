@@ -1,6 +1,9 @@
 ---
 title: "Browser origin and credentials"
+description: "Set the page origin and credentials mode Kurlo uses to check a request as a browser would."
 ---
+
+These settings describe the page your frontend runs on: its origin, whether requests look like they come from a browser, and whether they carry cookies.
 
 ## Browser origin
 
@@ -35,3 +38,9 @@ Enabling CORS or CSP checks also activates the browser-like user agent and origi
 With credentials enabled, `Access-Control-Allow-Origin: *` is rejected; the server must return the exact emulated origin.
 
 This option does not enable the cookie jar by itself. The request's **Disable cookie jar** setting still wins.
+
+## See also
+
+- [Enforce CORS](/docs/guides/browser-security/cors/)
+- [Enforce CSP connect-src](/docs/guides/browser-security/csp/)
+- [Browser emulation and privacy](/docs/guides/cookies/privacy/)

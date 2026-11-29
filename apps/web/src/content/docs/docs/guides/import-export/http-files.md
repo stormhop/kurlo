@@ -1,6 +1,9 @@
 ---
 title: "Import .http or .rest files"
+description: "Import .http and .rest files from the JetBrains HTTP Client and VS Code REST Client."
 ---
+
+Bring in requests written as `.http` or `.rest` files for the JetBrains HTTP Client or the VS Code REST Client.
 
 ## From a `.http` / `.rest` file
 

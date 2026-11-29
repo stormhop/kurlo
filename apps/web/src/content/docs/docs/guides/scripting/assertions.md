@@ -1,8 +1,11 @@
 ---
 title: "Assertions"
+description: "Check status, headers, timing and JSON fields without writing code."
 ---
 
-For checks that need no code, open **Scripts → Assertions** on an HTTP or GraphQL request. Each row is a target, a check and the expected value. The **Add** row inserts common ones: status 200, a 2xx status, a response faster than one second, a JSON content type and a field that exists.
+Assertions check a response without code: the status, a header, the response time or a field in the JSON body. Each row is a target, a check and the expected value.
+
+Open **Scripts → Assertions** on an HTTP or GraphQL request. The **Add** row inserts common ones: status 200, a 2xx status, a response faster than one second, a JSON content type and a field that exists.
 
 ![Three assertions on the status, the content type and the length of a JSON array](../../../../../assets/screenshots/request-assertions.png)
 
@@ -26,3 +29,9 @@ Assertions are saved in the request file as `assertions`. A Postman export turns
 ## Snippets
 
 The **Snippets** row above the editor inserts working code at the end of the current script — setting a variable, adding a header, editing or signing the body, asserting a status, checking a JSON schema. Hovering a snippet shows the code it will insert.
+
+## See also
+
+- [Test scripts](/docs/guides/scripting/tests/)
+- [Test results](/docs/guides/response-viewer/tests/)
+- [Reports and exported variables](/docs/guides/cli-runner/reports/)

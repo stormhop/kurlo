@@ -1,6 +1,9 @@
 ---
 title: "Load tests with k6"
+description: "Run the k6 load tests saved in a collection from the command line with kurlo load."
 ---
+
+Run the k6 load tests you built in the app from the command line, for example on a schedule or before a release.
 
 Build the flow and load profile in the app with [load testing with k6](/docs/guides/load-testing/). `kurlo load` reads the load tests saved in a collection's `loadtests/` folder. It uses the same flow, collection defaults, auth, data, load profile and thresholds as the app. k6 runs the generated script as a separate process; install Grafana k6 on the machine that runs the test. Listing and exporting work without k6.
 

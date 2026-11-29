@@ -1,6 +1,9 @@
 ---
 title: "Import a cURL command"
+description: "Paste a cURL command into the URL bar to turn it into a request with its headers, body and auth."
 ---
+
+The quickest way to turn a call from the terminal, the browser's DevTools or an API's documentation into a request: paste the cURL command into the URL bar.
 
 ## From curl
 
@@ -17,3 +20,9 @@ Paste a curl command directly into the URL bar of a new request. Kurlo parses:
 Combined short flags such as `-sSL` or `-sSLo out.json` are read the way curl reads them. URL-only curl commands work too — `curl https://api.example.com/users` becomes a GET request.
 
 When a command uses an option Kurlo cannot carry over, such as headers read from a file (`-H @headers.txt`) or `--negotiate`, the paste stops with a message naming the option instead of importing a request that would send something different.
+
+## See also
+
+- [HTTP](/docs/guides/request-types/http/)
+- [Code snippets](/docs/guides/code-generation/)
+- [Import .http or .rest files](/docs/guides/import-export/http-files/)

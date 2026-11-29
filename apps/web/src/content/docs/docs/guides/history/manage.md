@@ -1,6 +1,9 @@
 ---
 title: "Manage history"
+description: "Reopen history entries, save them as examples or to a collection, and delete or clear history."
 ---
+
+Keep the history entries worth keeping by saving them to a collection or as examples, and delete the rest.
 
 ## History entry menu
 
@@ -18,4 +21,4 @@ The `•••` button in the History header has:
 
 - **Clear all** removes history entries and their stored responses across workspaces in the current profile. Kurlo asks for confirmation and keeps your saved collections.
 
-There's no per-day clear in the UI — if you want to keep specific days, save them to a collection first, then *Clear all*.
+There is no way to clear a single day. To keep some entries, save them to a collection first, then choose **Clear all**.

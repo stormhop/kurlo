@@ -1,5 +1,6 @@
 ---
 title: "Connectivity"
+description: "Fix timeouts, TLS certificate errors, corporate proxies and DNS failures."
 ---
 
 ## "The request timed out" on every request

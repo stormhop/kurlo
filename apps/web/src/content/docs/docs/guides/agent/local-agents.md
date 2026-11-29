@@ -1,5 +1,6 @@
 ---
 title: "Local agents"
+description: "Answer chats with Codex or Claude Code on their own accounts, or with any model through your own connection."
 ---
 
 The agent picker in the message box chooses who answers. **On this computer** lists installed coding agents that run with their own account, such as Codex, with their models. Effort has its own menu beside the picker. **Kurlo agent · any model** lists your model connections, such as OpenRouter or an API key. Both share one chat list.
@@ -30,3 +31,9 @@ To connect Claude Code:
 The card then shows **Connected**. **Reconnect** checks the CLI again (if the CLI has signed out since, the card shows **Signed out** and a **Sign in** button), the model menu changes the default model at once, and **Remove connection** stops active Claude Code work and removes the connection from Kurlo without signing the CLI out. Select **Claude Code** under **On this computer** in the agent picker; its models are listed below it by full name (Fable 5.2, Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5), and the one the CLI uses by default is preselected and marked **default**. The **Effort** menu beside the picker offers Low, Medium, High, Extra high and Max; High is preselected, and Kurlo always passes the chosen level to the CLI. Some models, such as Fable, may need usage credits on your Claude plan; the CLI's reason then shows in the chat. **Chat details** shows the chat's tokens, the cost at API prices (a subscription is not billed per token), the last request's context against the model's window, and the Claude plan's 5-hour and weekly limits with their reset times; Kurlo reads the limits and the default model with the CLI's `/usage` command, which uses no tokens, whenever it checks the connection, and updates them after each turn; they also appear in Settings → AI. **Stop** ends the current turn, and your next message resumes the same native session. Workspace edits use Kurlo’s approval cards.
 
 Claude Code keeps its native conversation separately from Kurlo’s encrypted chat copy. Deleting the chat in Kurlo removes the Kurlo copy.
+
+## See also
+
+- [AI connections](/docs/guides/settings/ai/)
+- [Ask the agent](/docs/guides/agent/chat/)
+- [Approvals and permissions](/docs/guides/agent/approvals/)

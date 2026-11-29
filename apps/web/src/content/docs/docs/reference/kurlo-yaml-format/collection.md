@@ -1,5 +1,6 @@
 ---
 title: "Collection file"
+description: "Fields of collection.yml: name, folders, pinned environments and collection defaults."
 ---
 
 Path: `workspaces/<workspace>/collections/<collection filesystemName>/collection.yml`

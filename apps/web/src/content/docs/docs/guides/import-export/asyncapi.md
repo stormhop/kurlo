@@ -3,6 +3,8 @@ title: "Import AsyncAPI for Kafka and MQTT"
 description: Build Kafka producers and consumers, or an MQTT session with subscriptions and saved messages, from an AsyncAPI 2.x or 3.x document.
 ---
 
+An AsyncAPI document describes the topics and messages of an event-driven API. Import it to get ready-made Kafka producers and consumers, or an MQTT session, with example messages filled in.
+
 Select **AsyncAPI** in **Import collection**, click **Import**, and choose a JSON or YAML AsyncAPI 2.x or 3.x document. You can also drop the file onto the window. Kurlo builds a collection named after `info.title` with [Kafka requests](/docs/guides/request-types/kafka/) for Kafka servers and an [MQTT request](/docs/guides/request-types/mqtt/) for MQTT servers.
 
 Servers with the `kafka` or `kafka-secure` protocol make Kafka requests; `mqtt`, `mqtt5`, `secure-mqtt`, `ws` and `wss` make MQTT. When a document has both, each channel goes to the protocol of the servers it lists, or to both when it lists none. A document without servers uses MQTT when its bindings are MQTT only, and Kafka otherwise.

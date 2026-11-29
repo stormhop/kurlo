@@ -1,6 +1,9 @@
 ---
 title: "Browser emulation and privacy"
+description: "How browser emulation treats cookies, and how cookies are backed up and kept private."
 ---
+
+Cookies often hold live sessions, so Kurlo keeps them on your computer, encrypted, and out of anything you share.
 
 ## Browser emulation and CORS
 
@@ -18,3 +21,9 @@ reachable only with the pairing token. The token and the sync allowlist live in
 store; no cookie leaves the machine, and the browser extension talks to `127.0.0.1` and nothing else.
 
 If you need to remove sensitive cookies, clear them from the cookie page or clear request history/all data from Settings.
+
+## See also
+
+- [Browser cookie sync](/docs/guides/cookies/sync/)
+- [Export all data](/docs/guides/backup-recovery/export/)
+- [Browser origin and credentials](/docs/guides/browser-security/configure/)

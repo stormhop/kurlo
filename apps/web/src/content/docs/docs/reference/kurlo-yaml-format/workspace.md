@@ -1,5 +1,6 @@
 ---
 title: "Workspace file"
+description: "Fields of workspace.yml, the workspace README, and the secret managers environments can link to."
 ---
 
 Path: `workspaces/<workspace filesystemName>/workspace.yml`

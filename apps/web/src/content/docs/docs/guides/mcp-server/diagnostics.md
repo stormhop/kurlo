@@ -1,6 +1,9 @@
 ---
 title: "Diagnose API requests"
+description: "Let an assistant find out why a request failed: status, unresolved variables, failed tests and more."
 ---
+
+When a request fails in the app, a connected assistant can find out why on its own: the error, the variables nothing set, and how the response differs from a saved example.
 
 ## When a request fails
 

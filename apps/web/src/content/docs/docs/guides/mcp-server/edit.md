@@ -1,6 +1,9 @@
 ---
 title: "Writing to the workspace"
+description: "How assistants create and change requests, collections and variables in the workspace files."
 ---
+
+Assistants connected through `kurlo mcp` can create and change requests, collections, examples and variables. They write the same files the app does, so every change is visible and reviewable.
 
 The write tools change the same YAML files the app writes, through the same code, so the result looks exactly as if you had made it in the app. In a [Git-backed workspace](/docs/guides/git-workspaces/) every change shows up in Git, and a deletion can be undone from history. Each result names the file it wrote.
 

@@ -1,6 +1,9 @@
 ---
 title: "Read-only mode and protected environments"
+description: "Start the MCP server read-only, or keep chosen environments out of reach of AI assistants."
 ---
+
+Limit what connected assistants may do: offer them only reading tools, or keep sensitive environments, such as production, out of their reach.
 
 ## Read-only
 

@@ -90,6 +90,7 @@ Send the request again. Your tests show green in the response **Scripts** panel.
 
 ## Next steps
 
+- [Follow a tutorial](/docs/getting-started/tutorials/) — test an API in CI, reuse a login token, mock an API, or share a workspace through Git.
 - [Configure auth](/docs/guides/authentication/) — Bearer, OAuth2, AWS SigV4, etc.
 - [Import an existing collection](/docs/guides/import-export/).
 - [Full scripting API](/docs/reference/scripting-api/).

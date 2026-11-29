@@ -1,6 +1,9 @@
 ---
 title: "Sending and receiving cookies"
+description: "Which cookies Kurlo attaches to a request, and how Set-Cookie responses update the jar."
 ---
+
+Like a browser, Kurlo remembers the cookies a server sets and sends them back on later requests to the same site, so a session started by a login request carries over to the next call.
 
 ## How cookies are sent
 
@@ -19,3 +22,9 @@ gRPC does not use the browser-style cookie jar path.
 When a response includes `Set-Cookie`, Kurlo stores it in the active workspace jar. The jar is encrypted alongside the rest of the request store.
 
 Cookies are refreshed after normal sends and after Collection Runner runs.
+
+## See also
+
+- [Manage the cookie jar](/docs/guides/cookies/manage/)
+- [Cookies and URL encoding](/docs/guides/request-settings/cookies-and-encoding/)
+- [Headers and timeline](/docs/guides/response-viewer/timeline/)

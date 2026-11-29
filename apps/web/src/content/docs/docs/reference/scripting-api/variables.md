@@ -1,5 +1,6 @@
 ---
 title: "Variable scopes"
+description: "Read and write globals, environment, collection and runtime variables from scripts."
 ---
 
 `pm.variables`, `pm.globals`, `pm.environment`, and `pm.collectionVariables` all expose the same four methods:

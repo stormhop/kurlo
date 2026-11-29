@@ -1,6 +1,9 @@
 ---
 title: "Script patterns and limits"
+description: "Common script recipes, such as chained auth, and the limits scripts run under."
 ---
+
+Recipes for common scripting jobs, and the limits every script runs under.
 
 ## Common patterns
 

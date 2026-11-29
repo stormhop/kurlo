@@ -3,6 +3,8 @@ title: "Import WSDL for SOAP"
 description: Build SOAP 1.1 and 1.2 requests with sample envelopes from a WSDL 1.1 file or URL.
 ---
 
+Import a WSDL description of a SOAP service to get one ready-to-send request per operation, with the SOAP envelope and headers filled in.
+
 Select **WSDL / SOAP** in **Import collection**, click **Import**, and choose a `.wsdl` or `.xml` file. You can also drop the file onto the window. Kurlo builds a collection with one HTTP request for every operation of every SOAP port.
 
 To import from a running service, select **WSDL from URL**, paste a link such as `https://example.com/Service.svc?wsdl` and click **Import**. Kurlo fetches the document itself, so redirects are followed and your proxy settings apply. Tick **Skip TLS certificate check** only for a server you trust that uses a self-signed or internal certificate.
@@ -50,3 +52,9 @@ Replace the sample values and send the request. The response opens as XML.
 - Kurlo stops after 100 imported files.
 - SOAP-encoded `rpc` bodies are written without `xsi:type` attributes.
 - WS-Security headers and WS-Addressing headers other than `Action` and `To`, such as `MessageID` and `ReplyTo`, are not generated. Add them to the envelope yourself.
+
+## See also
+
+- [HTTP](/docs/guides/request-types/http/)
+- [Import OpenAPI or Swagger](/docs/guides/import-export/openapi/)
+- [Client certificates (mTLS)](/docs/guides/request-settings/client-certificates/)

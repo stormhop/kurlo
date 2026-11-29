@@ -1,5 +1,6 @@
 ---
 title: "Agent shortcuts"
+description: "Keyboard shortcuts for the agent's chat, message box and chat list."
 ---
 
 ## Agent

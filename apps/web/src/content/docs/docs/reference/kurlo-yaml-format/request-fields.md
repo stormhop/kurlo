@@ -1,5 +1,6 @@
 ---
 title: "Request fields"
+description: "Every field a request file can hold, for each request type."
 ---
 
 | Field | Contract |

@@ -1,20 +1,9 @@
 ---
 title: "Global proxy settings"
+description: "Set the app-wide proxy and see which proxy setting a request uses."
 ---
 
-## Precedence
-
-Kurlo resolves proxy configuration in this order:
-
-1. A non-empty proxy URL explicitly set on the request.
-2. A collection proxy URL inherited by a request that has not overridden that setting.
-3. The app-wide proxy under **Settings -> Proxy**.
-
-Clearing the proxy field on a request marks that field as a request override. The request then skips the collection proxy and falls back to the app-wide setting. Click **Reset** in the request Settings tab to clear its override markers and inherit collection defaults again.
-
-:::note
-Kurlo does not have a `direct://` per-request value. To connect directly, remove request and collection proxy URLs and set the global mode to **Off**.
-:::
+Behind a corporate proxy, set it once in Settings and every request uses it. A collection or a single request can still go through a different proxy.
 
 ## Global modes
 
@@ -39,3 +28,23 @@ For a custom proxy, configure:
 - **Proxy Bypass**: hosts that must connect directly.
 
 The global proxy password is kept only in the running app. Kurlo deliberately removes it from persisted preferences and all-data backups, so you must enter it again after restarting Kurlo or restoring a backup.
+
+## Precedence
+
+Kurlo resolves proxy configuration in this order:
+
+1. A non-empty proxy URL explicitly set on the request.
+2. A collection proxy URL inherited by a request that has not overridden that setting.
+3. The app-wide proxy under **Settings -> Proxy**.
+
+Clearing the proxy field on a request marks that field as a request override. The request then skips the collection proxy and falls back to the app-wide setting. Click **Reset** in the request Settings tab to clear its override markers and inherit collection defaults again.
+
+:::note
+Kurlo does not have a `direct://` per-request value. To connect directly, remove request and collection proxy URLs and set the global mode to **Off**.
+:::
+
+## See also
+
+- [Bypass rules](/docs/guides/proxy/bypass/)
+- [Collection and request proxies](/docs/guides/proxy/request-proxy/)
+- [Proxy](/docs/guides/settings/proxy/)

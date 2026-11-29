@@ -1,5 +1,6 @@
 ---
 title: "Request file"
+description: "The shape of a request file, with a full example, and how to edit it in Kurlo."
 ---
 
 Path: `workspaces/<workspace>/collections/<collection>/requests/<request filesystemName>.yml`
@@ -128,3 +129,9 @@ request:
 ```
 
 </details>
+
+## See also
+
+- [Request fields](/docs/reference/kurlo-yaml-format/request-fields/)
+- [Secrets and Git behavior](/docs/reference/kurlo-yaml-format/secrets/)
+- [Manage saved requests](/docs/guides/workspaces/requests/)

@@ -1,6 +1,9 @@
 ---
 title: "Search and filter a response"
+description: "Search a response body, and filter a JSON response down to what a JSONPath expression selects."
 ---
+
+Find text in a response body, or cut a large JSON response down to the values you care about with a JSONPath filter.
 
 ## Searching the body
 
@@ -10,7 +13,7 @@ Click the magnifying glass at the right end of the status row (or press the sear
 - `Enter` / `Shift+Enter` — same as next / previous
 - `Esc` — close the search bar without clearing the response
 
-Search is case-insensitive. For [paged responses](/docs/guides/response-viewer/large-responses/), it searches the visible page. Switch pages to search the rest.
+Search is case-insensitive.
 
 ![Response body search highlighting one match](../../../../../assets/screenshots/response-viewer-search.png)
 
@@ -30,8 +33,18 @@ For a JSON response, the funnel button next to search opens a filter bar above t
 - A path that starts with a dot is read jq-style: `.items[].id` is the same as `$.items[*].id`. Pipes and jq functions are not supported.
 - Conditions compare with `==`, `!=`, `<`, `<=`, `>`, `>=` and combine with `&&`, `||` and `!`. `?(@.isbn)` keeps items that have the field.
 - If the expression has a mistake, the body stays unfiltered and the bar says what is wrong and where.
-- The filter applies once you pause typing, or at once when you press `Enter`, so a large body is not filtered again on every keystroke. **Copy** always uses what is in the bar.
 - Search, **Copy** and paging work on the filtered result. `Esc` or the **×** closes the filter and shows the whole body again.
-- Numbers larger than JavaScript can hold exactly, such as long numeric IDs, can lose their last digits in the filtered view. The unfiltered body shows them as received.
 
 ![JSON response filtered to the ids of paid orders](../../../../../assets/screenshots/response-viewer-filter.png)
+
+## Limits and details
+
+- **Search in paged responses** covers the visible page. Switch pages to search the rest.
+- The filter applies once you pause typing, or at once when you press `Enter`, so a large body is not filtered again on every keystroke. **Copy** always uses what is in the bar.
+- Numbers larger than JavaScript can hold exactly, such as long numeric IDs, can lose their last digits in the filtered view. The unfiltered body shows them as received.
+
+## See also
+
+- [Reading the response body](/docs/guides/response-viewer/body/)
+- [Assertions](/docs/guides/scripting/assertions/)
+- [Large responses](/docs/guides/response-viewer/large-responses/)

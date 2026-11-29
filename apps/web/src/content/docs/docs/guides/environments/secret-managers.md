@@ -1,12 +1,19 @@
 ---
 title: "Secret managers"
+description: "Read variable values from Vault, 1Password, AWS, Google Cloud, Azure Key Vault and other secret managers at send time."
 ---
 
-An environment variable can take its value from a secret manager instead of storing it. The environment file keeps only a reference. Kurlo fetches the value when you send a request, keeps it in memory and shows it as `[secret]` in responses, history, script logs and test names.
+Link a variable to a secret manager, and nobody has to copy the shared API keys around: each person signs in to the vault on their own computer, and CI uses its own credentials. The environment file keeps only a reference. Kurlo fetches the value when you send a request, keeps it in memory and shows it as `[secret]` in responses, history, script logs and test names.
 
 ![The Prod environment with variables linked to Vault, 1Password, AWS and Google Cloud, and every key of a Vault secret imported with a prefix](../../../../../assets/screenshots/secret-managers-environment.png)
 
-Supported providers:
+## Set it up
+
+1. [Add a provider](#add-a-provider) for your vault and test the connection.
+2. [Link a variable](#link-a-variable) to a path in it.
+3. Send a request. Kurlo fetches the value on the first use.
+
+## Supported providers
 
 | Provider | How Kurlo reads it | Where credentials come from |
 |---|---|---|
@@ -22,15 +29,11 @@ Supported providers:
 | Command | Any program you choose, such as `pass` | Whatever the program uses |
 | Environment variables | The environment of the Kurlo process | Nothing to sign in to |
 
-Kurlo calls the services over their HTTP APIs or their official CLIs. It finds the CLIs in `PATH` and in the usual install folders, such as `/opt/homebrew/bin` on macOS and `Program Files`, `AppData\Local` and the WinGet links folder on Windows, so `op`, `aws`, `az` and `gcloud` work even when Kurlo was started before they were added to `PATH`. `keepassxc-proxy` is also found inside `KeePassXC.app` on macOS and in `Program Files\KeePassXC` on Windows. Google application default credentials are read from `CLOUDSDK_CONFIG` when it is set, otherwise from `%APPDATA%\gcloud` on Windows and `~/.config/gcloud` elsewhere. Paths in provider settings may start with `~/`, or `~\` on Windows.
-
 ## Add a provider
 
 1. Open **Environments** in the sidebar and click **+** next to **Secret providers**.
 2. Choose the provider type and fill in its address, account, region or project.
 3. Click **Save**, then **Test connection**.
-
-The form checks each field before saving and shows what to fix under it: a missing address or region, a URL without `https://` or with a user name and password in it, an AWS region or Google Cloud project in the wrong form, an Azure client ID that is not a GUID, an ID another provider already uses, or a timeout outside 1 second to 10 minutes. Credentials are checked too: tokens cannot contain spaces, and a Google Cloud key must be the whole JSON key file.
 
 Provider settings are saved in `workspace.yml`, so a Git workspace shares them with your team. Tokens and keys you enter under **On this device** are stored only on this computer, encrypted like other local secrets. Each person signs in on their own device.
 
@@ -240,3 +243,8 @@ Postman collections and environments can refer to Postman Vault as `{{vault:name
 Type `{{` and Kurlo offers `vault:` when the environment has secret variables. After `{{vault:`, the list shows only linked and secret variables, linked ones first, with the provider they come from. A `{{vault:name}}` that no variable matches is underlined like any undefined variable. If a variable is itself named `vault:name`, it wins.
 
 Exported environments contain linked variables as secrets with empty values.
+
+## Limits and details
+
+- **Checks in the provider form.** Each field is checked before saving, and the form shows what to fix under it: a missing address or region, a URL without `https://` or with a user name and password in it, an AWS region or Google Cloud project in the wrong form, an Azure client ID that is not a GUID, an ID another provider already uses, or a timeout outside 1 second to 10 minutes. Credentials are checked too: tokens cannot contain spaces, and a Google Cloud key must be the whole JSON key file.
+- **Finding CLIs.** Kurlo calls the services over their HTTP APIs or their official CLIs. It finds the CLIs in `PATH` and in the usual install folders, such as `/opt/homebrew/bin` on macOS and `Program Files`, `AppData\Local` and the WinGet links folder on Windows, so `op`, `aws`, `az` and `gcloud` work even when Kurlo was started before they were added to `PATH`. `keepassxc-proxy` is also found inside `KeePassXC.app` on macOS and in `Program Files\KeePassXC` on Windows. Google application default credentials are read from `CLOUDSDK_CONFIG` when it is set, otherwise from `%APPDATA%\gcloud` on Windows and `~/.config/gcloud` elsewhere. Paths in provider settings may start with `~/`, or `~\` on Windows.

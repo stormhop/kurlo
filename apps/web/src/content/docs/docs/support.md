@@ -22,3 +22,9 @@ Supporters get:
 - [Contribute](https://github.com/stormhop/kurlo/blob/main/CONTRIBUTING.md) code or docs.
 
 The Boosty link is also in the app under **Settings → Support**.
+
+## See also
+
+- [Asking for help](/docs/troubleshooting/support/)
+- [FAQ](/docs/faq/)
+- [Help](/docs/help/)

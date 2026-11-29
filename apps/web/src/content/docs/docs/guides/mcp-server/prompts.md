@@ -1,6 +1,9 @@
 ---
 title: "Prompts and tests"
+description: "Use the ready-made prompts the MCP server offers, and have an assistant write tests."
 ---
+
+Ready-made prompts let an assistant do a whole job in one command, such as syncing a collection with its spec or writing tests for a request.
 
 ## Prompts
 

@@ -1,6 +1,9 @@
 ---
 title: "Reading the response body"
+description: "Read JSON, HTML, XML and text responses with highlighting, folding and line numbers."
 ---
+
+The **Body** tab shows the response formatted for its type, so JSON, XML and HTML are readable without copying them anywhere else. You can override the format, fold blocks you do not need, and choose how long lines wrap.
 
 ## Body view
 
@@ -19,7 +22,7 @@ The body view auto-detects how to render the payload:
 
 The format menu next to the response actions shows **Auto** and the format Kurlo detected, for example **Auto · JSON**. Choose **JSON**, **XML**, **HTML** or **Text** to override it for the current request, for example when an API returns JSON as `text/plain` or you want to see the unformatted body. Kurlo keeps the choice for that request until you close its tab or choose **Auto** again.
 
-If the body is not valid in the chosen format, Kurlo shows it as text with a note above it. The format menu is not shown for binary bodies or for responses larger than 10 MB, which are paged as text. When a body is shown as JSON, you can filter it with JSONPath, and **Save to file** suggests the matching extension.
+If the body is not valid in the chosen format, Kurlo shows it as text with a note above it. When a body is shown as JSON, you can [filter it with JSONPath](/docs/guides/response-viewer/search-and-filter/#filtering-a-json-response), and **Save to file** suggests the matching extension.
 
 ## Folding
 
@@ -27,8 +30,14 @@ Hover over the body to see an arrow next to the line number of each JSON object 
 
 **Fold all** next to the response actions folds every block below the top level, so you can open the structure one level at a time. When anything is folded, the same button shows **Unfold all**. Line numbers keep their original values, so you can see how many lines a folded block hides.
 
-Search also looks inside folded blocks and unfolds the block that holds the current match. Plain-text responses cannot be folded. Folds reset when a new response arrives or you change the format.
+Search also looks inside folded blocks and unfolds the block that holds the current match.
 
 ## Wrapping long lines
 
-Long lines wrap to the width of the panel by default. Click **Wrap lines** next to the response actions to keep each line on one row and scroll sideways instead, which helps with long tokens or minified fields. Kurlo remembers the choice. Very large responses that Kurlo renders on demand always keep lines on one row.
+Long lines wrap to the width of the panel by default. Click **Wrap lines** next to the response actions to keep each line on one row and scroll sideways instead, which helps with long tokens or minified fields. Kurlo remembers the choice.
+
+## Limits and details
+
+- **Format menu.** It is not shown for binary bodies or for responses larger than 10 MB, which are [paged](/docs/guides/response-viewer/large-responses/) as text.
+- **Folding.** Plain-text responses cannot be folded. Folds reset when a new response arrives or you change the format.
+- **Wrapping.** Very large responses that Kurlo renders on demand always keep lines on one row.

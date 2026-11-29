@@ -1,6 +1,9 @@
 ---
 title: "Run a collection with kurlo run"
+description: "Run a workspace's collections from the terminal and read the summary kurlo run prints."
 ---
+
+`kurlo run` sends the requests of a workspace from the terminal, runs their scripts and assertions, and exits with an error code when anything fails. It reads the same files as the app, so what passes in the app passes in CI.
 
 ## Quick start
 

@@ -1,6 +1,9 @@
 ---
 title: "Headers and timeline"
+description: "Read response headers and cookies, and see where the request's time went in the timeline."
 ---
+
+Beyond the body, the response panel shows the headers the server sent, the cookies it set, and a timeline of where the time went.
 
 ## Headers view
 
@@ -15,6 +18,8 @@ When the response sets cookies, a *Cookies* tab appears next to *Headers* with t
 ## Timeline view
 
 The *Timeline* tab appears once a response carries connection details. It answers "where did the time go, and what did Kurlo actually send?".
+
+![Timeline tab with DNS, TCP and TLS events, the connection details and the request as sent](../../../../../assets/screenshots/response-timeline.png)
 
 - **Timeline** — connection requested, DNS lookup, TCP connect, TLS handshake, request sent, and first response byte, each stamped in milliseconds from the start of the send.
 - **Connection** — whether the connection was newly opened or reused from the pool, the local and remote addresses, every resolved address, and the negotiated TLS version, cipher suite, ALPN protocol, and SNI server name.

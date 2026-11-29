@@ -1,5 +1,6 @@
 ---
 title: "pm.sendRequest"
+description: "Send an HTTP request from a script, for example to fetch a token first."
 ---
 
 Makes an HTTP call from a script — for fetching a token before the send, or chaining setup. **Off by default:** turn on **Allow pm.sendRequest** in the request's Settings tab, or pass `--allow-send-request` to [`kurlo run`](/docs/guides/cli-runner/). Without it, the call throws and explains how to enable it.

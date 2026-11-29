@@ -1,6 +1,9 @@
 ---
 title: "Connect an OpenAPI spec"
+description: "Link a collection to an OpenAPI spec URL or file, on import or afterwards."
 ---
+
+Connect a collection to its OpenAPI spec, and Kurlo tells you when the spec changes and lets you review the changes before applying them.
 
 ## Connecting a collection
 
@@ -20,3 +23,9 @@ The **OpenAPI** tab shows whether the collection is in sync and when the spec wa
 ![The OpenAPI tab of a collection connected to a spec URL, in sync](../../../../../assets/screenshots/openapi-sync-panel.png)
 
 Kurlo also checks on its own while the app is open, every 15 minutes by default. Change it with **Check for updates**: off, every 5 or 15 minutes, every hour, every 6 hours or once a day. A minimized window does not check; the check runs when you come back. Kurlo sends `If-None-Match` and `If-Modified-Since`, so a server that supports them answers `304 Not Modified` and nothing is downloaded or compared. When an automatic check finds changes, a dot appears next to the collection in the sidebar and a short message says what changed. Click the dot to open the tab.
+
+## See also
+
+- [Review OpenAPI changes](/docs/guides/openapi-sync/review/)
+- [OpenAPI sync in CI and teams](/docs/guides/openapi-sync/automation/)
+- [Import OpenAPI or Swagger](/docs/guides/import-export/openapi/)

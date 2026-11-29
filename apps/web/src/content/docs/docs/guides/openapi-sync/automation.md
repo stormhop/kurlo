@@ -1,6 +1,9 @@
 ---
 title: "OpenAPI sync in CI and teams"
+description: "Commit the synced spec with the collection and check for spec changes in CI."
 ---
+
+Share the synced spec with your team through Git, and check for spec changes in CI.
 
 ## Files and teams
 

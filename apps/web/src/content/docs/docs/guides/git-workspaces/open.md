@@ -1,6 +1,9 @@
 ---
 title: "Open or clone a workspace"
+description: "Create a folder workspace, open an existing one, or clone a workspace from a Git remote."
 ---
+
+A Git workspace starts as a folder of YAML files. Create one from what you have in Kurlo, open a repository you already have, or clone one from a remote. For a guided walkthrough, see [Share a workspace through Git](/docs/getting-started/tutorials/share-with-git/).
 
 ## Starting a folder workspace
 
