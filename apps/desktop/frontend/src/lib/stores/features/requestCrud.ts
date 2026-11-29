@@ -7,6 +7,7 @@ import { addCollectionFolderPath } from '../../collections';
 import {
   DEFAULT_GRAPHQL_QUERY,
   DEFAULT_GRAPHQL_VARIABLES,
+  graphQLOperationType,
   parseGraphQLPayload,
 } from '../../graphql';
 import { resolveFormRequestTab } from '../../requestTabPreferences';
@@ -274,9 +275,10 @@ export const requestCrudFeature = {
     return type === 'ws' || type === 'socketio';
   },
 
-  savedRequestIsRunnerSkipped(this: RequestCrudHost, req: Pick<SavedRequest, 'requestType' | 'url' | 'method'>) {
+  savedRequestIsRunnerSkipped(this: RequestCrudHost, req: Pick<SavedRequest, 'requestType' | 'url' | 'method' | 'bodyContent'>) {
     const type = this.normalizeRequestTypeValue(req.requestType, req.url);
-    return this.savedRequestIsRealtime(req) || type === 'ai' || type === 'mcp' || (type === 'http' && req.method === 'SSE');
+    if (type === 'graphql' && graphQLOperationType(parseGraphQLPayload(req.bodyContent ?? '')) === 'subscription') return true;
+    return this.savedRequestIsRealtime(req) || type === 'ai' || type === 'mcp' || type === 'mqtt' || (type === 'http' && req.method === 'SSE');
   },
 
   savedRequestIsGraphQL(this: RequestCrudHost, req: Pick<SavedRequest, 'requestType' | 'url' | 'bodyType'>) {

@@ -54,7 +54,7 @@ type CollectionRunnerHost = {
   activeCollectionId: () => string;
   closeFloatingMenus: () => void;
   normalizeRequestTypeValue: (value: unknown, url?: string) => RequestType;
-  savedRequestIsRunnerSkipped: (req: Pick<SavedRequest, 'requestType' | 'url' | 'method'>) => boolean;
+  savedRequestIsRunnerSkipped: (req: Pick<SavedRequest, 'requestType' | 'url' | 'method' | 'bodyContent'>) => boolean;
   persistActiveRequestNow: (forceDisk?: boolean) => Promise<void>;
   guardWorkspaceWritable: (action?: string) => boolean;
   folderPathMatches: (path?: string[], prefix?: string[]) => boolean;
@@ -476,7 +476,7 @@ export const collectionRunnerFeature = {
     const runnableRequests = requests.filter(request => !this.savedRequestIsRunnerSkipped(request));
     const skippedRealtimeRequests = requests.filter(request => this.savedRequestIsRunnerSkipped(request));
     if (!runnableRequests.length) {
-      this.collectionImportToast = 'No runnable requests to run. Realtime, MCP and AI requests are skipped.';
+      this.collectionImportToast = 'No runnable requests to run. Realtime, MQTT, GraphQL subscription, MCP and AI requests are skipped.';
       setTimeout(() => (this.collectionImportToast = ''), 3200);
       return;
     }
@@ -567,7 +567,7 @@ export const collectionRunnerFeature = {
       }
     };
     if (skippedRealtimeRequests.length) {
-      this.collectionImportToast = `Skipped ${skippedRealtimeRequests.length} realtime request${skippedRealtimeRequests.length === 1 ? '' : 's'}`;
+      this.collectionImportToast = `Skipped ${skippedRealtimeRequests.length} request${skippedRealtimeRequests.length === 1 ? '' : 's'} that can't run here`;
       setTimeout(() => (this.collectionImportToast = ''), 3200);
     }
     if (options.parallel) {

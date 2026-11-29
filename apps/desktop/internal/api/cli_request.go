@@ -297,6 +297,9 @@ func enabledRowValues(rows []cliKV) map[string]string {
 func cliRunnable(req cliSavedRequest) bool {
 	switch strings.ToLower(strings.TrimSpace(req.RequestType)) {
 	case "", "http", "graphql", "kafka":
+		if isGraphQLRequest(req) && graphqlOperationKind(req.BodyContent) == "subscription" {
+			return false
+		}
 		return !req.IsDraft && !strings.EqualFold(strings.TrimSpace(req.Method), "SSE")
 	default:
 		return false
