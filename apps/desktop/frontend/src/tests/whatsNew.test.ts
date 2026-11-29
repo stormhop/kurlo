@@ -11,6 +11,7 @@ import {
   shouldShowWhatsNew,
   shouldSpotlightAgentMode,
   stripInlineMarkdown,
+  inlineSegments,
 } from '../lib/whatsNew';
 
 const CHANGELOG = `# Changelog
@@ -223,5 +224,27 @@ describe('shouldSpotlightAgentMode', () => {
     expect(shouldSpotlightAgentMode('2.6.1', '2.6.0')).toBe(false);
     expect(shouldSpotlightAgentMode('dev', '2.6.1')).toBe(false);
     expect(shouldSpotlightAgentMode('3.0.0', 'dev')).toBe(false);
+  });
+});
+
+describe('inlineSegments', () => {
+  it('turns bare URLs into links without trailing punctuation', () => {
+    expect(inlineSegments('Notes at https://kurlo.dev/changelog/.')).toEqual([
+      { text: 'Notes at ' },
+      { text: 'https://kurlo.dev/changelog/', url: 'https://kurlo.dev/changelog/' },
+      { text: '.' },
+    ]);
+  });
+
+  it('turns markdown links into links and strips emphasis', () => {
+    expect(inlineSegments('**Agent mode.** See the [agent guide](https://kurlo.dev/docs/guides/agent/) and `kurlo run`.')).toEqual([
+      { text: 'Agent mode. See the ' },
+      { text: 'agent guide', url: 'https://kurlo.dev/docs/guides/agent/' },
+      { text: ' and kurlo run.' },
+    ]);
+  });
+
+  it('keeps text without links as one segment', () => {
+    expect(inlineSegments('Plain text')).toEqual([{ text: 'Plain text' }]);
   });
 });

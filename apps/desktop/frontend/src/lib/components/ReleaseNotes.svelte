@@ -1,17 +1,20 @@
 <script lang="ts">
-  import { formatSectionBlocks, releaseNoteKind, sectionIntro, stripInlineMarkdown } from '../whatsNew';
+  import { formatSectionBlocks, inlineSegments, releaseNoteKind, sectionIntro } from '../whatsNew';
+  import { openExternalURL } from '../externalLinks';
 
   let { body, preview = false }: { body: string; preview?: boolean } = $props();
 
   let blocks = $derived(formatSectionBlocks(body));
-  let intro = $derived(blocks.length ? stripInlineMarkdown(sectionIntro(body)) : '');
-  let plain = $derived(blocks.length ? [] : String(body || '').split('\n').map(line => stripInlineMarkdown(line.replace(/^#+\s*/, '').trim())).filter(Boolean));
+  let intro = $derived(blocks.length ? sectionIntro(body) : '');
+  let plain = $derived(blocks.length ? [] : String(body || '').split('\n').map(line => line.replace(/^#+\s*/, '').trim()).filter(Boolean));
 </script>
+
+{#snippet rich(text: string)}{#each inlineSegments(text) as segment, segmentIndex (segmentIndex)}{#if segment.url}<a class="release-notes-link" href={segment.url} onclick={(event) => { event.preventDefault(); openExternalURL(segment.url ?? ''); }}>{segment.text}</a>{:else}{segment.text}{/if}{/each}{/snippet}
 
 {#if blocks.length}
   <div class="release-notes" class:preview>
     {#if intro}
-      <p class="release-notes-intro">{intro}</p>
+      <p class="release-notes-intro">{@render rich(intro)}</p>
     {/if}
     {#each blocks as block, blockIndex (blockIndex)}
       <section class="release-notes-block">
@@ -24,11 +27,11 @@
         <ul>
           {#each block.items as item, itemIndex (itemIndex)}
             <li>
-              {stripInlineMarkdown(item.text)}
+              {@render rich(item.text)}
               {#if item.children.length}
                 <ul class="release-notes-subitems">
                   {#each item.children as child, childIndex (childIndex)}
-                    <li>{stripInlineMarkdown(child)}</li>
+                    <li>{@render rich(child)}</li>
                   {/each}
                 </ul>
               {/if}
@@ -41,7 +44,7 @@
 {:else if plain.length}
   <div class="release-notes" class:preview>
     {#each plain as line, lineIndex (lineIndex)}
-      <p class="release-notes-plain">{line}</p>
+      <p class="release-notes-plain">{@render rich(line)}</p>
     {/each}
   </div>
 {/if}
@@ -152,6 +155,15 @@
     color: var(--text);
     font-size: var(--text-body);
     line-height: var(--leading-normal);
+  }
+
+  .release-notes-link {
+    color: var(--accent-text);
+    text-decoration: none;
+  }
+
+  .release-notes-link:hover {
+    color: var(--accent-highlight);
   }
 
   .release-notes-plain {

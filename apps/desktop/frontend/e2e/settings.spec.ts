@@ -171,7 +171,7 @@ test.describe('Interface size', () => {
   const sidebarWidth = (page: Page) => page.locator('aside.sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width));
 
   test('zooms the whole interface from the keyboard and the View menu', async ({ page }) => {
-    await installKurloBridge(page);
+    await installKurloBridge(page, '', 'browser/e2e');
     await page.goto('/');
     await expect(page.getByPlaceholder('Enter request URL or paste cURL…')).toBeVisible();
     expect(await rootFontSize(page)).toBe('16px');
@@ -206,7 +206,7 @@ test.describe('Interface size', () => {
   });
 
   test('zooms from Appearance settings', async ({ page }, testInfo) => {
-    await installKurloBridge(page);
+    await installKurloBridge(page, '', 'browser/e2e');
     await page.goto('/');
     await expect(page.getByPlaceholder('Enter request URL or paste cURL…')).toBeVisible();
     await page.getByLabel('Settings', { exact: true }).click();
@@ -250,6 +250,32 @@ test.describe('Interface size', () => {
 });
 
 test.describe('Update release notes', () => {
+  test('opens links in release notes in the browser', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.addInitScript(() => {
+      const app = (window as any).go.api.App;
+      app.AppInfo = async () => ({ name: 'Kurlo', version: '2.2.6', runtime: 'darwin/e2e', goVersion: 'e2e', packaged: false });
+      app.CheckForUpdate = async () => ({
+        info: {
+          version: '2.3.0',
+          releaseNotes: 'Every change is listed at https://kurlo.dev/changelog/.\n\n### Added\n- **Agent mode.** See the [agent guide](https://kurlo.dev/docs/guides/agent/).',
+          publishedAt: '2026-10-14T10:00:00Z',
+          downloadUrl: '', assetName: '', sha256: '', signatureUrl: '', manualInstallUrl: '',
+        },
+        error: '',
+      });
+    });
+    await page.goto('/');
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'About', exact: true }).click();
+    const notes = page.locator('#settings-panel-about .release-notes');
+    await expect(notes.getByRole('link', { name: 'https://kurlo.dev/changelog/' })).toHaveAttribute('href', 'https://kurlo.dev/changelog/');
+    await expect(notes).toContainText('listed at https://kurlo.dev/changelog/.');
+    await notes.getByRole('link', { name: 'agent guide' }).click();
+    await notes.getByRole('link', { name: 'https://kurlo.dev/changelog/' }).click();
+    await expect.poll(() => page.evaluate(() => window.__kurloE2E.calls.filter(call => call.startsWith('open:')))).toEqual(['open:https://kurlo.dev/docs/guides/agent/', 'open:https://kurlo.dev/changelog/']);
+  });
+
   test('About truncates long release notes at a complete line and opens the full website changelog', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 900 });
     await installKurloBridge(page);

@@ -133,6 +133,27 @@ export function stripInlineMarkdown(text: string): string {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 }
 
+export type InlineSegment = { text: string; url?: string };
+
+const INLINE_LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])/g;
+
+export function inlineSegments(text: string): InlineSegment[] {
+  const source = String(text || '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1');
+  const segments: InlineSegment[] = [];
+  let last = 0;
+  for (const match of source.matchAll(INLINE_LINK)) {
+    const index = match.index ?? 0;
+    if (index > last) segments.push({ text: source.slice(last, index) });
+    if (match[2]) segments.push({ text: match[1], url: match[2] });
+    else segments.push({ text: match[3], url: match[3] });
+    last = index + match[0].length;
+  }
+  if (last < source.length) segments.push({ text: source.slice(last) });
+  return segments.length ? segments : [{ text: source }];
+}
+
 export function releaseNoteKind(heading: string): string {
   const key = heading.trim().toLowerCase();
   if (key.startsWith('add') || key.startsWith('new')) return 'added';
