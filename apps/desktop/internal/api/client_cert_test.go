@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
 	"software.sslmate.com/src/go-pkcs12"
 )
@@ -312,4 +313,37 @@ func TestPKCS12ClientCertificates(t *testing.T) {
 			t.Fatal("invalid PFX was accepted")
 		}
 	})
+}
+
+func TestClientCertificateIsPresentedOverSecureWebSocket(t *testing.T) {
+	clientCerts = newClientCertCache()
+	certPEM, keyPEM, clientCert := issueCert(t, "ws-client")
+	pool := x509.NewCertPool()
+	pool.AddCert(clientCert.Leaf)
+	upgrader := websocket.Upgrader{}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _, _ = conn.ReadMessage()
+	}))
+	server.TLS = &tls.Config{ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool, MinVersion: tls.VersionTLS12}
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	dir := t.TempDir()
+	req := model.HttpRequest{
+		URL:            "wss" + strings.TrimPrefix(server.URL, "https"),
+		ClientCertPath: writeTemp(t, dir, "client.crt", certPEM),
+		ClientKeyPath:  writeTemp(t, dir, "client.key", keyPEM),
+	}
+	manager := newWebSocketManager(nil)
+	em := newWSTestEmitter()
+	manager.connectWithCallbacks(t.Context(), "wss-mtls", req, em.callbacks())
+	defer manager.disconnect("wss-mtls")
+	if open := waitWSOpen(t, em.opens); !strings.HasPrefix(open.URL, "wss://") {
+		t.Fatalf("unexpected open event: %+v", open)
+	}
 }

@@ -692,6 +692,9 @@ func TestWebSocketHandshakeHasADefaultTimeout(t *testing.T) {
 	if got := websocketHandshakeTimeout(model.HttpRequest{WebSocketHandshakeTimeoutMs: 1500}); got != 1500*time.Millisecond {
 		t.Fatalf("the request's own timeout should win, got %s", got)
 	}
+	if got := websocketHandshakeTimeout(model.HttpRequest{GraphQLSubscription: true, TimeoutMs: 2500, WebSocketHandshakeTimeoutMs: 1500}); got != 2500*time.Millisecond {
+		t.Fatalf("a GraphQL subscription should use the GraphQL request timeout, got %s", got)
+	}
 }
 
 func TestWebSocketCloseFinishesWhenTheServerNeverAnswers(t *testing.T) {

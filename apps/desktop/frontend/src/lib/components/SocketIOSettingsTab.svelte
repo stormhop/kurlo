@@ -1,5 +1,6 @@
 <script lang="ts">
   import SettingRow from './SettingRow.svelte';
+  import ClientCertSetting from './ClientCertSetting.svelte';
   import Switch from './Switch.svelte';
   import Select from './Select.svelte';
   import { vm } from '../stores/app.svelte';
@@ -29,6 +30,8 @@
     <SettingRow title="Enable server certificate verification" description="Verify server certificate when connecting over a secure connection.">
       <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
     </SettingRow>
+
+    <ClientCertSetting description="Present a client certificate when the server requires mutual TLS over wss://." />
 
     <SettingRow title="Client version" description="Choose client version that should be used for connecting with the server." element="div">
       <Select bind:value={vm.sioClientVersion} options={CLIENT_VERSIONS} className="setting-select" onChange={() => vm.markRequestSettingOverride('sioClientVersion')} />

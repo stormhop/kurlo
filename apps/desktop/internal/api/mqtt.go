@@ -862,17 +862,11 @@ func parseMqttURL(raw string) (mqttTarget, error) {
 
 func mqttTLSConfig(req model.HttpRequest, host string) (*tls.Config, error) {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !req.EnableSSLVerification, ServerName: host}
-	if cert := clientCertConfigFor(req); cert.enabled() {
-		cert.certPath = resolveRequestFilePath(req.FileRoot, cert.certPath)
-		if cert.keyPath != "" {
-			cert.keyPath = resolveRequestFilePath(req.FileRoot, cert.keyPath)
-		}
-		pair, err := clientCerts.load(cert)
-		if err != nil {
-			return nil, err
-		}
-		cfg.Certificates = []tls.Certificate{pair}
+	certs, err := requestClientCertificates(req)
+	if err != nil {
+		return nil, err
 	}
+	cfg.Certificates = certs
 	return cfg, nil
 }
 

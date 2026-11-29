@@ -387,11 +387,13 @@ func (m *websocketManager) runConnectionOnceWithCallbacks(ctx context.Context, s
 			}
 		}
 	}
-	if !req.EnableSSLVerification {
-		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
-	} else {
-		dialer.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: !req.EnableSSLVerification, MinVersion: tls.VersionTLS12}
+	certs, err := requestClientCertificates(req)
+	if err != nil {
+		emitError(err.Error())
+		return false
 	}
+	dialer.TLSClientConfig.Certificates = certs
 
 	conn, resp, err := dialer.DialContext(ctx, httpReq.URL.String(), httpReq.Header)
 	if err != nil {
@@ -554,6 +556,9 @@ func websocketHandshakeRetriable(statusCode int) bool {
 }
 
 func websocketHandshakeTimeout(req model.HttpRequest) time.Duration {
+	if req.GraphQLSubscription && req.TimeoutMs > 0 {
+		return time.Duration(req.TimeoutMs) * time.Millisecond
+	}
 	if req.WebSocketHandshakeTimeoutMs > 0 {
 		return time.Duration(req.WebSocketHandshakeTimeoutMs) * time.Millisecond
 	}

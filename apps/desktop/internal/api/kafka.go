@@ -115,17 +115,11 @@ func kafkaClient(req model.HttpRequest, options ...kgo.Opt) (*kgo.Client, error)
 	options = append(options, kgo.ClientID("kurlo"), kgo.SeedBrokers(brokers...), kgo.FetchMaxBytes(4<<20), kgo.FetchMaxWait(250*time.Millisecond))
 	if req.Kafka.TLS {
 		cfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !req.EnableSSLVerification}
-		if cert := clientCertConfigFor(req); cert.enabled() {
-			cert.certPath = resolveRequestFilePath(req.FileRoot, cert.certPath)
-			if cert.keyPath != "" {
-				cert.keyPath = resolveRequestFilePath(req.FileRoot, cert.keyPath)
-			}
-			pair, err := clientCerts.load(cert)
-			if err != nil {
-				return nil, err
-			}
-			cfg.Certificates = []tls.Certificate{pair}
+		certs, err := requestClientCertificates(req)
+		if err != nil {
+			return nil, err
 		}
+		cfg.Certificates = certs
 		options = append(options, kgo.DialTLSConfig(cfg))
 	}
 	mechanism, err := kafkaMechanism(req)

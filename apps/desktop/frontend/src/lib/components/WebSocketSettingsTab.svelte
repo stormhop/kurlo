@@ -1,5 +1,6 @@
 <script lang="ts">
   import SettingRow from './SettingRow.svelte';
+  import ClientCertSetting from './ClientCertSetting.svelte';
   import Switch from './Switch.svelte';
   import { vm } from '../stores/app.svelte';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
@@ -23,6 +24,8 @@
     <SettingRow title="Enable server certificate verification" description="Verify server certificate when connecting over a secure connection.">
       <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
     </SettingRow>
+
+    <ClientCertSetting description="Present a client certificate when the server requires mutual TLS over wss://." />
 
     <SettingRow title="Handshake request timeout" description="Set how long the handshake request should wait before timing out in milliseconds. To never time out, set to 0.">
       <input class="field setting-number" type="number" bind:value={vm.wsHandshakeTimeoutMs} min="0" max="300000" step="1000" oninput={() => vm.markRequestSettingOverride('wsHandshakeTimeoutMs')} />

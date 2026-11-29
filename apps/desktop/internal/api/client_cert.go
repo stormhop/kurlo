@@ -181,3 +181,19 @@ func loadPKCS12Certificate(data []byte, password string) (tls.Certificate, error
 	}
 	return cert, nil
 }
+
+func requestClientCertificates(req model.HttpRequest) ([]tls.Certificate, error) {
+	cert := clientCertConfigFor(req)
+	if !cert.enabled() {
+		return nil, nil
+	}
+	cert.certPath = resolveRequestFilePath(req.FileRoot, cert.certPath)
+	if cert.keyPath != "" {
+		cert.keyPath = resolveRequestFilePath(req.FileRoot, cert.keyPath)
+	}
+	pair, err := clientCerts.load(cert)
+	if err != nil {
+		return nil, err
+	}
+	return []tls.Certificate{pair}, nil
+}
