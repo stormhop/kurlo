@@ -140,17 +140,31 @@ const SHORTCUT_CODE_KEYS: Record<string, string> = {
   Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backquote: '`',
 };
 
-export function shortcutKeyFromEvent(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
-  const key = event.key;
-  if (key === ' ' || key === 'Spacebar') return 'Space';
-  if (key === '+') return '=';
-  if (key === 'Esc') return 'Escape';
-  if (key.length === 1 && key >= '!' && key <= '~') return key.toUpperCase();
-  const code = event.code ?? '';
+const DIGIT_ROW_SHORTCUT_SYMBOLS = new Set(['-', '=', '+', ',', '/', '\\']);
+
+function physicalShortcutKey(code: string): string {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit[0-9]$/.test(code)) return code.slice(5);
-  if (SHORTCUT_CODE_KEYS[code]) return SHORTCUT_CODE_KEYS[code];
+  return SHORTCUT_CODE_KEYS[code] ?? '';
+}
+
+export function shortcutKeyFromEvent(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  const key = event.key;
+  const code = event.code ?? '';
+  if (key === ' ' || key === 'Spacebar') return 'Space';
+  if (key === 'Esc') return 'Escape';
+  if (/^Digit[0-9]$/.test(code) && !/^[0-9]$/.test(key) && !DIGIT_ROW_SHORTCUT_SYMBOLS.has(key)) return code.slice(5);
+  if (key === '+') return '=';
+  if (key.length === 1 && key >= '!' && key <= '~') return key.toUpperCase();
+  const physical = physicalShortcutKey(code);
+  if (physical) return physical;
   return key.length === 1 ? key.toUpperCase() : key;
+}
+
+export function isAltGraphCharacter(event: Pick<KeyboardEvent, 'key' | 'code'> & Partial<Pick<KeyboardEvent, 'getModifierState'>>, runtime = ''): boolean {
+  if (usesMacShortcutGlyphs(runtime) || !event.getModifierState?.('AltGraph')) return false;
+  if (event.key.length !== 1) return false;
+  return event.key.toUpperCase() !== physicalShortcutKey(event.code ?? '');
 }
 
 export type ShortcutKeycap = { key: string; label: string; title: string; icon?: 'windows' };
@@ -377,6 +391,7 @@ export const preferencesFeature = {
   },
   eventToCombo(this: PreferencesHost, event: KeyboardEvent) {
     if (['Meta', 'Control', 'Shift', 'Alt', 'AltGraph', 'OS'].includes(event.key)) return '';
+    if (isAltGraphCharacter(event, this.appRuntime)) return '';
     const key = shortcutKeyFromEvent(event);
     const parts: string[] = [];
     if (event.ctrlKey) parts.push('Ctrl');

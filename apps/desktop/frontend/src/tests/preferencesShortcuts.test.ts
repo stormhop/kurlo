@@ -89,6 +89,36 @@ describe('platform shortcut defaults', () => {
     expect(preferencesFeature.shortcutForEvent.call(darwin, optionBackslash)).toBe('toggle-right-sidebar');
   });
 
+  it('leaves AltGr characters to the text on Windows and Linux', () => {
+    const altGr = (key: string, code: string, ctrlAlt: boolean) => ({
+      key, code, ctrlKey: ctrlAlt, altKey: ctrlAlt, shiftKey: false, metaKey: false,
+      getModifierState: (state: string) => state === 'AltGraph',
+    }) as unknown as KeyboardEvent;
+    const windows = shortcutHost('windows/amd64');
+    const linux = shortcutHost('linux/amd64');
+    expect(preferencesFeature.shortcutForEvent.call(windows, altGr('\\', 'Minus', true))).toBeNull();
+    expect(preferencesFeature.shortcutForEvent.call(windows, altGr('€', 'KeyE', true))).toBeNull();
+    expect(preferencesFeature.shortcutForEvent.call(windows, altGr('ę', 'KeyE', true))).toBeNull();
+    expect(preferencesFeature.eventToCombo.call(linux, altGr('€', 'KeyE', false))).toBe('');
+    expect(preferencesFeature.shortcutForEvent.call(windows, altGr('e', 'KeyE', true))).toBe('choose-environment');
+    expect(preferencesFeature.shortcutForEvent.call(windows, altGr('\\', 'Backslash', true))).toBe('toggle-right-sidebar');
+    const darwin = shortcutHost('darwin/arm64');
+    const option = { key: '«', code: 'Backslash', ctrlKey: false, altKey: true, shiftKey: false, metaKey: true, getModifierState: () => true } as unknown as KeyboardEvent;
+    expect(preferencesFeature.shortcutForEvent.call(darwin, option)).toBe('toggle-right-sidebar');
+  });
+
+  it('switches tabs by the digit row on AZERTY and keeps its zoom keys', () => {
+    const press = (runtime: string, key: string, code: string) => preferencesFeature.shortcutForEvent.call(shortcutHost(runtime), {
+      key, code, ctrlKey: !runtime.startsWith('darwin'), altKey: false, shiftKey: false, metaKey: runtime.startsWith('darwin'),
+    } as KeyboardEvent);
+    expect(press('windows/amd64', '&', 'Digit1')).toBe('tab-1');
+    expect(press('windows/amd64', 'é', 'Digit2')).toBe('tab-2');
+    expect(press('linux/amd64', '"', 'Digit3')).toBe('tab-3');
+    expect(press('darwin/arm64', 'à', 'Digit0')).toBe('zoom-reset');
+    expect(press('windows/amd64', '-', 'Digit6')).toBe('zoom-out');
+    expect(press('windows/amd64', '=', 'Equal')).toBe('zoom-in');
+  });
+
   it('records and shows a Windows-key binding as the Windows key, not Ctrl', () => {
     const windows = shortcutHost('windows/amd64');
     const winK = { key: 'k', code: 'KeyK', ctrlKey: false, altKey: false, shiftKey: true, metaKey: true } as KeyboardEvent;
