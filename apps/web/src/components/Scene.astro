@@ -1,10 +1,13 @@
 ---
 import { getImage } from 'astro:assets';
+import BirdHat from './BirdHat.astro';
 import BirdScarf from './BirdScarf.astro';
+import WireLights from './WireLights.astro';
 import LandingSnow from './LandingSnow.astro';
 import dusk from '../assets/scenes/dusk.webp';
 import dawn from '../assets/scenes/dawn.webp';
 import night from '../assets/scenes/night.webp';
+import { WINTER } from '../../site.constants.mjs';
 import { BIRD_BLUE, BIRD_BODY, BIRD_CENTER, BIRD_EYE, BIRD_LEGS, BIRD_LIGHT, BIRD_STRIPE, BIRD_WING } from '../lib/bird';
 
 interface Props {
@@ -12,16 +15,17 @@ interface Props {
   bird?: boolean;
   eager?: boolean;
   winter?: boolean;
+  lights?: boolean;
 }
 
-const { variant, bird = false, eager = bird, winter = false } = Astro.props;
+const { variant, bird = false, eager = bird, winter = WINTER, lights = winter } = Astro.props;
 const source = { dusk, dawn, night }[variant];
 const widths = [960, 1600, 2560];
 const images = await Promise.all(widths.map(width => getImage({ src: source, width, format: 'webp', quality: 84 })));
 const srcset = images.map((image, i) => `${image.src} ${widths[i]}w`).join(', ');
 
 const wire = { x0: -40, y0: 520, cx: 800, cy: 660, x1: 1640, y1: 470 };
-const t = 0.6;
+const t = 0.92;
 const perch = {
   x: (1 - t) ** 2 * wire.x0 + 2 * (1 - t) * t * wire.cx + t ** 2 * wire.x1,
   y: (1 - t) ** 2 * wire.y0 + 2 * (1 - t) * t * wire.cy + t ** 2 * wire.y1,
@@ -46,12 +50,15 @@ const id = `${variant}-bird`;
       </g>
     </defs>
 
+    {lights && <WireLights wire={wire} />}
+
     {variant === 'night' && (
       <g transform={`translate(${perch.x.toFixed(1)} ${(perch.y - 0.15 * (735 - BIRD_CENTER.y)).toFixed(1)}) scale(0.15)`}>
         <use href={`#${id}`} />
         <g transform={shift}>
           <path d={BIRD_WING} fill={BIRD_LIGHT} />
           {winter && <BirdScarf />}
+          {winter && <BirdHat />}
         </g>
       </g>
     )}
@@ -71,6 +78,7 @@ const id = `${variant}-bird`;
               <g transform={shift}>
                 <path class="wing" d={BIRD_WING} fill={BIRD_LIGHT} />
                 {winter && <BirdScarf />}
+                {winter && <BirdHat />}
               </g>
             </g>
           </g>

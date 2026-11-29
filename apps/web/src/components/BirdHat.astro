@@ -1,0 +1,42 @@
+<g class="bird-hat">
+  <g class="bird-hat-top">
+    <path d="M594 326 C590 266 624 234 660 232 C700 231 728 268 722 320 Z" fill="#23276b" />
+    <path d="M598 300 C626 286 692 282 720 294" fill="none" stroke="#a5abff" stroke-width="11" />
+    <path d="M606 268 C630 256 682 254 708 264" fill="none" stroke="#f7f3ea" stroke-width="11" />
+    <path d="M630 314 l6 -8 6 8 M664 312 l6 -8 6 8 M698 312 l6 -8 6 8 M630 282 l6 -8 6 8 M664 278 l6 -8 6 8 M696 280 l6 -8 6 8" fill="none" stroke="#5865f2" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M594 326 C590 266 624 234 660 232 C700 231 728 268 722 320" fill="none" stroke="#fff1da" stroke-width="8" stroke-linejoin="round" />
+    <g class="bird-hat-pom">
+      <circle cx="662" cy="222" r="25" fill="#f4b7a0" stroke="#e39a80" stroke-width="5" stroke-dasharray="3 5" stroke-linecap="round" />
+      <path d="M650 212 a12 12 0 0 1 14 -6" fill="none" stroke="#ffe3d6" stroke-width="5" stroke-linecap="round" />
+    </g>
+  </g>
+  <path d="M586 330 C612 306 696 300 730 316 L728 346 C694 330 616 334 590 358 Z" fill="#f7f3ea" stroke="#fff1da" stroke-width="7" stroke-linejoin="round" />
+  <path d="M604 341 l-3 -18 M624 333 l-2 -19 M646 328 l-1 -19 M714 332 l2 -18" fill="none" stroke="#a5abff" stroke-width="4" stroke-linecap="round" />
+  <g transform="translate(680 322) rotate(-6)">
+    <rect x="-17" y="-10" width="34" height="22" rx="3" fill="#5865f2" stroke="#23276b" stroke-width="3" />
+    <path d="M-16 -8 L0 4 L16 -8" fill="none" stroke="#f7f3ea" stroke-width="3" stroke-linejoin="round" />
+  </g>
+</g>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .bird-hat-top {
+      transform-origin: 658px 326px;
+      animation: hat-wobble 2.6s ease-in-out infinite;
+    }
+    .bird-hat-pom {
+      transform-origin: 662px 246px;
+      animation: pom-bounce 1.3s cubic-bezier(.3, 0, .3, 1) infinite;
+    }
+  }
+  @keyframes hat-wobble {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(4deg) scaleY(.97); }
+  }
+  @keyframes pom-bounce {
+    0%, 100% { transform: translateY(0) scale(1, 1); }
+    30% { transform: translateY(-14px) scale(.94, 1.06); }
+    55% { transform: translateY(0) scale(1.08, .9); }
+    70% { transform: translateY(-4px) scale(1, 1); }
+  }
+</style>

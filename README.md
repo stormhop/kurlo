@@ -16,7 +16,22 @@ no telemetry. Collections live as YAML in your Git repo.
 
 </div>
 
-## New in 3.2: Secret managers
+## New in 3.3: MQTT, Kafka and live streams
+
+Kurlo now speaks the protocols your services use to talk to each other. Produce and consume **Kafka** records with SASL,
+TLS and JSON schema checks, connect to an **MQTT** 3.1.1 or 5 broker to subscribe and publish, open an **interactive
+gRPC stream** and send each message when you are ready, and run **GraphQL subscriptions** over WebSocket. Import an
+**AsyncAPI** document to get Kafka producers and consumers or an MQTT session, or a **WSDL** file to get a SOAP request for
+every operation. Every protocol shares one live message log with filters, search and saved messages.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/src/assets/screenshots/request-kafka-dark.png">
+  <img alt="A Kafka consumer streaming records from a topic, with the selected record's value shown beside the list" src="apps/web/src/assets/screenshots/request-kafka.png">
+</picture>
+
+[Kafka](https://kurlo.dev/docs/guides/request-types/kafka/) · [MQTT](https://kurlo.dev/docs/guides/request-types/mqtt/) · [gRPC streaming](https://kurlo.dev/docs/guides/request-types/grpc/#interactive-streaming) · [GraphQL subscriptions](https://kurlo.dev/docs/guides/request-types/graphql/#subscriptions) · [AsyncAPI import](https://kurlo.dev/docs/guides/import-export/asyncapi/)
+
+## Secret managers
 
 Link an environment variable to HashiCorp Vault or OpenBao, 1Password, AWS Secrets Manager or Parameter Store, Google
 Secret Manager, Azure Key Vault, Bitwarden Secrets Manager, Doppler, Infisical, KeePassXC, a command of your own or the
@@ -57,6 +72,8 @@ or `OPTIONS` waits for your approval, and the model never sees your secrets.
 
 ## Why Kurlo
 
+- **Every protocol in one client.** HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MQTT, Kafka, SOAP and MCP, with
+  the same environments, auth, scripts and Git workspace for all of them.
 - **Secrets from where they already live.** Link variables to Vault, 1Password, AWS, Google Cloud, Azure, Bitwarden,
   Doppler, Infisical or KeePassXC. Git gets the reference, your API gets the value, and the screen, logs and agents get `[secret]`.
 - **An agent that asks first.** The Kurlo agent, Claude Code or Codex works on your collections inside the app. It shows
@@ -122,19 +139,28 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
 - All HTTP methods: GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS
 - Query params, headers, body (JSON, form-data, x-www-form-urlencoded, raw text/XML/HTML, binary file)
 - cURL import — paste a curl command into the URL field, it parses automatically
-- Bulk edit for params, headers and form fields — switch the table to a `key: value` text area and back
+- Bulk edit for every key-value table — switch params, headers, form fields, metadata and variables to a `key: value`
+  text area and back
+- Named body variants — keep up to five payloads for one request and switch or send them from **Body → Saved**
+- Hover a `{{variable}}` to see where its value comes from and edit, remove or add it in place
 - Suggestions while you type — the rest of a URL from history and saved requests, and the next JSON key from saved
   examples
 - Build GraphQL operations from a schema, select nested fields and bind typed variables in the query editor
 - Run GraphQL subscriptions over WebSocket with the `graphql-ws` protocol (and the older `subscriptions-transport-ws`), with a connection payload and a live event log
-- MQTT 3.1, 3.1.1 and 5 requests over TCP, TLS and WebSocket: subscriptions with wildcards and QoS, publishing with properties,
-  last will and a live message log
-- Kafka producer and consumer requests with topic discovery, live records, partition offsets, TLS and SASL.
-- GraphQL, Server-Sent Events, WebSocket, Socket.IO, gRPC, and MCP request types — an MCP call discovers the server's
-  tools, resources and prompts, seeds the arguments from the tool's schema, and shows the raw JSON-RPC exchange
-- Import Postman v2 JSON or v3 Native Git folders, Insomnia v4, Bruno/OpenCollection, OpenAPI/Swagger, HAR, cURL, and
-  all-data backups
-- WSDL import — a SOAP 1.1 or 1.2 request with a sample envelope for every operation, from a file or a `?wsdl` link
+- MQTT 3.1, 3.1.1 and 5 requests over TCP, TLS and WebSocket, directly or through a proxy: subscriptions with wildcards
+  and QoS, publishing with properties, last will and a live message log
+- Kafka producer and consumer requests with topic discovery, live records, partition offsets, compression, JSON schema
+  validation, TLS and SASL
+- gRPC with server reflection or `.proto` files, and interactive client-streaming and bidirectional calls: send each
+  message when you are ready and end the stream yourself
+- Server-Sent Events, WebSocket, Socket.IO and MCP request types — an MCP call discovers the server's tools, resources
+  and prompts, seeds the arguments from the tool's schema, and shows the raw JSON-RPC exchange
+- Import Postman v2 JSON or v3 Native Git folders, Insomnia v4, Bruno/OpenCollection, OpenAPI/Swagger, AsyncAPI 2 and 3,
+  HAR, cURL, and all-data backups
+- AsyncAPI import — Kafka producers and consumers per channel with example messages, broker variables, SASL and schema
+  validation, or an MQTT session with its subscriptions and saved messages
+- WSDL import — a SOAP 1.1 or 1.2 request with a sample envelope for every operation, from a file or a `?wsdl` link,
+  following imported WSDL and schema files
 - OpenAPI/Swagger imports from a link as well as a file — paste the spec URL and Kurlo fetches it and builds the
   collection
 - OpenAPI sync — keep a collection linked to its spec URL or file, review new, changed and removed endpoints with a
@@ -196,7 +222,9 @@ send.
 - Multiple workspaces for separate projects or clients
 - Collections with nested folder hierarchy and empty-folder preservation
 - Folder defaults — headers, auth, scripts and tests on a folder apply to every request inside it
-- Drag-and-drop organisation
+- Drag-and-drop organisation, sorting by name, and multi-select to move, duplicate, star or delete several requests at
+  once
+- Drag request tabs to reorder them
 - Request history — every send on its own page, request and stored response side by side, reopenable in the editor (
   14-day retention, 1000 entries)
 - [Static API documentation](https://kurlo.dev/docs/guides/cli-runner/docs/) — build a standalone HTML reference with
@@ -214,7 +242,7 @@ send.
   `kurlo load list|export|run` lists collection load tests, exports k6 scripts or runs local k6 with threshold results
   and reports
 
-**Agent mode** — since 3.0. Pick the Kurlo agent on your own model (OpenRouter, an API key, or Ollama and LM Studio), or
+**Agent mode** — pick the Kurlo agent on your own model (OpenRouter, an API key, or Ollama and LM Studio), or
 connect the Claude Code and Codex CLIs you already use with their own accounts, and ask in plain words. The agent runs
 requests and collections, explains failures, writes requests and tests, imports OpenAPI, Postman and HAR files, and
 reads a connected project folder. It asks before every change and every call other than `GET`, `HEAD` or `OPTIONS`, can
@@ -225,7 +253,7 @@ way to restore them. See the [agent guide](https://kurlo.dev/docs/guides/agent/)
 
 **AI agents (MCP server)** — the Kurlo binary is also a Model Context Protocol server, so Claude Code, Codex, Cursor,
 Claude Desktop or any other MCP client can list your collections and environments, run saved HTTP, GraphQL, unary gRPC,
-MCP and AI requests, run collections with CSV or JSON data, and send one-off calls with your `{{variables}}`. It can
+Kafka, MCP and AI requests, run collections with CSV or JSON data, and send one-off calls with your `{{variables}}`. It can
 start and compare k6 runs and serve saved examples from a local mock. In the desktop app, Agent Mode can also exchange
 messages on live connections. It can also keep the workspace up to date: add and change requests with their `pm.*`
 tests, save responses as examples and set environment variables, in the same YAML the app writes, never storing a
@@ -274,8 +302,8 @@ CORS preflight is answered for any origin.
 - Preview tab for HTML, images and PDFs; binary bodies are detected rather than rendered as mojibake
 - Diff against the previous response or a saved example
 - Timeline with connection details and the request as it went on the wire, secrets masked, one block per redirect hop
-- Realtime panels for SSE, WebSocket, Socket.IO, and gRPC responses, with saved WebSocket and Socket.IO messages kept in
-  the request
+- One live message log for SSE, WebSocket, Socket.IO, MQTT, gRPC and Kafka, with filters, search, clear and restore,
+  and saved messages kept in the request
 - Filter JSON responses with JSONPath or jq-style paths such as `.items[].id`
 
 **Code generation** — copy the current request as a runnable snippet in one of 14 targets: cURL, HTTPie, JavaScript
@@ -293,7 +321,8 @@ preserve auth), cookie jar, timeout, proxy, URL encoding.
 commands, quick send (`Cmd/Ctrl Enter`), focus the URL (`Cmd/Ctrl L`), tab switching (`Cmd/Ctrl 1`–`8`, with `9` for the
 last tab). Kurlo shows `Cmd` on macOS and `Ctrl` on Windows and Linux.
 
-**Dark and light themes**, with multiple built-in variations.
+**Dark and light themes** — 17 built-in themes, including GitHub, JetBrains, Nord, Tokyo Night, Everforest and high
+contrast.
 
 **Local-first storage** — the local Kurlo profile and its secrets are encrypted at rest with AES-256-GCM. The key is
 stored in the OS credential store when available and also kept as a `0600` recovery file in Kurlo's app-data directory.

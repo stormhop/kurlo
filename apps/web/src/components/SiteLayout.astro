@@ -107,8 +107,9 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
       <nav aria-label="Learn">
         <b>Learn</b>
         <a href={href('docs/')}>Docs</a>
+        <a href={href('docs/guides/request-types/')}>Request types</a>
+        <a href={href('docs/guides/environments/secret-managers/')}>Secret managers</a>
         <a href={href('docs/getting-started/migrating/')}>Migrating</a>
-        <a href={href('docs/guides/mcp-server/')}>MCP server</a>
         <a href={href('docs/guides/cli-runner/')}>CLI runner</a>
       </nav>
       <nav aria-label="Source">
@@ -211,7 +212,11 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
         let delivered = 0;
         const place = (x, y, dir) => {
           bird.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-          if (dir) flip.setAttribute('transform', dir < 0 ? 'scale(-1 1)' : '');
+          if (!dir) return;
+          flip.setAttribute('transform', dir < 0 ? 'scale(-1 1)' : '');
+          bird.querySelectorAll('[data-scarf-text]').forEach(text => {
+            text.setAttribute('transform', dir < 0 ? `translate(${2 * Number(text.dataset.scarfCx)} 0) scale(-1 1)` : '');
+          });
         };
         const home = () => {
           const ctm = scene.getScreenCTM();

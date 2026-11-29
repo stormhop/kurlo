@@ -6,7 +6,6 @@ import InstallButton from '../components/site/InstallButton.astro';
 import EndCta from '../components/site/EndCta.astro';
 import Rich from '../components/site/Rich.astro';
 import requestEditor from '../assets/screenshots/request-editor.png';
-import AgentDemo from '../components/site/AgentDemo.astro';
 import { structuredData } from '../../site.schema.mjs';
 import { GITHUB_SOURCE } from '../../site.constants.mjs';
 import { competitors } from '../lib/competitors';
@@ -17,38 +16,117 @@ const site = Astro.site ? new URL(base, Astro.site).toString() : base;
 const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
 
 const title = 'Kurlo — free, open-source API client and Postman alternative';
-const description = 'A free, open-source desktop API client. Link variables to Vault, 1Password, AWS, Google Cloud or Azure secret managers, and let the Kurlo agent with any model, Claude Code or Codex run your requests, explain failures and write tests, asking before every change. HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MCP and AI requests, saved as YAML in your repo. No account, no cloud, no telemetry.';
-const terms = /(op:\/\/|pm\.sendRequest|pm\.response\.llm\(\)|kurlo run|kurlo mcp|pm\.\*|\[secret\]|\.proto|\bGET\b|\bHEAD\b|\bOPTIONS\b)/g;
+const description = 'A free, open-source desktop API client for HTTP, GraphQL, gRPC streams, Kafka, MQTT, SOAP, WebSocket, Socket.IO, SSE, MCP and AI requests. Link variables to Vault, 1Password, AWS, Google Cloud or Azure secret managers, and let the Kurlo agent with any model, Claude Code or Codex run your requests, explain failures and write tests, asking before every change. Saved as YAML in your repo. No account, no cloud, no telemetry.';
+const terms = /(\?wsdl|op:\/\/|pm\.sendRequest|pm\.response\.llm\(\)|kurlo run|kurlo mcp|pm\.\*|\[secret\]|\.proto|\bGET\b|\bHEAD\b|\bOPTIONS\b)/g;
 
-const vaults = [
-  { id: 'vault-prod', name: 'HashiCorp Vault', path: 'secret/data/orders', field: 'password', who: 'AppRole · team-a', ms: '18 ms' },
-  { id: '1password', name: '1Password', path: 'op://Shop/Orders DB', field: 'password', who: 'op CLI · signed in', ms: '210 ms' },
-  { id: 'aws-prod', name: 'AWS Secrets Manager', path: 'prod/orders-db', field: 'password', who: 'role ci-reader · MFA', ms: '64 ms' },
-  { id: 'gcp', name: 'Google Secret Manager', path: 'projects/shop/secrets/orders-db', field: '', who: 'gcloud ADC', ms: '71 ms' },
-  { id: 'azure', name: 'Azure Key Vault', path: 'orders-db-password', field: '', who: 'az CLI · shop-kv', ms: '93 ms' },
+const wires = [
+  {
+    tag: 'kafka', label: 'Kafka', name: 'Consumer', target: 'orders.events', status: 'Consuming',
+    conf: [['Brokers', '{{brokers}}'], ['Partitions', '0, 1, 2 · from latest'], ['Auth', 'SASL SCRAM-SHA-512'], ['Schema', 'order-event.json']],
+    action: 'Produce saved', hint: 'Saved record: Refund 42',
+    stream: [
+      ['in', 'p0 · 1042', '{"id":41,"status":"paid","total":24.5}', 'key 41'],
+      ['in', 'p2 · 0877', '{"id":42,"status":"paid","total":19}', 'key 42'],
+      ['in', 'p1 · 1311', '{"id":43,"status":"pending","total":38}', 'key 43'],
+      ['in', 'p0 · 1043', '{"id":43,"status":"paid","total":38}', 'key 43'],
+    ],
+    reply: [
+      ['out', 'orders.events', '{"id":42,"status":"refunded","total":19}', 'schema ok'],
+      ['in', 'p2 · 0878', '{"id":42,"status":"refunded","total":19}', 'key 42'],
+    ],
+  },
+  {
+    tag: 'mqtt', label: 'MQTT', name: 'Broker', target: 'mqtts://{{mqttBroker}}:8883', status: 'Connected · MQTT 5',
+    conf: [['Subscribe', 'shop/+/temperature · QoS 1'], ['Client ID', 'kurlo-desk-7'], ['Last will', 'shop/desk/status'], ['Keep alive', '60 s']],
+    action: 'Publish', hint: 'shop/fridge-2/setpoint · retain',
+    stream: [
+      ['in', 'shop/fridge-1/temperature', '4.2', 'QoS 1'],
+      ['in', 'shop/fridge-2/temperature', '6.9', 'QoS 1'],
+      ['in', 'shop/fridge-1/temperature', '4.1', 'QoS 1'],
+      ['in', 'shop/fridge-2/temperature', '7.4', 'QoS 1'],
+    ],
+    reply: [
+      ['out', 'shop/fridge-2/setpoint', '{"target":4}', 'retain'],
+      ['in', 'shop/fridge-2/temperature', '6.1', 'QoS 1'],
+      ['in', 'shop/fridge-2/temperature', '4.8', 'QoS 1'],
+    ],
+  },
+  {
+    tag: 'grpc', label: 'gRPC', name: 'Bidi stream', target: 'courier.Dispatch/Track', status: 'Stream open',
+    conf: [['Kind', 'bidirectional'], ['Server', 'grpc.shop.local:443'], ['Schema', 'server reflection'], ['Metadata', 'authorization: [secret]']],
+    action: 'Send', hint: 'Next message: {"orderId":43}',
+    stream: [
+      ['out', 'Track', '{"orderId":42}', ''],
+      ['in', 'Track', '{"orderId":42,"status":"PICKED_UP"}', ''],
+      ['in', 'Track', '{"orderId":42,"eta":"6 min"}', ''],
+    ],
+    reply: [
+      ['out', 'Track', '{"orderId":43}', ''],
+      ['in', 'Track', '{"orderId":43,"status":"QUEUED"}', ''],
+      ['in', 'Track', '{"orderId":42,"eta":"2 min"}', ''],
+    ],
+  },
+  {
+    tag: 'gql', label: 'GQL', name: 'Subscription', target: 'wss://api.shop.local/graphql', status: 'Subscribed',
+    conf: [['Operation', 'subscription OrderUpdated'], ['Protocol', 'graphql-transport-ws'], ['Payload', '{"token":"[secret]"}'], ['Variables', '{"id":42}']],
+    action: 'Unsubscribe', hint: 'Sends complete, then closes',
+    stream: [
+      ['out', 'connection_init', '{"token":"[secret]"}', ''],
+      ['in', 'connection_ack', '{}', ''],
+      ['out', 'subscribe', 'orderUpdated(id: 42) { status }', ''],
+      ['in', 'next', '{"orderUpdated":{"status":"PACKED"}}', ''],
+      ['in', 'next', '{"orderUpdated":{"status":"SHIPPED"}}', ''],
+    ],
+    reply: [
+      ['out', 'complete', '{"id":"1"}', ''],
+      ['ev', 'closed', '1000 · normal closure', ''],
+    ],
+  },
+  {
+    tag: 'soap', label: 'SOAP', name: 'From WSDL', target: 'POST {{baseUrl}}/Stock.svc', status: 'SOAP 1.2',
+    conf: [['Operation', 'GetStock'], ['Action', 'urn:shop/IStock/GetStock'], ['Addressing', 'wsa:Action, wsa:To'], ['Built from', 'Stock.svc?wsdl']],
+    action: 'Send', hint: 'Sample envelope from the schema',
+    stream: [
+      ['out', 'GetStock', '<sku>PGN-01</sku>', 'envelope'],
+      ['in', '200 OK', '<GetStockResult>12</GetStockResult>', '84 ms'],
+    ],
+    reply: [
+      ['out', 'GetStock', '<sku>PGN-02</sku>', 'envelope'],
+      ['in', '200 OK', '<GetStockResult>0</GetStockResult>', '79 ms'],
+    ],
+  },
 ];
 
-const secretPromises = [
-  { title: 'Free, all eleven.', text: 'Bruno keeps cloud vaults for Ultimate. Postman wants Enterprise plus a security add-on. Kurlo has no paid plan to grow into.' },
-  { title: 'Only a reference in Git.', text: 'The environment file says where the secret lives. Each teammate signs in with their own token, profile or CLI.' },
-  { title: 'Paste what you have.', text: 'An ARN, an op:// link, an Azure URL or a Vault path fills in the link. Browse lists the paths you can read.' },
-  { title: 'Same in CI.', text: 'kurlo run fetches the values with the runner’s credentials, masks them in reports and stops with a clear error when one is missing.' },
-];
-
-const promises = [
-  { title: 'Asks before it writes.', text: 'Every change shows the exact YAML lines to Apply, Reject or Allow for this chat. Anything but GET, HEAD or OPTIONS asks before it is sent.' },
-  { title: 'Never sees your tokens.', text: 'Secrets reach your API. The model gets [secret], whichever agent you pick.' },
-  { title: 'Stays out of production.', text: 'Mark an environment protected and no agent can send a thing with it.' },
-  { title: 'Keeps chats at home.', text: 'Chats are encrypted on this computer, never in your repo. Every tool call lands in an encrypted activity log.' },
+const wirePromises = [
+  { title: 'One log for every stream.', text: 'WebSocket, Socket.IO, SSE, MQTT, gRPC and Kafka share one message panel: sent and received side by side, with filter, search, clear and restore.' },
+  { title: 'Talk back mid-stream.', text: 'Client-streaming and bidirectional gRPC send one message at a time while replies arrive. End the stream when you are done.' },
+  { title: 'Messages you keep.', text: 'Saved gRPC, Kafka, MQTT and WebSocket messages live in the request YAML, reviewed with your code.' },
+  { title: 'Schema at the door.', text: 'A Kafka producer checks the value against your JSON schema and refuses a message that breaks it. Saved Kafka requests run in kurlo run.' },
 ];
 
 const features = [
+  {
+    title: 'An agent inside.',
+    text: 'Ask in plain words. It runs your requests, finds out why one failed and writes the missing test. Use the Kurlo agent with any model, or the Claude Code and Codex you already pay for. Every change waits for Apply, and the model sees [secret], never your tokens.',
+    link: 'agent/',
+    linkLabel: 'Meet Agent mode',
+    plate: 'd',
+    visual: 'agent',
+  },
+  {
+    title: 'Secrets stay in the vault.',
+    text: 'Link a variable to Vault, 1Password, AWS, Google Cloud, Azure and seven more. Git keeps only the reference, each teammate signs in their own way, and kurlo run fetches the values in CI. Free, where others sell it in their top plan.',
+    link: 'docs/guides/environments/secret-managers/',
+    linkLabel: 'Secret managers guide',
+    plate: 'a',
+    visual: 'secrets',
+  },
   {
     title: 'Lives in your repo.',
     text: 'Every request is a YAML file next to your code. It gets reviewed in a pull request and merged with your branch, and secrets stay on your machine as placeholders.',
     link: 'docs/guides/git-workspaces/',
     linkLabel: 'Git workspaces',
-    plate: 'a',
+    plate: 'b',
     visual: 'yaml',
   },
   {
@@ -56,7 +134,7 @@ const features = [
     text: 'Prefer to stay in Claude Code, Codex or Cursor? kurlo mcp gives them the same tools: run saved requests, write new ones with tests, read the response you just got. Tokens reach your API, never the model.',
     link: 'mcp/',
     linkLabel: 'Set up Kurlo MCP',
-    plate: 'b',
+    plate: 'c',
     visual: 'terminal',
   },
   {
@@ -90,15 +168,7 @@ const features = [
     linkLabel: 'CLI runner guide',
     plate: 'c',
     visual: 'ci',
-  },
-  {
-    title: 'Speaks everything.',
-    text: 'HTTP/1.1 and 2, GraphQL with a schema explorer, gRPC, Kafka, MQTT, WebSocket, Socket.IO, SSE, language models, and MCP servers you can call by hand.',
-    link: 'docs/guides/request-types/',
-    linkLabel: 'Supported request types',
-    plate: 'b',
-    visual: 'protocols',
-  },
+  }
 ];
 
 const also = [
@@ -120,8 +190,11 @@ const parts = [
   { part: 'Agent mode', details: 'The Kurlo agent with any model, Claude Code and Codex. Approvals, plans, MCP servers and a Git branch per chat.', status: 'Yes', tone: 'yes' },
   { part: 'Secret managers', details: 'Vault and OpenBao, 1Password, AWS Secrets Manager and Parameter Store, Google, Azure, Bitwarden, Doppler, Infisical, KeePassXC, a command or env vars.', status: 'Yes', tone: 'yes' },
   { part: 'HTTP', details: '1.1 and 2, with proxies and client certificates.', status: 'Yes', tone: 'yes' },
-  { part: 'GraphQL', details: 'Queries, variables and a schema explorer.', status: 'Yes', tone: 'yes' },
-  { part: 'gRPC', details: 'Server reflection or your own .proto files.', status: 'Yes', tone: 'yes' },
+  { part: 'GraphQL', details: 'Queries, subscriptions, variables and a schema explorer.', status: 'Yes', tone: 'yes' },
+  { part: 'gRPC', details: 'Unary and every streaming kind, sent message by message. Server reflection or your own .proto files.', status: 'Yes', tone: 'yes' },
+  { part: 'Kafka', details: 'Produce and consume, SASL and TLS, JSON schema checks, collections from AsyncAPI.', status: 'Yes', tone: 'yes' },
+  { part: 'MQTT', details: '3.1, 3.1.1 and 5 over TCP, TLS or WebSocket, collections from AsyncAPI.', status: 'Yes', tone: 'yes' },
+  { part: 'SOAP', details: 'SOAP 1.1 and 1.2 requests built from a WSDL 1.1 file or URL.', status: 'Yes', tone: 'yes' },
   { part: 'Realtime', details: 'WebSocket, Socket.IO and SSE sessions.', status: 'Yes', tone: 'yes' },
   { part: 'AI requests', details: 'OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio and any compatible API.', status: 'Yes', tone: 'yes' },
   { part: 'MCP servers', details: 'Streamable HTTP, every revision since 2025-03-26. The stdio transport is still to come.', status: 'Partly', tone: 'part' },
@@ -140,6 +213,7 @@ const faq = [
   { q: 'What does it cost?', a: 'Nothing. It’s open source under MIT. No paid tier, no seats, no catch.' },
   { q: 'Does Agent mode cost extra?', a: 'Not from us. The Kurlo agent runs free on a local model or on your own key, and Claude Code and Codex use the plan you already have.', link: 'docs/guides/agent/' },
   { q: 'Do I need a paid plan for Vault or AWS?', a: 'No. All twelve secret managers work in the free app and in kurlo run. Bruno and Postman sell theirs in their top plans.', link: 'docs/guides/environments/secret-managers/' },
+  { q: 'Does it do Kafka, MQTT and SOAP?', a: 'Yes, since 3.3. Import an AsyncAPI file for Kafka and MQTT or a WSDL for SOAP, or build the requests by hand.', link: 'docs/guides/request-types/' },
   { q: 'Do I need an account?', a: 'No. There is no Kurlo server, so there is nothing to sign in to.' },
   { q: 'What does it collect?', a: 'Nothing. On launch it asks GitHub whether a newer release exists, with no usage data in the request. Everything else goes only where you send it.', link: 'privacy/' },
   { q: 'Does my agent see my tokens?', a: 'No. Secrets reach your API, but the agent sees [secret]. Environments you protect are off limits to it entirely.', link: 'docs/guides/mcp-server/' },
@@ -158,14 +232,14 @@ const ldJson = structuredData({
 });
 ---
 
-<SiteLayout title={title} description={description} canonical={site} ldJson={ldJson} links={[{ label: 'Secrets', href: '#secrets' }, { label: 'Agent mode', href: href('agent/') }, { label: 'Features', href: '#features' }, { label: 'MCP', href: href('mcp/') }]}>
+<SiteLayout title={title} description={description} canonical={site} ldJson={ldJson} links={[{ label: 'What’s new', href: '#wire' }, { label: 'Agent mode', href: href('agent/') }, { label: 'Features', href: '#features' }, { label: 'MCP', href: href('mcp/') }]}>
   <section class="k-hero" data-hero aria-labelledby="hero-title">
-    <Scene variant="dusk" bird winter />
+    <Scene variant="dusk" bird />
     <p class="k-hint" data-hint aria-hidden="true">Click the sky <svg width="38" height="22" viewBox="0 0 38 22" fill="none"><path d="M2 4c10 0 22 2 32 14m0 0-1-8m1 8-8-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
     <div class="k-hero-copy">
-      <a class="k-pill" href="#secrets"><b>New</b><span>Kurlo 3.2: secret managers, free for everyone</span><i aria-hidden="true">→</i></a>
+      <a class="k-pill" href="#wire"><b>New</b><span>Kurlo 3.3: Kafka, MQTT, SOAP and two-way streams</span><i aria-hidden="true">→</i></a>
       <h1 id="hero-title"><span>Send</span><span>it.</span></h1>
-      <p class="k-lead">The open-source API client with an agent inside and your secret managers built in. Bring any model, Claude Code or Codex. YAML in your repo, no account.</p>
+      <p class="k-lead">One open-source API client for HTTP, gRPC, GraphQL, Kafka, MQTT and SOAP, with an agent inside and your secret managers built in. YAML in your repo, no account.</p>
       <div class="k-cta">
         <DownloadButton />
         <InstallButton />
@@ -175,124 +249,73 @@ const ldJson = structuredData({
     <p class="k-counter" data-counter hidden>Delivered <b data-count>0</b></p>
   </section>
 
-  <section class="k-s32" id="secrets" aria-labelledby="s32-title">
-    <div class="k-s32-in">
-      <div class="k-s32-head">
-        <p class="k-s32-badge"><span>New</span>in Kurlo 3.2</p>
-        <h2 class="k-s32-title" id="s32-title"><span>Kurlo <em>3.2</em></span><span>Secret managers.</span></h2>
-        <p class="k-s32-lead">Link a variable to Vault, 1Password, AWS, Google Cloud, Azure and six more. Git keeps the reference, Kurlo fetches the value when you send, and every response, log and report shows <code>[secret]</code>. Free, like the rest of Kurlo.</p>
+  <section class="k-s33" id="wire" aria-labelledby="s33-title">
+    <div class="k-s33-in">
+      <div class="k-s33-head">
+        <p class="k-s33-badge"><span>New</span>in Kurlo 3.3</p>
+        <h2 class="k-s33-title" id="s33-title"><span>Kurlo <em>3.3</em></span><span>Every wire.</span></h2>
+        <p class="k-s33-lead">Kafka, MQTT and SOAP join HTTP, GraphQL, gRPC, WebSocket, Socket.IO and SSE. Talk to a stream both ways, watch every reply land in one message log, and get the whole collection from the AsyncAPI or WSDL file you already have.</p>
       </div>
 
-      <div class="k-s32-flow" data-s32>
-        <div class="k-s32-pick" role="radiogroup" aria-label="Secret provider">
-          {vaults.map((item, i) => (
-            <button type="button" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-s32-pick={i}>{item.name}</button>
+      <div class="k-s33-win" data-s33>
+        <div class="k-s33-tabs" role="tablist" aria-label="Protocol">
+          {wires.map((wire, i) => (
+            <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-s33-pick={i}><span class={`p-${wire.tag}`}>{wire.label}</span>{wire.name}</button>
           ))}
-          <span class="k-s32-more">+ Bitwarden, Doppler, Infisical, KeePassXC, Parameter Store, a command or env vars</span>
         </div>
-        <ol class="k-s32-steps">
-          <li class="k-s32-card">
-            <p class="k-s32-cap"><b>1</b>In Git: <code>environments/Prod.yml</code></p>
-            <pre><code><span class="k">key</span>: dbPassword
-<span class="k">secretRef</span>:
-  <span class="k">provider</span>: <span class="s" data-s32-provider>{vaults[0].id}</span>
-  <span class="k">path</span>: <span class="s" data-s32-path>{vaults[0].path}</span>
-<span data-s32-fieldline>  <span class="k">field</span>: <span class="s" data-s32-field>{vaults[0].field}</span></span></code></pre>
-            <p class="k-s32-note">No value in the file. Your teammates link the same secret with their own sign-in.</p>
-          </li>
-          <li class="k-s32-card">
-            <p class="k-s32-cap"><b>2</b>On send, from <span data-s32-name>{vaults[0].name}</span></p>
-            <pre><code><span class="d">Secrets</span>      <span class="n" data-s32-ms>{vaults[0].ms}</span>
-<span class="d">Provider</span>     <span data-s32-who>{vaults[0].who}</span>
-<span class="d">Trusted</span>      <span class="ok">on this device</span>
-<span class="d">Cached</span>       <span>5 min, in memory</span></code></pre>
-            <p class="k-s32-note">Tokens stay encrypted on your machine. A cloned workspace waits until you trust its providers.</p>
-          </li>
-          <li class="k-s32-card">
-            <p class="k-s32-cap"><b>3</b>What you, logs and agents see</p>
-            <pre><code><span class="ok">200 OK</span>
-{`{`}
-  <span class="k">"user"</span>: <span class="s">"svc-orders"</span>,
-  <span class="k">"authorization"</span>: <span class="s">"Bearer <mark>[secret]</mark>"</span>
-{`}`}</code></pre>
-            <p class="k-s32-note">The API gets the real value. History, script logs, <code>kurlo run</code> reports and MCP get <code>[secret]</code>.</p>
-          </li>
-        </ol>
+        <div class="k-s33-body">
+          <div class="k-s33-req">
+            <div class="k-s33-target"><span data-s33-tag class={`p-${wires[0].tag}`}>{wires[0].label}</span><code data-s33-target>{wires[0].target}</code></div>
+            <dl class="k-s33-conf" data-s33-conf>
+              {wires[0].conf.map(([key, value]) => (<><dt>{key}</dt><dd>{value}</dd></>))}
+            </dl>
+            <div class="k-s33-actions">
+              <button type="button" class="k-s33-send" data-s33-send>{wires[0].action}</button>
+              <span class="k-s33-hint" data-s33-hint>{wires[0].hint}</span>
+            </div>
+          </div>
+          <div class="k-s33-log">
+            <div class="k-s33-loghead">
+              <span class="k-s33-live" data-s33-status>Connected</span>
+              <span class="k-s33-chips" aria-hidden="true"><i class="on">All</i><i>Received</i><i>Sent</i></span>
+              <span class="k-s33-count"><b data-s33-count>0</b> messages</span>
+            </div>
+            <ol class="k-s33-msgs" data-s33-msgs aria-live="polite"></ol>
+          </div>
+        </div>
       </div>
 
-      <ul class="k-s32-promises">
-        {secretPromises.map(item => (
+      <div class="k-s33-specs">
+        <div class="k-s33-spec">
+          <p class="k-s33-cap"><b>AsyncAPI 2 or 3</b>Kafka and MQTT, in one import</p>
+          <pre><code><span class="d">$ drop</span> shop-events.asyncapi.yaml
+<span class="k">Shop events</span>
+├─ orders.events        <span class="p-kafka">Kafka</span>  producer · consumer
+├─ payments.events      <span class="p-kafka">Kafka</span>  producer · consumer
+└─ shop/+/temperature   <span class="p-mqtt">MQTT</span>   subscription
+<span class="d">vars</span>  <span class="v">{'{{brokers}}'}</span>  <span class="v">{'{{mqttBroker}}'}</span></code></pre>
+          <p class="k-s33-note">Brokers become variables, SASL and TLS come from the servers, and the payload schema guards every producer.</p>
+        </div>
+        <div class="k-s33-spec">
+          <p class="k-s33-cap"><b>WSDL 1.1</b>SOAP from a file or a <code>?wsdl</code> link</p>
+          <pre><code><span class="d">$ paste</span> https://shop.local/Stock.svc?wsdl
+<span class="k">StockService</span>
+├─ BasicHttpBinding     <span class="p-soap">SOAP 1.1</span>  3 operations
+└─ WSHttpBinding        <span class="p-soap">SOAP 1.2</span>  3 operations
+<span class="d">each</span>  POST · SOAPAction · sample envelope</code></pre>
+          <p class="k-s33-note">Imports and includes are followed, so WCF services work, with <code>wsa:Action</code> and <code>wsa:To</code> filled in.</p>
+        </div>
+      </div>
+
+      <ul class="k-s33-promises">
+        {wirePromises.map(item => (
           <li><h3>{item.title}</h3><p><Rich text={item.text} terms={terms} /></p></li>
         ))}
       </ul>
 
-      <div class="k-s32-cta">
-        <a class="k-s32-btn" href={href('docs/guides/environments/secret-managers/')}><b>Read the guide</b><i aria-hidden="true">→</i></a>
-        <a class="k-source" href={href('changelog/')}>Everything new in 3.2</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="k-a3" id="agent" aria-labelledby="a3-title">
-    <div class="k-a3-in">
-      <div class="k-a3-head">
-        <p class="k-a3-badge"><span>Since</span>Kurlo 3.0</p>
-        <h2 class="k-a3-title" id="a3-title"><span>Kurlo <em>3.0</em></span><span>Agent mode.</span></h2>
-        <p class="k-a3-lead">Ask in plain words. It runs your requests, finds out why one failed and writes the missing test, right in your workspace. Use the Kurlo agent with any model, or the Claude Code and Codex you already pay for.</p>
-      </div>
-
-      <AgentDemo />
-
-      <ul class="k-a3-promises">
-        {promises.map(item => (
-          <li><h3>{item.title}</h3><p><Rich text={item.text} terms={terms} /></p></li>
-        ))}
-      </ul>
-
-      <div class="k-a3-cta">
-        <a class="k-a3-btn" href={href('agent/')}><b>Meet Agent mode</b><i aria-hidden="true">→</i></a>
-        <a class="k-source" href={href('docs/guides/agent/')}>Read the guide</a>
-        <a class="k-source" href={href('changelog/')}>Everything new in 3.0</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="k-live" aria-labelledby="live-title">
-    <div class="k-live-head">
-      <h2 id="live-title" data-live-title>Not a screenshot.</h2>
-      <p class="k-kicker" data-live-kicker>Go on, hit Send</p>
-    </div>
-    <div class="k-app" data-app>
-      <div class="k-app-bar"><i></i><i></i><i></i><span>Kurlo — Shop API</span></div>
-      <div class="k-app-body">
-        <aside class="k-app-side" aria-label="Requests">
-          <div class="k-app-col">Shop API</div>
-          <div class="k-app-folder">Orders</div>
-          <div class="k-app-list" role="listbox" aria-label="Saved requests" data-list></div>
-        </aside>
-        <div class="k-app-main">
-          <div class="k-app-url">
-            <span class="k-method" data-method></span>
-            <span class="k-url" data-url></span>
-            <button class="k-send" type="button" data-send><span>Send</span><kbd>⌘↵</kbd></button>
-          </div>
-          <div class="k-app-req">
-            <div class="k-app-tabs"><span class="on" data-req-label>Body</span><span>Headers</span><span>Auth</span><span>Scripts</span></div>
-            <pre class="k-code" data-req></pre>
-          </div>
-          <div class="k-app-res" data-res>
-            <div class="k-app-res-head">
-              <div class="k-app-tabs" role="tablist" aria-label="Response">
-                <button type="button" role="tab" class="on" data-res-tab="body" aria-selected="true">Body</button>
-                <button type="button" role="tab" data-res-tab="tests" aria-selected="false">Tests <span data-tests-count></span></button>
-              </div>
-              <div class="k-app-stat" data-stat aria-live="polite"></div>
-            </div>
-            <div class="k-app-res-body" data-res-body>
-              <p class="k-empty">Hit Send to get a response</p>
-            </div>
-          </div>
-        </div>
+      <div class="k-s33-cta">
+        <a class="k-s33-btn" href={href('docs/guides/request-types/')}><b>See every protocol</b><i aria-hidden="true">→</i></a>
+        <a class="k-source" href={href('changelog/')}>Everything new in 3.3</a>
       </div>
     </div>
   </section>
@@ -301,7 +324,7 @@ const ldJson = structuredData({
     <div class="k-features-head">
       <p class="k-label">Everything around the request</p>
       <h2 class="k-display" id="features-title">Not just Send.</h2>
-      <p class="k-sub">Load tests, mocks, models and CI, in the same app and the same YAML.</p>
+      <p class="k-sub">An agent, your vaults, load tests, mocks and CI, in the same app and the same YAML.</p>
     </div>
     {features.map((feature, i) => (
       <article class={`k-feature ${i % 2 ? 'k-feature-flip' : ''}`}>
@@ -311,6 +334,28 @@ const ldJson = structuredData({
           <p><Rich text={feature.text} terms={terms} /> <a href={href(feature.link)}>{feature.linkLabel}</a></p>
         </div>
         <div class={`k-plate k-plate-${feature.plate}`}>
+          {feature.visual === 'agent' && (
+            <figure class="k-card">
+              <figcaption><span>Agent · Shop API</span><span>Claude Code</span></figcaption>
+              <div class="k-chat">
+                <p class="k-chat-me">Why does Refund order fail on staging?</p>
+                <p class="k-chat-tool"><b class="err">✗</b> run_request <span class="dim">Refund order · 401 · 61 ms</span></p>
+                <p class="k-chat-ai">The token expired. I’ll run Login first and add a test for the 401.</p>
+              </div>
+              <div class="k-out"><span class="dim">requests/Refund-order.yml · +6 lines</span><span><b class="ok">Apply</b> · Reject · Allow for this chat</span></div>
+            </figure>
+          )}
+          {feature.visual === 'secrets' && (
+            <figure class="k-card">
+              <figcaption><span>environments/Prod.yml</span><span>1Password</span></figcaption>
+<pre><span class="k">key</span>: dbPassword
+<span class="k">secretRef</span>:
+  <span class="k">provider</span>: <span class="s">1password</span>
+  <span class="k">path</span>: <span class="s">op://Shop/Orders DB</span>
+  <span class="k">field</span>: <span class="s">password</span></pre>
+              <div class="k-out"><span class="dim">On send · 210 ms · cached 5 min in memory</span><span><b class="ok">200</b> Authorization: Bearer [secret]</span></div>
+            </figure>
+          )}
           {feature.visual === 'yaml' && (
             <figure class="k-card">
               <figcaption><span>requests/Refund-order.yml</span><span class="k-git">+10</span></figcaption>
@@ -391,21 +436,6 @@ Cursor        <span class="ok">added</span>
 <b class="ok">✓</b> POST /orders/42/refund  → 201   84ms  [2/2 tests]
 
 <span class="dim">3 requests, 3 passed, 0 failed · 5/5 assertions · 214ms</span></pre>
-            </figure>
-          )}
-          {feature.visual === 'protocols' && (
-            <figure class="k-card">
-              <figcaption><span>Shop API</span><span>8 protocols</span></figcaption>
-              <ul class="k-protos">
-                <li><span class="p-get">GET</span>List orders</li>
-                <li><span class="p-gql">GQL</span>Order with items</li>
-                <li><span class="p-grpc">gRPC</span>inventory.Stock/Reserve</li>
-                <li><span class="p-ws">WS</span>Order updates</li>
-                <li><span class="p-sio">SIO</span>Courier chat</li>
-                <li><span class="p-sse">SSE</span>Price feed</li>
-                <li><span class="p-ai">AI</span>Summarize order</li>
-                <li><span class="p-mcp">MCP</span>Support assistant</li>
-              </ul>
             </figure>
           )}
         </div>
@@ -508,144 +538,87 @@ Cursor        <span class="ok">added</span>
   <EndCta />
 
   <Fragment slot="scripts">
-    <script is:inline>
+    <script define:vars={{ wires }}>
       (() => {
-        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        const requests = [
-          { method: 'GET', name: 'List orders', url: '{{baseUrl}}/orders?status=paid', label: 'Params', req: 'status = paid\nlimit  = 20', code: 200, text: 'OK', ms: 42, size: '1.2 KB',
-            body: { data: [{ id: 41, total: 24.5, status: 'paid' }, { id: 42, total: 19, status: 'paid' }], next: null },
-            tests: [['status is 200', true], ['returns paid orders only', true]] },
-          { method: 'POST', name: 'Create order', url: '{{baseUrl}}/orders', label: 'Body', req: { sku: 'PGN-01', qty: 2 }, code: 201, text: 'Created', ms: 96, size: '212 B',
-            body: { id: 43, status: 'pending', total: 38 },
-            tests: [['status is 201', true], ['returns the new id', true]] },
-          { method: 'POST', name: 'Refund order', url: '{{baseUrl}}/orders/{{orderId}}/refund', label: 'Body', req: { reason: 'damaged' }, code: 201, text: 'Created', ms: 84, size: '96 B',
-            body: { orderId: 42, refunded: 19, status: 'refunded' },
-            tests: [['status is 201', true], ['refund amount matches the order', true]] },
-          { method: 'DELETE', name: 'Cancel order', url: '{{baseUrl}}/orders/41', label: 'Params', req: 'no params', code: 409, text: 'Conflict', ms: 51, size: '88 B',
-            body: { error: 'order_shipped', message: 'Order 41 has already shipped' },
-            tests: [['status is 204', false, 'expected response to have status code 204 but got 409'], ['returns no body', false, 'expected an empty body']] },
-        ];
-        const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        const json = value => esc(JSON.stringify(value, null, 2))
-          .replace(/(&quot;[^&]*?&quot;)(\s*:)/g, '<span class="k">$1</span>$2')
-          .replace(/: (&quot;[^&]*?&quot;)/g, ': <span class="s">$1</span>')
-          .replace(/: (-?\d+(?:\.\d+)?|null|true|false)/g, ': <span class="n">$1</span>');
-        const vars = url => esc(url).replace(/\{\{(\w+)\}\}/g, '<span class="v">{{$1}}</span>');
-
-        const app = document.querySelector('[data-app]');
-        const list = app.querySelector('[data-list]');
-        const method = app.querySelector('[data-method]');
-        const url = app.querySelector('[data-url]');
-        const reqLabel = app.querySelector('[data-req-label]');
-        const reqBox = app.querySelector('[data-req]');
-        const send = app.querySelector('[data-send]');
-        const stat = app.querySelector('[data-stat]');
-        const resBody = app.querySelector('[data-res-body]');
-        const testsCount = app.querySelector('[data-tests-count]');
-        const tabs = [...app.querySelectorAll('[data-res-tab]')];
-        const title = document.querySelector('[data-live-title]');
-        const kicker = document.querySelector('[data-live-kicker]');
-        const sent = new Set();
-        let current = 2;
-        let tab = 'body';
-
-        const renderRes = () => {
-          const r = requests[current];
-          if (!sent.has(current)) {
-            stat.innerHTML = '';
-            testsCount.textContent = '';
-            resBody.innerHTML = '<p class="k-empty">Hit Send to get a response</p>';
-            return;
-          }
-          const passed = r.tests.filter(t => t[1]).length;
-          stat.innerHTML = `<b class="${r.code < 400 ? 'ok' : 'bad'}">${r.code} ${r.text}</b><span>${r.ms} ms</span><span>${r.size}</span>`;
-          testsCount.textContent = `${passed}/${r.tests.length}`;
-          testsCount.className = passed === r.tests.length ? 'ok' : 'bad';
-          resBody.innerHTML = tab === 'body'
-            ? `<pre class="k-code">${json(r.body)}</pre>`
-            : `<ul class="k-tests">${r.tests.map(([name, ok, why]) => `<li class="${ok ? 'ok' : 'bad'}"><b>${ok ? '✓' : '✗'}</b>${esc(name)}${why ? `<span>${esc(why)}</span>` : ''}</li>`).join('')}</ul>`;
-        };
-        const select = i => {
-          current = i;
-          const r = requests[i];
-          [...list.children].forEach((row, j) => { row.classList.toggle('on', j === i); row.setAttribute('aria-selected', j === i ? 'true' : 'false'); });
-          method.textContent = r.method;
-          method.className = `k-method m-${r.method.toLowerCase()}`;
-          url.innerHTML = vars(r.url);
-          reqLabel.textContent = r.label;
-          reqBox.innerHTML = typeof r.req === 'string' ? esc(r.req) : json(r.req);
-          renderRes();
-        };
-        requests.forEach((r, i) => {
-          const row = document.createElement('button');
-          row.type = 'button';
-          row.setAttribute('role', 'option');
-          row.innerHTML = `<span class="m-${r.method.toLowerCase()}">${r.method === 'DELETE' ? 'DEL' : r.method}</span>${esc(r.name)}`;
-          row.addEventListener('click', () => select(i));
-          list.appendChild(row);
-        });
-        tabs.forEach(button => button.addEventListener('click', () => {
-          tab = button.dataset.resTab;
-          tabs.forEach(b => { b.classList.toggle('on', b === button); b.setAttribute('aria-selected', b === button ? 'true' : 'false'); });
-          renderRes();
-        }));
-        const fire = () => {
-          if (send.disabled) return;
-          send.disabled = true;
-          send.classList.add('busy');
-          stat.innerHTML = '<span>Sending…</span>';
-          const r = requests[current];
-          setTimeout(() => {
-            sent.add(current);
-            send.disabled = false;
-            send.classList.remove('busy');
-            renderRes();
-            resBody.classList.remove('flash');
-            void resBody.offsetWidth;
-            resBody.classList.add('flash');
-            title.textContent = 'Told you.';
-            kicker.textContent = r.code < 400 ? 'Now try Cancel order' : 'That one fails on purpose';
-          }, still ? 0 : 280 + r.ms * 3);
-        };
-        send.addEventListener('click', fire);
-        app.addEventListener('keydown', event => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); fire(); }
-        });
-        select(current);
-      })();
-    </script>
-    <script define:vars={{ vaults }}>
-      (() => {
-        const root = document.querySelector('[data-s32]');
+        const root = document.querySelector('[data-s33]');
         if (!root) return;
-        const buttons = [...root.querySelectorAll('[data-s32-pick]')];
-        const set = (name, value) => { root.querySelector(`[data-s32-${name}]`).textContent = value; };
-        const pick = index => {
-          const item = vaults[index];
-          buttons.forEach((button, i) => button.setAttribute('aria-checked', String(i === index)));
-          set('provider', item.id);
-          set('path', item.path);
-          set('field', item.field);
-          set('name', item.name);
-          set('who', item.who);
-          set('ms', item.ms);
-          root.querySelector('[data-s32-fieldline]').hidden = !item.field;
-          root.classList.remove('k-s32-flash');
-          void root.offsetWidth;
-          root.classList.add('k-s32-flash');
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const tabs = [...root.querySelectorAll('[data-s33-pick]')];
+        const q = name => root.querySelector(`[data-s33-${name}]`);
+        const msgs = q('msgs');
+        const send = q('send');
+        const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        let current = 0;
+        let timers = [];
+        let count = 0;
+        let started = false;
+        let clock = 0;
+
+        const stamp = () => {
+          clock += 137 + Math.floor(Math.random() * 400);
+          const t = new Date(Date.UTC(2026, 11, 3, 10, 24, 0) + clock);
+          return t.toISOString().slice(11, 23);
         };
-        buttons.forEach((button, i) => {
-          button.addEventListener('click', () => pick(i));
-          button.addEventListener('keydown', event => {
-            const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+        const push = ([dir, label, body, meta]) => {
+          const li = document.createElement('li');
+          li.className = `k-s33-msg k-s33-m-${dir}`;
+          li.innerHTML = `<span class="k-s33-dir" aria-label="${dir === 'out' ? 'Sent' : dir === 'in' ? 'Received' : 'Event'}">${dir === 'out' ? '↑' : dir === 'in' ? '↓' : '•'}</span><span class="k-s33-time">${stamp()}</span><span class="k-s33-label">${esc(label)}</span><code>${esc(body)}</code>${meta ? `<span class="k-s33-meta">${esc(meta)}</span>` : ''}`;
+          msgs.appendChild(li);
+          while (msgs.children.length > 7) msgs.firstElementChild.remove();
+          count += 1;
+          q('count').textContent = count;
+        };
+        const play = (list, gap) => list.forEach((m, i) => {
+          if (still) { push(m); return; }
+          timers.push(setTimeout(() => push(m), gap * (i + 1)));
+        });
+        const clear = () => { timers.forEach(clearTimeout); timers = []; };
+        const pick = (index, focus) => {
+          clear();
+          current = index;
+          const wire = wires[index];
+          tabs.forEach((tab, i) => {
+            tab.setAttribute('aria-selected', String(i === index));
+            tab.tabIndex = i === index ? 0 : -1;
+          });
+          if (focus) tabs[index].focus();
+          const tag = q('tag');
+          tag.textContent = wire.label;
+          tag.className = `p-${wire.tag}`;
+          q('target').textContent = wire.target;
+          q('conf').innerHTML = wire.conf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+          send.textContent = wire.action;
+          q('hint').textContent = wire.hint;
+          q('status').textContent = wire.status;
+          msgs.innerHTML = '';
+          count = 0;
+          q('count').textContent = '0';
+          play(wire.stream, 650);
+        };
+        send.addEventListener('click', () => {
+          const wire = wires[current];
+          clear();
+          push(wire.reply[0]);
+          play(wire.reply.slice(1), 420);
+        });
+        tabs.forEach((tab, i) => {
+          tab.addEventListener('click', () => pick(i));
+          tab.addEventListener('keydown', event => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
             if (!step) return;
             event.preventDefault();
-            const next = (i + step + buttons.length) % buttons.length;
-            buttons[next].focus();
-            pick(next);
+            pick((i + step + tabs.length) % tabs.length, true);
           });
         });
+        const start = () => { if (!started) { started = true; pick(0); } };
+        if ('IntersectionObserver' in window) {
+          const io = new IntersectionObserver(entries => {
+            if (entries.some(e => e.isIntersecting)) { start(); io.disconnect(); }
+          }, { threshold: 0.3 });
+          io.observe(root);
+        } else {
+          start();
+        }
       })();
     </script>
   </Fragment>
