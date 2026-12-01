@@ -21,7 +21,7 @@ shorter.
 ### Fixed
 
 - **Request tabs** no longer flash a close button after a draft is saved or closed.
-- **Record** starts the local proxy for browsers using the configured proxy address. [Connect your browser](/docs/guides/capture-proxy/#connect-your-browser).
+- **Record** starts the local proxy for browsers using the configured proxy address. [Connect a browser or device](/docs/guides/capture-proxy/#connect-a-single-browser-or-device).
 
 ## 3.3.0
 

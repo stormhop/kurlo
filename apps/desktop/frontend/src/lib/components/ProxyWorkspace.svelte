@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import type { ProxyCertificateInfo as CertificateInfo, ProxyEntry as Entry, ProxyExchange as Exchange, ProxyPaused as Paused, ProxyPlatformSupport as PlatformSupport, ProxyRule as Rule, ProxyStatus as Status } from '../wire';
 
   const snapshot = {
@@ -16,7 +17,7 @@
     method: '',
     code: '',
   };
-  const exchanges = new Map<number, Exchange>();
+  const exchanges = new SvelteMap<number, Exchange>();
   const EXCHANGE_CACHE_LIMIT = 300;
 
   function remember(exchange: Exchange) {
@@ -28,7 +29,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { vm } from '../stores/app.svelte';
   import type { ProxyCertificateInfo, ProxyPaused, ProxyConfig, ProxyEntry, ProxyExchange, ProxyPlatformSupport, ProxyRule, ProxyStatus } from '../wire';
   import { openFileDialog, saveFileDialog } from '../backend';
@@ -68,7 +69,6 @@
   let paused = $state.raw<ProxyPaused[]>(snapshot.paused);
   let detail = $state.raw<ProxyExchange | null>(null);
   let searchResult = $state.raw<{ query: string; hits: Map<number, string[]> }>({ query: '', hits: new Map() });
-  let cacheVersion = $state(0);
   let selected = $state(snapshot.selected);
   let layout = $state<'timeline' | 'structure'>(snapshot.layout);
   let host = $state(snapshot.host);
@@ -116,7 +116,6 @@
   const current = $derived(filtered.find(row => row.id === selected) ?? filtered[0]);
   const currentID = $derived(current?.id);
   const shown = $derived.by(() => {
-    void cacheVersion;
     if (!currentID) return null;
     if (detail?.entry.id === currentID) return detail;
     return current?.inProgress ? null : exchanges.get(currentID) ?? null;
@@ -262,7 +261,7 @@
     const progress = current?.stream || current?.method === 'CONNECT' ? current.received + current.sent + Number(current.inProgress ?? false) : 0;
     void progress;
     if (!entryID) { detail = null; return; }
-    const cached = exchanges.get(entryID);
+    const cached = untrack(() => exchanges.get(entryID));
     if (cached && !current?.inProgress && cached.entry.duration === current?.duration) { detail = cached; return; }
     let valid = true;
     api().ProxyCaptureEntry!(entryID).then(value => {
@@ -332,7 +331,7 @@
   function prefetch(entry: ProxyEntry) {
     if (entry.inProgress || exchanges.has(entry.id)) return;
     const app = window.go?.api?.App;
-    app?.ProxyCaptureEntry?.(entry.id).then(value => { remember(value); cacheVersion++; }).catch(() => {});
+    app?.ProxyCaptureEntry?.(entry.id).then(remember).catch(() => {});
   }
 
   const qrAddress = $derived(settingsOpen && status.running && config.listenIP !== '127.0.0.1' ? status.address : '');
@@ -489,7 +488,7 @@
           for (const request of requests) request.folderPath = folderPath;
           return requests;
         }
-        const seen = new Set<string>();
+        const seen = new SvelteSet<string>();
         return requests.filter(request => {
           const key = JSON.stringify([request.method, request.url, (request.params ?? []).map(param => [param.key, param.value])]);
           if (seen.has(key)) return false;
@@ -648,7 +647,7 @@
       }
     }
     if (event.metaKey || event.ctrlKey) {
-      const next = new Set(selection.size ? selection : current ? [current.id] : []);
+      const next = new SvelteSet(selection.size ? selection : current ? [current.id] : []);
       if (next.has(entry.id) && next.size > 1) next.delete(entry.id);
       else next.add(entry.id);
       selection = next;
