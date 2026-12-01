@@ -240,11 +240,10 @@ type streamDuplex struct {
 }
 
 func (d *streamDuplex) Write(b []byte) (int, error) {
-	n, err := d.writer.Write(b)
-	if n > 0 {
-		d.tap.write(b[:n], true)
+	if len(b) > 0 {
+		d.tap.write(b, true)
 	}
-	return n, err
+	return d.writer.Write(b)
 }
 
 func (t *trace) responseBody(resp *http.Response) error {

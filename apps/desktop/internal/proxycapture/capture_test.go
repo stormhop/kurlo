@@ -833,6 +833,36 @@ func TestGzipSSECaptureDecodesEvents(t *testing.T) {
 	t.Fatal("compressed SSE event was not captured")
 }
 
+type streamWriterFunc func([]byte) (int, error)
+
+func (write streamWriterFunc) Write(data []byte) (int, error) {
+	return write(data)
+}
+
+func TestWebSocketTapRecordsClientFrameBeforeUpstreamEcho(t *testing.T) {
+	tap := &streamTap{
+		base:    Exchange{Entry: Entry{Stream: "WebSocket"}},
+		start:   time.Now(),
+		publish: func(Exchange) int64 { return 0 },
+	}
+	frame := []byte{0x81, 3, 'o', 'n', 'e'}
+	stream := &streamDuplex{
+		streamReadCloser: &streamReadCloser{tap: tap},
+		writer: streamWriterFunc(func(data []byte) (int, error) {
+			tap.write(frame, false)
+			return len(data), nil
+		}),
+	}
+	n, err := stream.Write(frame)
+	exchange := tap.finish()
+	if n != len(frame) || err != nil {
+		t.Fatalf("write = %d, %v", n, err)
+	}
+	if len(exchange.Frames) != 2 || exchange.Frames[0].Direction != "Sent" || exchange.Frames[1].Direction != "Received" {
+		t.Fatalf("frame order = %+v", exchange.Frames)
+	}
+}
+
 func TestWebSocketFramesPreserveConversationOrder(t *testing.T) {
 	pair, cert, key, roots := devCertificate(t)
 	upgrader := websocket.Upgrader{}
@@ -873,15 +903,7 @@ func TestWebSocketFramesPreserveConversationOrder(t *testing.T) {
 		}
 	}
 	client.Close()
-	r.Stop()
-	entries := r.Entries()
-	if len(entries) != 1 {
-		t.Fatalf("got %d entries", len(entries))
-	}
-	exchange, err := r.Get(entries[0].ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	exchange := waitForFinishedCapture(t, r)
 	var textFrames []string
 	for _, frame := range exchange.Frames {
 		if frame.Kind == "Text" {

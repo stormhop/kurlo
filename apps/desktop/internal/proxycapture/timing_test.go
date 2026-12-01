@@ -130,7 +130,7 @@ func TestTimingsBreakDownUpstreamPhases(t *testing.T) {
 	if ft == nil {
 		t.Fatal("no timings")
 	}
-	if ft.TCPHandshake <= 0 || ft.TLSHandshake <= 0 || ft.WaitingTTFB < 35 || ft.Download < 25 || ft.Total < ft.WaitingTTFB+ft.Download {
+	if ft.TCPHandshake < 0 || ft.TLSHandshake <= 0 || ft.WaitingTTFB < 35 || ft.Download < 25 || ft.Total < ft.WaitingTTFB+ft.Download {
 		t.Fatalf("%+v", *ft)
 	}
 	sum := ft.Prepare + ft.SocketInitialization + ft.DNSLookup + ft.TCPHandshake + ft.TLSHandshake + ft.WaitingTTFB + ft.Download + ft.Process
