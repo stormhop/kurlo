@@ -432,8 +432,11 @@ func readAllString(r *http.Request) (string, error) {
 }
 
 func TestSendRequestScriptTimeoutBoundsPmSendRequest(t *testing.T) {
+	const scriptTimeoutMs = 500
+	started := make(chan struct{})
 	canceled := make(chan struct{}, 1)
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
 		select {
 		case <-r.Context().Done():
 			canceled <- struct{}{}
@@ -454,7 +457,7 @@ func TestSendRequestScriptTimeoutBoundsPmSendRequest(t *testing.T) {
 		EnableSSLVerification: true,
 		AllowSendRequest:      true,
 
-		ScriptTimeoutMs:  100,
+		ScriptTimeoutMs:  scriptTimeoutMs,
 		PreRequestScript: fmt.Sprintf(`const r = pm.sendRequest(%q)`, slow.URL),
 	}
 	start := time.Now()
@@ -463,8 +466,13 @@ func TestSendRequestScriptTimeoutBoundsPmSendRequest(t *testing.T) {
 	if !strings.Contains(resp.Error, "script timed out") {
 		t.Fatalf("expected the script timeout to stop pm.sendRequest, got %q", resp.Error)
 	}
-	if elapsed > 500*time.Millisecond {
-		t.Errorf("pm.sendRequest kept running for %s with a 100ms script timeout", elapsed)
+	if elapsed > 1500*time.Millisecond {
+		t.Errorf("pm.sendRequest kept running for %s with a %dms script timeout", elapsed, scriptTimeoutMs)
+	}
+	select {
+	case <-started:
+	default:
+		t.Fatal("pm.sendRequest did not reach the server before the script deadline")
 	}
 	select {
 	case <-canceled:

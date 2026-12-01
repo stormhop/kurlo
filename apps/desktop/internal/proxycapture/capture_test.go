@@ -61,6 +61,29 @@ func responseText(t *testing.T, resp *http.Response, err error) string {
 	}
 	return string(data)
 }
+
+func waitForFinishedCapture(t *testing.T, r *Recorder) Exchange {
+	t.Helper()
+	rows := r.Entries()
+	if len(rows) != 1 {
+		t.Fatalf("entries = %d", len(rows))
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		exchange, err := r.Get(rows[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !exchange.Entry.InProgress {
+			return exchange
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("capture %d did not finish", rows[0].ID)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func TestCaptureHTTPMappingAndHAR(t *testing.T) {
 	const payload = "hello proxy"
 	var upstreamCalls atomic.Int32
@@ -401,14 +424,7 @@ func TestLiveSSECaptureDecodesSupportedContentEncodings(t *testing.T) {
 			if err != nil || !bytes.Equal(received, wire) {
 				t.Fatalf("client received %d bytes matching wire=%t, error %v", len(received), bytes.Equal(received, wire), err)
 			}
-			rows := r.Entries()
-			if len(rows) != 1 {
-				t.Fatalf("entries = %d", len(rows))
-			}
-			exchange, err := r.Get(rows[0].ID)
-			if err != nil {
-				t.Fatal(err)
-			}
+			exchange := waitForFinishedCapture(t, r)
 			if len(exchange.Frames) != 2 || exchange.Frames[0].Text != "one\ntwo" || exchange.Frames[1].Kind != "message" || exchange.Frames[1].Text != "fallback" {
 				t.Fatalf("events = %+v", exchange.Frames)
 			}
@@ -486,13 +502,9 @@ func TestZstdSSEDecoderStopsWhenClientCloses(t *testing.T) {
 	if elapsed := time.Since(startedAt); elapsed > 2*time.Second {
 		t.Fatalf("closing the zstd stream took %s", elapsed)
 	}
-	rows := r.Entries()
-	if len(rows) != 1 {
-		t.Fatalf("entries = %d", len(rows))
-	}
-	exchange, err := r.Get(rows[0].ID)
-	if err != nil || exchange.Entry.InProgress || len(exchange.Frames) != 1 || exchange.Frames[0].Text != "partial" {
-		t.Fatalf("closed stream = %+v, error %v", exchange, err)
+	exchange := waitForFinishedCapture(t, r)
+	if len(exchange.Frames) != 1 || exchange.Frames[0].Text != "partial" {
+		t.Fatalf("closed stream events = %+v", exchange.Frames)
 	}
 }
 func TestLargeBodyHARAndEviction(t *testing.T) {
