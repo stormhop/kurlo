@@ -22,11 +22,6 @@ type Frame struct {
 	Size      int64  `json:"size"`
 }
 
-func websocketFrames(data []byte, dir string) []Frame {
-	frames, _ := websocketFramesFrom(data, dir)
-	return frames
-}
-
 func websocketFramesFrom(data []byte, dir string) ([]Frame, int) {
 	frames := []Frame{}
 	consumed := 0
