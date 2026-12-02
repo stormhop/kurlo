@@ -76,6 +76,7 @@ func (a *App) WriteWorkspaceYAMLFile(path string, content string) WorkspaceOpenR
 	if err != nil {
 		return WorkspaceOpenResult{Ok: false, Root: root, Error: err.Error(), Git: workspaceOpenStatus(root), Diagnostics: diagnostics}
 	}
+	trackOpenedWorkspace(root)
 	secrets := map[string]string{}
 	if localStore, _, err := loadLocalRequestStore(requestStorePath()); err == nil {
 		secrets = stringMap(localStore["secrets"])

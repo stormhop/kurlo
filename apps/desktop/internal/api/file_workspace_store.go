@@ -635,7 +635,7 @@ func writeYAMLWorkspaceStoreContents(root string, workspaces, collections, reque
 			}
 			desiredFiles[collectionPath] = struct{}{}
 			if _, synced := collection["openapi"]; synced {
-				if err := carryCollectionOpenAPISpec(workspaceDir, collectionID, collectionDir, journal); err != nil {
+				if err := carryCollectionOpenAPISpec(previousWorkspaceDirs, workspaceID, collectionID, collectionDir, journal); err != nil {
 					return err
 				}
 			}
@@ -743,6 +743,11 @@ func pruneYAMLWorkspaceStore(root string, desiredFiles map[string]struct{}, pres
 	var stale []string
 	var dirs []string
 	children := map[string]int{}
+	aliases := &diskPathSet{paths: maps.Keys(desiredFiles)}
+	desired := func(path string) bool {
+		_, ok := desiredFiles[path]
+		return ok || aliases.hasAlias(path)
+	}
 	if err := filepath.WalkDir(managedRoot, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -763,7 +768,7 @@ func pruneYAMLWorkspaceStore(root string, desiredFiles map[string]struct{}, pres
 		}
 		if isOpenAPIBaseSpecPath(path) {
 			owner := filepath.Join(filepath.Dir(filepath.Dir(path)), fileStoreCollection)
-			if _, kept := desiredFiles[owner]; kept || pathInsideAnyDir(path, preserveDirs) {
+			if desired(owner) || pathInsideAnyDir(path, preserveDirs) {
 				return nil
 			}
 			if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
@@ -775,7 +780,7 @@ func pruneYAMLWorkspaceStore(root string, desiredFiles map[string]struct{}, pres
 		if !isExampleBody && filepath.Ext(path) != fileStoreYAMLExt {
 			return nil
 		}
-		if _, ok := desiredFiles[path]; ok {
+		if desired(path) {
 			return nil
 		}
 		if pathInsideAnyDir(path, preserveDirs) {

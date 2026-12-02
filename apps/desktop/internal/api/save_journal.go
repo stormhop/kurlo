@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,12 +205,16 @@ func recoverInterruptedSave(root string) error {
 	if walkErr != nil {
 		return walkErr
 	}
+	aliases := &diskPathSet{paths: maps.Keys(written)}
 	for _, paths := range byIdentity {
 		if len(paths) < 2 {
 			continue
 		}
 		fresh := 0
 		for _, path := range paths {
+			if !written[path] && aliases.hasAlias(path) {
+				written[path] = true
+			}
 			if written[path] {
 				fresh++
 			}

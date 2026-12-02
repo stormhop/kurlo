@@ -79,12 +79,18 @@ func collectionDirByID(root, collectionID string) (string, error) {
 	return "", errors.New("the collection is not saved to a folder yet")
 }
 
-func carryCollectionOpenAPISpec(workspaceDir, collectionID, collectionDir string, journal *saveJournal) error {
+func carryCollectionOpenAPISpec(previousWorkspaceDirs map[string]string, workspaceID, collectionID, collectionDir string, journal *saveJournal) error {
 	target := openAPIBaseSpecPath(collectionDir)
 	if _, err := os.Lstat(target); err == nil {
 		return nil
 	}
-	for _, dir := range collectionDirsInWorkspace(workspaceDir)[collectionID] {
+	sources := collectionDirsInWorkspace(previousWorkspaceDirs[workspaceID])[collectionID]
+	for id, workspaceDir := range previousWorkspaceDirs {
+		if id != workspaceID {
+			sources = append(sources, collectionDirsInWorkspace(workspaceDir)[collectionID]...)
+		}
+	}
+	for _, dir := range sources {
 		if filepath.Clean(dir) == filepath.Clean(collectionDir) {
 			continue
 		}

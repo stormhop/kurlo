@@ -149,3 +149,28 @@ func TestReadOpenAPISourceFileResolvesAgainstTheWorkspaceRoot(t *testing.T) {
 		t.Fatalf("folder error = %q", folder.Error)
 	}
 }
+
+func TestOpenAPIBaseSpecFollowsARenamedWorkspaceAndAMovedCollection(t *testing.T) {
+	root := t.TempDir()
+	if err := writeYAMLWorkspaceStore(root, openAPISyncWorkspaces(), openAPISyncCollections("Pets"), openAPISyncRequests(), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeOpenAPIBaseSpec(root, "c1", `{"openapi":"3.0.0"}`); err != nil {
+		t.Fatal(err)
+	}
+	renamed := []map[string]any{{"id": "w1", "name": "Renamed"}, {"id": "w2", "name": "Other"}}
+	if err := writeYAMLWorkspaceStore(root, renamed, openAPISyncCollections("Pets"), openAPISyncRequests(), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := readOpenAPIBaseSpec(root, "c1"); got.Content != `{"openapi":"3.0.0"}` || got.Path != "workspaces/Renamed/collections/Pets/openapi/spec.json" {
+		t.Fatalf("after the workspace rename = %+v", got)
+	}
+	moved := openAPISyncCollections("Pets")
+	moved[0]["workspaceId"] = "w2"
+	if err := writeYAMLWorkspaceStore(root, renamed, moved, openAPISyncRequests(), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := readOpenAPIBaseSpec(root, "c1"); got.Content != `{"openapi":"3.0.0"}` || got.Path != "workspaces/Other/collections/Pets/openapi/spec.json" {
+		t.Fatalf("after the move = %+v", got)
+	}
+}
