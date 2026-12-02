@@ -201,19 +201,17 @@ func TestTrackedJarDeleteAndClear(t *testing.T) {
 	}
 }
 
-func TestTrackedJarHostOnlyDistinctKeys(t *testing.T) {
+func TestTrackedJarDomainCookieReplacesHostOnly(t *testing.T) {
 	jar := newTrackedCookieJar()
 	u := mustURL("https://example.com/")
 	jar.SetCookies(u, []*http.Cookie{{Name: "dup", Value: "host", Path: "/"}})
 	jar.SetCookies(u, []*http.Cookie{{Name: "dup", Value: "domain", Domain: "example.com", Path: "/"}})
-	count := 0
-	for _, c := range jar.ListCookies() {
-		if c.Name == "dup" {
-			count++
-		}
+	cookies := jar.ListCookies()
+	if len(cookies) != 1 || cookies[0].Value != "domain" || cookies[0].HostOnly {
+		t.Fatalf("the domain cookie must replace the host-only one, got %+v", cookies)
 	}
-	if count != 2 {
-		t.Fatalf("expected host-only and domain cookies to coexist, got %d", count)
+	if sent := jar.Cookies(u); len(sent) != 1 || sent[0].Value != "domain" {
+		t.Fatalf("sent = %v", sent)
 	}
 }
 

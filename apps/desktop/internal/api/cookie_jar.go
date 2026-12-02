@@ -159,7 +159,7 @@ func (j *trackedCookieJar) trackCookieLocked(u *url.URL, cookie *http.Cookie, no
 	}
 	domain, hostOnly := normalizeCookieDomain(u, cookie.Domain)
 	path := cookie.Path
-	if path == "" {
+	if !strings.HasPrefix(path, "/") {
 		path = defaultCookiePath(u.Path)
 	}
 	expiresAt := int64(0)
@@ -189,7 +189,7 @@ func (j *trackedCookieJar) trackCookieLocked(u *url.URL, cookie *http.Cookie, no
 	if !j.responseCookieAcceptedLocked(u, cookie, entry, now) {
 		return
 	}
-	if cookie.MaxAge < 0 || (!cookie.Expires.IsZero() && cookie.Expires.Before(now)) {
+	if responseCookieExpired(cookie, now) {
 		delete(j.cookies, key)
 		return
 	}
@@ -199,6 +199,13 @@ func (j *trackedCookieJar) trackCookieLocked(u *url.URL, cookie *http.Cookie, no
 		entry.CreatedAt = entry.UpdatedAt
 	}
 	j.cookies[key] = entry
+}
+
+func responseCookieExpired(cookie *http.Cookie, now time.Time) bool {
+	if cookie.MaxAge != 0 {
+		return cookie.MaxAge < 0
+	}
+	return !cookie.Expires.IsZero() && cookie.Expires.Before(now)
 }
 
 func (j *trackedCookieJar) pruneExpiredLocked(now time.Time) {
@@ -228,7 +235,7 @@ func (j *trackedCookieJar) rebuildLocked() {
 
 func (j *trackedCookieJar) responseCookieAcceptedLocked(u *url.URL, cookie *http.Cookie, entry model.Cookie, now time.Time) bool {
 	probe := *cookie
-	if probe.MaxAge < 0 || (!probe.Expires.IsZero() && probe.Expires.Before(now)) {
+	if responseCookieExpired(cookie, now) {
 		probe.MaxAge = 3600
 		probe.Expires = time.Time{}
 	}
@@ -293,7 +300,6 @@ func cookieMapKey(cookie model.Cookie) string {
 		strings.ToLower(strings.Trim(cookie.Domain, ".")),
 		cookie.Path,
 		cookie.Name,
-		boolKey(cookie.HostOnly),
 	}, "\x1f")
 }
 
@@ -416,7 +422,7 @@ func (j *trackedCookieJar) ApplySyncedCookie(domains []string, cookie model.Cook
 	}
 	key := cookieMapKey(next)
 	if removed {
-		if _, ok := j.cookies[key]; !ok {
+		if existing, ok := j.cookies[key]; !ok || existing.HostOnly != next.HostOnly {
 			return false
 		}
 		delete(j.cookies, key)
@@ -424,7 +430,7 @@ func (j *trackedCookieJar) ApplySyncedCookie(domains []string, cookie model.Cook
 		return true
 	}
 	if !next.Session && next.ExpiresAt > 0 && time.UnixMilli(next.ExpiresAt).Before(now) {
-		if _, ok := j.cookies[key]; !ok {
+		if existing, ok := j.cookies[key]; !ok || existing.HostOnly != next.HostOnly {
 			return false
 		}
 		delete(j.cookies, key)
