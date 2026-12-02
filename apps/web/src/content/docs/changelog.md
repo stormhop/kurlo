@@ -17,11 +17,38 @@ shorter.
 ### Added
 
 - **Capture proxy** (new radar icon in the activity bar) records traffic from any browser through the system proxy, decrypts HTTPS for the hosts you choose, searches URLs, headers and bodies, keeps saved Map local and Rewrite rules with URL patterns, breaks each exchange's time into DNS, connection, TLS, waiting and download, speaks HTTP/2 to clients on decrypted hosts, lets the agent read captured headers and bodies, works on several selected rows, turns calls into requests and examples, exports HAR from the desktop or CLI, and opens HAR files from Kurlo, browsers, Charles or Proxyman with multipart fields, response sizes, status text and upload timings. The Events view reads gzip, Brotli and zstd streams. Saving a response as an example requires complete text. See [Capture proxy](/docs/guides/capture-proxy/).
+- **Split view** shows a second request next to the editor, dimmed and with its open section and response. Drag the line between them to adjust their widths. [Two requests side by side](/docs/guides/settings/start-and-tabs/#two-requests-side-by-side).
+- **Response fields.** Right-click a field in a JSON response to extract it to a variable or add an assertion for its current value. [Use a field from the response](/docs/guides/response-viewer/body/#use-a-field-from-the-response).
+- **Decoded values.** Hover a JWT, Base64 text or Unix time in a response body or header to see its content, token lifetime or date. [Decode tokens and dates](/docs/guides/response-viewer/body/#decode-tokens-and-dates).
 
 ### Fixed
 
 - **Request tabs** no longer flash a close button after a draft is saved or closed.
 - **Record** starts the local proxy for browsers using the configured proxy address. [Connect a browser or device](/docs/guides/capture-proxy/#connect-a-single-browser-or-device).
+- **Workspace files.** Replacing a collection, request or environment with one whose name differs only in letter case no longer deletes the new files on macOS and Windows.
+- **OpenAPI sync.** Renaming a workspace or moving a collection to another one keeps the saved base specification.
+- **Secret providers.** Saved credentials are no longer overwritten when Kurlo could not read them. A damaged file is backed up first.
+- **Request bodies.** Text, XML and HTML bodies are sent and exported exactly as written. Lines starting with `#` or `//` and XML or HTML comments used to be removed.
+- **Closing tabs.** A request tab stays open when saving it fails, and closing a background tab keeps the latest edits of the active request.
+- **YAML editor.** Saving works again right after a damaged `kurlo.yml` is repaired in the built-in editor.
+- **HTML preview.** Images, styles and frames in a previewed response can no longer load anything from the network.
+- **Basic auth secrets** are masked in sent requests and history, including API keys used as a user name without a password.
+- **Sign-in pages.** OAuth 2.0 and Vault sign-in open only `http://` and `https://` addresses.
+- **Mock server.** Requests addressed to a public host name are refused, so a website cannot read recorded responses through DNS rebinding.
+- **Crashes.** A self-referencing JSON Schema, a malformed Socket.IO or Anthropic response, an MQTT connection lost while subscribing and a Vault OIDC redirect address without a path no longer crash Kurlo.
+- **Cookies.** A deleted cookie no longer comes back, `Max-Age` takes priority over `Expires`, and cookies with a relative `Path` are kept.
+- **Digest auth** works when the server offers several authentication schemes or algorithms.
+- **OAuth 2.0 token requests** use the proxy from the environment.
+- **AWS Signature V4.** S3 keys with characters such as `:`, `+` and parentheses, and encoded slashes for other services, are signed correctly.
+- **`CryptoJS`.** `enc.Utf8.parse` returns bytes, so Base64 encoding of a string works, and a digest can be used as a key or as the input of another digest.
+- **cURL.** Copied `GET` requests with a body stay `GET`, empty credentials are no longer printed as `undefined`, and import encodes `-G --data-urlencode` values and keeps line breaks inside quotes.
+- **Basic auth previews and code snippets** encode non-ASCII credentials as UTF-8, as the request does.
+- **Import all data** accepts only Kurlo backups. Any JSON file with a list such as `history` used to replace everything. The confirmation compares the number of requests, and the replaced data is copied to the `import-backups` folder first. [Undo an import](/docs/guides/backup-recovery/restore/#undo-an-import).
+- **`--var` in the CLI** wins over request variables with the same name in `kurlo run` and load tests, as do `variables` in MCP calls. [Variable priority](/docs/guides/cli-runner/data/#variables).
+- **Data files.** Request variables built from a column, such as `{{tenant}}`, use the current row even when the environment has the same name, in the Collection Runner, the CLI and MCP.
+- **Stop in the Collection Runner** no longer sends the request that was waiting for an OAuth 2.0 token refresh.
+- **gRPC in the Collection Runner.** Scripts get `pm.iterationData`, the iteration number and the iteration count.
+- **gRPC scripts** read the request's **Vars** with `pm.variables.get(...)`, in the app and MCP. MCP also masks request variables marked secret.
 
 ## 3.3.0
 

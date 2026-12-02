@@ -7,14 +7,27 @@ All notable changes to Kurlo are documented here. This project follows
 
 ## [Unreleased]
 
+Every change and fix is listed in the full release notes at https://kurlo.dev/changelog/.
+
 ### Added
 
-- **Capture proxy.** Inspect HTTP traffic and HTTPS for the hosts you choose, decrypted with a Kurlo certificate you trust in one click on macOS and Windows. Record sets Kurlo as the system proxy, so any open browser is captured, and restores your settings on stop, quit or the next launch after a crash. Search URLs, headers and bodies of recorded traffic and clear the list while recording. Map local and Rewrite rules use URL patterns with `*`, stay saved between sessions, and can be turned off, reordered and started from a recorded request. Select several rows to save, export or delete them together. Hover over the duration of an exchange to see DNS, connection, TLS, waiting and download time, and see whether the client used HTTP/2, which Kurlo now offers on decrypted connections. **Ask agent** lets the agent read headers and bodies of the selected exchanges, and MCP clients get them from `get_captured`, with credential headers left out and saved secrets masked. **Open HAR** loads sessions from Kurlo, browser developer tools, Charles or Proxyman, preserving multipart fields, response sizes, status text and upload timings, and marking missing bodies, and recently used files are one click away. Save a request with its complete text response as an example, or export the captured bytes as HAR. The Events view reads gzip, Brotli and zstd streams. Includes a CLI recorder, local response rules and an optional HAR source for MCP. On Linux, options the system does not support are turned off with an explanation.
+- **Capture proxy.** Record HTTP and HTTPS traffic from your browser, search it, mock or rewrite responses with rules, and turn captured calls into requests and examples. Opens and exports HAR files, and the agent can read the exchanges you select.
+- **Split view.** **Open to the side** in a request's menu shows a second request next to the editor. Click it to edit it.
+- **Response fields.** Right-click a field in a JSON response to extract it to a variable or add an assertion for its current value.
+- **Decoded values.** Hover a JWT, Base64 text or Unix time in a response to see its content, token lifetime or date.
 
 ### Fixed
 
-- **Request tabs.** The close button no longer flashes on a tab for a moment after a draft is saved or closed.
-- **Record in your usual browser.** Record starts the local capture proxy. Setup provides a copyable automatic proxy configuration URL with a direct fallback.
+- **Import all data** accepts only Kurlo backups, shows how many requests will be replaced and keeps a copy of the current data. Another JSON file could erase everything.
+- **Request bodies.** Text, XML and HTML bodies are sent exactly as written. Comments and lines starting with `#` or `//` used to be removed.
+- **Collection Runner.** **Stop** no longer sends a request that was waiting for an OAuth 2.0 token, request variables use the current data row, and gRPC scripts get the row and the request's **Vars**.
+- **`--var` in the CLI** wins over request variables with the same name.
+- **Closing tabs.** A request tab stays open when saving it fails, and closing a background tab keeps your latest edits.
+- **Workspace files.** Changing only the letter case of a name no longer deletes files on macOS and Windows, and unreadable secret provider credentials are no longer overwritten.
+- **Security.** Basic auth secrets are masked in sent requests and history, HTML previews load nothing from the network, and the mock server refuses requests addressed to public host names.
+- **Authentication and cookies.** Fixes for Digest, AWS Signature V4, OAuth 2.0 behind a proxy and cookie expiry.
+- **cURL.** Copied `GET` requests with a body stay `GET`, and import keeps line breaks inside quotes.
+- Several crashes and smaller fixes.
 
 ## [3.3.0] - 2026-11-29
 
