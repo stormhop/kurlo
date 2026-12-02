@@ -474,17 +474,17 @@ export const requestPersistenceFeature = {
     }
   },
 
-  async saveActiveRequest(this: RequestPersistenceHost) {
-    if (!this.guardWorkspaceWritable('Saving')) return;
+  async saveActiveRequest(this: RequestPersistenceHost): Promise<boolean> {
+    if (!this.guardWorkspaceWritable('Saving')) return false;
     const id = this.activeRequestId;
-    if (!id) return;
+    if (!id) return false;
     const req = this.requestForEditing(id);
     if (req?.isDraft || this.draftRequestIds.has(id)) {
       await this.persistActiveRequestNow();
       await this.saveDraftToCollection(id, 'Cancel');
-      return;
+      return !this.draftRequestIds.has(id);
     }
-    await this.saveRequestById(id);
+    return await this.saveRequestById(id);
   },
 
   async saveRequestById(this: RequestPersistenceHost, id: string) {

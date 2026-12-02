@@ -576,3 +576,47 @@ describe('leaving a GraphQL request', () => {
   });
 });
 
+
+describe('closing a dirty background tab in manual save mode', () => {
+  async function openTwoRequests() {
+    const app = new TestApp() as TestApp & Record<string, any>;
+    app.prompts.push('Close tab');
+    await app.createCollection();
+    const collection = app.collections[0];
+    await app.createNewRequest(collection.id);
+    app.url = 'https://example.test/first';
+    await app.saveActiveRequest();
+    const first = app.activeRequestId;
+    await app.createNewRequest(collection.id);
+    app.url = 'https://example.test/second';
+    await app.saveActiveRequest();
+    const second = app.activeRequestId;
+    app.autosave = false;
+    await app.switchRequest(first);
+    app.url = 'https://example.test/first-edited';
+    await app.switchRequest(second);
+    app.url = 'https://example.test/second-edited';
+    vi.spyOn(app, 'openSaveChangesDialog').mockResolvedValue('save');
+    return { app, first, second };
+  }
+
+  it('keeps fresh edits of the active request', async () => {
+    const { app, first, second } = await openTwoRequests();
+    await app.closeRequestTab(first);
+    expect(app.openRequestIds).not.toContain(first);
+    expect(app.activeRequestId).toBe(second);
+    expect(app.url).toBe('https://example.test/second-edited');
+    expect(app.isRequestDirty(second)).toBe(true);
+    expect(backend.state.savedStores.at(-1)?.requests.find((request: SavedRequest) => request.id === first)?.url).toBe('https://example.test/first-edited');
+  });
+
+  it('keeps the tab open when saving fails', async () => {
+    const { app, first, second } = await openTwoRequests();
+    vi.spyOn(app, 'persistRequestStore').mockResolvedValue(false);
+    await app.closeRequestTab(first);
+    expect(app.openRequestIds).toContain(first);
+    expect(app.isRequestDirty(first)).toBe(true);
+    expect(app.activeRequestId).toBe(second);
+    expect(app.url).toBe('https://example.test/second-edited');
+  });
+});

@@ -161,7 +161,7 @@ type RequestCrudHost = {
   requestsForDisplay: () => SavedRequest[];
   savedRequestIsRealtime: (req: Pick<SavedRequest, 'requestType' | 'url'>) => boolean;
   savedRequestSnapshot: (req: SavedRequest) => SavedRequest;
-  saveActiveRequest: () => Promise<void>;
+  saveActiveRequest: () => Promise<boolean>;
   saveDraftToCollection: (draftId: string, cancelLabel?: string) => Promise<string | false | null | boolean>;
   saveRequestById: (id: string) => Promise<boolean>;
   setActiveResponse: (response: null, requestId?: string) => void;
@@ -732,14 +732,16 @@ export const requestCrudFeature = {
       if (choice === 'save') {
         const prevActive = this.activeRequestId;
         if (id !== this.activeRequestId) {
+          await this.persistActiveRequestNow();
           const req = this.requestForEditing(id);
           if (req) this.applySavedRequest(req);
         }
-        await this.saveActiveRequest();
+        const saved = await this.saveActiveRequest();
         if (prevActive !== id) {
           const prev = this.requestForEditing(prevActive);
           if (prev) this.applySavedRequest(prev);
         }
+        if (!saved) return;
       } else if (choice === 'discard') {
         await this.discardRequestChanges(id);
       } else {
