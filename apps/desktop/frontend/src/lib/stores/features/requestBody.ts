@@ -198,11 +198,7 @@ export const requestBodyFeature = {
   },
 
   stripBodyComments(this: RequestBodyHost, source: string, type: BodyType): string {
-    if (type === 'json') return stripJsonComments(source);
-    if (type === 'html' || type === 'xml' || type === 'graphql') {
-      return source.replace(/<!--[\s\S]*?-->/g, '').split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n');
-    }
-    return source.split('\n').filter(l => !l.trimStart().startsWith('#') && !l.trimStart().startsWith('//')).join('\n');
+    return type === 'json' ? stripJsonComments(source) : source;
   },
 
   requestBodyForSend(this: RequestBodyHost) {

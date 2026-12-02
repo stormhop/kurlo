@@ -620,3 +620,15 @@ describe('closing a dirty background tab in manual save mode', () => {
     expect(app.url).toBe('https://example.test/second-edited');
   });
 });
+
+describe('raw bodies', () => {
+  it('sends text, XML and HTML exactly as written', () => {
+    const app = new TestApp() as TestApp & Record<string, any>;
+    const text = '# Title\n// note\nbody';
+    const markup = '<!-- kept -->\n<style>\n#header { color: red; }\n</style>';
+    expect(app.stripBodyComments(text, 'text')).toBe(text);
+    expect(app.stripBodyComments(markup, 'html')).toBe(markup);
+    expect(app.stripBodyComments(markup, 'xml')).toBe(markup);
+    expect(JSON.parse(app.stripBodyComments('{\n  // note\n  "a": 1\n}', 'json'))).toEqual({ a: 1 });
+  });
+});
