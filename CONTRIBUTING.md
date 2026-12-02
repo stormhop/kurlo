@@ -115,6 +115,7 @@ The full pipeline in [`ci.yml`](.github/workflows/ci.yml) runs:
 | Frontend build | `npm run frontend:build` |
 | Docs site build | `npm run web:build` |
 | Docs consistency | `npm run web:check-docs` |
+| Download links | `npm run web:check-downloads` |
 | Go formatting | `gofmt -l apps/desktop/` must be empty |
 | Go vet | `go vet ./apps/desktop/...` |
 | Go tests | `go test -race ./apps/desktop/...` on Linux, repeated on macOS (with `-race`) and Windows (without) |
@@ -122,13 +123,18 @@ The full pipeline in [`ci.yml`](.github/workflows/ci.yml) runs:
 | Dead code | `golang.org/x/tools/cmd/deadcode` must report nothing |
 | End-to-end | `npm run test:e2e:all` (Playwright, Chromium and WebKit) |
 
-CI builds the npm CLI for macOS, Linux and Windows on x64 and arm64 in parallel
-with the desktop and web checks. The required `Build & Test` check passes when both jobs succeed.
+For changes limited to the root `README.md`, `CONTRIBUTING.md`, or Markdown (`.md`) under
+`apps/web/src/content/docs/`, CI builds the site and checks the documentation and download links.
+A change to an MDX page or the root `CHANGELOG.md` runs the full pipeline. The desktop app embeds that changelog.
+
+On a full run, `Build & Test` requires the web checks, desktop checks and npm CLI build to pass.
+The CLI build covers macOS, Linux and Windows on x64 and arm64.
 
 CI runs Chromium in one job and splits WebKit across two parallel jobs, with two
 workers per job. A fourth job runs the `@scale` tests in both browsers with one worker.
-Each job uploads its own `playwright-report-<suite>` artifact. All four jobs run to
-completion even if one fails. The required `E2E (Playwright)` check passes when all four succeed.
+The jobs use the Playwright image matching `package-lock.json`. When a test fails, open the
+`playwright-report-<suite>` artifact for a screenshot of the failure and a trace and video of the first retry.
+All four jobs run to completion even if one fails. The required `E2E (Playwright)` check passes when all four succeed.
 
 `make test-extension` is not in that list: it drives the real Cookie Sync extension in a
 headless Chromium against a Go-hosted bridge, and it is run locally when `apps/desktop/extension`
