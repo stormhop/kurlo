@@ -41,7 +41,8 @@ describe('responsePreviewFor', () => {
     const preview = responsePreviewFor(response({ headers: ct('text/html; charset=utf-8'), body: '<h1>hi</h1>' }));
     expect(preview.kind).toBe('html');
     if (preview.kind !== 'html') throw new Error('expected an html preview');
-    expect(preview.html).toBe('<h1>hi</h1>');
+    expect(preview.html).toMatch(/^<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^>]*><h1>hi<\/h1>$/);
+    expect(preview.html).not.toMatch(/https?:/);
   });
 
   it('previews xhtml too', () => {

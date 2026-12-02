@@ -14,7 +14,7 @@ A body that is not text — an image, a PDF, an archive, a font — is not rende
 A **Preview** tab appears next to Body when the response is something worth rendering:
 
 - **Images** (PNG, JPEG, GIF, WebP, BMP, AVIF, SVG, ICO) render on a checkerboard with their dimensions and size. An image response opens on this tab automatically, since the raw bytes are meaningless in the text view. An image served as `application/octet-stream` is still detected by sniffing its contents.
-- **HTML** renders in a fully sandboxed frame. Scripts do not run and the page cannot reach the network or the app around it, so the preview is safe for a response from any server. It is a rendering aid, not a browser.
+- **HTML** renders in a fully sandboxed frame. Scripts do not run and the page cannot load anything from the network or reach the app around it, so images and styles from other addresses stay out and the preview is safe for a response from any server. It is a rendering aid, not a browser.
 
 Images over 16 MB, and any [truncated](/docs/guides/response-viewer/large-responses/#truncation) response, are not previewed.
 

@@ -17,6 +17,8 @@ export function responseMediaType(response: HttpResponse): string {
   return headerValue(response, 'Content-Type').split(';')[0].trim().toLowerCase();
 }
 
+const PREVIEW_POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'">`;
+
 const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml']);
 
 export function responsePreviewFor(response: HttpResponse | null): ResponsePreview {
@@ -31,7 +33,7 @@ export function responsePreviewFor(response: HttpResponse | null): ResponsePrevi
   }
 
   if (!response.bodyIsBinary && HTML_TYPES.has(responseMediaType(response)) && (response.body ?? '').trim() !== '') {
-    return { kind: 'html', html: response.body };
+    return { kind: 'html', html: PREVIEW_POLICY + response.body };
   }
 
   return { kind: 'none' };
