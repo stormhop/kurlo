@@ -2,7 +2,7 @@ import { appendQueryString } from './queryParams';
 import { RAW_BODY_CONTENT_TYPES } from './constants';
 import type { SnippetLanguage } from './stores/ui';
 import type { RenderedSnippetLine } from './types/models';
-import { methodColor, escapeHtml } from './utils';
+import { base64Encode, methodColor, escapeHtml } from './utils';
 import { JWT_TOKEN_PLACEHOLDER, jwtHeaderValue, shellQuote } from './curl';
 
 export type SnippetRequest = {
@@ -34,14 +34,6 @@ function snippetRequestUrl(req: SnippetRequest) {
   return appendQueryString(nextUrl, pairs.join('&'));
 }
 
-function base64(value: string) {
-  try {
-    return btoa(value);
-  } catch {
-    return btoa(String.fromCharCode(...new TextEncoder().encode(value)));
-  }
-}
-
 const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
 
 function snippetHeaders(req: SnippetRequest) {
@@ -56,7 +48,7 @@ function snippetHeaders(req: SnippetRequest) {
     headers.push({ key: 'Authorization', value: `Bearer ${req.auth.token}` });
   }
   if (req.auth.type === 'basic' && (req.auth.username || req.auth.password)) {
-    headers.push({ key: 'Authorization', value: `Basic ${base64(`${req.auth.username ?? ''}:${req.auth.password ?? ''}`)}` });
+    headers.push({ key: 'Authorization', value: `Basic ${base64Encode(`${req.auth.username ?? ''}:${req.auth.password ?? ''}`)}` });
   }
   if (req.auth.type === 'apikey' && req.auth.keyIn === 'header' && req.auth.keyName) headers.push({ key: req.auth.keyName, value: req.auth.keyValue });
   if (req.auth.type === 'jwt' && req.auth.jwtAddTo !== 'query') headers.push({ key: 'Authorization', value: jwtHeaderValue(req.auth) });

@@ -4,7 +4,7 @@ import type { AuthConfig, JWTBearerPreview, OAuth2DevicePrompt, OAuth2TokenRespo
 import { AUTH_OPTIONS } from '../../constants';
 import { inheritedAuth, withInheritedAuth } from '../../collectionDefaults';
 import type { AuthType, OAuth2ClientAuth, OAuth2GrantType, RequestType, SavedRequest } from '../../types/models';
-import { authForPersistence as resolveAuthForPersistence, authStateHasData as authHasPersistableData, jwtAlgorithmUsesSecret, jwtAuthFields, jwtConfigFields, oauth1AuthFields, type JwtFields, type OAuth1Fields } from '../../utils';
+import { authForPersistence as resolveAuthForPersistence, authStateHasData as authHasPersistableData, base64Encode, jwtAlgorithmUsesSecret, jwtAuthFields, jwtConfigFields, oauth1AuthFields, type JwtFields, type OAuth1Fields } from '../../utils';
 
 type AuthHost = {
   activeRequestId: string;
@@ -171,11 +171,7 @@ export const authFeature = {
   },
 
   basicAuthPreview(this: AuthHost) {
-    try {
-      return `Basic ${btoa(`${this.basicUser}:${this.basicPass}`)}`;
-    } catch {
-      return 'Basic <generated>';
-    }
+    return `Basic ${base64Encode(`${this.basicUser}:${this.basicPass}`)}`;
   },
 
   oauth2ConfigForAuthState(this: AuthHost, auth: SavedRequest['auth'], values: Record<string, string>, verifySsl: boolean): AuthConfig {

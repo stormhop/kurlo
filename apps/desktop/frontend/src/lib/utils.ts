@@ -536,3 +536,9 @@ export function fileManagerLabel(platform = typeof document === 'undefined' ? ''
   if (platform === 'linux') return 'Show in file manager';
   return '';
 }
+
+export function base64Encode(text: string): string {
+  let binary = '';
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}

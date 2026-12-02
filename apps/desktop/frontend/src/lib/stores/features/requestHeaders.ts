@@ -4,7 +4,7 @@ import { cookieHeaderForUrl } from '../../cookieJar';
 import { firstHeaderValidationIssue, getHeaderValues, headerValidationIssueLabel } from '../../headers';
 import { mkRow } from '../../constants';
 import type { KVRow, PreviewHeader, RequestType, SavedRequest } from '../../types/models';
-import { activeCount } from '../../utils';
+import { activeCount, base64Encode } from '../../utils';
 
 type RequestHeadersHost = {
   requestType: RequestType;
@@ -110,10 +110,10 @@ export const requestHeadersFeature = {
       const cl = this.bodyLengthLabel(); if (cl) add('Content-Length', cl, 'calculated by runtime');
     }
     if (auth.type === 'bearer' && auth.bearerToken) add('Authorization', `Bearer ${auth.bearerToken}`, 'from auth settings', false);
-    if ((auth.type === 'basic' || auth.type === 'digest') && (auth.basicUser || auth.basicPass)) {
-      try { add('Authorization', `Basic ${btoa(`${auth.basicUser}:${auth.basicPass}`)}`, 'from auth settings', false); }
-      catch { add('Authorization', 'Basic <generated>', 'from auth settings', false); }
+    if (auth.type === 'basic' && (auth.basicUser || auth.basicPass)) {
+      add('Authorization', `Basic ${base64Encode(`${auth.basicUser}:${auth.basicPass}`)}`, 'from auth settings', false);
     }
+    if (auth.type === 'digest' && auth.basicUser) add('Authorization', 'Digest <negotiated>', 'from auth settings', false);
     if (auth.type === 'ntlm' && auth.basicUser) add('Authorization', 'NTLM <negotiated>', 'from auth settings', false);
     if (auth.type === 'oauth2' && auth.oauth2Token) add('Authorization', `Bearer ${auth.oauth2Token}`, 'from OAuth token', false);
     if (auth.type === 'apikey' && auth.apiKeyIn === 'header' && auth.apiKeyName) add(auth.apiKeyName, auth.apiKeyValue, 'from API key auth', false);

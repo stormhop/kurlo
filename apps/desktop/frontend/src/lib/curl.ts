@@ -77,7 +77,7 @@ export function toCurl(req: CurlRequest): string {
       if (req.auth.token) parts.push(`-H ${shellQuote(`Authorization: Bearer ${req.auth.token}`)}`);
       break;
     case 'basic':
-      parts.push(`-u ${shellQuote(`${req.auth.username}:${req.auth.password}`)}`);
+      parts.push(`-u ${shellQuote(`${req.auth.username ?? ''}:${req.auth.password ?? ''}`)}`);
       break;
     case 'digest':
       parts.push('--digest', `-u ${shellQuote(`${req.auth.username ?? ''}:${req.auth.password ?? ''}`)}`);
@@ -89,7 +89,7 @@ export function toCurl(req: CurlRequest): string {
       break;
     case 'apikey':
       if (req.auth.keyIn === 'header' && req.auth.keyName) {
-        parts.push(`-H ${shellQuote(`${req.auth.keyName}: ${req.auth.keyValue}`)}`);
+        parts.push(`-H ${shellQuote(`${req.auth.keyName}: ${req.auth.keyValue ?? ''}`)}`);
       }
       break;
     case 'jwt':
@@ -146,6 +146,8 @@ export function toCurl(req: CurlRequest): string {
       }
       break;
   }
+
+  if (req.method === 'GET' && parts.some(part => /^(?:--data|-F )/.test(part))) parts.splice(1, 0, '-X GET');
 
   return parts.join(' \\\n  ');
 }
@@ -278,7 +280,8 @@ export function parseCurl(input: string): ParsedCurl {
       } else {
         result.body = [result.body, dataUrlencode.value].filter(Boolean).join('&');
       }
-      if (dataUrlencode.value && !dataUrlencode.value.startsWith('@')) getQueryParts.push(dataUrlencode.value);
+      const queryPart = encodeDataQuery(dataUrlencode.value);
+      if (queryPart) getQueryParts.push(queryPart);
       result.bodyType = 'urlencoded';
       if (!explicitMethod && (!result.method || result.method === 'GET')) result.method = 'POST';
       i = dataUrlencode.index;
@@ -500,7 +503,10 @@ function isIgnorableFlag(token: string): boolean {
 }
 
 function encodeUrlQuery(value: string): string | null {
-  if (value.startsWith('+')) return value.slice(1);
+  return value.startsWith('+') ? value.slice(1) : encodeDataQuery(value);
+}
+
+function encodeDataQuery(value: string): string | null {
   const eq = value.indexOf('=');
   const at = value.indexOf('@');
   if (at >= 0 && (eq < 0 || at < eq)) return null;
@@ -593,11 +599,33 @@ const IGNORED_VALUE_FLAGS = [
 ];
 
 function normalizeCurlInput(input: string): string {
-  return input
-    .replace(/\\\r?\n\s*/g, ' ')
-    .replace(/\^\s*\r?\n\s*/g, ' ')
-    .replace(/`\s*\r?\n\s*/g, ' ')
-    .trim();
+  const continuation = /(?:\\|[\^`]\s*)\r?\n\s*/y;
+  let quote = '';
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (quote !== "'" && quote !== '$') {
+      continuation.lastIndex = i;
+      const match = continuation.exec(input);
+      if (match) {
+        out += ' ';
+        i += match[0].length - 1;
+        continue;
+      }
+    }
+    if (ch === '\\' && quote !== "'" && i + 1 < input.length) {
+      out += ch + input[i + 1];
+      i += 1;
+      continue;
+    }
+    if (quote) {
+      if (ch === (quote === '$' ? "'" : quote)) quote = '';
+    } else if (ch === "'" || ch === '"') {
+      quote = ch === "'" && input[i - 1] === '$' ? '$' : ch;
+    }
+    out += ch;
+  }
+  return out.trim();
 }
 
 function readOptionValue(tokens: string[], index: number, flags: string[]): { value: string; index: number } | null {

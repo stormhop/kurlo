@@ -80,7 +80,7 @@ describe('parseCurl', () => {
       --data-urlencode 'q=hello world' \\
       -d 'page=2'`);
 
-    expect(parsed.url).toBe('https://example.test/search?existing=1&q=hello world&page=2');
+    expect(parsed.url).toBe('https://example.test/search?existing=1&q=hello%20world&page=2');
     expect(parsed.method).toBe('GET');
     expect(parsed.body).toBeUndefined();
     expect(parsed.bodyType).toBeUndefined();
@@ -390,5 +390,28 @@ describe('parseCurl options that change the request', () => {
     const parsed = parseCurl(`curl 'https://api.example.com/x' -H 'accept: */*' -b 'a=1' --data-raw '{"a":1}' --compressed --insecure`);
     expect(parsed.error).toBeUndefined();
     expect(parsed).toMatchObject({ method: 'POST', url: 'https://api.example.com/x', insecure: true });
+  });
+});
+
+describe('curl round trips', () => {
+  const request = { url: 'https://example.test/_search', params: [], headers: [], formData: [] };
+
+  it('keeps GET when the request has a body', () => {
+    expect(toCurl({ ...request, method: 'GET', auth: { type: 'none' }, bodyType: 'json', body: '{"q":1}' })).toContain('-X GET');
+    expect(toCurl({ ...request, method: 'GET', auth: { type: 'none' }, bodyType: 'json', body: '' })).not.toContain('-X GET');
+  });
+
+  it('prints empty credentials instead of undefined', () => {
+    expect(toCurl({ ...request, method: 'GET', auth: { type: 'basic', username: 'key' }, bodyType: 'none', body: '' })).toContain("-u 'key:'");
+    expect(toCurl({ ...request, method: 'GET', auth: { type: 'apikey', keyIn: 'header', keyName: 'X-Key' }, bodyType: 'none', body: '' })).toContain("-H 'X-Key: '");
+  });
+
+  it('encodes --data-urlencode values moved to the query by -G', () => {
+    expect(parseCurl("curl -G https://example.test --data-urlencode 'q=a b&c=d' --data-urlencode '+x' -d 'raw=1'").url).toBe('https://example.test?q=a%20b%26c%3Dd&%2Bx&raw=1');
+  });
+
+  it('keeps line breaks inside quoted bodies', () => {
+    expect(parseCurl("curl https://example.test \\\n  -d 'one\\\ntwo `\nthree' \\\n  -H 'A: b'")).toMatchObject({ body: 'one\\\ntwo `\nthree', headers: expect.arrayContaining([{ key: 'A', value: 'b' }]) });
+    expect(parseCurl("curl https://example.test -d \"it's\" \\\n  -H 'A: b'")).toMatchObject({ body: "it's", headers: expect.arrayContaining([{ key: 'A', value: 'b' }]) });
   });
 });
