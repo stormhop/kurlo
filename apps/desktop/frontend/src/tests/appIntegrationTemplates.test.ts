@@ -353,6 +353,66 @@ describe('request templates reach the backend unresolved', () => {
     });
   });
 
+  it('resolves request variables from the data row in the runner', async () => {
+    const app = await appWithRequest('https://example.test/{{derived}}/{{own}}');
+    app.environments = [{ id: 'env', workspaceId: app.activeWorkspaceId, name: 'Env', values: [row('tenant', 'default')] }];
+    app.activeEnvironmentId = 'env';
+    const source = app.requests.find((req: SavedRequest) => req.id === app.activeRequestId)!;
+    const saved = { ...source, vars: [row('derived', '{{tenant}}-x'), row('own', 'saved')] } as SavedRequest;
+    const sent: HttpRequest[] = [];
+    vi.mocked(backend.sendHttpRequest).mockImplementationOnce(async (req: HttpRequest) => {
+      sent.push(req);
+      return httpResponse(200, {});
+    });
+    await app.startCollectionRunner('Derived', [saved], { dataRows: [{ tenant: 'one', own: 'a' }] });
+    expect(sent[0].templateValues).toMatchObject({ tenant: 'one', derived: 'one-x', own: 'a' });
+    expect(sent[0].requestVariables).toEqual({ derived: 'one-x', own: 'a' });
+  });
+
+  it('passes the data row and iteration to runner gRPC scripts', async () => {
+    const app = await appWithRequest('grpc.example.test:443');
+    const source = app.requests.find((req: SavedRequest) => req.id === app.activeRequestId)!;
+    const grpc = { ...source, requestType: 'grpc', grpcMethod: 'greeter.Greeter/Hello', bodyContent: '{"size":{{size}}}' } as SavedRequest;
+    vi.mocked(backend.sendGrpcRequest).mockClear();
+    await app.startCollectionRunner('gRPC', [grpc], { dataRows: [{ size: '1' }, { size: '2' }] });
+    const calls = vi.mocked(backend.sendGrpcRequest).mock.calls as unknown as Array<[Record<string, unknown>]>;
+    expect(calls.map(([req]) => [req.message, req.iteration, req.iterationCount, req.iterationData])).toEqual([
+      ['{"size":1}', 1, 2, { size: '1' }],
+      ['{"size":2}', 2, 2, { size: '2' }],
+    ]);
+  });
+
+  it('gives gRPC scripts the request variables', async () => {
+    const app = await appWithRequest('grpc.example.test:443');
+    const source = app.requests.find((req: SavedRequest) => req.id === app.activeRequestId)!;
+    const grpc = { ...source, requestType: 'grpc', grpcMethod: 'greeter.Greeter/Hello', vars: [row('derived', '{{tenant}}-x')] } as SavedRequest;
+    expect(app.savedRequestToRunnableGrpcRequest(grpc, { tenant: 'env' }).requestVariables).toEqual({ derived: 'env-x' });
+    expect(app.savedRequestToRunnableGrpcRequest(grpc, { tenant: 'env' }, [], [], 'id', {}, { iterationData: { tenant: 'row' } }).requestVariables).toEqual({ derived: 'row-x' });
+  });
+
+  it.each(['http', 'grpc'])('does not send a %s request when Stop is pressed during the OAuth refresh', async requestType => {
+    const app = await appWithRequest('https://example.test/orders');
+    app.selectAuthType('oauth2');
+    app.oauth2Token = 'expired';
+    app.oauth2RefreshToken = 'renew';
+    app.oauth2TokenExpiry = 1;
+    await app.saveActiveRequest();
+    const source = app.requests.find((req: SavedRequest) => req.id === app.activeRequestId)!;
+    const saved = { ...source, requestType, grpcMethod: 'greeter.Greeter/Hello' } as SavedRequest;
+    let finish!: (token: OAuth2TokenResponse) => void;
+    vi.mocked(backend.refreshOAuth2Token).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    vi.mocked(backend.sendHttpRequest).mockClear();
+    vi.mocked(backend.sendGrpcRequest).mockClear();
+    const running = app.startCollectionRunner('Stop', [saved]);
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    app.stopCollectionRunner();
+    finish({ access_token: 'fresh', token_type: 'Bearer', expires_in: 3600 } as OAuth2TokenResponse);
+    await running;
+    expect(backend.sendHttpRequest).not.toHaveBeenCalled();
+    expect(backend.sendGrpcRequest).not.toHaveBeenCalled();
+    expect(app.collectionRunnerResults[0].status).toBe('skipped');
+  });
+
   it('applies completed gRPC script changes to the original environment after selection changes', async () => {
     const app = await appWithRequest('grpc.example.test:443');
     app.requestType = 'grpc';

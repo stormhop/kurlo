@@ -149,10 +149,11 @@ export function valuesWithBrunoPriority(
   environmentValues: Record<string, string>,
   globalValues: Record<string, string> = {},
   requestVariables?: KVRow[],
+  iterationData: Record<string, string> = {},
 ): Record<string, string> {
-  const scoped = { ...globalValues, ...collectionVariableValues(collection), ...environmentValues };
+  const scoped = { ...globalValues, ...collectionVariableValues(collection), ...environmentValues, ...iterationData };
   if (!requestVariables?.length) return scoped;
-  return { ...scoped, ...requestVariableValues(requestVariables, scoped) };
+  return { ...scoped, ...requestVariableValues(requestVariables, scoped), ...iterationData };
 }
 
 export function collectionSecretVariableKeys(collection: Collection | undefined): string[] {

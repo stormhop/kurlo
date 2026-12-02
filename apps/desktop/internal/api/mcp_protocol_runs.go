@@ -23,6 +23,7 @@ type mcpProtocolArgs struct {
 
 func (s *mcpServer) protocolHTTP(run *mcpRunContext, req cliSavedRequest, values map[string]string) (model.HttpRequest, error) {
 	req = cliRequestCollectionScope(req, run.sm)
+	run.secrets = append(run.secrets, cliRequestSecretValues(req, values, nil)...)
 	prepared := buildHTTPRequest(req, values, run.secrets, s.opts.timeoutMs)
 	prepared.Name = req.Name
 	prepared.ScriptTimeoutMs = req.Settings.ScriptTimeoutMs
@@ -94,7 +95,7 @@ func (s *mcpServer) protocolGRPC(run *mcpRunContext, req cliSavedRequest, values
 		MaxResponseMessageSizeMb: settings.GrpcMaxResponseMessageSizeMb, TimeoutMs: httpReq.TimeoutMs, Name: req.Name,
 		PreRequestScript: httpReq.PreRequestScript, TestScript: httpReq.TestScript,
 		ScriptTimeoutMs: httpReq.ScriptTimeoutMs, AllowSendRequest: httpReq.AllowSendRequest, SecretEnvironmentValues: run.secrets,
-		CollectionVariables: httpReq.CollectionVariables,
+		CollectionVariables: httpReq.CollectionVariables, RequestVariables: httpReq.RequestVariables,
 	}, nil
 }
 

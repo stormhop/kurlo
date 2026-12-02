@@ -4256,6 +4256,9 @@ export namespace model {
 	    requestVariables?: Record<string, string>;
 	    scriptEnvironment?: Record<string, string>;
 	    scriptVariables?: Record<string, string>;
+	    iterationData?: Record<string, string>;
+	    iteration?: number;
+	    iterationCount?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new GrpcRequest(source);
@@ -4294,6 +4297,9 @@ export namespace model {
 	        this.requestVariables = source["requestVariables"];
 	        this.scriptEnvironment = source["scriptEnvironment"];
 	        this.scriptVariables = source["scriptVariables"];
+	        this.iterationData = source["iterationData"];
+	        this.iteration = source["iteration"];
+	        this.iterationCount = source["iterationCount"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

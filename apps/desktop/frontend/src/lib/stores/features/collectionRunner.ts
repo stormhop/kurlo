@@ -1,7 +1,7 @@
 import { cancelHttpRequest, openFileDialog, preflightCollectionRunner, readTextFile, sendGrpcRequest, sendHttpRequest } from '../../backend';
 import { environmentValuesAfterChanges, type EnvironmentChanges } from './environments';
 import { globalValuesAfterChanges, type GlobalVariableChanges } from './globals';
-import type { RunnableHttpOptions } from './requestSerialization';
+import type { RunnableHttpOptions, RunnableIteration } from './requestSerialization';
 import { clampConcurrency, DEFAULT_RUNNER_CONCURRENCY, forEachWithConcurrency } from '../../concurrency';
 import type { GrpcRequest, HttpRequest, HttpResponse, LinkedSecretFailure, RunnerSecretCheck } from '../../backend';
 import type { Collection, CollectionRunnerResult, GrpcResponse, RequestType, SavedRequest } from '../../types/models';
@@ -58,9 +58,9 @@ type CollectionRunnerHost = {
   persistActiveRequestNow: (forceDisk?: boolean) => Promise<void>;
   guardWorkspaceWritable: (action?: string) => boolean;
   folderPathMatches: (path?: string[], prefix?: string[]) => boolean;
-  headerValidationErrorForRequest: (req: SavedRequest, envValues?: Record<string, string>) => string;
+  headerValidationErrorForRequest: (req: SavedRequest, envValues?: Record<string, string>, iterationData?: Record<string, string>) => string;
   savedRequestToRunnableHttpRequest: (req: SavedRequest, envValues?: Record<string, string>, secretValues?: string[], secretKeys?: string[], requestId?: string, options?: RunnableHttpOptions) => HttpRequest;
-  savedRequestToRunnableGrpcRequest: (req: SavedRequest, envValues?: Record<string, string>, secretValues?: string[], secretKeys?: string[], requestId?: string, globals?: Record<string, string>, iterationData?: Record<string, string>) => GrpcRequest;
+  savedRequestToRunnableGrpcRequest: (req: SavedRequest, envValues?: Record<string, string>, secretValues?: string[], secretKeys?: string[], requestId?: string, globals?: Record<string, string>, run?: RunnableIteration) => GrpcRequest;
   activeEnvironmentValues: () => Record<string, string>;
   globalVariableValues: () => Record<string, string>;
   activeSecretEnvironmentValues: () => string[];
@@ -73,7 +73,7 @@ type CollectionRunnerHost = {
     removed: string[] | undefined,
   ) => Promise<boolean>;
   refreshCookieJar: (silent?: boolean, persistAfterRefresh?: boolean, workspaceId?: string) => Promise<void>;
-  ensureValidOAuth2TokenForRequest: (req: SavedRequest, values?: Record<string, string>) => Promise<SavedRequest>;
+  ensureValidOAuth2TokenForRequest: (req: SavedRequest, values?: Record<string, string>, iterationData?: Record<string, string>) => Promise<SavedRequest>;
   requestForEditing: (id: string) => SavedRequest | undefined;
   saveTextFile: (name: string, content: string) => Promise<boolean>;
   collectionRunnerDefaultCollectionId: () => string;
@@ -418,14 +418,22 @@ export const collectionRunnerFeature = {
     this.collectionRunnerActiveRequestIds.add(runnerRequestId);
     try {
       req = { ...req, auth: this.requestForEditing(req.id)?.auth ?? req.auth };
-      const runnerEnvValues = { ...envValues, ...dataRow };
-      try { req = await this.ensureValidOAuth2TokenForRequest(req, runnerEnvValues); } catch {}
+      const iterationRun: RunnableIteration = {
+        iterationData: Object.keys(dataRow).length ? { ...dataRow } : undefined,
+        iteration,
+        iterationCount: context.iterationCount,
+      };
+      try { req = await this.ensureValidOAuth2TokenForRequest(req, envValues, dataRow); } catch {}
+      if (this.collectionRunnerCancelRequested) {
+        this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '' });
+        return;
+      }
       if (this.normalizeRequestTypeValue(req.requestType, req.url) === 'grpc') {
         if (!(req.grpcMethod ?? '').trim()) {
           this.updateCollectionRunnerResult(runId, { status: 'error', error: 'Select a gRPC method before running this request' });
           return;
         }
-        const resp = await sendGrpcRequest(this.savedRequestToRunnableGrpcRequest(req, envValues, secretValues, secretKeys, runnerRequestId, context.globals, dataRow));
+        const resp = await sendGrpcRequest(this.savedRequestToRunnableGrpcRequest(req, envValues, secretValues, secretKeys, runnerRequestId, context.globals, iterationRun));
         if (this.collectionRunnerCancelRequested && resp.error === REQUEST_CANCELED_ERROR) {
           this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '' });
         } else {
@@ -436,7 +444,7 @@ export const collectionRunnerFeature = {
         }
         return resp;
       } else {
-        const headerError = this.headerValidationErrorForRequest(req, runnerEnvValues);
+        const headerError = this.headerValidationErrorForRequest(req, envValues, dataRow);
         if (headerError) {
           this.updateCollectionRunnerResult(runId, { status: 'error', error: headerError });
           return;
@@ -445,9 +453,7 @@ export const collectionRunnerFeature = {
           deferTemplates: true,
           globals: context.globals,
           workspaceId: context.workspaceId,
-          iterationData: Object.keys(dataRow).length ? { ...dataRow } : undefined,
-          iteration,
-          iterationCount: context.iterationCount,
+          ...iterationRun,
         }));
         if (this.collectionRunnerCancelRequested && resp.error === REQUEST_CANCELED_ERROR) {
           this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '' });
@@ -504,18 +510,21 @@ export const collectionRunnerFeature = {
       if (preflightByKey.has(key)) return;
       const requestId = `preflight-${preflightByKey.size}`;
       preflightRunById.set(requestId, run);
+      const iterationRun: RunnableIteration = {
+        iterationData: Object.keys(dataRow).length ? { ...dataRow } : undefined,
+        iteration: run.iteration,
+        iterationCount: iterations,
+      };
       const request = { ...run.request, auth: this.requestForEditing(run.request.id)?.auth ?? run.request.auth };
       if (this.normalizeRequestTypeValue(request.requestType, request.url) === 'grpc') {
-        preflightByKey.set(key, { requestId, grpc: this.savedRequestToRunnableGrpcRequest(request, initialEnvValues, secretValues, secretKeys, requestId, initialGlobals, dataRow) });
+        preflightByKey.set(key, { requestId, grpc: this.savedRequestToRunnableGrpcRequest(request, initialEnvValues, secretValues, secretKeys, requestId, initialGlobals, iterationRun) });
         return;
       }
       preflightByKey.set(key, { requestId, http: this.savedRequestToRunnableHttpRequest(request, initialEnvValues, secretValues, secretKeys, requestId, {
         deferTemplates: true,
         globals: initialGlobals,
         workspaceId,
-        iterationData: Object.keys(dataRow).length ? { ...dataRow } : undefined,
-        iteration: run.iteration,
-        iterationCount: iterations,
+        ...iterationRun,
       }) });
     });
     const preflightRequests = [...preflightByKey.values()];

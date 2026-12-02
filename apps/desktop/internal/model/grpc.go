@@ -35,6 +35,9 @@ type GrpcRequest struct {
 	RequestVariables         map[string]string `json:"requestVariables,omitempty"`
 	ScriptEnvironment        map[string]string `json:"scriptEnvironment,omitempty"`
 	ScriptVariables          map[string]string `json:"scriptVariables,omitempty"`
+	IterationData            map[string]string `json:"iterationData,omitempty"`
+	Iteration                int               `json:"iteration,omitempty"`
+	IterationCount           int               `json:"iterationCount,omitempty"`
 }
 
 type GrpcMessage struct {

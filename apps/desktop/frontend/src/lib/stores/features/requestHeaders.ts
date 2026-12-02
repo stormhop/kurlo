@@ -16,7 +16,7 @@ type RequestHeadersHost = {
   bodyContentType: () => string;
   bodyLengthLabel: () => string;
   buildAutoRequestHeaders: () => PreviewHeader[];
-  environmentValuesForRequest: (req: Pick<SavedRequest, 'collectionId'>, envValues?: Record<string, string>) => Record<string, string>;
+  environmentValuesForRequest: (req: Pick<SavedRequest, 'collectionId'>, envValues?: Record<string, string>, globals?: Record<string, string>, iterationData?: Record<string, string>) => Record<string, string>;
   hasEnabledHeader: (name: string, rows?: KVRow[]) => boolean;
   normalizeRequestTypeValue: (value: unknown, url?: string) => RequestType;
   normalizeRequestUrlForSend: (rawUrl: string) => string;
@@ -42,10 +42,10 @@ export const requestHeadersFeature = {
     return rows.some(h => h.enabled && h.key.trim().toLowerCase() === name.toLowerCase());
   },
 
-  headerValidationErrorForRequest(this: RequestHeadersHost, req: SavedRequest, envValues = this.activeEnvironmentValues()) {
+  headerValidationErrorForRequest(this: RequestHeadersHost, req: SavedRequest, envValues = this.activeEnvironmentValues(), iterationData?: Record<string, string>) {
     if (req.requestType === 'kafka' || req.requestType === 'mqtt') return '';
     const request = this.requestWithCollectionDefaults(req);
-    const values = this.environmentValuesForRequest(request, envValues);
+    const values = this.environmentValuesForRequest(request, envValues, undefined, iterationData);
     const rows = this.resolveRows(request.headers, values);
     if (request.auth.type === 'apikey' && request.auth.apiKeyIn === 'header') {
       rows.push({

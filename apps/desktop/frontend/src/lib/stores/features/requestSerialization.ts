@@ -53,28 +53,42 @@ function scriptFieldsForSend(req: SavedRequest): Pick<HttpRequest, 'preRequestSc
   return { preRequestScript: req.preRequestScriptJs ?? '', testScript: req.testScriptJs ?? '' };
 }
 
-function requestVariableFieldsForSend(req: SavedRequest, values: Record<string, string>, requestType: RequestType): Pick<HttpRequest, 'requestVariables' | 'postResponseVars'> {
+function requestVariablesForSend(req: SavedRequest, values: Record<string, string>): Pick<HttpRequest, 'requestVariables'> {
   const requestVariables: Record<string, string> = {};
   for (const key of Object.keys(requestVariableValues(req.vars))) {
     if (Object.prototype.hasOwnProperty.call(values, key)) requestVariables[key] = values[key];
   }
+  return Object.keys(requestVariables).length ? { requestVariables } : {};
+}
+
+function requestVariableFieldsForSend(req: SavedRequest, values: Record<string, string>, requestType: RequestType): Pick<HttpRequest, 'requestVariables' | 'postResponseVars'> {
   const postResponseVars = requestTypeSupportsAssertions(requestType)
     ? (req.postResponseVars ?? []).filter(row => row.enabled && row.key.trim()).map(row => ({ key: row.key.trim(), value: row.value, enabled: true, isFile: false, fileName: '', contentType: '' }))
     : [];
   return {
-    ...(Object.keys(requestVariables).length ? { requestVariables } : {}),
+    ...requestVariablesForSend(req, values),
     ...(postResponseVars.length ? { postResponseVars } : {}),
   };
 }
 
-export type RunnableHttpOptions = {
-  deferTemplates?: boolean;
-  workspaceId?: string;
-  globals?: Record<string, string>;
+export type RunnableIteration = {
   iterationData?: Record<string, string>;
   iteration?: number;
   iterationCount?: number;
 };
+
+export type RunnableHttpOptions = RunnableIteration & {
+  deferTemplates?: boolean;
+  workspaceId?: string;
+  globals?: Record<string, string>;
+};
+
+function iterationFieldsForSend(run: RunnableIteration): RunnableIteration {
+  return {
+    ...(run.iterationData ? { iterationData: run.iterationData } : {}),
+    ...(run.iteration ? { iteration: run.iteration, iterationCount: run.iterationCount ?? 0 } : {}),
+  };
+}
 
 type RequestSerializationHost = {
   proxyConfig: ProxyConfig;
@@ -85,7 +99,7 @@ type RequestSerializationHost = {
   activeSecretEnvironmentValues: () => string[];
   globalVariableValues?: () => Record<string, string>;
   collectionForRequest: (req: Pick<SavedRequest, 'collectionId'>) => Collection | undefined;
-  environmentValuesForRequest: (req: Pick<SavedRequest, 'collectionId' | 'vars'>, envValues?: Record<string, string>, globals?: Record<string, string>) => Record<string, string>;
+  environmentValuesForRequest: (req: Pick<SavedRequest, 'collectionId' | 'vars'>, envValues?: Record<string, string>, globals?: Record<string, string>, iterationData?: Record<string, string>) => Record<string, string>;
   graphQLBodyForSend: (payload: GraphQLPayload) => string;
   graphQLPayloadFromRequest: (req: Pick<SavedRequest, 'bodyContent'>) => GraphQLPayload;
   normalizeRequestTypeValue: (value: unknown, url?: string) => RequestType;
@@ -122,8 +136,9 @@ export const requestSerializationFeature = {
     req: Pick<SavedRequest, 'collectionId' | 'vars'>,
     envValues = this.activeEnvironmentValues(),
     globals = this.globalVariableValues?.() ?? {},
+    iterationData: Record<string, string> = {},
   ) {
-    return valuesWithBrunoPriority(this.collectionForRequest(req), envValues, globals, req.vars);
+    return valuesWithBrunoPriority(this.collectionForRequest(req), envValues, globals, req.vars, iterationData);
   },
 
   secretEnvironmentKeysForRequest(
@@ -171,7 +186,7 @@ export const requestSerializationFeature = {
     const scriptEnvironment = { ...envValues };
     const scriptVariables = { ...(options.globals ?? this.globalVariableValues?.() ?? {}) };
     req = this.requestWithCollectionDefaults(req);
-    envValues = this.environmentValuesForRequest(req, envValues, options.globals);
+    envValues = this.environmentValuesForRequest(req, envValues, options.globals, options.iterationData);
     secretEnvironmentValues = this.secretEnvironmentValuesForRequest(req, secretEnvironmentValues);
     secretEnvironmentKeys = this.secretEnvironmentKeysForRequest(req, secretEnvironmentKeys);
     const defer = options.deferTemplates === true;
@@ -273,11 +288,10 @@ export const requestSerializationFeature = {
       requestId,
       secretEnvironmentKeys,
       secretEnvironmentValues,
-      ...(defer ? { resolveTemplates: true, templateValues: { ...envValues, ...(options.iterationData ?? {}) }, scriptEnvironment, scriptVariables } : {}),
+      ...(defer ? { resolveTemplates: true, templateValues: { ...envValues }, scriptEnvironment, scriptVariables } : {}),
       ...(deferredGraphQL ? { graphql: deferredGraphQL } : {}),
       ...(graphQLPayload?.connectionPayload?.trim() ? { graphqlConnectionPayload: resolveValue(stripJsonComments(graphQLPayload.connectionPayload)) } : {}),
-      ...(options.iterationData ? { iterationData: options.iterationData } : {}),
-      ...(options.iteration ? { iteration: options.iteration, iterationCount: options.iterationCount ?? 0 } : {}),
+      ...iterationFieldsForSend(options),
     };
   },
 
@@ -372,12 +386,12 @@ export const requestSerializationFeature = {
     secretEnvironmentKeys = this.activeSecretEnvironmentKeys(),
     requestId = req.id,
     globals?: Record<string, string>,
-    iterationData?: Record<string, string>,
+    run: RunnableIteration = {},
   ): GrpcRequest {
     const scriptEnvironment = { ...envValues };
     const scriptVariables = { ...(globals ?? this.globalVariableValues?.() ?? {}) };
     req = this.requestWithCollectionDefaults(req);
-    envValues = { ...this.environmentValuesForRequest(req, envValues, globals), ...iterationData };
+    envValues = this.environmentValuesForRequest(req, envValues, globals, run.iterationData);
     secretEnvironmentValues = this.secretEnvironmentValuesForRequest(req, secretEnvironmentValues);
     secretEnvironmentKeys = this.secretEnvironmentKeysForRequest(req, secretEnvironmentKeys);
     const auth = req.auth;
@@ -424,6 +438,8 @@ export const requestSerializationFeature = {
       scriptVariables,
       secretEnvironmentKeys,
       secretEnvironmentValues,
+      ...requestVariablesForSend(req, envValues),
+      ...iterationFieldsForSend(run),
     };
   },
 

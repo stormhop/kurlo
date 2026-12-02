@@ -958,7 +958,7 @@ func (a *App) SendGrpcRequest(req model.GrpcRequest) model.GrpcResponse {
 		defer a.grpcStreams.CompareAndDelete(req.RequestID, session)
 		invoke = doInteractiveGrpcRequest(session.input)
 	}
-	resp := sendGrpcRequestWith(ctx, req, a.state, a.grpcEventEmitter(), invoke, grpcRunIteration{})
+	resp := sendGrpcRequestWith(ctx, req, a.state, a.grpcEventEmitter(), invoke, grpcRunIteration{index: req.Iteration, count: req.IterationCount, data: req.IterationData})
 	if session != nil {
 		linked = append(linked, session.linkedValues()...)
 	}

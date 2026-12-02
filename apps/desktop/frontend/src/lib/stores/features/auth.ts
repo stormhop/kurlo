@@ -63,7 +63,7 @@ type AuthHost = {
   openAlertDialog: (title: string, message: string) => Promise<void>;
   resolveTemplate: (value: string, values?: Record<string, string>) => string;
   snapshotActiveRequest: (options?: { forPersistence?: boolean }) => SavedRequest;
-  environmentValuesForRequest: (req: Pick<SavedRequest, 'collectionId'>, envValues?: Record<string, string>) => Record<string, string>;
+  environmentValuesForRequest: (req: Pick<SavedRequest, 'collectionId'>, envValues?: Record<string, string>, globals?: Record<string, string>, iterationData?: Record<string, string>) => Record<string, string>;
 };
 
 function requestOAuth2ForGrant(grant: OAuth2GrantType, cfg: AuthConfig): Promise<OAuth2TokenResponse | null> {
@@ -312,7 +312,7 @@ export const authFeature = {
     }
   },
 
-  async ensureValidOAuth2TokenForRequest(this: AuthHost, req: SavedRequest, envValues?: Record<string, string>): Promise<SavedRequest> {
+  async ensureValidOAuth2TokenForRequest(this: AuthHost, req: SavedRequest, envValues?: Record<string, string>, iterationData?: Record<string, string>): Promise<SavedRequest> {
     const effective = this.requestWithCollectionDefaults(req);
     if (effective.auth.type !== 'oauth2') return req;
     if (!oauth2TokenNeedsRefresh(effective.auth.oauth2Token, effective.auth.oauth2RefreshToken, effective.auth.oauth2TokenExpiry)) return req;
@@ -323,7 +323,7 @@ export const authFeature = {
 
     let result: OAuth2TokenResponse | null = null;
     try {
-      const values = this.environmentValuesForRequest(req, envValues);
+      const values = this.environmentValuesForRequest(req, envValues, undefined, iterationData);
       result = await requestOAuth2Refresh(
         this.oauth2ConfigForAuthState(effective.auth, values, effective.settings.enableSSLVerification),
       );
