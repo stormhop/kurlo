@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { kafkaDiscovery, kafkaStreams } from '../stores/kafka.svelte';
   import type { KafkaRecord } from '../kafka';
   import { tabListKeyboard } from '../a11y';
@@ -11,6 +11,8 @@
   import { byteLength, clipboardCopy } from '../utils';
   import { hideCleared } from '../streamPanel';
   import VirtualList from './VirtualList.svelte';
+
+  const vm = editorVm();
 
   type DetailTab = 'value' | 'key' | 'headers' | 'metadata';
 

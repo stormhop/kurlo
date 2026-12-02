@@ -1,5 +1,5 @@
 <script lang="ts">
-  type MenuIconName = 'request' | 'folder' | 'settings' | 'rename' | 'docs' | 'export' | 'import' | 'trash' | 'duplicate' | 'star' | 'copy' | 'play' | 'open' | 'example' | 'collection' | 'collection-add' | 'lock' | 'replace' | 'load' | 'archive' | 'restore' | 'key' | 'warning' | 'link' | 'unlink' | 'eye' | 'refresh' | 'shield';
+  type MenuIconName = 'request' | 'folder' | 'settings' | 'rename' | 'docs' | 'export' | 'import' | 'trash' | 'duplicate' | 'star' | 'copy' | 'play' | 'open' | 'example' | 'collection' | 'collection-add' | 'lock' | 'replace' | 'load' | 'archive' | 'restore' | 'key' | 'warning' | 'link' | 'unlink' | 'eye' | 'refresh' | 'shield' | 'split';
 
   let { name }: { name: MenuIconName } = $props();
 </script>
@@ -7,6 +7,8 @@
 <svg class="menu-icon" width="0.9375rem" height="0.9375rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   {#if name === 'request'}
     <path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3M8 8v4M6 10h4"/>
+  {:else if name === 'split'}
+    <rect x="2" y="3" width="12" height="10" rx="1.3"/><path d="M8 3v10"/>
   {:else if name === 'folder'}
     <path d="M2 4.2h4l1.2 1.3H14v7a1 1 0 01-1 1H3a1 1 0 01-1-1z"/><path d="M8 7.6v3.8M6.1 9.5h3.8"/>
   {:else if name === 'settings'}

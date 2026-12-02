@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
   import { tick } from 'svelte';
@@ -9,6 +9,8 @@
   import { buildRequestTabs, payloadFormatLabel, type RequestTabItem as TabItem } from '../requestEditorTabs';
   import type { RequestSection as RequestTab } from '../stores/requestFiles.svelte';
   import type { RequestType } from '../types/models';
+
+  const vm = editorVm();
 
   let {
     requestTab,

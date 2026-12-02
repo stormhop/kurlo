@@ -646,6 +646,10 @@ class AppVM {
   declare keepRequestTab: typeof requestTabsFeature.keepRequestTab;
   declare requestIsRunning: typeof requestTabsFeature.requestIsRunning;
   declare requestTabNeedsKeeping: typeof requestTabsFeature.requestTabNeedsKeeping;
+  declare sideRequest: typeof requestTabsFeature.sideRequest;
+  declare openRequestToSide: typeof requestTabsFeature.openRequestToSide;
+  declare closeSideRequest: typeof requestTabsFeature.closeSideRequest;
+  declare swapSideRequest: typeof requestTabsFeature.swapSideRequest;
   declare openRequestTab: typeof requestTabsFeature.openRequestTab;
   declare moveRequestTab: typeof requestTabsFeature.moveRequestTab;
   declare closeRequestTab: typeof requestCrudFeature.closeRequestTab;
@@ -714,6 +718,7 @@ class AppVM {
   declare currentRequestName: typeof requestStateFeature.currentRequestName;
   declare snapshotRequestName: typeof requestStateFeature.snapshotRequestName;
   declare requestHasContent: typeof requestStateFeature.requestHasContent;
+  declare fillRequestEditor: typeof requestStateFeature.fillRequestEditor;
   declare applySavedRequest: typeof requestStateFeature.applySavedRequest;
   declare normalizeSavedRequestCtx: typeof requestStateFeature.normalizeSavedRequestCtx;
 
@@ -1081,6 +1086,8 @@ class AppVM {
   declare startPanelResize: typeof uiShellFeature.startPanelResize;
   declare startSplitResize: typeof uiShellFeature.startSplitResize;
   declare onSplitDividerKeydown: typeof uiShellFeature.onSplitDividerKeydown;
+  declare startPanesResize: typeof uiShellFeature.startPanesResize;
+  declare onPanesDividerKeydown: typeof uiShellFeature.onPanesDividerKeydown;
   declare setResponseLayout: typeof uiShellFeature.setResponseLayout;
   declare startCodePanelResize: typeof uiShellFeature.startCodePanelResize;
   declare startColResize: typeof uiShellFeature.startColResize;
@@ -1395,6 +1402,8 @@ class AppVM {
   openRequestIds = $state<string[]>([]);
   previewTabs = $state(false);
   previewRequestId = $state('');
+  sideRequestId = $state('');
+  sideRequestOnLeft = $state(false);
   requestStoreLoaded = $state(false);
   folderCollapseState = $state<Record<string, boolean>>({});
   starredRequestIds = $state<Set<string>>(new Set());
@@ -1625,6 +1634,11 @@ class AppVM {
   splitResizeStartX = 0;
   splitResizeStartRatio = 0.5;
   splitResizeWidth = 0;
+  panesRatio = $state(0.5);
+  panesResizing = $state(false);
+  panesResizeStartX = 0;
+  panesResizeStartRatio = 0.5;
+  panesResizeWidth = 0;
   kvKeyW = $state(180);
   kvValW = $state(180);
   kvTypeW = $state(110);
@@ -2328,6 +2342,8 @@ applyFeatures(
   workspaceDiagnosticsFeature,
   workspaceFeature,
 );
+
+export type AppState = AppVM;
 
 export const vm = new AppVM();
 

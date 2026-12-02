@@ -3,7 +3,7 @@
   import SettingRow from './SettingRow.svelte';
   import Switch from './Switch.svelte';
   import CodeEditor from '../CodeEditor.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { kafkaDiscovery } from '../stores/kafka.svelte';
   import Select from './Select.svelte';
   import VariableInput from './VariableInput.svelte';
@@ -16,6 +16,8 @@
   import SavedPayloadMenu from './SavedPayloadMenu.svelte';
   import { SAVED_MESSAGES_MAX, SAVED_MESSAGES_SEARCH_FROM, savedMessageProblem, uniqueSavedMessageName } from '../savedMessages';
   import type { KafkaSavedMessage } from '../kafka';
+
+  const vm = editorVm();
 
   let filter = $state('');
   let editorRef = $state<CodeEditor>();

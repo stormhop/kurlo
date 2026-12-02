@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tabListKeyboard } from '../a11y';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { scriptLineCount } from '../utils';
   import { appendSnippet, preRequestSnippets, testSnippets } from '../scriptSnippets';
   import ScriptEditor from './ScriptEditor.svelte';
   import AssertionsEditor from './AssertionsEditor.svelte';
   import { assertionsForStore, requestTypeSupportsAssertions } from '../assertions';
+
+  const vm = editorVm();
 
   const assertionsAvailable = $derived(requestTypeSupportsAssertions(vm.requestType));
   const assertionCount = $derived(assertionsForStore(vm.assertions).length);

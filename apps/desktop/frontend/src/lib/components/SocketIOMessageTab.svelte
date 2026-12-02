@@ -6,8 +6,10 @@
   import RequestShortcutHint from './RequestShortcutHint.svelte';
   import SavedMessagesMenu from './SavedMessagesMenu.svelte';
   import { messagePlaceholder } from '../bodyTemplates';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import type { RawBodyType, SIOArgEncoding } from '../types/models';
+
+  const vm = editorVm();
 
   const RAW_BODY_TYPES: (RawBodyType | 'binary')[] = ['text', 'json', 'html', 'xml', 'binary'];
   const ENCODINGS: SIOArgEncoding[] = ['base64', 'hex'];

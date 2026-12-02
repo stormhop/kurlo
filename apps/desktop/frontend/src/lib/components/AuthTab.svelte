@@ -1,7 +1,7 @@
 <script lang="ts">
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { AUTH_OPTIONS, JWT_ALGORITHM_OPTIONS, OAUTH1_SIGNATURE_OPTIONS } from '../constants';
   import Select from './Select.svelte';
   import CodeEditor from '../CodeEditor.svelte';
@@ -10,6 +10,8 @@
   import { isWorkspaceSecretReference } from '../variables';
   import { decodeJwt, formatJwtClaimValue, formatJwtNumericDate, jwtClaimRows, jwtHeaderRows, jwtTokenState, type JwtDecodeResult } from '../jwt';
   import { clipboardCopy, jwtAlgorithmUsesSecret } from '../utils';
+
+  const vm = editorVm();
 
   let jwtInspectorOpen = $state(false);
   let bearerTokenVisible = $state(false);

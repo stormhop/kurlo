@@ -2,8 +2,10 @@
   import KurloBird from './KurloBird.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import { tabListKeyboard } from '../a11y';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { formatSize, statusClass } from '../utils';
+
+  const vm = editorVm();
 
   type McpTab = 'result' | 'raw' | 'notifications';
 

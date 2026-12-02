@@ -11,8 +11,10 @@
   import { formatSize } from '../utils';
   import { mqttTopicColor, mqttTopicMatches, mqttValidateFilter, type MqttMessage } from '../mqtt';
   import { mqttClearMessages, mqttSession } from '../stores/mqtt.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { SvelteSet } from 'svelte/reactivity';
+
+  const vm = editorVm();
 
   const ROW_HEIGHT = 34;
   const filterOptions = streamFilterOptions('message');

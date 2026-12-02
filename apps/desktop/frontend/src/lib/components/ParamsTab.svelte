@@ -1,10 +1,12 @@
 <script lang="ts">
   import { rem } from '../uiScale';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { activeCount } from '../utils';
   import VariableInput from './VariableInput.svelte';
   import KvTable from './KvTable.svelte';
   import BulkEditToggle from './BulkEditToggle.svelte';
+
+  const vm = editorVm();
 </script>
 
 <div class="request-section-bar">

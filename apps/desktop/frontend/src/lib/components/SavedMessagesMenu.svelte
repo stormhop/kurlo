@@ -1,7 +1,9 @@
 <script lang="ts">
   import { SAVED_MESSAGES_MAX, SAVED_MESSAGES_SEARCH_FROM, filterSavedMessages, savedMessageSummary } from '../savedMessages';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import SavedPayloadMenu from './SavedPayloadMenu.svelte';
+
+  const vm = editorVm();
 
   let { canSend = false }: { canSend?: boolean } = $props();
 </script>

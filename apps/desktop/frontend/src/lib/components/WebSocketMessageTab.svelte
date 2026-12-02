@@ -5,8 +5,10 @@
   import RequestShortcutHint from './RequestShortcutHint.svelte';
   import SavedMessagesMenu from './SavedMessagesMenu.svelte';
   import { RAW_BODY_TYPES } from '../constants';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import type { RawBodyType } from '../types/models';
+
+  const vm = editorVm();
 
   type WebSocketMessageBodyType = RawBodyType | 'binary';
 

@@ -112,6 +112,7 @@
     renameRequest,
     duplicateRequest,
     copyRequestCurl,
+    openRequestToSide,
     revealInFileManager,
     toggleRequestPinned,
     deleteRequest,
@@ -207,6 +208,7 @@
     renameRequest: (id: string, name?: string) => void | Promise<void>;
     duplicateRequest: (id: string) => void;
     copyRequestCurl: (id: string) => void;
+    openRequestToSide: (id: string) => void;
     revealInFileManager?: (kind: 'request' | 'collection', id: string) => void;
     toggleRequestPinned: (id: string) => void;
     deleteRequest: (id: string) => void;
@@ -1031,6 +1033,7 @@
                     {renameRequest}
                     {duplicateRequest}
                     {copyRequestCurl}
+                    {openRequestToSide}
                     {revealInFileManager}
                     {createLoadTestFromRequest}
                     {toggleRequestPinned}
@@ -1108,6 +1111,7 @@
               {renameRequest}
               {duplicateRequest}
               {copyRequestCurl}
+              {openRequestToSide}
               {revealInFileManager}
               {createLoadTestFromRequest}
               {toggleRequestPinned}

@@ -1,7 +1,9 @@
 <script lang="ts">
   import CodeEditor from '../CodeEditor.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { AI_PROMPT_MAX_CHARS, AI_SYSTEM_MAX_CHARS } from '../stores/features/ai';
+
+  const vm = editorVm();
 
   const COUNTER_FROM = 0.8;
   const hasChat = $derived((vm.aiConversations.get(vm.activeRequestId)?.length ?? 0) > 0);

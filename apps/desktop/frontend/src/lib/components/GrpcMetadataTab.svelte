@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { activeCount } from '../utils';
   import KvTable from './KvTable.svelte';
   import BulkEditToggle from './BulkEditToggle.svelte';
+
+  const vm = editorVm();
   let { kafka = false }: { kafka?: boolean } = $props();
   let rows = $derived(kafka ? vm.reqHeaders : vm.grpcMetadata);
 </script>

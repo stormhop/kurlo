@@ -10,7 +10,9 @@
   import KurloBird from './KurloBird.svelte';
   import Keycaps from './Keycaps.svelte';
   import MenuIconGlyph from './MenuIcon.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
+
+  const vm = editorVm();
 
   let {
     icon,

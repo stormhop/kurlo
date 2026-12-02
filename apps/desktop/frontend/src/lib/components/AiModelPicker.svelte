@@ -9,10 +9,12 @@
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import { tick } from 'svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import type { RequestFileDraft } from '../requestFileDraft.svelte';
   import { aiPresetFor, AI_PRESETS, type AiPresetId } from '../stores/features/ai';
   import { aiConnectionsStore } from '../stores/aiConnections.svelte';
+
+  const vm = editorVm();
 
   let { fileDraft }: { fileDraft?: RequestFileDraft } = $props();
   let open = $state(false);

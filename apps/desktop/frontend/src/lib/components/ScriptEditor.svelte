@@ -1,8 +1,10 @@
 <script lang="ts">
   import CodeEditor from '../CodeEditor.svelte';
   import { completeScript, type ScriptScope } from '../scriptCompletion';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import type { Collection, KVRow } from '../types/models';
+
+  const vm = editorVm();
 
   let { value = $bindable(''), tests = false, collection, requestVariables = [], placeholder, testId, ariaLabel }: {
     value?: string;

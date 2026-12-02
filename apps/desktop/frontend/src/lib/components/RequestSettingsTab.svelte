@@ -2,9 +2,11 @@
   import SettingRow from './SettingRow.svelte';
   import Switch from './Switch.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import Select from './Select.svelte';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
+
+  const vm = editorVm();
 
   const HTTP_VERSION_OPTIONS = [
     { value: 'auto', label: 'Auto' },

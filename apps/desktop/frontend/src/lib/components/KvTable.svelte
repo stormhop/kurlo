@@ -3,11 +3,13 @@
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BulkEditPanel from './BulkEditPanel.svelte';
   import VariableInput from './VariableInput.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { rem } from '../uiScale';
   import { guardTrailing, removeRow } from '../utils';
   import type { KVRow } from '../types/models';
   import type { VariableSuggestion } from '../variables';
+
+  const vm = editorVm();
 
   let {
     rows = $bindable(),

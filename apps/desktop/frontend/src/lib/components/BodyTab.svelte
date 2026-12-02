@@ -4,13 +4,15 @@
   import CheckIcon from './CheckIcon.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { rem } from '../uiScale';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { guardTrailing, removeRow } from '../utils';
   import CodeEditor from '../CodeEditor.svelte';
   import VariableInput from './VariableInput.svelte';
   import FilePathField from './FilePathField.svelte';
   import BulkEditPanel from './BulkEditPanel.svelte';
   import { jsonKeyGhost, jsonKeySchema } from '../ghostText';
+
+  const vm = editorVm();
 
   let bodyEditorRef = $state<CodeEditor>();
 

@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { activeCount } from '../utils';
   import { requestTypeSupportsAssertions } from '../assertions';
   import KvTable from './KvTable.svelte';
   import BulkEditToggle from './BulkEditToggle.svelte';
+
+  const vm = editorVm();
 
   let showPostResponse = $derived(requestTypeSupportsAssertions(vm.requestType) && vm.method !== 'SSE');
 </script>

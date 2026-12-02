@@ -1,7 +1,9 @@
 <script lang="ts">
   import SettingRow from './SettingRow.svelte';
   import Switch from './Switch.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
+
+  const vm = editorVm();
 
   type Props = { includeEnforceCORS?: boolean };
   const { includeEnforceCORS = true }: Props = $props();

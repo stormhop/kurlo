@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { docsReference, type DocsReferenceRow } from '../docsReference';
   import { methodColor } from '../utils';
   import Markdown from './Markdown.svelte';
+
+  const vm = editorVm();
 
   let editing = $state(false);
   let requestId = $state('');

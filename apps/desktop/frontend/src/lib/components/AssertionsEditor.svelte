@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import Select from './Select.svelte';
   import VariableInput from './VariableInput.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -8,6 +8,8 @@
     assertionNeedsValue, assertionOperatorOption, newAssertionRow,
     type AssertionOperator, type AssertionRow,
   } from '../assertions';
+
+  const vm = editorVm();
 
   const operatorOptions = ASSERTION_OPERATORS.map(option => ({ value: option.value, label: option.label }));
 

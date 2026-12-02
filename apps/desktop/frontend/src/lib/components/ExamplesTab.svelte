@@ -1,9 +1,11 @@
 <script lang="ts">
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BirdLoader from './BirdLoader.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { statusClass } from '../utils';
   import ExampleDetail from './ExampleDetail.svelte';
+
+  const vm = editorVm();
 
   let selected = $derived(vm.selectedExample());
 </script>

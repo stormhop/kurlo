@@ -1,6 +1,8 @@
 <script lang="ts">
   import Select from './Select.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
+
+  const vm = editorVm();
 
   let { disabled }: { disabled: boolean } = $props();
 </script>

@@ -1329,6 +1329,25 @@ input::-webkit-calendar-picker-indicator { opacity: 0; }
   opacity: 1;
 }
 
+.request-panes {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.request-pane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: min(24rem, 65%);
+  min-height: 0;
+}
+
+.request-panes > .request-pane {
+  flex-grow: var(--editor-share, 1);
+}
+
 .request-split {
   display: flex;
   flex-direction: column;
@@ -1375,6 +1394,15 @@ input::-webkit-calendar-picker-indicator { opacity: 0; }
 .panel-divider.panel-divider-vertical::after {
   width: 0.125rem;
   height: 2.25rem;
+}
+
+.panel-divider.request-panes-divider {
+  z-index: 52;
+  background: var(--border);
+}
+
+.panel-divider.request-panes-divider.on-left {
+  order: -1;
 }
 
 .resizing-sidebar { cursor: col-resize !important; -webkit-user-select: none !important; user-select: none !important; }

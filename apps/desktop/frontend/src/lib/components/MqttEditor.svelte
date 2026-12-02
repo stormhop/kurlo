@@ -4,7 +4,7 @@
   import Switch from './Switch.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import { MQTT_FORMATS, MQTT_QOS_OPTIONS, mqttValidateFilter, type MqttFormat, type MqttQoS, type MqttSavedMessage } from '../mqtt';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { mqttSession } from '../stores/mqtt.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
@@ -15,6 +15,8 @@
   import Select from './Select.svelte';
   import VariableInput from './VariableInput.svelte';
   import VirtualList from './VirtualList.svelte';
+
+  const vm = editorVm();
 
   let session = $derived(mqttSession(vm.activeRequestId));
   let connected = $derived(session.status === 'connected');

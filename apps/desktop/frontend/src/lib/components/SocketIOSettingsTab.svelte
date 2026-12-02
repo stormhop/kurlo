@@ -3,8 +3,10 @@
   import ClientCertSetting from './ClientCertSetting.svelte';
   import Switch from './Switch.svelte';
   import Select from './Select.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
+
+  const vm = editorVm();
 
   const CLIENT_VERSIONS = [
     { value: 'v3', label: 'v3 / v4 (default)' },

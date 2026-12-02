@@ -22,6 +22,7 @@
     renameRequest,
     duplicateRequest,
     copyRequestCurl,
+    openRequestToSide,
     revealInFileManager,
     createLoadTestFromRequest,
     toggleRequestPinned,
@@ -55,6 +56,7 @@
     renameRequest: (id: string, name?: string) => void | Promise<void>;
     duplicateRequest: (id: string) => void;
     copyRequestCurl: (id: string) => void;
+    openRequestToSide: (id: string) => void;
     revealInFileManager?: (kind: 'request' | 'collection', id: string) => void;
     createLoadTestFromRequest?: (id: string) => void;
     toggleRequestPinned: (id: string) => void;
@@ -227,6 +229,7 @@
     </div>
   {:else if !req.isInvalid && openRequestMenuId === menuKey}
     <div class="menu request-menu" use:floatingMenu>
+      <button class="menu-item" type="button" onclick={() => openRequestToSide(req.id)} disabled={disabled || req.id === activeRequestId}><MenuIcon name="split" />Open to the side</button>
       <button class="menu-item" type="button" onclick={() => renameRequest(req.id)} disabled={disabled}><MenuIcon name="rename" />Rename</button>
       <button class="menu-item" type="button" onclick={() => duplicateRequest(req.id)} disabled={disabled}><MenuIcon name="duplicate" />Duplicate</button>
       {#if !req.isDraft}<button class="menu-item" type="button" onclick={() => toggleRequestPinned(req.id)} disabled={disabled}><MenuIcon name="star" />{starred ? 'Unstar' : 'Star'}</button>{/if}

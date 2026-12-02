@@ -29,6 +29,8 @@ const SPLIT_MIN_RATIO = 0.28;
 const SPLIT_MAX_RATIO = 0.72;
 const SPLIT_EDITOR_MIN_REM = 24;
 const SPLIT_RESPONSE_MIN_REM = 22;
+const PANES_MIN_RATIO = 0.4;
+const PANES_MAX_RATIO = 0.6;
 
 export function splitRatioBounds(widthPx: number, remPx: number): [number, number] {
   if (widthPx <= 0) return [SPLIT_MIN_RATIO, SPLIT_MAX_RATIO];
@@ -127,6 +129,11 @@ type UiShellHost = {
   splitResizeStartX: number;
   splitResizeStartRatio: number;
   splitResizeWidth: number;
+  panesRatio: number;
+  panesResizing: boolean;
+  panesResizeStartX: number;
+  panesResizeStartRatio: number;
+  panesResizeWidth: number;
   requestError: string;
   requestPanelHeight: number;
   requestType: RequestType;
@@ -315,6 +322,21 @@ export const uiShellFeature = {
     this.requestSplitRatio = clamp(this.requestSplitRatio + (e.key === 'ArrowRight' ? 0.02 : -0.02), min, max);
   },
 
+  startPanesResize(this: UiShellHost, e: MouseEvent) {
+    const container = (e.currentTarget as HTMLElement | null)?.parentElement;
+    this.panesResizing = true;
+    this.panesResizeStartX = e.clientX;
+    this.panesResizeStartRatio = this.panesRatio;
+    this.panesResizeWidth = container?.clientWidth ?? window.innerWidth;
+    e.preventDefault();
+  },
+
+  onPanesDividerKeydown(this: UiShellHost, e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    this.panesRatio = clamp(this.panesRatio + (e.key === 'ArrowRight' ? 0.02 : -0.02), PANES_MIN_RATIO, PANES_MAX_RATIO);
+  },
+
   setResponseLayout(this: UiShellHost, layout: ResponseLayout) {
     this.responseLayout = layout;
     this.responseLayoutChosen = layout === 'right';
@@ -372,6 +394,10 @@ export const uiShellFeature = {
       const [min, max] = splitRatioBounds(this.splitResizeWidth, rootRemPx());
       this.requestSplitRatio = clamp(this.splitResizeStartRatio + delta, min, max);
     }
+    if (this.panesResizing && this.panesResizeWidth > 0) {
+      const delta = (e.clientX - this.panesResizeStartX) / this.panesResizeWidth;
+      this.panesRatio = clamp(this.panesResizeStartRatio + delta, PANES_MIN_RATIO, PANES_MAX_RATIO);
+    }
     if (this.codePanelResizing) {
       const sidebarWidth = this.sidebarHidden ? 0 : this.sidebarWidth;
       const maxW = codePanelMaxWidth(toLogicalPx(window.innerWidth), sidebarWidth);
@@ -391,6 +417,7 @@ export const uiShellFeature = {
     this.sidebarResizing = false;
     this.panelResizing = false;
     this.splitResizing = false;
+    this.panesResizing = false;
     this.codePanelResizing = false;
     this.colResizing = null;
   },

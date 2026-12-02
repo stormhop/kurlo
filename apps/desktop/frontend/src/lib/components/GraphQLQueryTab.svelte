@@ -3,11 +3,13 @@
   import { graphQLBuilderSchema } from '../graphql';
   import BirdSpinner from './BirdSpinner.svelte';
   import { onMount } from 'svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import CodeEditor from '../CodeEditor.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
   import { bodyPlaceholder } from '../bodyTemplates';
   import { rem, toLogicalPx } from '../uiScale';
+
+  const vm = editorVm();
 
   let queryGridRef: HTMLDivElement | undefined = undefined;
   let queryEditor: { format: () => boolean } | undefined = undefined;

@@ -1,7 +1,9 @@
 <script lang="ts">
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { rem } from '../uiScale';
+
+  const vm = editorVm();
 
   function inputValue(event: Event): string {
     const target = event.currentTarget;

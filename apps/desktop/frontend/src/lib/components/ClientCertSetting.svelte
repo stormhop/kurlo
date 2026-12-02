@@ -1,8 +1,10 @@
 <script lang="ts">
   import SettingRow from './SettingRow.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import SecretInput from './SecretInput.svelte';
   import FilePathField from './FilePathField.svelte';
+
+  const vm = editorVm();
 
   let { description = 'Present a certificate for servers that require mutual TLS. Set it on a collection to reuse it across requests.' }: { description?: string } = $props();
 </script>

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import CodeEditor from '../CodeEditor.svelte';
   import type { RequestExample } from '../types/models';
+
+  const vm = editorVm();
 
   let { example }: { example: RequestExample } = $props();
 

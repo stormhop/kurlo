@@ -12,9 +12,11 @@
   import StreamHeader from './StreamHeader.svelte';
   import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import type { GrpcMessage } from '../types/models';
   import { byteLength } from '../utils';
+
+  const vm = editorVm();
 
   type GrpcResponseRow =
     | {

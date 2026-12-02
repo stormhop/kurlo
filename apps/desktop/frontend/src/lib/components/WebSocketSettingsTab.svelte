@@ -2,8 +2,10 @@
   import SettingRow from './SettingRow.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
   import Switch from './Switch.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
+
+  const vm = editorVm();
 </script>
 
 <div class="settings-section ws-settings-section">

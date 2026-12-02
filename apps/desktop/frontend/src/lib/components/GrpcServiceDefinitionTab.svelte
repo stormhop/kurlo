@@ -1,7 +1,9 @@
 <script lang="ts">
   import BirdSpinner from './BirdSpinner.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
+
+  const vm = editorVm();
 
   let schemaValue = $derived(vm.grpcProtoFilePath);
 

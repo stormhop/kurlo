@@ -1,8 +1,10 @@
 <script lang="ts">
   import type { MqttProperty } from '../mqtt';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import VariableInput from './VariableInput.svelte';
+
+  const vm = editorVm();
 
   let { rows = $bindable(), label = 'User properties' }: { rows: MqttProperty[]; label?: string } = $props();
 

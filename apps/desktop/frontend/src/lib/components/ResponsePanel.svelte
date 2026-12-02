@@ -4,7 +4,7 @@
   import LinkedSecretFailurePanel from './LinkedSecretFailurePanel.svelte';
   import { scriptProblemCount } from '../scriptLogs';
   import { untrack } from 'svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { tabListKeyboard } from '../a11y';
   import type { ResponseRenderMode } from '../response-render';
   import type { HttpResponse } from '../backend';
@@ -22,6 +22,8 @@
   import { httpStatusInfo } from '../httpStatus';
   import { fixedPopover } from '../fixedPopover';
   import { cookieExpiry, responseCookies } from '../setCookie';
+
+  const vm = editorVm();
 
   type ResponseTab = 'body' | 'headers' | 'cookies' | 'test-results' | 'timeline' | 'diff' | 'preview';
 

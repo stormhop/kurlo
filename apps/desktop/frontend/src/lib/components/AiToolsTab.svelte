@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { aiSettingErrors } from '../stores/features/ai';
+
+  const vm = editorVm();
 
   const servers = $derived(vm.aiToolServerOptions());
   const selected = $derived(new Set(vm.aiToolRequestIds));

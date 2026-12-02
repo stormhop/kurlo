@@ -1,13 +1,15 @@
 <script lang="ts">
   import MenuIcon from './MenuIcon.svelte';
   import ProviderLogo from './ProviderLogo.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { checkAllSecretProviders, clearSecretValues, loadSecretProviders, secretProviders } from '../stores/secretProviders.svelte';
   import { openSecretProviderTrust, openSecretProviders } from '../secretProvidersNav';
   import { secretKindAction } from '../secretProviderTypes';
   import { effectiveEnvironmentRows } from '../environmentInheritance';
   import { linkedSecretRef } from '../linkedSecrets';
   import type { LinkedSecretFailure } from '../wire';
+
+  const vm = editorVm();
 
   let { failures, onRetry }: { failures: LinkedSecretFailure[]; onRetry: () => void } = $props();
 

@@ -40,6 +40,7 @@ import type { TopView } from '../ui';
 export type DraftTarget = { collectionId: string; folderPath: string[] };
 
 type RequestCrudHost = {
+  sideRequestId: string;
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   ensureRequestExamples: (ids: string[]) => Promise<void>;
   draftTargets: Map<string, DraftTarget>;
@@ -775,7 +776,8 @@ export const requestCrudFeature = {
     this.keepRequestTab(id);
     this.disposeRealtimeSession(id);
     if (id === this.activeRequestId) {
-      const fallbackId = nextOpenIds[Math.max(0, idx - 1)] ?? nextOpenIds[0] ?? '';
+      const sideId = nextOpenIds.includes(this.sideRequestId) ? this.sideRequestId : undefined;
+      const fallbackId = sideId ?? nextOpenIds[Math.max(0, idx - 1)] ?? nextOpenIds[0] ?? '';
       if (fallbackId) {
         const next = this.requestForEditing(fallbackId);
         if (next) {

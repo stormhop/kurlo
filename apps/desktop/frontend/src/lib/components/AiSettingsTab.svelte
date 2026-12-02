@@ -1,10 +1,12 @@
 <script lang="ts">
   import SettingRow from './SettingRow.svelte';
   import Switch from './Switch.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import Select from './Select.svelte';
   import { aiSettingErrors } from '../stores/features/ai';
   import { aiConnectionsStore } from '../stores/aiConnections.svelte';
+
+  const vm = editorVm();
 
   const THINKING_OPTIONS = [
     { value: '', label: 'Model default' },

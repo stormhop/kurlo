@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { shortcutComboLabel, usesMacShortcutGlyphs } from '../stores/features/preferences';
+
+  const vm = editorVm();
 
   let { cancel = false }: { cancel?: boolean } = $props();
   const combo = $derived(vm.shortcutCombo(cancel ? 'cancel-request' : 'send-request'));

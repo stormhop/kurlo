@@ -4,9 +4,11 @@
   import type { SelectionSetNode } from 'graphql/language/ast';
   import { branchSelections, editBuilder, newOperation, operationDocument, type ArgumentEdit, type Branch, type OperationKind } from '../graphqlBuilder';
   import type { BuilderSchema } from '../graphql';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import BirdSpinner from './BirdSpinner.svelte';
   import Select from './Select.svelte';
+
+  const vm = editorVm();
 
   let { schema, showVariables }: { schema: BuilderSchema; showVariables: () => void } = $props();
   const expanded = new SvelteSet<string>();

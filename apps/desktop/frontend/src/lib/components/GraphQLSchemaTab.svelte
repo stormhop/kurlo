@@ -1,7 +1,9 @@
 <script lang="ts">
   import BirdSpinner from './BirdSpinner.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import CodeEditor from '../CodeEditor.svelte';
+
+  const vm = editorVm();
 
   let schemaUrl = $state('');
   let fileInput = $state<HTMLInputElement | undefined>(undefined);

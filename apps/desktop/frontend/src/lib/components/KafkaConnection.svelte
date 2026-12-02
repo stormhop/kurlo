@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { kafkaDiscovery } from '../stores/kafka.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
+
+  const vm = editorVm();
 
   let { disabled = false }: { disabled?: boolean } = $props();
   let generation = 0;

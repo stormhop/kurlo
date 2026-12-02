@@ -1,8 +1,10 @@
 <script lang="ts">
   import { MAX_BODY_VARIANTS, bodyVariantLimitReached, copyBodyVariant, selectBodyVariant } from '../bodyVariants';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import type { BodyType } from '../types/models';
   import SavedPayloadMenu from './SavedPayloadMenu.svelte';
+
+  const vm = editorVm();
 
   const formats: Record<BodyType, string> = {
     none: 'No body', json: 'JSON', text: 'Text', xml: 'XML', html: 'HTML', form: 'Form data',

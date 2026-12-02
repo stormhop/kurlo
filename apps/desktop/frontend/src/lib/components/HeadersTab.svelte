@@ -5,13 +5,15 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { guardTrailing, activeCount } from '../utils';
   import { HEADER_PICKER_NAMES, validateHeaderRow } from '../headers';
   import VariableInput from './VariableInput.svelte';
   import KvTable from './KvTable.svelte';
   import BulkEditToggle from './BulkEditToggle.svelte';
   import type { KVRow, PreviewHeader } from '../types/models';
+
+  const vm = editorVm();
 
   type HeaderDetail = {
     kind: 'auto' | 'custom';

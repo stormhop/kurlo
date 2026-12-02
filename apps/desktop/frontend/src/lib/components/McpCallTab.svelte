@@ -2,7 +2,7 @@
   import BirdSpinner from './BirdSpinner.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import Select from './Select.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import {
     MCP_METHODS,
     mcpMethodNeedsName,
@@ -10,6 +10,8 @@
     mcpNameLabelFor,
     mcpSessionProtocolVersion,
   } from '../stores/features/mcp';
+
+  const vm = editorVm();
 
   const METHOD_OPTIONS = MCP_METHODS.map(method => ({ value: method, label: method }));
 

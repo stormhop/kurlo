@@ -16,11 +16,13 @@
   import { urlGhost, urlGhostCandidates } from '../ghostText';
   import AiModelPicker from './AiModelPicker.svelte';
   import { aiConnectionsStore } from '../stores/aiConnections.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { aiEndpointParts } from '../stores/features/ai';
   import { requestKindFor } from '../utils';
   import type { VariableSuggestion } from '../variables';
   import type { GrpcMethodInfo, RequestType, SSEStatus, WebSocketStatus, SocketIOStatus } from '../types/models';
+
+  const vm = editorVm();
 
 
   let {

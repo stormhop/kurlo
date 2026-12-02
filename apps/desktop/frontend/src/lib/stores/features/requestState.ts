@@ -100,6 +100,9 @@ type RequestStateHost = {
   formRows: KVRow[];
   graphqlOperationName: string;
   graphqlConnectionPayload: string;
+  sideRequestId: string;
+  swapSideRequest: () => void;
+  fillRequestEditor: (req: SavedRequest) => void;
   graphqlQuery: string;
   graphqlSchema: string;
   graphqlSchemaError: string;
@@ -439,7 +442,7 @@ export const requestStateFeature = {
     );
   },
 
-  applySavedRequest(this: RequestStateHost, req: SavedRequest) {
+  fillRequestEditor(this: RequestStateHost, req: SavedRequest) {
     this.applyingSavedRequest = true; this.activeRequestId = req.id;
     this.graphqlSchemaOperationToken += 1; this.graphqlSchemaLoading = false;
     this.grpcServiceOperationToken += 1; this.grpcServiceLoading = false;
@@ -545,6 +548,11 @@ export const requestStateFeature = {
     this.requestError = (this.mcpResponse ? mcpFailureMessage(this.mcpResponse) : '')
       || (this.response && !this.response.statusCode ? this.response.error : '')
       || (this.grpcResponse && !this.grpcResponse.grpcCode ? this.grpcResponse.error ?? '' : '');
+  },
+
+  applySavedRequest(this: RequestStateHost, req: SavedRequest) {
+    if (this.sideRequestId && this.sideRequestId === req.id && this.activeRequestId !== req.id) this.swapSideRequest();
+    this.fillRequestEditor(req);
     if (req.method !== 'SSE' && this.sseSessions.has(req.id)) {
       void sseDisconnect(req.id);
     }

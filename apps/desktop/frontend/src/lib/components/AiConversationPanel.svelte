@@ -8,10 +8,12 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { tabListKeyboard } from '../a11y';
   import Markdown from './Markdown.svelte';
-  import { vm } from '../stores/app.svelte';
+  import { editorVm } from '../stores/editorVm';
   import { AI_PROMPT_MAX_CHARS, aiComposerSends, aiErrorView, aiTurnUsage, type AiStepView, type AiTurn } from '../stores/features/ai';
   import { formatSize, statusClass } from '../utils';
   import type { AiBlock } from '../backend';
+
+  const vm = editorVm();
 
   type AiTab = 'chat' | 'raw' | 'tests';
 
