@@ -325,6 +325,22 @@ func mockLoopbackHostname(host string) bool {
 	return false
 }
 
+func mockHostAllowed(host string) bool {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	host = strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
+	if net.ParseIP(host) != nil || !strings.Contains(host, ".") {
+		return true
+	}
+	for _, suffix := range []string{".localhost", ".test", ".internal"} {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 func mockOriginAllowed(origin string) bool {
 	parsed, err := url.Parse(origin)
 	if err != nil || parsed.Host == "" {
@@ -365,14 +381,17 @@ func mockExposeHeaders(header http.Header) {
 }
 
 func writeMockForbiddenOrigin(w http.ResponseWriter, origin string) {
-	payload := map[string]any{
+	writeMockForbidden(w, map[string]any{
 		"error":  "This mock server only answers pages served from this machine.",
 		"origin": origin,
 		"detail": "It replays responses recorded from real APIs, so it does not hand them to a site on another host.",
-	}
+	})
+}
+
+func writeMockForbidden(w http.ResponseWriter, payload map[string]any) {
 	body, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
-		body = []byte(`{"error":"This mock server only answers pages served from this machine."}`)
+		body = []byte(`{"error":"This mock server only answers this machine."}`)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusForbidden)
@@ -434,6 +453,17 @@ func (m *mockServer) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Add("Vary", "Origin")
+	if !mockHostAllowed(r.Host) {
+		entry.StatusCode = http.StatusForbidden
+		entry.Note = "refused — addressed to " + r.Host
+		writeMockForbidden(w, map[string]any{
+			"error":  "This mock server only answers requests addressed to this machine.",
+			"host":   r.Host,
+			"detail": "Use localhost, 127.0.0.1 or a local name in the URL, so that a site on another host cannot read the recorded responses.",
+		})
+		finish()
+		return
+	}
 	if origin := r.Header.Get("Origin"); origin != "" {
 		if !mockOriginAllowed(origin) {
 			entry.StatusCode = http.StatusForbidden
