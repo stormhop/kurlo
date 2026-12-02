@@ -15,6 +15,8 @@ The switch is off by default. Turning it on leaves existing tabs open; turning i
 
 ## Two requests side by side
 
+**Unreleased.** Split view will be available in a future Kurlo release.
+
 Right-click a request in the sidebar or its tab and choose **Open to the side**. The second request appears next to the editor, dimmed, with the section and response you would see when editing it.
 
 One request is edited at a time. Click the dimmed one to edit it; both keep their places, sections and edits. You can scroll the dimmed request without switching to it, and a response that arrives later appears there. Opening a third request replaces the one you are editing.

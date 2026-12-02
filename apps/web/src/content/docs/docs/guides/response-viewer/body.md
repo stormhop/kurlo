@@ -38,6 +38,8 @@ Long lines wrap to the width of the panel by default. Click **Wrap lines** next 
 
 ## Use a field from the response
 
+**Unreleased.** Response field actions will be available in a future Kurlo release.
+
 Right-click a field in a JSON response to an HTTP or GraphQL request:
 
 - **Extract to variable…** asks for a name and adds a [Post Response variable](/docs/guides/environments/request-variables/) such as `res.body.data.id`. If the name is already in the table, its expression is replaced. The variable gets its value on the next send.
@@ -47,6 +49,8 @@ Right-click a field in a JSON response to an HTTP or GraphQL request:
 With a JSONPath filter on, the first two actions are available when the filter names a single value, such as `$.data.items[0]`.
 
 ## Decode tokens and dates
+
+**Unreleased.** Decoded values will be available in a future Kurlo release.
 
 Hover a value in the body, the **Headers** tab or the **Cookies** tab to decode it:
 

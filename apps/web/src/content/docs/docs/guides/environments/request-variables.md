@@ -9,7 +9,7 @@ The **Vars** tab of a request holds variables that belong to that request only: 
 
 **Pre Request** variables are set before the request is sent. They win over environment, collection and global values with the same name, so a request can pin `userId` or `page` without touching the shared environment. A value may use other variables: `{{tenant}}-eu` takes `tenant` from the environment, and a variable named after an environment value, such as `region = {{region}}-backup`, extends that value instead of referring to itself. Rows lower in the table can use the rows above them. Scripts read them with `pm.variables.get(...)` and `pm.variables.replaceIn(...)`.
 
-**Post Response** variables are filled from the response once it arrives, before the post-response script and the tests run. To add one without typing the expression, [right-click a field in the response](/docs/guides/response-viewer/body/#use-a-field-from-the-response). The value column holds a JavaScript expression with `res` in scope:
+**Post Response** variables are filled from the response once it arrives, before the post-response script and the tests run. To add one without typing the expression, [right-click a field in the response](/docs/guides/response-viewer/body/#use-a-field-from-the-response) (unreleased). The value column holds a JavaScript expression with `res` in scope:
 
 | Expression | Value |
 |---|---|

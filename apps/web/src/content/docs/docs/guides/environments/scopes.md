@@ -13,7 +13,7 @@ A name is looked up in five scopes; when the same name exists in several, the la
 4. **Request variables** — the request's [**Vars**](/docs/guides/environments/request-variables/) tab.
 5. **Data row** — the current row of a data file in the [Collection Runner](/docs/guides/collection-runner/) or [`kurlo run --data`](/docs/guides/cli-runner/data/#data-driven-runs).
 
-In the CLI, [`--var`](/docs/guides/cli-runner/data/#variables) wins over request variables, and only the data row wins over `--var`.
+In the CLI, [`--var`](/docs/guides/cli-runner/data/#variables) wins over request variables (unreleased), and only the data row wins over `--var`.
 
 If nothing matches, the literal `{{name}}` is left untouched so the unresolved template is visible.
 
