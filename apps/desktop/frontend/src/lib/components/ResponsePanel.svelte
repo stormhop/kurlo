@@ -594,7 +594,7 @@
           {@const hiddenFromPage = browserHiddenHeaders.has(h.key.toLowerCase())}
           <div class="resp-header-row" class:resp-header-hidden={hiddenFromPage}>
             <span class="resp-header-key">{h.key}{#if hiddenFromPage}<span class="tag resp-header-tag">hidden from page</span>{/if}</span>
-            <span class="resp-header-val">{h.value}</span>
+            <span class="resp-header-val" data-decode>{h.value}</span>
           </div>
         {/each}
       </div>
@@ -610,7 +610,7 @@
               {@const expiry = cookieExpiry(cookie)}
               <tr>
                 <td class="cookie-name">{cookie.name}</td>
-                <td class="cookie-value">{cookie.value}</td>
+                <td class="cookie-value" data-decode>{cookie.value}</td>
                 <td class:cookie-muted={!cookie.domain}>{cookie.domain || 'Host only'}</td>
                 <td class:cookie-muted={!cookie.path}>{cookie.path || 'Default'}</td>
                 <td class:cookie-muted={expiry === 'Session'} class:cookie-expired={expiry === 'Expired'}>{expiry}</td>

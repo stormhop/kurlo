@@ -152,7 +152,7 @@
           {#if responseHeaders.length}
             <dl class="history-detail-kv">
               {#each responseHeaders as header, eachIndex (eachIndex)}
-                <dt>{header.key}</dt><dd>{header.value}</dd>
+                <dt>{header.key}</dt><dd data-decode>{header.value}</dd>
               {/each}
             </dl>
           {/if}

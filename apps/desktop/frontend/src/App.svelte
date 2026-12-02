@@ -17,6 +17,7 @@
   import AppOverlays from './lib/components/AppOverlays.svelte';
   import CollectionDocsModal from './lib/components/CollectionDocsModal.svelte';
   import AppToasts from './lib/components/AppToasts.svelte';
+  import DecodedValueCard from './lib/components/DecodedValueCard.svelte';
   import TextContextMenu from './lib/components/TextContextMenu.svelte';
   import { installFileDrop } from './lib/fileDrop';
   import { textTargetFrom, type TextMenuState } from './lib/textEditing';
@@ -1341,6 +1342,8 @@
       />
     {/if}
   </aside>
+
+  <DecodedValueCard />
 
   {#if textMenu}
     <TextContextMenu menu={textMenu} onclose={() => (textMenu = null)} />

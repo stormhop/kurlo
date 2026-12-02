@@ -46,6 +46,16 @@ Right-click a field in a JSON response to an HTTP or GraphQL request:
 
 With a JSONPath filter on, the first two actions are available when the filter names a single value, such as `$.data.items[0]`.
 
+## Decode tokens and dates
+
+Hover a value in the body, the **Headers** tab or the **Cookies** tab to decode it:
+
+- **JWT**, also inside `Bearer …` or a cookie: the claims, and whether the token is still valid, such as `Expired 2h ago` or `Valid for 45m`. The signature is not verified.
+- **Unix time** in seconds or milliseconds: the date in UTC and in your time zone.
+- **Base64** that holds readable text, also after `Basic`: the decoded text.
+
+Values are decoded on your computer. This also works in **History** and in captured traffic.
+
 ## Limits and details
 
 - **Format menu.** It is not shown for binary bodies or for responses larger than 10 MB, which are [paged](/docs/guides/response-viewer/large-responses/) as text.

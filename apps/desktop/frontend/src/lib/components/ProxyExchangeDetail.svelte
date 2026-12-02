@@ -131,7 +131,7 @@
           <summary>Headers <span>{headers.length}</span></summary>
           {#if headers.length}
             <dl class="history-detail-kv">
-              {#each headers as header, index (index)}<dt>{header.key}</dt><dd>{header.value}</dd>{/each}
+              {#each headers as header, index (index)}<dt>{header.key}</dt><dd data-decode>{header.value}</dd>{/each}
             </dl>
           {:else}
             <p class="history-detail-note">No headers.</p>
