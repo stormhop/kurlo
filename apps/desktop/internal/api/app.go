@@ -387,6 +387,11 @@ func (a *App) saveRequestStorePayload(payload string, replaceAll bool) (int64, e
 		return 0, err
 	}
 	defer unlock()
+	if replaceAll {
+		if err := backupBeforeImport(root); err != nil {
+			return 0, fmt.Errorf("could not back up the current data, so nothing was replaced: %w", err)
+		}
+	}
 	if !replaceAll && failedStoreLoads.failed(root) {
 		return 0, fmt.Errorf("Kurlo could not read this workspace when it opened, so it will not save over it. Reload the workspace and try again")
 	}

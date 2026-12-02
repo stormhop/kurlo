@@ -21,6 +21,15 @@ export type KurloBackupPayload = {
   preferences: KurloBackupPreferences;
 };
 
+type ParsedBackup = { store: RequestStore; preferences: unknown };
+
+const NOT_A_BACKUP = 'The selected file is not a Kurlo backup. Choose a file saved with Export all data.';
+const BACKUP_LISTS = ['workspaces', 'collections', 'requests'];
+
+function countLabel(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 type DataBackupHost = {
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   ensureAllRequestExamples: () => Promise<void>;
@@ -64,10 +73,9 @@ type DataBackupHost = {
   loadRequestWorkspace: () => Promise<void>;
   showDataTransferStatus: (message: string, timeout?: number) => void;
   kurloBackupPayload: (store: RequestStore) => KurloBackupPayload;
-  requestStoreLooksImportable: (value: Record<string, unknown>) => boolean;
-  parseAllDataBackup: (text: string) => { store: Partial<RequestStore>; preferences: unknown };
+  parseAllDataBackup: (text: string) => ParsedBackup;
   applyImportedPreferences: (preferences: unknown) => void;
-  importAllDataPayload: (text: string) => Promise<void>;
+  importAllDataPayload: (parsed: ParsedBackup) => Promise<void>;
 };
 
 export const dataBackupFeature = {
@@ -98,22 +106,17 @@ export const dataBackupFeature = {
       },
     };
   },
-  requestStoreLooksImportable(this: DataBackupHost, value: Record<string, unknown>) {
-    return ['requests', 'collections', 'workspaces', 'environments', 'history']
-      .some(key => Array.isArray(value[key]))
-      || this.isRecord(value.workspaceCookies);
-  },
-  parseAllDataBackup(this: DataBackupHost, text: string): { store: Partial<RequestStore>; preferences: unknown } {
-    const parsed = JSON.parse(text) as unknown;
-    if (!this.isRecord(parsed)) throw new Error('Expected a Kurlo backup JSON file');
-
-    if (this.isRecord(parsed.store) && this.requestStoreLooksImportable(parsed.store)) {
-      return { store: parsed.store as Partial<RequestStore>, preferences: parsed.preferences };
+  parseAllDataBackup(this: DataBackupHost, text: string): ParsedBackup {
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); } catch { throw new Error(NOT_A_BACKUP); }
+    if (!this.isRecord(parsed) || parsed.kind !== 'kurlo.backup') throw new Error(NOT_A_BACKUP);
+    if (parsed.version !== 1) throw new Error('This backup was made by a newer version of Kurlo. Update Kurlo and try again.');
+    const store = parsed.store;
+    if (!this.isRecord(store) || !BACKUP_LISTS.every(key => Array.isArray(store[key]) && store[key].every(item => this.isRecord(item)))) {
+      throw new Error('This Kurlo backup is damaged: its workspaces, collections or requests are missing.');
     }
-    if (this.requestStoreLooksImportable(parsed)) {
-      return { store: parsed as Partial<RequestStore>, preferences: null };
-    }
-    throw new Error('The selected file does not contain Kurlo request data');
+    if (!(store.workspaces as unknown[]).length) throw new Error('This Kurlo backup has no workspaces.');
+    return { store: store as RequestStore, preferences: parsed.preferences };
   },
   applyImportedPreferences(this: DataBackupHost, preferences: unknown) {
     if (!this.isRecord(preferences)) return;
@@ -175,8 +178,7 @@ export const dataBackupFeature = {
       this.showDataTransferStatus('Exported all data');
     }
   },
-  async importAllDataPayload(this: DataBackupHost, text: string) {
-    const parsed = this.parseAllDataBackup(text);
+  async importAllDataPayload(this: DataBackupHost, parsed: ParsedBackup) {
     const store = { ...parsed.store, version: Number(parsed.store.version) || 2 };
     if (this.requestFiles && !await this.requestFiles.review()) return;
     const saved = await replaceRequestStore(JSON.stringify(store, null, 2));
@@ -192,11 +194,14 @@ export const dataBackupFeature = {
     this.closeFloatingMenus();
     const path = await openFileDialog('Import Kurlo data backup');
     if (!path) return;
-    const confirmed = await this.openConfirmDialog('Import all data', 'This will replace workspaces, collections, requests, environments, history, and cookies in this app.', 'Import', true);
-    if (!confirmed) return;
     try {
-      const text = await readTextFile(path);
-      await this.importAllDataPayload(text);
+      const parsed = this.parseAllDataBackup(await readTextFile(path));
+      const current = this.requests.filter(request => !request.isDraft).length;
+      const incoming = parsed.store.requests.filter(request => !request.isDraft).length;
+      const message = `This will replace workspaces, collections, requests, environments, history, and cookies in this app. You have ${countLabel(current, 'saved request')}; the backup has ${countLabel(incoming, 'saved request')} in ${countLabel(parsed.store.workspaces.length, 'workspace')}. A copy of the current data is kept in the import-backups folder.`;
+      const confirmed = await this.openConfirmDialog('Import all data', message, 'Import', true);
+      if (!confirmed) return;
+      await this.importAllDataPayload(parsed);
       this.showDataTransferStatus('Imported all data');
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);

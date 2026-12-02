@@ -861,7 +861,6 @@ class AppVM {
 
   declare showDataTransferStatus: typeof dataBackupFeature.showDataTransferStatus;
   declare kurloBackupPayload: typeof dataBackupFeature.kurloBackupPayload;
-  declare requestStoreLooksImportable: typeof dataBackupFeature.requestStoreLooksImportable;
   declare parseAllDataBackup: typeof dataBackupFeature.parseAllDataBackup;
   declare applyImportedPreferences: typeof dataBackupFeature.applyImportedPreferences;
   declare exportAllData: typeof dataBackupFeature.exportAllData;
