@@ -13,6 +13,14 @@ Double-click the temporary tab to keep it open. Editing or running its request a
 
 The switch is off by default. Turning it on leaves existing tabs open; turning it off keeps the current preview as a regular tab. The preference and the preview tab are restored after a restart, and the preference is included in **Export all data**.
 
+## Find the open request in the sidebar
+
+**Unreleased.** This will be available in a future Kurlo release.
+
+When you switch to another tab, Kurlo opens the collection and folders that hold its request and scrolls the tree to it. A folder you close afterwards stays closed until you switch again.
+
+To find the open request at any other time, press `Cmd/Ctrl K` and choose **Show in sidebar**. It also clears the sidebar filter and shows a hidden sidebar.
+
 ## Two requests side by side
 
 **Unreleased.** Split view will be available in a future Kurlo release.

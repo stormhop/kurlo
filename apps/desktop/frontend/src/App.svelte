@@ -793,6 +793,7 @@
     setRequestSortMode={vm.setRequestSortMode}
     topView={vm.topView}
     activeRequestId={vm.activeRequestId}
+    reveal={vm.sidebarReveal}
     activeEnvironmentId={vm.activeEnvironmentId}
     collectionGroups={vm.collectionGroups}
     historyGroups={vm.historyGroups}

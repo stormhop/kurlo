@@ -11,7 +11,7 @@
   import MenuIcon from './MenuIcon.svelte';
   import { floatingMenu } from '../floatingMenu';
   import AgentSidebar from './AgentSidebar.svelte';
-  import { canGrowWindow, createRowMeasurer, virtualOverscan, virtualizeRows, windowScrollTop, type VirtualRow, type VirtualWindow } from '../sidebarVirtual';
+  import { canGrowWindow, anchorOffset, createRowMeasurer, virtualOverscan, virtualizeRows, windowScrollTop, type VirtualRow, type VirtualWindow } from '../sidebarVirtual';
   import { WindowGrowth } from '../windowGrowth.svelte';
   import { uiScale } from '../uiScale';
   import { MAX_FOLDER_DEPTH, MAX_FOLDER_REQUESTS, NAME_MAX_LENGTH } from '../constants';
@@ -76,6 +76,7 @@
     setRequestSortMode,
     topView,
     activeRequestId,
+    reveal = { id: '' },
     activeEnvironmentId,
     collectionGroups,
     historyGroups,
@@ -172,6 +173,7 @@
     setRequestSortMode: (mode: RequestSortMode) => void;
     topView: TopView;
     activeRequestId: string;
+    reveal?: { id: string };
     activeEnvironmentId: string;
     collectionGroups: CollectionGroup[];
     historyGroups: HistoryDayGroup[];
@@ -469,6 +471,28 @@
     if (!environmentListEl) return;
     environmentViewportHeight = environmentListEl.clientHeight;
     environmentScrollTop = windowScrollTop(environmentScrollTop, environmentListEl.scrollTop, environmentOverscan, force);
+  }
+
+  let revealed = untrack(() => reveal);
+
+  $effect(() => {
+    if (reveal === revealed || !collectionListEl || !collectionViewportHeight) return;
+    if (reveal.id !== activeRequestId) return;
+    const key = `request:${reveal.id}`;
+    const row = collectionRows.find(candidate => candidate.key === key);
+    if (!row) return;
+    revealed = reveal;
+    untrack(() => scrollToCollectionRow(row));
+  });
+
+  function scrollToCollectionRow(row: CollectionSidebarRow) {
+    const list = collectionListEl;
+    const top = anchorOffset(collectionRows, { key: row.key, delta: 0 }, collectionRowHeights, $uiScale);
+    if (!list || top === null) return;
+    const height = collectionRowHeights.get(row.key) ?? row.height * $uiScale;
+    if (top >= list.scrollTop && top + height <= list.scrollTop + list.clientHeight) return;
+    list.scrollTop = Math.max(0, top - (list.clientHeight - height) / 2);
+    syncCollectionViewport();
   }
 
   function onCollectionScroll() {

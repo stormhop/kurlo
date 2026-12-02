@@ -150,7 +150,7 @@ export type ShortcutId =
   | 'next-item' | 'previous-item' | 'expand-item' | 'collapse-item' | 'expand-all' | 'collapse-all'
   | 'settings' | 'shortcut-help' | 'search' | 'toggle-left-sidebar' | 'toggle-right-sidebar'
   | 'zoom-in' | 'zoom-out' | 'zoom-reset'
-  | 'save-request' | 'cancel-request' | 'copy-curl' | 'find-replace'
+  | 'save-request' | 'save-all-requests' | 'cancel-request' | 'copy-curl' | 'find-replace'
   | 'close-other-tabs' | 'close-all-tabs'
   | 'go-collections' | 'go-environments' | 'go-history' | 'go-agent' | 'choose-environment'
   | 'new-collection' | 'import-collection' | 'collection-runner' | 'toggle-response-layout' | 'toggle-performance-dock';

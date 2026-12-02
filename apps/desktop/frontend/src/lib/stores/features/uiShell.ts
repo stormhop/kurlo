@@ -201,6 +201,7 @@ type UiShellHost = {
   openEnvironmentPicker: () => void;
   copyActiveRequestCurl: () => Promise<unknown>;
   saveActiveRequest: () => Promise<unknown>;
+  saveAllRequests: () => Promise<unknown>;
   saveEnvironment: () => Promise<unknown>;
   setShortcut: (id: ShortcutId, combo: string) => void;
   zoomIn: () => void;
@@ -483,7 +484,7 @@ export const uiShellFeature = {
   },
 
   isShortcutAllowedInEditable(this: UiShellHost, id: ShortcutId) {
-    return ['close-tab', 'force-close-tab', 'send-request', 'save-request', 'request-url', 'search', 'settings', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'cancel-request', 'copy-curl', 'find-replace', 'toggle-performance-dock'].includes(id);
+    return ['close-tab', 'force-close-tab', 'send-request', 'save-request', 'save-all-requests', 'request-url', 'search', 'settings', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'cancel-request', 'copy-curl', 'find-replace', 'toggle-performance-dock'].includes(id);
   },
 
   async runShortcut(this: UiShellHost, id: ShortcutId) {
@@ -503,6 +504,10 @@ export const uiShellFeature = {
       else if (this.topView === 'overview') await this.saveWorkspaceReadmes();
       else if (this.topView === 'collection') await this._collectionWorkspaceRef?.save();
       else if (this.activeRequestId) await this.saveActiveRequest();
+      return;
+    }
+    if (id === 'save-all-requests') {
+      await this.saveAllRequests();
       return;
     }
     const targetRequestId = this.requestSelection.ids.length === 1 ? this.requestSelection.ids[0] : this.activeRequestId;

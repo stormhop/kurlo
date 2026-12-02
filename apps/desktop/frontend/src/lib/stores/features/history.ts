@@ -55,6 +55,7 @@ type HistoryHost = {
 
 const HISTORY_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
 const HISTORY_LIMIT = 1000;
+export const REQUEST_RUNS_LIMIT = 5;
 export const HISTORY_RESPONSE_MAX_BYTES = 2 * 1024 * 1024;
 
 function historyResponseSnapshot(response: HttpResponse): HttpResponse {
@@ -161,6 +162,10 @@ export const historyFeature = {
   async toggleHistoryDay(this: HistoryHost, key: string) {
     this.historyDayCollapseState = { ...this.historyDayCollapseState, [key]: !(this.historyDayCollapseState[key] ?? false) };
     this.scheduleRequestStorePersist();
+  },
+  requestRuns(this: HistoryHost, requestId: string): RequestHistoryEntry[] {
+    if (!requestId) return [];
+    return this.pruneHistory(this.requestHistory.filter(entry => entry.sourceRequestId === requestId)).slice(0, REQUEST_RUNS_LIMIT);
   },
   historyTitle(this: HistoryHost, entry: RequestHistoryEntry) {
     return entry.request.url || requestTabLabel(entry.request);

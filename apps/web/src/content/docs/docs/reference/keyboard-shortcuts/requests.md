@@ -17,6 +17,7 @@ description: "Keyboard shortcuts for sending requests, managing tabs and editing
 | `Cmd/Ctrl Enter` | Send request |
 | `Escape` | Cancel the request that is running |
 | `Cmd/Ctrl S` | Save request |
+| `Shift Cmd/Ctrl S` | Save all requests |
 | `Shift Cmd/Ctrl C` | Copy the request as cURL |
 | `Shift Cmd/Ctrl F` | Find and replace in the request's collection or folder |
 | `Cmd/Ctrl 1` … `Cmd/Ctrl 8` | Switch to tab 1–8 |

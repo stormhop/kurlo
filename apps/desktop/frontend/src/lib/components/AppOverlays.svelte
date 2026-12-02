@@ -62,6 +62,7 @@
     hasActiveRequest: vm.topView === 'request' && Boolean(vm.activeRequest),
     canCopyCurl: Boolean(vm.activeRequest && requestSupportsCurl(vm.activeRequest)),
     autosave: vm.autosave,
+    canSaveAll: vm.hasUnsavedRequestWork,
     codePanelAvailable: vm.codePanelAvailable,
     codePanelOpen: vm.codePanelOpen,
     sidebarHidden: vm.sidebarHidden,
@@ -95,6 +96,7 @@
     setThemeMode: (mode) => vm.setThemeMode(mode),
     showWhatsNew: onShowWhatsNew,
     showWelcome: onShowWelcome,
+    showRequestInSidebar: vm.activeRequest && !vm.activeRequest.isDraft ? () => vm.showActiveRequestInSidebar() : undefined,
   }) : []);
 </script>
 

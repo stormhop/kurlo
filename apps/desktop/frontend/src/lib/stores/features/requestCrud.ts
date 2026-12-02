@@ -3,7 +3,7 @@ import { normalizeRequestExamples, requestExamplesPending } from '../../examples
 import type { HttpResponse, McpResponse } from '../../backend';
 import type { ResponseFormatChoice } from '../../responseFormat';
 import { DEFAULT_COLLECTION, MAX_FOLDER_REQUESTS, RAW_BODY_TYPES, clampName } from '../../constants';
-import { addCollectionFolderPath } from '../../collections';
+import { addCollectionFolderPath, folderCollapsedByDefault } from '../../collections';
 import {
   DEFAULT_GRAPHQL_QUERY,
   DEFAULT_GRAPHQL_VARIABLES,
@@ -40,6 +40,13 @@ import type { TopView } from '../ui';
 export type DraftTarget = { collectionId: string; folderPath: string[] };
 
 type RequestCrudHost = {
+  sidebarReveal: { id: string };
+  revealRequestInSidebar: (id: string) => void;
+  folderCollapseState: Record<string, boolean>;
+  folderCollapseKey: (collectionId: string, path: string[]) => string;
+  scheduleRequestStorePersist: () => void;
+  sidebarView: string;
+  sidebarHidden: boolean;
   sideRequestId: string;
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   ensureRequestExamples: (ids: string[]) => Promise<void>;
@@ -707,7 +714,38 @@ export const requestCrudFeature = {
     this.activeWorkspaceId = this.workspaceIdForCollection(next.collectionId);
     this.applySavedRequest(next);
     this.topView = 'request';
+    this.revealRequestInSidebar(id);
     await this.persistRequestStoreView(id, this.openRequestIds);
+  },
+
+  revealRequestInSidebar(this: RequestCrudHost, id: string) {
+    const request = this.requestsById.get(id);
+    if (!request || request.isDraft) return;
+    const { collectionId } = request;
+    const path = (request.folderPath ?? []).filter(Boolean);
+    const closed = path
+      .map((_, index) => path.slice(0, index + 1))
+      .filter(prefix => this.folderCollapseState[this.folderCollapseKey(collectionId, prefix)] ?? folderCollapsedByDefault(prefix));
+    if (closed.length) {
+      this.folderCollapseState = {
+        ...this.folderCollapseState,
+        ...Object.fromEntries(closed.map(prefix => [this.folderCollapseKey(collectionId, prefix), false])),
+      };
+    }
+    const collectionClosed = this.collections.some(collection => collection.id === collectionId && collection.collapsed);
+    if (collectionClosed) {
+      this.collections = this.collections.map(collection => collection.id === collectionId ? { ...collection, collapsed: false } : collection);
+    }
+    if (closed.length || collectionClosed) this.scheduleRequestStorePersist();
+    this.sidebarReveal = { id };
+  },
+
+  showActiveRequestInSidebar(this: RequestCrudHost) {
+    if (!this.activeRequestId) return;
+    this.sidebarView = 'collections';
+    this.sidebarHidden = false;
+    this.sidebarSearch = '';
+    this.revealRequestInSidebar(this.activeRequestId);
   },
 
   async closeRequestTab(this: RequestCrudHost, id: string, force = false) {

@@ -12,7 +12,7 @@ import type {
   SavedRequest,
   Workspace,
 } from '../../types/models';
-import { cloneRowsForStore } from '../../utils';
+import { cloneRowsForStore, requestTabLabel } from '../../utils';
 import type { CookieJarEntry } from '../../backend';
 import type { SaveRequestStoreResult } from '../../wire';
 import type { CollectionRunRecord } from '../../collectionRuns';
@@ -176,6 +176,9 @@ type RequestPersistenceHost = {
   discardRequestChanges: (id: string) => Promise<boolean>;
   saveDraftToCollection: (draftId: string, cancelLabel?: string) => Promise<string | false | null | boolean>;
   saveRequestById: (id: string) => Promise<boolean>;
+  openDraftRequests: () => SavedRequest[];
+  draftWasEdited: (draft: SavedRequest) => boolean;
+  draftTarget: (draftId: string) => unknown;
   scheduleGitStatusRefreshAfterPersist: () => void;
   setSaveStatus: (status: SaveStatus) => void;
   showExternalWorkspacePendingToast: (action?: string) => void;
@@ -189,6 +192,12 @@ function cloneCookies(cookies: CookieJarEntry[]) {
 }
 
 export const requestPersistenceFeature = {
+  get hasUnsavedRequestWork(): boolean {
+    const host = this as unknown as RequestPersistenceHost;
+    return !host.autosave || host.requestFiles.dirtyIds.length > 0 || host.openDraftRequests().some(draft => host.draftWasEdited(draft));
+  },
+
+
   setSaveStatus(this: RequestPersistenceHost, status: SaveStatus) {
     this.saveStatus = status;
     if (this.saveStatusTimer) {
@@ -506,6 +515,41 @@ export const requestPersistenceFeature = {
       this.updateRequestDirtyState(id, current);
     }
     return ok;
+  },
+
+  async saveAllRequests(this: RequestPersistenceHost) {
+    if (!this.guardWorkspaceWritable('Saving')) return false;
+    await this.persistActiveRequestNow();
+    let saved = 0;
+    const failed: string[] = [];
+    const settle = (id: string, ok: boolean) => {
+      const request = this.requestForEditing(id);
+      if (ok) saved += 1;
+      else if (request) failed.push(requestTabLabel(request));
+    };
+    if (!this.autosave) {
+      for (const id of [...this.dirtyRequestIds]) settle(id, await this.saveRequestById(id));
+    }
+    for (const id of this.requestFiles.dirtyIds) {
+      const draft = this.requestFiles.entries.get(id);
+      if (!draft) continue;
+      if (draft.saving) await draft.save();
+      if (draft.dirty) await draft.save();
+      settle(id, !draft.dirty);
+    }
+    let unplaced = 0;
+    for (const draft of this.openDraftRequests()) {
+      if (!this.draftWasEdited(draft)) continue;
+      if (!this.draftTarget(draft.id)) unplaced += 1;
+      else settle(draft.id, await this.saveDraftToCollection(draft.id, 'Cancel') === true);
+    }
+    const parts = saved ? [`Saved ${saved} ${saved === 1 ? 'request' : 'requests'}`] : [];
+    if (failed.length) parts.push(`Could not save ${failed.join(', ')}`);
+    if (unplaced) parts.push(`${unplaced} new ${unplaced === 1 ? 'request needs' : 'requests need'} a collection: save ${unplaced === 1 ? 'it' : 'them'} from the tab`);
+    const toast = parts.join('. ') || 'No unsaved requests';
+    this.collectionImportToast = toast;
+    setTimeout(() => { if (this.collectionImportToast === toast) this.collectionImportToast = ''; }, failed.length || unplaced ? 5000 : 2200);
+    return !failed.length && !unplaced;
   },
 
   async saveDirtyRequestsToDisk(this: RequestPersistenceHost) {

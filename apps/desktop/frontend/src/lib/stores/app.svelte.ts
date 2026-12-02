@@ -639,6 +639,8 @@ class AppVM {
   declare hasUnsavedDrafts: typeof requestCrudFeature.hasUnsavedDrafts;
   declare hasUnsavedRequestChanges: typeof requestCrudFeature.hasUnsavedRequestChanges;
   declare reviewDraftsBeforeQuit: typeof requestCrudFeature.reviewDraftsBeforeQuit;
+  declare revealRequestInSidebar: typeof requestCrudFeature.revealRequestInSidebar;
+  declare showActiveRequestInSidebar: typeof requestCrudFeature.showActiveRequestInSidebar;
   declare switchRequest: typeof requestCrudFeature.switchRequest;
   declare loadRequestTabPreferences: typeof requestTabsFeature.loadRequestTabPreferences;
   declare setPreviewTabs: typeof requestTabsFeature.setPreviewTabs;
@@ -739,6 +741,8 @@ class AppVM {
   declare scheduleRequestStorePersist: typeof requestPersistenceFeature.scheduleRequestStorePersist;
   declare persistActiveRequestNow: typeof requestPersistenceFeature.persistActiveRequestNow;
   declare saveActiveRequest: typeof requestPersistenceFeature.saveActiveRequest;
+  declare hasUnsavedRequestWork: typeof requestPersistenceFeature.hasUnsavedRequestWork;
+  declare saveAllRequests: typeof requestPersistenceFeature.saveAllRequests;
   declare saveRequestById: typeof requestPersistenceFeature.saveRequestById;
   declare saveDirtyRequestsToDisk: typeof requestPersistenceFeature.saveDirtyRequestsToDisk;
   declare savedRequestSnapshotFromStore: typeof requestPersistenceFeature.savedRequestSnapshotFromStore;
@@ -987,6 +991,7 @@ class AppVM {
   declare pruneHistory: typeof historyFeature.pruneHistory;
   declare buildHistoryGroups: typeof historyFeature.buildHistoryGroups;
   declare toggleHistoryDay: typeof historyFeature.toggleHistoryDay;
+  declare requestRuns: typeof historyFeature.requestRuns;
   declare historyTitle: typeof historyFeature.historyTitle;
   declare recordRequestHistory: typeof historyFeature.recordRequestHistory;
   declare pruneStoredResponses: typeof historyFeature.pruneStoredResponses;
@@ -1407,6 +1412,7 @@ class AppVM {
   folderCollapseState = $state<Record<string, boolean>>({});
   starredRequestIds = $state<Set<string>>(new Set());
   sidebarSearch = $state('');
+  sidebarReveal = $state.raw<{ id: string }>({ id: '' });
   requestSortMode = $state(readRequestSortMode());
   workspaceMenuOpen = $state(false);
   workspaceSearch = $state('');

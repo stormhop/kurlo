@@ -65,6 +65,9 @@
     <button class="menu-item" role="menuitem" type="button" disabled={!others.length} onclick={() => run(() => vm.closeRequestTabs(others))}>Close other tabs</button>
     <button class="menu-item" role="menuitem" type="button" disabled={!toTheRight.length} onclick={() => run(() => vm.closeRequestTabs(toTheRight))}>Close tabs to the right</button>
     <button class="menu-item" role="menuitem" type="button" onclick={() => run(() => vm.closeRequestTabs([...openIds]))}>Close all tabs</button>
+    {#if vm.hasUnsavedRequestWork}
+      <button class="menu-item" role="menuitem" type="button" onclick={() => run(() => vm.saveAllRequests())}>Save all requests</button>
+    {/if}
     <div class="menu-separator" role="separator"></div>
     <button class="menu-item" role="menuitem" type="button" disabled={requestId === vm.activeRequestId} onclick={() => run(() => vm.openRequestToSide(requestId))}><MenuIcon name="split" />Open to the side</button>
     <button class="menu-item" role="menuitem" type="button" onclick={() => run(() => vm.duplicateRequest(requestId))}><MenuIcon name="duplicate" />Duplicate</button>

@@ -10,6 +10,7 @@
   import { NAME_MAX_LENGTH } from '../constants';
   import { onMount } from 'svelte';
   import RequestShortcutHint from './RequestShortcutHint.svelte';
+  import RequestRunsMenu from './RequestRunsMenu.svelte';
   import SaveActions from './SaveActions.svelte';
   import type { RequestFileDraft } from '../requestFileDraft.svelte';
   import VariableInput from './VariableInput.svelte';
@@ -262,6 +263,7 @@
       autocorrect="off"
       autocapitalize="none"
     />
+    <RequestRunsMenu />
     {#if showSave}
       <SaveActions {saveDirty} {canRevert} {onSave} {onRevert} />
     {/if}

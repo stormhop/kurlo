@@ -120,6 +120,7 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
   { id: 'request-url', group: 'Request', label: 'Request URL', defaultCombo: 'Meta+L' },
   { id: 'send-request', group: 'Request', label: 'Send request', defaultCombo: 'Meta+Enter' },
   { id: 'save-request', group: 'Request', label: 'Save request', defaultCombo: 'Meta+S' },
+  { id: 'save-all-requests', group: 'Request', label: 'Save all requests', defaultCombo: 'Shift+Meta+S' },
   { id: 'cancel-request', group: 'Request', label: 'Cancel a running request', defaultCombo: 'Escape' },
   { id: 'copy-curl', group: 'Request', label: 'Copy as cURL', defaultCombo: 'Shift+Meta+C' },
   { id: 'find-replace', group: 'Request', label: 'Find and replace in collection', defaultCombo: 'Shift+Meta+F' },

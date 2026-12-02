@@ -18,6 +18,7 @@ export type PaletteContext = {
   hasActiveRequest: boolean;
   canCopyCurl: boolean;
   autosave: boolean;
+  canSaveAll?: boolean;
   codePanelAvailable: boolean;
   codePanelOpen: boolean;
   sidebarHidden: boolean;
@@ -46,6 +47,7 @@ export type PaletteContext = {
   setThemeMode: (mode: AppThemeMode) => unknown;
   showWhatsNew: () => unknown;
   showWelcome?: () => unknown;
+  showRequestInSidebar?: () => unknown;
 };
 
 const GROUP_ORDER: PaletteGroup[] = ['Request', 'Create', 'Go to', 'View', 'Secrets', 'Help'];
@@ -89,6 +91,9 @@ export function buildPaletteCommands(ctx: PaletteContext): PaletteCommand[] {
     if (!ctx.autosave) {
       commands.push({ id: 'request-save', group: 'Request', label: 'Save request', shortcut: 'save-request', run: () => ctx.runShortcut('save-request') });
     }
+    if (ctx.showRequestInSidebar) {
+      commands.push({ id: 'request-show-in-sidebar', group: 'Request', label: 'Show in sidebar', keywords: 'reveal locate tree folder collection', run: ctx.showRequestInSidebar });
+    }
     commands.push(
       { id: 'request-url', group: 'Request', label: 'Edit URL', keywords: 'focus address', shortcut: 'request-url', run: () => ctx.runShortcut('request-url') },
       { id: 'request-duplicate', group: 'Request', label: 'Duplicate request', keywords: 'copy clone', shortcut: 'duplicate-item', run: () => ctx.runShortcut('duplicate-item') },
@@ -101,6 +106,9 @@ export function buildPaletteCommands(ctx: PaletteContext): PaletteCommand[] {
       commands.push({ id: 'request-find-replace', group: 'Request', label: 'Find and replace in collection…', keywords: 'search rename rewrite bulk edit url host', shortcut: 'find-replace', run: ctx.findReplaceInCollection });
     }
     commands.push({ id: 'request-close', group: 'Request', label: 'Close tab', shortcut: 'close-tab', run: () => ctx.runShortcut('close-tab') });
+  }
+  if (ctx.canSaveAll) {
+    commands.push({ id: 'request-save-all', group: 'Request', label: 'Save all requests', keywords: 'unsaved changes tabs', shortcut: 'save-all-requests', run: () => ctx.runShortcut('save-all-requests') });
   }
   commands.push({ id: 'request-reopen', group: 'Request', label: 'Reopen closed tab', keywords: 'restore undo', shortcut: 'reopen-tab', run: () => ctx.runShortcut('reopen-tab') });
 

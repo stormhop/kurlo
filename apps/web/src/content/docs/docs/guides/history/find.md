@@ -29,6 +29,12 @@ Toggle a day open or closed with the chevron. Days collapse independently — yo
 
 The filter at the top of the History panel matches URLs and request names, and the status buttons narrow the list to `2xx`, `3xx`, `4xx` or `5xx`. The command palette (`Cmd/Ctrl K`) searches saved requests, not history.
 
+## Runs of one request
+
+**Unreleased.** The runs list will be available in a future Kurlo release.
+
+Click **Runs** next to the request name to see the last five sends of the open request, newest first, with status, time and duration. Older ones stay in the History panel. Choose one to open its entry, then follow the link under its title to return to the request. The button appears after the first send.
+
 ## See also
 
 - [Inspect a recorded request](/docs/guides/history/inspect/)
