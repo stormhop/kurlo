@@ -271,6 +271,7 @@ func TestMacRecoveryRestoresTheOtherServicesWhenOneIsGone(t *testing.T) {
 	for _, removed := range []bool{true, false} {
 		mac := &fakeMac{urls: map[string]string{}, enabled: map[string]bool{}}
 		m := Manager{Path: filepath.Join(t.TempDir(), "backup.json"), GOOS: "darwin", Run: mac.run, Elevate: mac.elevate}
+		t.Cleanup(m.releaseLease)
 		run := mac.run
 		list := "header with an asterisk (*)\nUSB LAN\nWi-Fi"
 		m.Run = func(ctx context.Context, name string, args ...string) (string, error) {

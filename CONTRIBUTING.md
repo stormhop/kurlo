@@ -42,17 +42,27 @@ If you change the app icon, `wails dev` caches the generated `iconfile.icns`. Ru
 
 ## What CI enforces
 
-Run this before pushing — it covers most of what CI checks:
+After a change and before pushing, run the checks that the change can affect:
 
 ```bash
-make check
+make check-changed
 ```
 
-While working on a change, `make check-fast` runs the same checks with Go in `-short`
-mode: it skips the tests that run git, k6 or the native file watcher, the scale and
-crash runs, the 100 MB body tests and other long waits, and takes about 70 seconds
-instead of two minutes. `make test-fast` runs only that Go part. Run `make check`
-before pushing; CI always runs the full suite.
+It compares your work with `origin/main` (`BASE=HEAD` takes only uncommitted work),
+lints and checks types, runs the frontend tests that import changed files, and runs
+the Go tests whose calls reach changed code. Calls through an interface are not
+followed, and browser tests are not selected; CI always runs the full suite.
+
+`make check` runs everything except the browser tests and the race detector.
+`make check-fast` does the same with Go in `-short` mode: it skips the tests that run
+git, k6 or the native file watcher, the scale and crash runs, the 100 MB body tests
+and other long waits, and takes about 70 seconds instead of two minutes.
+`make test-fast` runs only that Go part.
+
+To keep a laptop cool, use `make check-soft` or `make check-full-soft`. They run one
+step at a time with background priority, which on Apple silicon means the efficiency
+cores. `make check-soft` takes about 11 minutes there and uses the CI size of the
+scale test, without its time limits.
 
 Local `make` targets run up to four parallel Go tests per package. Use
 `make test GO_TEST_PARALLEL=2` to reduce concurrency, or

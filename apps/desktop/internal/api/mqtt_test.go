@@ -566,7 +566,7 @@ func startMqttTLSBroker(t *testing.T, clientCAs *x509.CertPool) mqttTestBroker {
 		t.Fatal(err)
 	}
 	broker := mqttTestBroker{tcp: tcp.Addr().String(), ws: freeAddr(t)}
-	if err := server.AddListener(listeners.NewNet("tls", tls.NewListener(tcp, cfg))); err != nil {
+	if err := server.AddListener(listeners.NewNet("tls", tls.NewListener(tcp, cfg.Clone()))); err != nil {
 		t.Fatal(err)
 	}
 	if err := server.AddListener(listeners.NewWebsocket(listeners.Config{ID: "wss", Address: broker.ws, TLSConfig: cfg})); err != nil {

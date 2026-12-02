@@ -47,7 +47,7 @@ _NEXT_MAJOR := $(shell printf '%d' $$(( $(_V_MAJOR) + 1 )))
 
 GITHUB_REPO := $(shell git remote get-url origin 2>/dev/null | sed 's|.*github.com[:/]\(.*\)\.git|\1|;s|.*github.com[:/]\(.*\)$$|\1|')
 
-.PHONY: help version dev dev-go dev-run frontend install tidy check check-fast test test-fast check-full check-lint check-types test-unit test-scripts test-race test-e2e test-e2e-all test-watch \
+.PHONY: help version dev dev-go dev-run frontend install tidy check check-fast check-changed check-soft check-full-soft test test-fast test-changed check-full check-lint check-types test-unit test-scripts test-race test-e2e test-e2e-all test-watch \
         build build-desktop build-macos build-windows build-windows-msix build-linux build-all build-frontend \
         open clean wails-install bindings screenshots readme-screenshot test-extension mcp-schemas \
         release release-patch release-minor release-major _do-release _guard-clean \
@@ -62,6 +62,10 @@ help:
 	@printf '  %-24s %s\n' 'make check' 'Run lint, types, frontend, Python and Go tests in parallel'
 	@printf '  %-24s %s\n' 'make check-fast' 'Like make check, with Go in -short mode (no Git, k6, scale or crash runs)'
 	@printf '  %-24s %s\n' 'make check-full' 'Run lint, types, unit, Go with -race and both browsers'
+	@printf '  %-24s %s\n' 'make check-changed' 'Check only what differs from origin/main (BASE=HEAD for uncommitted work)'
+	@printf '  %-24s %s\n' 'make check-soft' 'Like make check, one step at a time with low priority'
+	@printf '  %-24s %s\n' 'make check-full-soft' 'Like make check-full, one step at a time with low priority'
+	@printf '  %-24s %s\n' 'make test-changed' 'Run the Go tests that reach changed code (BASE=...)'
 	@printf '  %-24s %s\n' 'make test' 'Run Go tests (GO_TEST_FLAGS=...)'
 	@printf '  %-24s %s\n' 'make test-fast' 'Run Go tests in -short mode'
 	@printf '  %-24s %s\n' 'make test-race' 'Run Go tests with the race detector'
@@ -387,6 +391,20 @@ GO_TEST_PARALLEL ?= 4
 GO_TEST_FLAGS ?=
 UNIT_ARGS ?=
 E2E_ARGS ?=
+BASE ?= origin/main
+SOFT_RUN := $(if $(filter Darwin,$(HOST_OS)),taskpolicy -b,nice -n 19) env GOMAXPROCS=4 VITEST_MAX_WORKERS=2
+
+check-changed:
+	cd $(ROOT_DIR) && npx eslint . --cache --cache-location .cache/eslint/
+	$(MAKE) check-types
+	cd $(ROOT_DIR) && npm run test:changed -- $(BASE) --passWithNoTests
+	$(MAKE) test-changed
+
+check-soft:
+	$(SOFT_RUN) $(MAKE) check CHECK_JOBS=1 GO_TEST_PARALLEL=2 GO_ENV="$(GO_ENV) CI=1"
+
+check-full-soft:
+	$(SOFT_RUN) $(MAKE) check-full CHECK_JOBS=1 GO_TEST_PARALLEL=2 E2E_ARGS="--workers=2 $(E2E_ARGS)"
 
 check:
 	$(MAKE) -j$(CHECK_JOBS) check-lint check-types test-unit test-scripts test
@@ -414,6 +432,9 @@ test:
 
 test-fast:
 	cd $(ROOT_DIR) && $(GO_ENV) go test -short -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS) ./apps/desktop/...
+
+test-changed:
+	cd $(DESKTOP_DIR) && $(GO_ENV) go run ./cmd/affected-tests -base $(BASE) -- -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS)
 
 test-race:
 	cd $(ROOT_DIR) && $(GO_ENV) go test -race -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS) ./apps/desktop/...
