@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"math"
 	"path/filepath"
 	"strconv"
@@ -100,11 +99,11 @@ func (s *mcpServer) protocolGRPC(run *mcpRunContext, req cliSavedRequest, values
 }
 
 func (s *mcpServer) protocolMCP(run *mcpRunContext, req cliSavedRequest, args mcpProtocolArgs) (model.HttpRequest, error) {
-	httpReq, err := s.protocolHTTP(run, req, cliRequestValues(req, run.sm))
+	httpReq, err := s.protocolHTTP(run, req, cliRequestValues(req, run.sm, nil))
 	if err != nil {
 		return httpReq, err
 	}
-	values := cliRequestValues(req, run.sm)
+	values := cliRequestValues(req, run.sm, nil)
 	httpReq.McpProtocolVersion = req.McpProtocolVersion
 	httpReq.McpMethod = defaultString(args.McpMethod, defaultString(req.McpMethod, "tools/list"))
 	httpReq.McpName = resolveTemplateValue(defaultString(args.McpName, req.McpName), values)
@@ -158,7 +157,7 @@ func (s *mcpServer) runSavedProtocol(ctx context.Context, ws mcpWorkspace, run *
 	var httpResp model.HttpResponse
 	switch kind {
 	case "grpc":
-		prepared, err := s.protocolGRPC(run, req, cliRequestValues(req, run.sm))
+		prepared, err := s.protocolGRPC(run, req, cliRequestValues(req, run.sm, nil))
 		if err != nil {
 			return nil, err
 		}
@@ -269,12 +268,12 @@ func (s *mcpServer) runSavedAI(ctx context.Context, ws mcpWorkspace, run *mcpRun
 		req.URL = ""
 		req.Auth = cliAuth{Type: "none"}
 	}
-	httpReq, err := s.protocolHTTP(run, req, cliRequestValues(req, run.sm))
+	httpReq, err := s.protocolHTTP(run, req, cliRequestValues(req, run.sm, nil))
 	if err != nil {
 		return model.AiResponse{}, err
 	}
 	httpReq.Method, httpReq.BodyType, httpReq.Body, httpReq.BodyFilePath, httpReq.FormData = "POST", "none", "", "", nil
-	resolve := func(v string) string { return resolveTemplateValue(v, cliRequestValues(req, run.sm)) }
+	resolve := func(v string) string { return resolveTemplateValue(v, cliRequestValues(req, run.sm, nil)) }
 	maxTokens, _ := strconv.Atoi(strings.TrimSpace(req.AiMaxTokens))
 	maxSteps, _ := strconv.Atoi(strings.TrimSpace(req.AiMaxSteps))
 	idleTimeout, _ := strconv.Atoi(strings.TrimSpace(req.AiIdleTimeoutSec))
@@ -345,11 +344,7 @@ func grpcRunError(resp model.GrpcResponse) string {
 
 func (s *mcpServer) executeGrpcIteration(ctx context.Context, run *mcpRunContext, req cliSavedRequest, iteration grpcRunIteration) cliRunResult {
 	result := cliRunResult{Name: mcpRequestLabel(req), Method: "GRPC", URL: req.URL, Iteration: iteration.index}
-	values := cliRequestValues(req, run.sm)
-	if len(iteration.data) > 0 {
-		values = maps.Clone(values)
-		maps.Copy(values, iteration.data)
-	}
+	values := cliRequestValues(req, run.sm, iteration.data)
 	prepared, err := s.protocolGRPC(run, req, values)
 	if err != nil {
 		result.Error = err.Error()

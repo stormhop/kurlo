@@ -37,7 +37,7 @@ func (s *mcpServer) toolAuthorizeOAuth2(ctx context.Context, arguments json.RawM
 	if err != nil {
 		return nil, err
 	}
-	values := cliRequestValues(req, run.sm)
+	values := cliRequestValues(req, run.sm, nil)
 	cfg := resolveAuthTemplates(buildHTTPRequest(req, values, run.secrets, 0).Auth, values)
 	if cfg.Type != "oauth2" {
 		return nil, fmt.Errorf("the saved request must use OAuth 2.0")

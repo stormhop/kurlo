@@ -1,7 +1,9 @@
 package api
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/api/state"
@@ -16,7 +18,7 @@ func cliRequestCollectionScope(req cliSavedRequest, sm *state.Manager) cliSavedR
 	return req
 }
 
-func cliRequestValues(req cliSavedRequest, sm *state.Manager) map[string]string {
+func cliRequestValues(req cliSavedRequest, sm *state.Manager, dataRow map[string]string) map[string]string {
 	req = cliRequestCollectionScope(req, sm)
 	values := sm.GetVariables()
 	for key, value := range req.CollectionVariables {
@@ -25,10 +27,27 @@ func cliRequestValues(req cliSavedRequest, sm *state.Manager) map[string]string 
 	for key, value := range sm.GetEnvironment() {
 		values[key] = value
 	}
-	for key, value := range cliRequestVariableValues(req.Vars, values) {
-		values[key] = value
-	}
+	maps.Copy(values, dataRow)
+	maps.Copy(values, cliRequestVariableValues(req.Vars, values))
+	maps.Copy(values, dataRow)
 	return values
+}
+
+func withVariableOverrides[V any](req cliSavedRequest, overrides map[string]V) cliSavedRequest {
+	if len(overrides) == 0 || len(req.Vars) == 0 {
+		return req
+	}
+	names := make(map[string]bool, len(overrides))
+	for name := range overrides {
+		names[strings.TrimSpace(name)] = true
+	}
+	req.Vars = slices.Clone(req.Vars)
+	for i, row := range req.Vars {
+		if key := strings.TrimSpace(row.Key); key != "" && names[key] {
+			req.Vars[i].Value = "{{" + key + "}}"
+		}
+	}
+	return req
 }
 
 var requestVariableReference = regexp.MustCompile(`\{\{([^{}]*)\}\}`)

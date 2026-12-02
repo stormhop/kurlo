@@ -143,7 +143,7 @@ func agentRunTargets(s *mcpServer, tool string, arguments json.RawMessage) agent
 		if err != nil {
 			return target
 		}
-		target.urls = []string{resolveTemplateValue(args.URL, cliRequestValues(cliSavedRequest{}, run.sm))}
+		target.urls = []string{resolveTemplateValue(args.URL, cliRequestValues(cliSavedRequest{}, run.sm, nil))}
 	} else {
 		scope := ws
 		if tool != "run_collection" && len(requests) == 1 {
@@ -154,8 +154,8 @@ func agentRunTargets(s *mcpServer, tool string, arguments json.RawMessage) agent
 			return target
 		}
 		for _, req := range requests {
-			req = ws.withDefaults(req)
-			target.urls = append(target.urls, resolveTemplateValue(req.URL, cliRequestValues(req, run.sm)))
+			req = withVariableOverrides(ws.withDefaults(req), args.Variables)
+			target.urls = append(target.urls, resolveTemplateValue(req.URL, cliRequestValues(req, run.sm, nil)))
 		}
 	}
 	target.known = true

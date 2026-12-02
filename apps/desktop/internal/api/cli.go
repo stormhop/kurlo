@@ -302,7 +302,7 @@ func runCLI(opts cliOptions) int {
 		collectionsByID[collections[i].ID] = &collections[i]
 	}
 	for i := range selected {
-		selected[i] = applyCollectionDefaults(selected[i], collectionsByID[selected[i].CollectionID])
+		selected[i] = withVariableOverrides(applyCollectionDefaults(selected[i], collectionsByID[selected[i].CollectionID]), opts.vars)
 	}
 
 	byWorkspace := map[string][]cliSavedRequest{}
@@ -401,17 +401,7 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	base := cliRunResult{Name: label, Method: strings.ToUpper(req.Method), URL: req.URL, Iteration: iteration}
 
 	req = cliRequestCollectionScope(req, sm)
-	values := cliRequestValues(req, sm)
-	if len(dataRow) > 0 {
-		merged := make(map[string]string, len(values)+len(dataRow))
-		for k, v := range values {
-			merged[k] = v
-		}
-		for k, v := range dataRow {
-			merged[k] = v
-		}
-		values = merged
-	}
+	values := cliRequestValues(req, sm, dataRow)
 
 	httpReq := buildHTTPRequest(req, values, secretValues, opts.timeoutMs)
 	if root, err := filepath.Abs(opts.workspace); err == nil && opts.workspace != "" {

@@ -131,7 +131,7 @@ func (s *mcpServer) toolOpenSession(ctx context.Context, arguments json.RawMessa
 	default:
 		return nil, fmt.Errorf("%s is a %s request; use run_request", mcpRequestPath(req), kind)
 	}
-	req = ws.withDefaults(req)
+	req = withVariableOverrides(ws.withDefaults(req), args.Variables)
 	run, err := s.prepareRun(ws.forRequest(req), args.Environment, args.Variables, req)
 	if err != nil {
 		return nil, err
@@ -150,14 +150,14 @@ func (s *mcpServer) toolOpenSession(ctx context.Context, arguments json.RawMessa
 		}
 	}()
 	if kind == "grpc" {
-		prepared, err := s.protocolGRPC(run, req, cliRequestValues(req, run.sm))
+		prepared, err := s.protocolGRPC(run, req, cliRequestValues(req, run.sm, nil))
 		if err != nil {
 			return nil, err
 		}
 		session.secrets = run.secrets
 		go session.runGRPC(prepared, run.sm)
 	} else {
-		prepared, err := s.protocolHTTP(run, req, cliRequestValues(req, run.sm))
+		prepared, err := s.protocolHTTP(run, req, cliRequestValues(req, run.sm, nil))
 		if err != nil {
 			return nil, err
 		}

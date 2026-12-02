@@ -310,7 +310,19 @@ func buildCLILoadPlan(root string, opts loadCLIOptions, entry cliLoadTest, reque
 		payload.Globals = append(payload.Globals, cliKV{Key: key, Value: value, Enabled: true})
 	}
 	plan := loadtest.Plan{Test: payload.LoadTest, Collection: entry.collection.Name, Requests: map[string]loadtest.Request{}, Variables: loadTestVariables(payload)}
-	for _, request := range payload.Requests {
+	maskedOverrides := map[string]bool{}
+	for i, request := range payload.Requests {
+		kept := make([]cliKV, 0, len(request.Vars))
+		for _, row := range request.Vars {
+			name := strings.TrimSpace(row.Key)
+			if _, replaced := opts.vars[name]; !replaced {
+				kept = append(kept, row)
+			} else if row.Enabled && row.Secret {
+				maskedOverrides[name] = true
+			}
+		}
+		request.Vars = kept
+		payload.Requests[i] = request
 		plan.Requests[request.ID] = loadTestRequest(request, &entry.collection)
 	}
 	variables := map[string]loadtest.Variable{}
@@ -335,6 +347,7 @@ func buildCLILoadPlan(root string, opts loadCLIOptions, entry cliLoadTest, reque
 	for name, value := range opts.vars {
 		variable := variables[name]
 		variable.Name, variable.Value = name, value
+		variable.Secret = variable.Secret || maskedOverrides[name]
 		variables[name] = variable
 		overridden[name] = true
 	}

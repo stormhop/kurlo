@@ -435,7 +435,7 @@ func mcpServerTools(readOnly bool) []map[string]any {
 	environment := map[string]any{"type": "string", "description": "Environment name. Defaults to the one the server was started with."}
 	variables := map[string]any{
 		"type":                 "object",
-		"description":          "Variable overrides for this call, as name to value. They win over the environment.",
+		"description":          "Variable overrides for this call, as name to value. They win over request variables and the environment.",
 		"additionalProperties": map[string]any{"type": "string"},
 	}
 	maxBody := map[string]any{"type": "integer", "description": "Most bytes of the response body to return (default 65536, max 1048576)."}
@@ -1386,7 +1386,7 @@ var mcpVariableRe = regexp.MustCompile(`\{\{\s*([^{}$\s][^{}]*?)\s*\}\}`)
 
 func mcpUnresolvedVariables(req cliSavedRequest, run *mcpRunContext) []string {
 	known := map[string]bool{}
-	for _, source := range []map[string]string{cliRequestValues(req, run.sm)} {
+	for _, source := range []map[string]string{cliRequestValues(req, run.sm, nil)} {
 		for key := range source {
 			known[key] = true
 		}
@@ -1499,7 +1499,7 @@ func (s *mcpServer) toolRunRequest(ctx context.Context, arguments json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	req = ws.withDefaults(req)
+	req = withVariableOverrides(ws.withDefaults(req), args.Variables)
 	req = args.apply(req)
 	run, err := s.prepareRun(ws.forRequest(req), args.Environment, args.Variables, req)
 	if err != nil {
@@ -1608,7 +1608,7 @@ func (s *mcpServer) toolRunCollection(ctx context.Context, arguments json.RawMes
 		return nil, fmt.Errorf("no runnable requests matched; call list_requests to see the collections")
 	}
 	for i, req := range selected {
-		selected[i] = ws.withDefaults(req)
+		selected[i] = withVariableOverrides(ws.withDefaults(req), args.Variables)
 	}
 	workspaceIDs := map[string]bool{}
 	for _, req := range selected {
