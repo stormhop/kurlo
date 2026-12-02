@@ -36,6 +36,7 @@ func IsActiveAddress(u *url.URL) bool {
 
 const capacity = 1000
 const previewLimit = 16 * 1024
+const encodedPreviewLimit = 512 * 1024
 
 type Entry struct {
 	Stream     string `json:"stream,omitempty"`
@@ -62,6 +63,7 @@ type Message struct {
 	decoded   bool
 	raw       []byte
 	file      string
+	files     *bodyFiles
 	Archived  bool                `json:"archived,omitempty"`
 	Headers   map[string][]string `json:"headers"`
 	Body      string              `json:"body"`
@@ -81,11 +83,21 @@ func (m Message) HasContentEncoding() bool {
 	return false
 }
 
-func (m Message) EncodedPreview() io.Reader {
-	if m.Binary {
-		return bytes.NewReader(m.raw)
+func (m Message) EncodedPreview() (io.Reader, func()) {
+	if m.file != "" {
+		m.files.retain()
+		if file, err := os.Open(m.file); err == nil {
+			return io.LimitReader(file, encodedPreviewLimit), func() {
+				file.Close()
+				m.files.release()
+			}
+		}
+		m.files.release()
 	}
-	return strings.NewReader(m.Body)
+	if m.Binary {
+		return bytes.NewReader(m.raw), func() {}
+	}
+	return strings.NewReader(m.Body), func() {}
 }
 
 type Exchange struct {
@@ -198,7 +210,6 @@ func (r *Recorder) Start(config Config, notify func()) (Status, error) {
 		s.serviceHTTP = s.newTransport(service.upstream)
 	}
 	s.proxy = &httputil.ReverseProxy{Transport: roundTripFunc(s.roundTrip), Rewrite: func(p *httputil.ProxyRequest) {
-		p.Out.Host = p.Out.URL.Host
 		if p.Out.Body != nil && len(p.Out.Trailer) > 0 {
 			p.Out.Body = &requestTrailerReader{ReadCloser: p.Out.Body, source: p.In.Trailer, target: p.Out.Trailer}
 		}
@@ -435,6 +446,7 @@ func (p *preview) message(h http.Header) (Message, int64) {
 	if p.file != nil {
 		if err := p.file.Close(); err == nil {
 			m.file = p.file.Name()
+			m.files = p.files
 			m.Archived = true
 		} else {
 			p.files.remove(p.file.Name())
@@ -614,6 +626,9 @@ func (s *session) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				live.Entry.InProgress = true
 				live.Request, live.Entry.Sent = tr.sent.message(copyHeaders(r.Header))
 				live.Entry.Rule = x.Entry.Rule
+				if s.identifyProcess {
+					live.Entry.Process = s.processes.source(s.ctx, s.addr, r.RemoteAddr)
+				}
 				live.Entry.Rewritten = x.Entry.Rewritten
 				live.Response.Headers = headers
 				live.Entry.ID = s.record(live)

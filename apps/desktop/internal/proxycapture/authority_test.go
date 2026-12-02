@@ -146,3 +146,33 @@ func TestDecryptionReportsUntrustedClientAndUpstream(t *testing.T) {
 		t.Fatal(rows)
 	}
 }
+
+func TestDecryptedRequestsKeepTheClientHost(t *testing.T) {
+	hosts := make(chan string, 2)
+	target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hosts <- r.Host }))
+	defer target.Close()
+	trustUpstream(t, target)
+	dir := t.TempDir()
+	r, client := startRecorder(t, Config{SSLHosts: []string{"127.0.0.1:*"}, AuthorityDir: dir})
+	client.Transport.(*http.Transport).TLSClientConfig = &tls.Config{RootCAs: authorityRoots(t, dir)}
+	send := func() string {
+		req, err := http.NewRequest(http.MethodGet, target.URL+"/orders", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "api.internal"
+		resp, err := client.Do(req)
+		responseText(t, resp, err)
+		return <-hosts
+	}
+	if host := send(); host != "api.internal" {
+		t.Fatalf("upstream Host = %q", host)
+	}
+	rule := Rule{ID: "headers", Name: "headers", Enabled: true, Kind: RuleRewrite, URL: target.URL + "/*", Rewrite: RewriteAction{SetRequestHeaders: []HeaderValue{{Name: "X-Test", Value: "1"}}}}
+	if err := r.SetRules([]Rule{rule}); err != nil {
+		t.Fatal(err)
+	}
+	if host := send(); host != "api.internal" {
+		t.Fatalf("a header rewrite changed Host to %q", host)
+	}
+}

@@ -274,7 +274,9 @@ func capturedMessage(m proxycapture.Message, secrets []string, limit int) map[st
 	body := m.Body
 	header := http.Header(m.Headers)
 	if m.HasContentEncoding() {
-		raw, _ := io.ReadAll(m.EncodedPreview())
+		reader, closeReader := m.EncodedPreview()
+		raw, _ := io.ReadAll(reader)
+		closeReader()
 		if decoded, ok := decodeCapturePreview(header, string(raw), limit+1); ok {
 			body = decoded
 		} else if m.Binary {

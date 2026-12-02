@@ -175,7 +175,6 @@ func (s *session) intercept(w http.ResponseWriter, outer *http.Request, config *
 			}
 			r.URL.Scheme = "https"
 			r.URL.Host = origin
-			r.Host = origin
 			s.ServeHTTP(w, r)
 		}),
 	}

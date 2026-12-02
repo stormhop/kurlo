@@ -41,6 +41,38 @@ export function indentJsonLoose(text: string): string {
   return out;
 }
 
+const JSON_LITERAL = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)$/;
+const CUT_JSON_LITERAL = /^(?:t|tr|tru|true|f|fa|fal|fals|false|n|nu|nul|null|-?\d*\.?\d*(?:[eE][+-]?\d*)?)$/;
+
+function isCutOffJson(text: string): boolean {
+  const closers: string[] = [];
+  const tokens = text.match(/"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|[{}[\]:,]|[^\s{}[\]:,"]+/g) ?? [];
+  let previousValue = false;
+  for (const [index, token] of tokens.entries()) {
+    if (index && !closers.length) return false;
+    if (token === '{' || token === '[') {
+      if (previousValue) return false;
+      closers.push(token === '{' ? '}' : ']');
+      continue;
+    }
+    if (token === '}' || token === ']') {
+      if (closers.pop() !== token) return false;
+      previousValue = true;
+      continue;
+    }
+    if (token === ',' || token === ':') {
+      if (!previousValue || (token === ':' && closers.at(-1) !== '}')) return false;
+      previousValue = false;
+      continue;
+    }
+    if (previousValue) return false;
+    const literal = index === tokens.length - 1 ? CUT_JSON_LITERAL : JSON_LITERAL;
+    if (token[0] !== '"' && !literal.test(token)) return false;
+    previousValue = true;
+  }
+  return closers.length > 0;
+}
+
 function looksLikeJson(text: string) {
   const first = text.trimStart()[0];
   return first === '{' || first === '[';
@@ -51,7 +83,7 @@ export function formatJsonBody(text: string): string | null {
   try {
     return JSON.stringify(JSON.parse(text), null, 2);
   } catch {
-    return indentJsonLoose(text);
+    return isCutOffJson(text) ? indentJsonLoose(text) : null;
   }
 }
 

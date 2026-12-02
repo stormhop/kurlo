@@ -19,6 +19,22 @@ describe('captured body formatting', () => {
     expect(formatCapturedBody('event:put\ndata:{"a":1}', true).json).toBe(false);
   });
 
+  it('indents JSON cut off at any point', () => {
+    const text = '{"a":[1,-2.5e3,true,null,{"b":"x \\" y"}],"c":{}}';
+    for (let end = 2; end < text.length; end += 1) {
+      const formatted = formatCapturedBody(text.slice(0, end), false);
+      expect(formatted.json, text.slice(0, end)).toBe(true);
+      expect(formatted.text.replace(/\s/g, '')).toBe(text.slice(0, end).replace(/\s/g, ''));
+    }
+  });
+
+  it('keeps text that only starts like JSON', () => {
+    expect(formatEventStream('data: {"a":1}\n\ndata: [DONE]')).toBe('data: {\n  "a": 1\n}\n\ndata: [DONE]');
+    for (const text of ['[2026-12-02 10:00:00] INFO Server started', '[database]\nhost = a', '{{name}} {x: 1}', '[1] first note', '{"a":1}\n{"a":2}', '[1 2']) {
+      expect(formatCapturedBody(text, false)).toEqual({ text, json: false });
+    }
+  });
+
   it('leaves other text alone', () => {
     expect(formatCapturedBody('hello, world: {x}', false)).toEqual({ text: 'hello, world: {x}', json: false });
     expect(formatCapturedBody('<p>{"a":1}</p>', false).json).toBe(false);

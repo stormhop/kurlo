@@ -433,7 +433,9 @@ func TestLiveSSECaptureDecodesSupportedContentEncodings(t *testing.T) {
 					t.Fatalf("identity response = %+v", exchange.Response)
 				}
 			} else {
-				raw, err := io.ReadAll(exchange.Response.EncodedPreview())
+				encoded, closeEncoded := exchange.Response.EncodedPreview()
+				defer closeEncoded()
+				raw, err := io.ReadAll(encoded)
 				if err != nil || !exchange.Response.Binary || !bytes.Equal(raw, wire) {
 					t.Fatalf("captured %s wire differs: binary=%v bytes=%d err=%v", coding, exchange.Response.Binary, len(raw), err)
 				}
@@ -964,5 +966,36 @@ func TestMapLocalIncludesProcessSource(t *testing.T) {
 	entries := r.Entries()
 	if len(entries) != 1 || entries[0].Process != "audit-client (123)" {
 		t.Fatalf("local process source missing: %+v", entries)
+	}
+}
+
+func TestStreamsIncludeProcessSource(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip()
+	}
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, "data: one\n\n")
+	}))
+	defer target.Close()
+	r, client := startRecorder(t, Config{IdentifyProcess: true})
+	client.Transport.(*http.Transport).DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+		processes := &r.run.processes
+		processes.mu.Lock()
+		processes.last = time.Now()
+		processes.processes = map[string]string{conn.LocalAddr().String(): "audit-client (123)"}
+		processes.mu.Unlock()
+		return conn, nil
+	}
+	resp, err := client.Get(target.URL)
+	responseText(t, resp, err)
+	r.Stop()
+	entries := r.Entries()
+	if len(entries) != 1 || entries[0].Stream != "SSE" || entries[0].Process != "audit-client (123)" {
+		t.Fatalf("stream process source missing: %+v", entries)
 	}
 }

@@ -337,8 +337,10 @@ func applyRequestRewrites(r *http.Request, rules []*compiledRule) {
 		}
 		rule.hits.Add(1)
 	}
+	if next.Host != r.URL.Host {
+		r.Host = next.Host
+	}
 	r.URL = &next
-	r.Host = next.Host
 }
 
 func applyResponseRewrites(header http.Header, rules []*compiledRule) {

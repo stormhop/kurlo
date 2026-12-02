@@ -89,14 +89,16 @@ func (a *App) ProxyCaptureEntry(id int64) (proxycapture.Exchange, error) {
 	if err != nil || !x.Response.HasContentEncoding() {
 		return x, err
 	}
-	reader, closeReader, decoded := responseDecodingReader(x.Response.EncodedPreview(), &http.Response{Header: x.Response.Headers})
+	encoded, closeEncoded := x.Response.EncodedPreview()
+	defer closeEncoded()
+	reader, closeReader, decoded := responseDecodingReader(encoded, &http.Response{Header: x.Response.Headers})
 	defer closeReader()
 	if !decoded {
 		return x, nil
 	}
 	const limit = 16 << 10
 	data, readErr := io.ReadAll(io.LimitReader(reader, limit+1))
-	if readErr != nil && !(readErr == io.ErrUnexpectedEOF && x.Response.Truncated) {
+	if readErr != nil && !(errors.Is(readErr, io.ErrUnexpectedEOF) && x.Response.Truncated) {
 		return x, nil
 	}
 	truncated := len(data) > limit || x.Response.Truncated

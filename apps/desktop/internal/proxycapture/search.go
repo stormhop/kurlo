@@ -1,6 +1,7 @@
 package proxycapture
 
 import (
+	"io"
 	"net/http"
 	"sort"
 	"strings"
@@ -122,6 +123,12 @@ func messageContains(m Message, needle string, decode func(http.Header, string, 
 	if decode == nil || !m.HasContentEncoding() || len(m.raw) == 0 {
 		return false
 	}
-	text, ok := decode(headers, string(m.raw), searchDecodeLimit)
+	reader, closeReader := m.EncodedPreview()
+	defer closeReader()
+	raw, err := io.ReadAll(reader)
+	if err != nil {
+		return false
+	}
+	text, ok := decode(headers, string(raw), searchDecodeLimit)
 	return ok && strings.Contains(strings.ToLower(text), needle)
 }

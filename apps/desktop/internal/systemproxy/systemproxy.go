@@ -394,10 +394,14 @@ func (m *Manager) applyMac(ctx context.Context, backup Backup) error {
 
 func (m *Manager) restoreMac(ctx context.Context, backup Backup) error {
 	commands := [][]string{}
+	var unread error
 	for i, service := range backup.MacServices {
 		output, err := m.Run(ctx, "networksetup", "-getautoproxyurl", service.Name)
 		if err != nil {
-			return err
+			if exists, listErr := m.macServiceExists(ctx, service.Name); listErr != nil || exists {
+				unread = errors.Join(unread, fmt.Errorf("%s: %w", service.Name, err))
+			}
+			continue
 		}
 		current := parseMacService(service.Name, output)
 		owned := current.URL == backup.PAC && (current.Enabled || backup.Applying)
@@ -416,12 +420,25 @@ func (m *Manager) restoreMac(ctx context.Context, backup Backup) error {
 		commands = append(commands, []string{"-setautoproxystate", service.Name, state})
 	}
 	if len(commands) == 0 {
-		return nil
+		return unread
 	}
 	if err := m.save(backup); err != nil {
 		return err
 	}
-	return m.macBatch(ctx, commands)
+	return errors.Join(m.macBatch(ctx, commands), unread)
+}
+
+func (m *Manager) macServiceExists(ctx context.Context, name string) (bool, error) {
+	list, err := m.Run(ctx, "networksetup", "-listallnetworkservices")
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(list, "\n") {
+		if strings.TrimPrefix(strings.TrimSpace(line), "*") == name {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (m *Manager) gsettings(ctx context.Context, args ...string) (string, error) {

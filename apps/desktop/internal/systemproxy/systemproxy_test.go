@@ -265,3 +265,41 @@ func TestGnomeRecoveryRetriesAndRespectsManualMode(t *testing.T) {
 		})
 	}
 }
+
+func TestMacRecoveryRestoresTheOtherServicesWhenOneIsGone(t *testing.T) {
+	ctx := context.Background()
+	for _, removed := range []bool{true, false} {
+		mac := &fakeMac{urls: map[string]string{}, enabled: map[string]bool{}}
+		m := Manager{Path: filepath.Join(t.TempDir(), "backup.json"), GOOS: "darwin", Run: mac.run, Elevate: mac.elevate}
+		run := mac.run
+		list := "header with an asterisk (*)\nUSB LAN\nWi-Fi"
+		m.Run = func(ctx context.Context, name string, args ...string) (string, error) {
+			if args[0] == "-listallnetworkservices" {
+				return list, nil
+			}
+			return run(ctx, name, args...)
+		}
+		if err := m.Enable(ctx, "http://recorder/pac"); err != nil {
+			t.Fatal(err)
+		}
+		if removed {
+			list = "header with an asterisk (*)\nWi-Fi"
+		}
+		run = func(ctx context.Context, name string, args ...string) (string, error) {
+			if len(args) > 1 && args[1] == "USB LAN" {
+				return "", errors.New("USB LAN is not a recognized network service")
+			}
+			return mac.run(ctx, name, args...)
+		}
+		err := m.Recover(ctx)
+		if mac.enabled["Wi-Fi"] {
+			t.Fatalf("removed=%v: Wi-Fi still uses the stopped proxy", removed)
+		}
+		if removed && (err != nil || m.Active()) {
+			t.Fatalf("a removed service blocks recovery: %v", err)
+		}
+		if !removed && (err == nil || !m.Active()) {
+			t.Fatalf("the backup of an unreadable service was dropped: %v", err)
+		}
+	}
+}
