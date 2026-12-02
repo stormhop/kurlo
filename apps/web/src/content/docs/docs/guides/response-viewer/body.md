@@ -36,6 +36,16 @@ Search also looks inside folded blocks and unfolds the block that holds the curr
 
 Long lines wrap to the width of the panel by default. Click **Wrap lines** next to the response actions to keep each line on one row and scroll sideways instead, which helps with long tokens or minified fields. Kurlo remembers the choice.
 
+## Use a field from the response
+
+Right-click a field in a JSON response to an HTTP or GraphQL request:
+
+- **Extract to variable…** asks for a name and adds a [Post Response variable](/docs/guides/environments/request-variables/) such as `res.body.data.id`. If the name is already in the table, its expression is replaced. The variable gets its value on the next send.
+- **Add assertion** adds an [assertion](/docs/guides/scripting/assertions/) that the field equals its current value. For an array it checks the length. For an object, a number with more than 15 digits or text that contains `{{`, it checks that the field exists.
+- **Copy value** copies the field, or the whole object or array.
+
+With a JSONPath filter on, the first two actions are available when the filter names a single value, such as `$.data.items[0]`.
+
 ## Limits and details
 
 - **Format menu.** It is not shown for binary bodies or for responses larger than 10 MB, which are [paged](/docs/guides/response-viewer/large-responses/) as text.

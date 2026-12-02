@@ -21,6 +21,9 @@
   import { foldAllRegions, responseFoldRegions } from '../responseFolding';
   import { httpStatusInfo } from '../httpStatus';
   import { fixedPopover } from '../fixedPopover';
+  import { MAX_ASSERTIONS, newAssertionRow, requestTypeSupportsAssertions } from '../assertions';
+  import { mkRow } from '../constants';
+  import { assertionCheck, assertionTarget, filterBasePath, responseExpression, type ResponseField } from '../responseFields';
   import { cookieExpiry, responseCookies } from '../setCookie';
 
   const vm = editorVm();
@@ -156,6 +159,41 @@
     try {
       localStorage.setItem(WRAP_STORAGE_KEY, wrapLines ? 'true' : 'false');
     } catch {}
+  }
+
+  let fieldActions = $derived(requestTypeSupportsAssertions(vm.requestType) && vm.method !== 'SSE');
+  let fieldBasePath = $derived(filterResult?.ok ? filterBasePath(vm.responseFilterQuery.trim()) : []);
+
+  async function formReady(section: 'vars' | 'scripts') {
+    const id = vm.activeRequestId;
+    if (vm.requestFiles.active) await vm.requestFiles.select(section);
+    return !vm.requestFiles.active && vm.activeRequestId === id;
+  }
+
+  async function extractField(name: string, field: ResponseField) {
+    if (!await formReady('vars')) return;
+    const value = responseExpression(field.path);
+    const rows = vm.postResponseVars.filter(row => row.key.trim() || row.value.trim());
+    const existing = rows.some(row => row.key.trim() === name);
+    vm.postResponseVars = [
+      ...(existing ? rows.map(row => row.key.trim() === name ? { ...row, enabled: true, value } : row) : [...rows, { ...mkRow(), key: name, value }]),
+      mkRow(),
+    ];
+    vm.showEnvironmentScopeToast(`${existing ? 'Updated' : 'Added'} ${name} in Vars. It is set on the next send`);
+  }
+
+  async function assertField(field: ResponseField) {
+    const target = assertionTarget(field.path);
+    if (!target || !await formReady('scripts')) return;
+    const check = assertionCheck(field.value);
+    if (vm.assertions.some(row => row.enabled && row.target.trim() === target && row.operator === check.operator && row.value === check.value)) {
+      vm.showEnvironmentScopeToast('This assertion already exists');
+    } else if (vm.assertions.length >= MAX_ASSERTIONS) {
+      vm.showEnvironmentScopeToast(`A request can have up to ${MAX_ASSERTIONS} assertions`);
+    } else {
+      vm.assertions = [...vm.assertions, newAssertionRow({ target, ...check })];
+      vm.showEnvironmentScopeToast('Assertion added. It runs on the next send');
+    }
   }
 
   let foldedLines = $state(new Set<number>());
@@ -539,6 +577,9 @@
           page={responseBodyPage}
           bind:folded={foldedLines}
           wrap={wrapLines}
+          basePath={fieldBasePath}
+          onextract={fieldActions ? extractField : undefined}
+          onassert={fieldActions ? assertField : undefined}
         />
         {/if}
         {/if}

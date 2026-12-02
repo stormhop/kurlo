@@ -7,6 +7,8 @@
     responseMatchLine,
     type ResponseRenderMode,
   } from '../response-render';
+  import { responseFieldAtLine, type JsonPath, type ResponseField } from '../responseFields';
+  import ResponseFieldMenu from './ResponseFieldMenu.svelte';
   import { responseFoldRegions, unfoldAround, visibleResponseLines } from '../responseFolding';
 
   const BASE_LINE_HEIGHT = 20;
@@ -22,6 +24,9 @@
     page,
     folded = $bindable(new Set<number>()),
     wrap = true,
+    basePath = [],
+    onextract,
+    onassert,
   }: {
     source: string;
     mode: ResponseRenderMode;
@@ -31,6 +36,9 @@
     page: number;
     folded?: Set<number>;
     wrap?: boolean;
+    basePath?: JsonPath | null;
+    onextract?: (name: string, field: ResponseField) => void;
+    onassert?: (field: ResponseField) => void;
   } = $props();
 
   let lineHeight = $derived(BASE_LINE_HEIGHT * $uiScale);
@@ -104,6 +112,21 @@
     if (!placeholder) return;
     const line = Number(placeholder.dataset.foldLine);
     if (Number.isFinite(line)) setFolded(line, false);
+  }
+
+  let fieldMenu = $state.raw<{ field: ResponseField; x: number; y: number; source: string } | null>(null);
+
+  $effect(() => {
+    if (fieldMenu && fieldMenu.source !== source) fieldMenu = null;
+  });
+
+  function onContextMenu(event: MouseEvent) {
+    if (mode !== 'json') return;
+    const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-line-number]');
+    const field = row ? responseFieldAtLine(source, Number(row.dataset.lineNumber) - 1) : null;
+    if (!field) return;
+    event.preventDefault();
+    fieldMenu = { field: { path: [...basePath ?? [], ...field.path], value: field.value }, x: event.clientX, y: event.clientY, source };
   }
 
   let scrollThumb = $derived.by(() => {
@@ -343,6 +366,7 @@
     onscroll={onScroll}
     onkeydown={onKeydown}
     onclick={onViewerClick}
+    oncontextmenu={onContextMenu}
   >
     {#if virtualized}
       <div class="response-virtual" style={`height: ${displayLines.length * lineHeight}px`}>
@@ -393,3 +417,17 @@
     </div>
   {/if}
 </div>
+
+{#if fieldMenu}
+  {#key fieldMenu}
+    <ResponseFieldMenu
+      field={fieldMenu.field}
+      x={fieldMenu.x}
+      y={fieldMenu.y}
+      editable={Boolean(basePath && onextract && onassert)}
+      {onextract}
+      {onassert}
+      onclose={() => (fieldMenu = null)}
+    />
+  {/key}
+{/if}
