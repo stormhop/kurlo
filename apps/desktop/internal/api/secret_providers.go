@@ -264,6 +264,28 @@ func (s *linkedSecretService) loadStateLocked() *secretProviderDeviceState {
 	return state
 }
 
+func (s *linkedSecretService) stateForWriteLocked() (*secretProviderDeviceState, error) {
+	state := s.loadStateLocked()
+	if s.stateLoad == nil {
+		return state, nil
+	}
+	s.state = nil
+	state = s.loadStateLocked()
+	if s.stateLoad == nil {
+		return state, nil
+	}
+	var invalid *json.SyntaxError
+	var mismatched *json.UnmarshalTypeError
+	if !isRequestStoreAuthenticationError(s.stateLoad) && !errors.As(s.stateLoad, &invalid) && !errors.As(s.stateLoad, &mismatched) {
+		return nil, fmt.Errorf("could not read the saved secret provider credentials, so nothing was changed: %w", s.stateLoad)
+	}
+	if _, err := backupRequestStoreForRecovery(s.statePath()); err != nil {
+		return nil, fmt.Errorf("could not back up the unreadable secret provider credentials: %w", err)
+	}
+	s.stateLoad = nil
+	return state, nil
+}
+
 func (s *linkedSecretService) saveStateLocked() error {
 	state := s.loadStateLocked()
 	plaintext, err := json.Marshal(state)
@@ -282,6 +304,17 @@ func (s *linkedSecretService) saveStateLocked() error {
 	}
 	s.stateLoad = nil
 	return nil
+}
+
+func (s *linkedSecretService) updateState(change func(*secretProviderDeviceState)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	state, err := s.stateForWriteLocked()
+	if err != nil {
+		return err
+	}
+	change(state)
+	return s.saveStateLocked()
 }
 
 func (s *linkedSecretService) Trusted(workspaceID string, config secretmgr.ProviderConfig) bool {
@@ -319,15 +352,18 @@ func (s *linkedSecretService) trust(workspaceID, providerID string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadStateLocked().Trust[providerStateKey(workspaceID, providerID)] = config.Hash()
+	state, err := s.stateForWriteLocked()
+	if err != nil {
+		return err
+	}
+	state.Trust[providerStateKey(workspaceID, providerID)] = config.Hash()
 	return s.saveStateLocked()
 }
 
 func (s *linkedSecretService) revokeTrust(workspaceID, providerID string) error {
-	s.mu.Lock()
-	delete(s.loadStateLocked().Trust, providerStateKey(workspaceID, providerID))
-	err := s.saveStateLocked()
-	s.mu.Unlock()
+	err := s.updateState(func(state *secretProviderDeviceState) {
+		delete(state.Trust, providerStateKey(workspaceID, providerID))
+	})
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
 }
@@ -350,7 +386,11 @@ func (s *linkedSecretService) setCredential(workspaceID, providerID, name, value
 		return nil
 	}
 	s.mu.Lock()
-	state := s.loadStateLocked()
+	state, err := s.stateForWriteLocked()
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
 	key := providerStateKey(workspaceID, providerID)
 	if strings.TrimSpace(value) == "" {
 		delete(state.Credentials[key], name)
@@ -364,17 +404,16 @@ func (s *linkedSecretService) setCredential(workspaceID, providerID, name, value
 			state.Credentials[key][name] = strings.TrimSpace(value)
 		}
 	}
-	err := s.saveStateLocked()
+	err = s.saveStateLocked()
 	s.mu.Unlock()
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
 }
 
 func (s *linkedSecretService) forgetCredentials(workspaceID, providerID string) error {
-	s.mu.Lock()
-	delete(s.loadStateLocked().Credentials, providerStateKey(workspaceID, providerID))
-	err := s.saveStateLocked()
-	s.mu.Unlock()
+	err := s.updateState(func(state *secretProviderDeviceState) {
+		delete(state.Credentials, providerStateKey(workspaceID, providerID))
+	})
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
 }
@@ -454,7 +493,10 @@ func (s *linkedSecretService) importKeys(workspaceID string) map[string]secretIm
 func (s *linkedSecretService) rememberImportKeys(workspaceID string, item secretmgr.Import, keys []string, started time.Time) (secretImportKeyset, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	state := s.loadStateLocked()
+	state, err := s.stateForWriteLocked()
+	if err != nil {
+		return secretImportKeyset{}, err
+	}
 	if state.ImportKeys == nil {
 		state.ImportKeys = map[string]secretImportKeyset{}
 	}
