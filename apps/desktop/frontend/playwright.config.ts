@@ -17,6 +17,7 @@ const serialMode = Boolean(
   process.env.KURLO_ROUNDTRIP_IN,
 );
 const recordArtifacts = Boolean(process.env.CI || process.env.KURLO_E2E_TRACE === '1');
+const artifactRetention = process.env.CI ? 'on-first-retry' : 'retain-on-failure';
 const useDevServer = process.env.KURLO_E2E_SERVER === 'dev';
 const localWorkers = Math.min(4, Math.max(1, availableParallelism() - 1));
 const workers = serialMode ? 1 : process.env.CI ? 2 : localWorkers;
@@ -36,7 +37,7 @@ const reporter: PlaywrightTestConfig['reporter'] = process.env.CI || process.env
 export default defineConfig({
   testDir: './e2e',
   outputDir: join(artifactDir, 'test-results'),
-  preserveOutput: 'failures-only',
+  preserveOutput: process.env.CI ? 'always' : 'failures-only',
   timeout: slowMo ? 180_000 : 90_000,
   expect: {
     timeout: 10_000,
@@ -47,9 +48,9 @@ export default defineConfig({
   reporter,
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    trace: recordArtifacts ? 'retain-on-failure' : 'off',
+    trace: recordArtifacts ? artifactRetention : 'off',
     screenshot: 'only-on-failure',
-    video: recordArtifacts ? 'retain-on-failure' : 'off',
+    video: recordArtifacts ? artifactRetention : 'off',
     launchOptions: {
       slowMo,
     },
