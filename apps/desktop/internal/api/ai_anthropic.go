@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
@@ -229,6 +230,8 @@ type anthropicEvent struct {
 	} `json:"error"`
 }
 
+const maxAnthropicBlocks = 4096
+
 type anthropicDecoder struct {
 	blocks   aiBlockBuilder
 	stop     string
@@ -265,6 +268,10 @@ func (d *anthropicDecoder) event(ev model.SSEEvent, emit func(model.AiDeltaEvent
 		d.model = payload.Message.Model
 		d.applyUsage(payload.Message.Usage)
 	case "content_block_start":
+		if payload.Index < 0 || payload.Index >= maxAnthropicBlocks {
+			d.err = fmt.Sprintf("The response has an invalid content block index: %d", payload.Index)
+			return
+		}
 		block := d.blocks.at(payload.Index)
 		cb := payload.ContentBlock
 		switch cb.Type {
@@ -281,7 +288,7 @@ func (d *anthropicDecoder) event(ev model.SSEEvent, emit func(model.AiDeltaEvent
 		}
 		emit(model.AiDeltaEvent{Index: payload.Index, Type: block.Type, Text: block.Text, ID: block.ID, Name: block.Name})
 	case "content_block_delta":
-		if payload.Index >= len(d.blocks.blocks) || d.blocks.blocks[payload.Index].Type == "" {
+		if payload.Index < 0 || payload.Index >= len(d.blocks.blocks) || d.blocks.blocks[payload.Index].Type == "" {
 			return
 		}
 		block := &d.blocks.blocks[payload.Index]

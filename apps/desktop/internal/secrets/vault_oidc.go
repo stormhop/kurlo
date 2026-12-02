@@ -84,8 +84,15 @@ func (p *vaultProvider) oidcLogin(ctx context.Context) ([]byte, error) {
 		return nil, newError(KindNotAuthenticated, p.config.ID, "Vault returned no sign-in URL; add %s to allowed_redirect_uris of the role", p.config.Auth.RedirectURI)
 	}
 	outcome := make(chan oidcCallback, 1)
-	mux := http.NewServeMux()
-	mux.HandleFunc(redirect.EscapedPath(), func(w http.ResponseWriter, r *http.Request) {
+	callbackPath := redirect.EscapedPath()
+	if callbackPath == "" {
+		callbackPath = "/"
+	}
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.EscapedPath() != callbackPath {
+			http.NotFound(w, r)
+			return
+		}
 		query := r.URL.Query()
 		result := oidcCallback{code: query.Get("code"), state: query.Get("state")}
 		message := "Signed in to Vault. You can close this tab and return to Kurlo."
@@ -103,7 +110,7 @@ func (p *vaultProvider) oidcLogin(ctx context.Context) ([]byte, error) {
 		default:
 		}
 	})
-	server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = server.Serve(listener) }()
 	defer func() {
 		shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)

@@ -132,3 +132,24 @@ func TestSchemaRejectsMalformedInput(t *testing.T) {
 		t.Fatal("expected an error for malformed data")
 	}
 }
+
+func TestJSONSchemaStopsOnCircularReferences(t *testing.T) {
+	for _, schema := range []string{
+		`{"$ref":"#"}`,
+		`{"$ref":"#/$defs/a","$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}}}`,
+		`{"$ref":"#/$defs/a","$defs":{"a":{"anyOf":[{"$ref":"#/$defs/a"}]}}}`,
+		`{"$ref":"#/$defs/a","$defs":{"a":{"allOf":[{"$ref":"#/$defs/a"},{"$ref":"#/$defs/a"}]}}}`,
+	} {
+		errors, err := ValidateJSONSchemaText(schema, `{}`)
+		if err != nil || len(errors) == 0 {
+			t.Errorf("%s = %v, %v", schema, errors, err)
+		}
+	}
+	tree := `{"type":"object","required":["name"],"properties":{"children":{"type":"array","items":{"anyOf":[{"$ref":"#"}]}}}}`
+	if errors, err := ValidateJSONSchemaText(tree, `{"name":"a","children":[{"name":"b","children":[{"name":"c"}]}]}`); err != nil || len(errors) != 0 {
+		t.Errorf("a valid tree = %v, %v", errors, err)
+	}
+	if errors, _ := ValidateJSONSchemaText(tree, `{"name":"a","children":[{"name":"b","children":[{}]}]}`); len(errors) == 0 {
+		t.Error("an invalid leaf passed")
+	}
+}

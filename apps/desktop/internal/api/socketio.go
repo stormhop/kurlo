@@ -916,6 +916,9 @@ func eioParseFirstOpenPacket(body string) string {
 				return ""
 			}
 			n = n*10 + int(c-'0')
+			if n > len(body) {
+				return ""
+			}
 		}
 		rest := body[colonIdx+1:]
 		if n > len(rest) {

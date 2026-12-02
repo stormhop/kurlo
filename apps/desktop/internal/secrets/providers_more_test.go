@@ -646,8 +646,14 @@ func freeLoopbackPort(t *testing.T) string {
 }
 
 func TestVaultOIDCSignsInThroughTheBrowser(t *testing.T) {
+	for _, path := range []string{"/oidc/callback", "", "/"} {
+		t.Run("path "+path, func(t *testing.T) { testVaultOIDCSignIn(t, path) })
+	}
+}
+
+func testVaultOIDCSignIn(t *testing.T, path string) {
 	fake, server := newVaultFixture(t)
-	redirect := "http://localhost:" + freeLoopbackPort(t) + "/oidc/callback"
+	redirect := "http://localhost:" + freeLoopbackPort(t) + path
 	c := &clock{now: time.Unix(1_800_000_000, 0)}
 	config := mustProvider(t, map[string]any{"id": "v", "type": "vault", "address": server.URL, "auth": map[string]any{"method": "oidc", "role": "dev", "redirectUri": redirect}})
 	var opened []string

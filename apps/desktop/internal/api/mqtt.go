@@ -530,13 +530,17 @@ func mqttSubscribeTopic(ctx context.Context, sess *mqttSession, conn *mqttConn, 
 
 func (m *mqttManager) subscribe(sessionID string, topic model.MqttTopic) model.MqttResult {
 	sess := m.session(sessionID)
-	if sess == nil || sess.current() == nil {
+	conn := (*mqttConn)(nil)
+	if sess != nil {
+		conn = sess.current()
+	}
+	if conn == nil {
 		return model.MqttResult{Error: "MQTT is not connected"}
 	}
 	if err := validateMqttTopicFilter(topic.Name); err != nil {
 		return model.MqttResult{Error: err.Error()}
 	}
-	if err := mqttSubscribeTopic(sess.ctx, sess, sess.current(), topic, sess.cb); err != nil {
+	if err := mqttSubscribeTopic(sess.ctx, sess, conn, topic, sess.cb); err != nil {
 		return model.MqttResult{Error: err.Error()}
 	}
 	return model.MqttResult{OK: true}

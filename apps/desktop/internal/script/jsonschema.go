@@ -16,10 +16,11 @@ type schemaValidator struct {
 	root       any
 	errors     []string
 	suppressed int
+	active     map[string]bool
 }
 
 func ValidateJSONSchema(schema, data any) []string {
-	v := &schemaValidator{root: schema}
+	v := &schemaValidator{root: schema, active: map[string]bool{}}
 	v.validate(schema, data, "")
 	if v.suppressed > 0 {
 		return append(v.errors, fmt.Sprintf("(and %d more failures — only the first %d are listed)", v.suppressed, maxSchemaErrors))
@@ -66,6 +67,13 @@ func (v *schemaValidator) validate(schema, data any, path string) {
 
 func (v *schemaValidator) validateObjectSchema(schema map[string]any, data any, path string) {
 	if ref, ok := schema["$ref"].(string); ok {
+		key := path + "\x00" + ref
+		if v.active[key] {
+			v.fail(path, "$ref %q refers back to itself", ref)
+			return
+		}
+		v.active[key] = true
+		defer delete(v.active, key)
 		resolved, err := v.resolveRef(ref)
 		if err != nil {
 			v.fail(path, "%s", err.Error())
@@ -340,13 +348,13 @@ func (v *schemaValidator) checkCombinators(schema map[string]any, data any, path
 			v.validate(branch, data, path)
 		}
 	}
-	if branches, ok := schema["anyOf"].([]any); ok && !v.matchesAny(branches, data) {
+	if branches, ok := schema["anyOf"].([]any); ok && !v.matchesAny(branches, data, path) {
 		v.fail(path, "value %s does not match any of the allowed schemas", describe(data))
 	}
 	if branches, ok := schema["oneOf"].([]any); ok {
 		matches := 0
 		for _, branch := range branches {
-			if len(ValidateJSONSchema(v.rooted(branch), data)) == 0 {
+			if v.matches(branch, data, path) {
 				matches++
 			}
 		}
@@ -354,41 +362,24 @@ func (v *schemaValidator) checkCombinators(schema map[string]any, data any, path
 			v.fail(path, "value %s matched %d schemas, expected exactly one", describe(data), matches)
 		}
 	}
-	if not, ok := schema["not"]; ok && len(ValidateJSONSchema(v.rooted(not), data)) == 0 {
+	if not, ok := schema["not"]; ok && v.matches(not, data, path) {
 		v.fail(path, "value %s matches a schema it must not match", describe(data))
 	}
 }
 
-func (v *schemaValidator) matchesAny(branches []any, data any) bool {
+func (v *schemaValidator) matchesAny(branches []any, data any, path string) bool {
 	for _, branch := range branches {
-		if len(ValidateJSONSchema(v.rooted(branch), data)) == 0 {
+		if v.matches(branch, data, path) {
 			return true
 		}
 	}
 	return false
 }
 
-func (v *schemaValidator) rooted(schema any) any {
-	object, ok := schema.(map[string]any)
-	if !ok {
-		return schema
-	}
-	root, ok := v.root.(map[string]any)
-	if !ok {
-		return schema
-	}
-	merged := make(map[string]any, len(object)+2)
-	for key, value := range object {
-		merged[key] = value
-	}
-	for _, key := range []string{"definitions", "$defs"} {
-		if _, present := merged[key]; !present {
-			if value, ok := root[key]; ok {
-				merged[key] = value
-			}
-		}
-	}
-	return merged
+func (v *schemaValidator) matches(schema, data any, path string) bool {
+	branch := &schemaValidator{root: v.root, active: v.active}
+	branch.validate(schema, data, path)
+	return len(branch.errors) == 0
 }
 
 func toStringSlice(value any) []string {
