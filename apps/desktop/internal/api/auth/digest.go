@@ -43,13 +43,12 @@ func (d *DigestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return resp, err
 	}
 
-	wwwAuth := resp.Header.Get("WWW-Authenticate")
-	if !strings.HasPrefix(strings.ToLower(wwwAuth), "digest ") {
+	challenge := selectDigestChallenge(resp.Header.Values("WWW-Authenticate"))
+	if challenge == nil {
 		return resp, nil
 	}
 	_ = resp.Body.Close()
 
-	challenge := parseDigestChallenge(wwwAuth[len("Digest "):])
 	uri := req.URL.RequestURI()
 
 	var entityBody []byte
@@ -200,9 +199,9 @@ func computeDigestAuth(username, password, method, uri string, params map[string
 	}
 
 	parts := []string{
-		fmt.Sprintf(`Digest username="%s"`, sentUsername),
-		fmt.Sprintf(`realm="%s"`, realm),
-		fmt.Sprintf(`nonce="%s"`, nonce),
+		"Digest username=" + digestQuoted(sentUsername),
+		"realm=" + digestQuoted(realm),
+		"nonce=" + digestQuoted(nonce),
 		fmt.Sprintf(`uri="%s"`, uri),
 		fmt.Sprintf(`algorithm=%s`, algorithm.name),
 		fmt.Sprintf(`response="%s"`, response),
@@ -215,7 +214,7 @@ func computeDigestAuth(username, password, method, uri string, params map[string
 		)
 	}
 	if opaque != "" {
-		parts = append(parts, fmt.Sprintf(`opaque="%s"`, opaque))
+		parts = append(parts, "opaque="+digestQuoted(opaque))
 	}
 	if userhash {
 		parts = append(parts, `userhash=true`)
@@ -240,6 +239,59 @@ func digestChallengeFlag(value string) bool {
 	return strings.EqualFold(strings.TrimSpace(value), "true")
 }
 
+func selectDigestChallenge(values []string) map[string]string {
+	var fallback map[string]string
+	for _, value := range values {
+		for _, raw := range digestChallenges(value) {
+			challenge := parseDigestChallenge(raw)
+			if _, err := resolveDigestAlgorithm(challenge["algorithm"]); err == nil {
+				return challenge
+			}
+			if fallback == nil {
+				fallback = challenge
+			}
+		}
+	}
+	return fallback
+}
+
+func digestChallenges(value string) []string {
+	const scheme = "digest "
+	var starts []int
+	quoted, boundary := false, true
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		switch {
+		case quoted && c == '\\':
+			i++
+		case c == '"':
+			quoted, boundary = !quoted, false
+		case quoted:
+		case c == ',':
+			boundary = true
+		case c == ' ' || c == '\t':
+		default:
+			if boundary && len(value)-i >= len(scheme) && strings.EqualFold(value[i:i+len(scheme)], scheme) {
+				starts = append(starts, i)
+			}
+			boundary = false
+		}
+	}
+	challenges := make([]string, len(starts))
+	for i, start := range starts {
+		end := len(value)
+		if i+1 < len(starts) {
+			end = starts[i+1]
+		}
+		challenges[i] = value[start+len(scheme) : end]
+	}
+	return challenges
+}
+
+func digestQuoted(value string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value) + `"`
+}
+
 func parseDigestChallenge(challenge string) map[string]string {
 	params := make(map[string]string)
 	for len(challenge) > 0 {
@@ -256,12 +308,20 @@ func parseDigestChallenge(challenge string) map[string]string {
 
 		var val string
 		if len(challenge) > 0 && challenge[0] == '"' {
-			end := strings.IndexByte(challenge[1:], '"')
-			if end < 0 {
+			var text strings.Builder
+			end := 1
+			for end < len(challenge) && challenge[end] != '"' {
+				if challenge[end] == '\\' && end+1 < len(challenge) {
+					end++
+				}
+				text.WriteByte(challenge[end])
+				end++
+			}
+			if end >= len(challenge) {
 				break
 			}
-			val = challenge[1 : end+1]
-			challenge = challenge[end+2:]
+			val = text.String()
+			challenge = challenge[end+1:]
 		} else {
 			end := strings.IndexByte(challenge, ',')
 			if end < 0 {
@@ -272,7 +332,9 @@ func parseDigestChallenge(challenge string) map[string]string {
 				challenge = challenge[end+1:]
 			}
 		}
-		params[key] = val
+		if key = strings.ToLower(key); params[key] == "" {
+			params[key] = val
+		}
 	}
 	return params
 }

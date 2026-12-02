@@ -55,6 +55,9 @@ func Sign(req *http.Request, cfg model.AuthConfig) error {
 	signedHeadersStr := strings.Join(signedHeaders, ";")
 
 	canonicalURI := canonicalURIFor(cfg.AWSService, req.URL)
+	if isS3Service(cfg.AWSService) {
+		req.URL.RawPath = canonicalURI
+	}
 
 	canonicalRequest := strings.Join([]string{
 		req.Method,
@@ -133,20 +136,35 @@ func canonicalHeaderValue(value string) string {
 	return strings.Join(strings.Fields(value), " ")
 }
 
+func isS3Service(service string) bool {
+	return strings.EqualFold(strings.TrimSpace(service), "s3")
+}
+
+func unescapeAWSSegment(segment string) string {
+	if decoded, err := url.PathUnescape(segment); err == nil {
+		return decoded
+	}
+	return segment
+}
+
 func canonicalURIFor(service string, u *url.URL) string {
-	if strings.EqualFold(strings.TrimSpace(service), "s3") {
+	if isS3Service(service) {
 		if escaped := u.EscapedPath(); escaped != "" {
-			return escaped
+			segments := strings.Split(escaped, "/")
+			for i, segment := range segments {
+				segments[i] = awsEscapeQueryComponent(unescapeAWSSegment(segment))
+			}
+			return strings.Join(segments, "/")
 		}
 		return "/"
 	}
-	normalized := normalizeAWSPath(u.Path)
+	normalized := normalizeAWSPath(u.EscapedPath())
 	if normalized == "/" {
 		return "/"
 	}
 	segments := strings.Split(normalized, "/")
 	for i, segment := range segments {
-		segments[i] = awsEscapeQueryComponent(awsEscapeQueryComponent(segment))
+		segments[i] = awsEscapeQueryComponent(awsEscapeQueryComponent(unescapeAWSSegment(segment)))
 	}
 	return strings.Join(segments, "/")
 }

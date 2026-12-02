@@ -268,13 +268,14 @@ var (
 	oauth2SecureClient = sync.OnceValue(func() *http.Client {
 		return &http.Client{
 			Timeout:   15 * time.Second,
-			Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}},
+			Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}},
 		}
 	})
 	oauth2InsecureClient = sync.OnceValue(func() *http.Client {
 		return &http.Client{
 			Timeout: 15 * time.Second,
 			Transport: &http.Transport{
+				Proxy:           http.ProxyFromEnvironment,
 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12},
 			},
 		}
