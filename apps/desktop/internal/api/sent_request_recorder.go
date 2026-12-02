@@ -1,8 +1,10 @@
 package api
 
 import (
+	"encoding/base64"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
@@ -87,13 +89,23 @@ func (s *sentRequestRecorder) snapshot() []model.SentRequest {
 	return out
 }
 
+func redactHeaderValue(value string, secrets []string) string {
+	scheme, encoded, ok := strings.Cut(value, " ")
+	if ok && strings.EqualFold(scheme, "Basic") {
+		if decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded)); err == nil && redactSecrets(string(decoded), secrets) != string(decoded) {
+			return scheme + " [secret]"
+		}
+	}
+	return redactSecrets(value, secrets)
+}
+
 func redactedHeaderRows(headers http.Header, secrets []string) []model.KeyValue {
 	rows := make([]model.KeyValue, 0, len(headers))
 	for key, values := range headers {
 		for _, value := range values {
 			rows = append(rows, model.KeyValue{
 				Key:     key,
-				Value:   redactSecrets(value, secrets),
+				Value:   redactHeaderValue(value, secrets),
 				Enabled: true,
 			})
 		}

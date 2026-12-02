@@ -354,7 +354,7 @@ func (a *App) linkSecretsIntoHTTP(ctx context.Context, req *model.HttpRequest) (
 func linkedAuthEncodings(cfg model.AuthConfig, linked []string) []string {
 	var out []string
 	for _, pair := range [][2]string{{cfg.Username, cfg.Password}, {cfg.OAuth2ClientID, cfg.OAuth2Secret}} {
-		if pair[1] == "" || redactSecrets(pair[0]+":"+pair[1], linked) == pair[0]+":"+pair[1] {
+		if redactSecrets(pair[0]+":"+pair[1], linked) == pair[0]+":"+pair[1] {
 			continue
 		}
 		out = append(out, base64.StdEncoding.EncodeToString([]byte(pair[0]+":"+pair[1])))

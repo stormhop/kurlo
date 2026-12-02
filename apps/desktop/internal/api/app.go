@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"mime"
+	"net/url"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -583,6 +584,10 @@ func (a *App) AuthorizeOAuth2Device(cfg model.AuthConfig) model.OAuth2TokenRespo
 }
 
 func (a *App) openAuthorizeURL(target string) error {
+	parsed, err := url.Parse(target)
+	if err != nil || (!strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https")) || parsed.Host == "" {
+		return errors.New("the sign-in page must be an http:// or https:// address")
+	}
 	if a.ctx != nil {
 		runtime.BrowserOpenURL(a.ctx, target)
 	}

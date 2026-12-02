@@ -370,7 +370,7 @@ func requestAuthSecrets(auth model.AuthConfig) []string {
 		auth.AWSSecretKey, auth.AWSSessionToken,
 		auth.JWTSecret, auth.JWTPrivateKey,
 	}
-	if auth.Password != "" {
+	if auth.Username != "" || auth.Password != "" {
 		secrets = append(secrets, base64.StdEncoding.EncodeToString([]byte(auth.Username+":"+auth.Password)))
 	}
 	if auth.OAuth2Secret != "" {
