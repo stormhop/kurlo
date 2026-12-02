@@ -191,22 +191,21 @@ jobs:
   e2e-tests:
     name: E2E (${{ matrix.suite }})
     runs-on: ubuntu-22.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-jammy
+      options: --shm-size=1g
 
     strategy:
       fail-fast: false
       matrix:
         include:
           - suite: chromium
-            browsers: chromium
             args: --project=chromium --grep-invert @scale --workers=2
           - suite: webkit-1
-            browsers: webkit
             args: --project=webkit --grep-invert @scale --workers=2 --shard=1/2
           - suite: webkit-2
-            browsers: webkit
             args: --project=webkit --grep-invert @scale --workers=2 --shard=2/2
           - suite: scale
-            browsers: chromium webkit
             args: --grep @scale --workers=1
 
     steps:
@@ -221,16 +220,12 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm install
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps ${{ matrix.browsers }}
-        working-directory: apps/desktop/frontend
+        run: npm ci
 
       - name: Run E2E tests
-        run: npm exec --workspace @kurlo/desktop-frontend -- playwright test ${{ matrix.args }}
-        env:
-          KURLO_E2E_ARTIFACT_DIR: ${{ runner.temp }}/playwright-${{ matrix.suite }}
+        run: |
+          export KURLO_E2E_ARTIFACT_DIR="$RUNNER_TEMP/playwright-${{ matrix.suite }}"
+          npm exec --workspace @kurlo/desktop-frontend -- playwright test ${{ matrix.args }}
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
