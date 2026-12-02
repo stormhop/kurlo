@@ -731,3 +731,18 @@ func TestJSDroppedLogLinesAreReported(t *testing.T) {
 		t.Errorf("a script at the limit got a notice: %d lines", len(result.Logs))
 	}
 }
+
+func TestJSCryptoJSKeepsBytesThroughEncoders(t *testing.T) {
+	result := RunPreRequest(`
+		const enc = CryptoJS.enc;
+		console.log(enc.Base64.stringify(enc.Utf8.parse("user:pass")));
+		console.log(enc.Base64.stringify(enc.Utf8.parse("café")));
+		console.log(enc.Utf8.parse("café").toString(enc.Utf8), enc.Utf8.stringify(enc.Utf8.parse("ok")), enc.Utf8.parse("ok").toString());
+		console.log(CryptoJS.HmacSHA256("payload", enc.Utf8.parse("key")).toString() === CryptoJS.HmacSHA256("payload", "key").toString());
+		console.log(CryptoJS.SHA256(CryptoJS.SHA256("abc")).toString());
+	`, &Context{})
+	want := []string{"dXNlcjpwYXNz", "Y2Fmw6k=", "café ok 6f6b", "true", "4f8b42c22dd3729b519ba6f68d2da7cc5b2d606d05daed5ad5128cc03e6c6358"}
+	if result.Error != "" || strings.Join(result.Logs, "|") != strings.Join(want, "|") {
+		t.Fatalf("logs = %q, error = %q", result.Logs, result.Error)
+	}
+}

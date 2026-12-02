@@ -456,6 +456,39 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 			}
 			return vm.ToValue(encodeDigest(digest, encoding))
 		},
+		"cryptoHashBytes": func(algorithm, dataHex string) goja.Value {
+			data, err := hex.DecodeString(dataHex)
+			if err != nil {
+				panic(vm.NewTypeError("not hex data: " + err.Error()))
+			}
+			digest, err := hashDigest(algorithm, string(data))
+			if err != nil {
+				panic(vm.NewTypeError(err.Error()))
+			}
+			return vm.ToValue(hex.EncodeToString(digest))
+		},
+		"cryptoHmacBytes": func(algorithm, keyHex, dataHex string) goja.Value {
+			key, keyErr := hex.DecodeString(keyHex)
+			data, dataErr := hex.DecodeString(dataHex)
+			if err := errors.Join(keyErr, dataErr); err != nil {
+				panic(vm.NewTypeError("not hex data: " + err.Error()))
+			}
+			digest, err := hmacDigest(algorithm, string(key), string(data))
+			if err != nil {
+				panic(vm.NewTypeError(err.Error()))
+			}
+			return vm.ToValue(hex.EncodeToString(digest))
+		},
+		"cryptoTextToHex": func(text string) string {
+			return hex.EncodeToString([]byte(text))
+		},
+		"cryptoHexToText": func(dataHex string) goja.Value {
+			data, err := hex.DecodeString(dataHex)
+			if err != nil || !utf8.Valid(data) {
+				panic(vm.NewTypeError("Malformed UTF-8 data"))
+			}
+			return vm.ToValue(string(data))
+		},
 		"cryptoReencode": func(hexDigest, encoding string) goja.Value {
 			raw, err := hex.DecodeString(hexDigest)
 			if err != nil {
@@ -1300,16 +1333,20 @@ var __kurloAPI = (function (host) {
     return {
       __kurloDigestHex: hex,
       toString: function (encoder) {
+        if (encoder && encoder.__kurloEnc === 'utf8') return host.cryptoHexToText(hex);
         if (encoder && encoder.__kurloEnc && encoder.__kurloEnc !== 'hex') return host.cryptoReencode(hex, encoder.__kurloEnc);
         return hex;
       }
     };
   }
+  function wordHex(v) {
+    return v && typeof v === 'object' && typeof v.__kurloDigestHex === 'string' ? v.__kurloDigestHex : host.cryptoTextToHex(valStr(v));
+  }
   function cryptoJSDigest(alg) {
-    return function (message) { return wordArray(host.cryptoHash(alg, valStr(message), 'hex')); };
+    return function (message) { return wordArray(host.cryptoHashBytes(alg, wordHex(message))); };
   }
   function cryptoJSHmac(alg) {
-    return function (message, key) { return wordArray(host.cryptoHmac(alg, valStr(key), valStr(message), 'hex')); };
+    return function (message, key) { return wordArray(host.cryptoHmacBytes(alg, wordHex(key), wordHex(message))); };
   }
   var CryptoJS = {
     MD5: cryptoJSDigest('md5'),
@@ -1326,9 +1363,9 @@ var __kurloAPI = (function (host) {
       Hex: { __kurloEnc: 'hex', stringify: function (wa) { return wa.toString(); } },
       Base64: { __kurloEnc: 'base64', stringify: function (wa) { return wa.toString({ __kurloEnc: 'base64' }); } },
       Utf8: {
-        __kurloEnc: 'hex',
-        parse: function (s) { return valStr(s); },
-        stringify: function (wa) { return wa.toString(); }
+        __kurloEnc: 'utf8',
+        parse: function (s) { return wordArray(host.cryptoTextToHex(valStr(s))); },
+        stringify: function (wa) { return wa.toString({ __kurloEnc: 'utf8' }); }
       }
     }
   };

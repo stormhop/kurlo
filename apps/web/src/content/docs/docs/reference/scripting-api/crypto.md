@@ -33,6 +33,7 @@ A `CryptoJS` global is available for compatibility with scripts imported from Po
 ```js
 const sig = CryptoJS.HmacSHA256("payload", pm.environment.get("secret")).toString()
 const b64 = CryptoJS.enc.Base64.stringify(CryptoJS.SHA256("payload"))
+const basic = CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse("user:pass"))
 ```
 
 ## See also
