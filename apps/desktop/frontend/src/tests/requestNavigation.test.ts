@@ -93,6 +93,29 @@ describe('saveAllRequests', () => {
     expect(host.collectionImportToast).toBe('Saved 1 request. Could not save Request a');
   });
 
+  it.each([
+    [true, 'Saved 1 request'],
+    [false, 'Could not save Request a'],
+  ] as const)('reports an active autosave with disk result %s', async (ok, message) => {
+    const current = { id: 'a', name: 'Request a' };
+    const persistRequestStore = vi.fn(async () => ok);
+    const host = saveHost({
+      activeRequestId: current.id,
+      autosave: true,
+      requests: [current],
+      snapshotActiveRequest: () => current,
+      requestDiffersFromStored: () => true,
+      persistActiveRequestNow: requestPersistenceFeature.persistActiveRequestNow,
+      persistRequestStore,
+      setSaveStatus: vi.fn(),
+      removeDirtyRequest: vi.fn(),
+      updateRequestDirtyState: vi.fn(),
+    });
+    const result = await requestPersistenceFeature.saveAllRequests.call(host as never);
+    expect(persistRequestStore).toHaveBeenCalledOnce();
+    expect({ result, message: host.collectionImportToast }).toEqual({ result: ok, message });
+  });
+
   it('saves YAML edits while autosave is on', async () => {
     const file: SaveDraft = { saving: false, dirty: true, save: vi.fn(async () => { file.dirty = false; return true; }) };
     const host = saveHost({ autosave: true, dirtyRequestIds: new Set(), requestFiles: { dirtyIds: ['a'], entries: new Map([['a', file]]) } });

@@ -22,6 +22,8 @@ The mode covers every editor that has a **Save** button: requests, collection an
 
 Press `Shift Cmd/Ctrl S`, or right-click a request tab and choose **Save all requests**, to save every open request with unsaved changes. This includes edits in the **File** tab, which wait for a save even with autosave on. Environments and collection settings keep their own **Save** button.
 
+When it finishes, Kurlo shows how many requests were saved and names any it could not write, including a pending autosave of the active request.
+
 A new request that has no collection yet is not saved. Kurlo tells you how many are left, and you save each from its tab.
 
 ## What is saved right away

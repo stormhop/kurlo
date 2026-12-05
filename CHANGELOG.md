@@ -15,7 +15,7 @@ Every change and fix is listed in the full release notes at https://kurlo.dev/ch
 - **Split view.** **Open to the side** in a request's menu shows a second request next to the editor. Click it to edit it.
 - **Response fields.** Right-click a field in a JSON response to extract it to a variable or add an assertion for its current value.
 - **Active request in the sidebar.** Switching tabs opens the request's folders and scrolls the tree to it.
-- **Save all requests** (`Shift Cmd/Ctrl S`) saves every open request with unsaved changes.
+- **Save all requests** (`Shift Cmd/Ctrl S`) saves every open request with unsaved changes. It reports successful and failed writes, including pending autosaves.
 - **Runs.** A button above the request lists its last five sends and opens any of them.
 - **Decoded values.** Hover a JWT, Base64 text or Unix time in a response to see its content, token lifetime or date.
 

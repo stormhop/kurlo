@@ -106,6 +106,8 @@ export function rememberSavedRequestFile(host: object, request: SavedRequest) {
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
+type OnRequestWrite = (request: SavedRequest, ok: boolean) => void;
+
 type RequestPersistenceHost = {
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   starredRequestIds: Set<string>;
@@ -146,7 +148,7 @@ type RequestPersistenceHost = {
   applySavedRequest: (request: SavedRequest) => void;
   captureActiveWorkspaceCookies: (workspaceId?: string) => Promise<void>;
   guardWorkspaceWritable: (action?: string) => boolean;
-  persistActiveRequestNow: (forceDisk?: boolean) => Promise<void>;
+  persistActiveRequestNow: (forceDisk?: boolean, onWrite?: OnRequestWrite) => Promise<void>;
   persistRequestStore: PersistRequestStore;
   persistRequestStoreView: (activeId?: string, openIds?: string[], workspaceId?: string) => Promise<boolean>;
   writeRequestStoreView: (activeId?: string, openIds?: string[], workspaceId?: string) => Promise<SaveRequestStoreResult | null | false>;
@@ -440,7 +442,7 @@ export const requestPersistenceFeature = {
     }, delay);
   },
 
-  async persistActiveRequestNow(this: RequestPersistenceHost, forceDisk = false) {
+  async persistActiveRequestNow(this: RequestPersistenceHost, forceDisk = false, onWrite?: OnRequestWrite) {
     if (this.workspaceBlocked) return;
     if (forceDisk && this.workspacePersistTimer) await this.persistWorkspaceNow();
     if (forceDisk) await this.captureActiveWorkspaceCookies();
@@ -480,6 +482,7 @@ export const requestPersistenceFeature = {
       if (ok) this.removeDirtyRequest(id);
       else this.updateRequestDirtyState(id, current);
       if (showStatus) this.setSaveStatus(ok ? 'saved' : 'error');
+      if (!current.isDraft) onWrite?.(current, ok);
     }
   },
 
@@ -519,29 +522,28 @@ export const requestPersistenceFeature = {
 
   async saveAllRequests(this: RequestPersistenceHost) {
     if (!this.guardWorkspaceWritable('Saving')) return false;
-    await this.persistActiveRequestNow();
     let saved = 0;
     const failed: string[] = [];
-    const settle = (id: string, ok: boolean) => {
-      const request = this.requestForEditing(id);
+    const settle = (request: SavedRequest | undefined, ok: boolean) => {
       if (ok) saved += 1;
       else if (request) failed.push(requestTabLabel(request));
     };
+    await this.persistActiveRequestNow(false, settle);
     if (!this.autosave) {
-      for (const id of [...this.dirtyRequestIds]) settle(id, await this.saveRequestById(id));
+      for (const id of [...this.dirtyRequestIds]) settle(this.requestForEditing(id), await this.saveRequestById(id));
     }
     for (const id of this.requestFiles.dirtyIds) {
       const draft = this.requestFiles.entries.get(id);
       if (!draft) continue;
       if (draft.saving) await draft.save();
       if (draft.dirty) await draft.save();
-      settle(id, !draft.dirty);
+      settle(this.requestForEditing(id), !draft.dirty);
     }
     let unplaced = 0;
     for (const draft of this.openDraftRequests()) {
       if (!this.draftWasEdited(draft)) continue;
       if (!this.draftTarget(draft.id)) unplaced += 1;
-      else settle(draft.id, await this.saveDraftToCollection(draft.id, 'Cancel') === true);
+      else settle(draft, await this.saveDraftToCollection(draft.id, 'Cancel') === true);
     }
     const parts = saved ? [`Saved ${saved} ${saved === 1 ? 'request' : 'requests'}`] : [];
     if (failed.length) parts.push(`Could not save ${failed.join(', ')}`);
