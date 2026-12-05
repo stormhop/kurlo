@@ -89,7 +89,7 @@ or `OPTIONS` waits for your approval, and the model never sees your secrets.
 - **Or drive it from your terminal.** `kurlo mcp` lets Claude Code, Cursor, Codex and any other MCP client run your
   saved requests with their auth and tests, write new requests and tests, and explain why the last call failed. Secrets
   are sent to the API but never shown to the model.
-- **Small and native.** Built with Go and the system WebView instead of Electron, so the macOS download is 30.0 MB and the Linux one is 15.8 MB.
+- **Small and native.** Built with Go and the system WebView instead of Electron, so the macOS download is 30.5 MB and the Linux one is 16.0 MB.
 
 |                              | Kurlo                          | Postman                       | Insomnia               | Bruno                      |
 |------------------------------|--------------------------------|-------------------------------|------------------------|----------------------------|

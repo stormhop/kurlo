@@ -14,7 +14,7 @@ Variables resolve in ascending priority:
 3. **The selected environment**, chosen with `--env <name>`.
 4. **`--env-file`** — a `KEY=VALUE` file.
 5. **Request variables** (the request's [**Vars**](/docs/guides/environments/request-variables/) tab).
-6. **`--var KEY=VALUE`** — repeatable, wins over every saved value, including request variables (unreleased).
+6. **`--var KEY=VALUE`** — repeatable, wins over every saved value, including request variables.
 7. **The current row of `--data`**, when the run uses a data file.
 
 A script can still change a `--var` value during the run with `pm.environment.set`.

@@ -3,8 +3,6 @@ title: Capture proxy
 description: Inspect HTTP and selected HTTPS traffic from your browser or app, save requests and examples, and export a session as HAR.
 ---
 
-**Unreleased.** Capture proxy will be available in a future Kurlo release.
-
 Open **Capture proxy** and click **Record**, then open a site in any browser. Kurlo records the traffic of every browser and app that follows your system proxy settings.
 
 ## Use Kurlo as the system proxy

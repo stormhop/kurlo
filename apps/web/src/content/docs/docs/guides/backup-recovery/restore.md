@@ -7,8 +7,8 @@ Restore an all-data export to move to a new computer or roll back to a backup. R
 
 1. Export the current profile first if it is still usable.
 2. Open **Settings -> General -> Data -> Import all data**.
-3. Select a JSON file saved with **Export all data**. Kurlo refuses any other file (unreleased).
-4. Compare the number of saved requests you have with the number in the backup (unreleased), and confirm the replacement.
+3. Select a JSON file saved with **Export all data**. Kurlo refuses any other file.
+4. Compare the number of saved requests you have with the number in the backup, and confirm the replacement.
 5. Re-enter the global proxy password and reconnect any external workspace paths if needed.
 
 Import replaces the local workspaces, collections, requests, environments, history, and cookies in the current profile. It is not a merge operation.
@@ -16,8 +16,6 @@ Import replaces the local workspaces, collections, requests, environments, histo
 For cross-machine migration, the all-data export is usually safer than copying encrypted files because it does not depend on an OS credential-store entry.
 
 ## Undo an import
-
-**Unreleased.** The copy made before an import will be available in a future Kurlo release.
 
 Before replacing anything, Kurlo copies the current data to the `import-backups` folder in its [data directory](/docs/guides/backup-recovery/filesystem/) and keeps the three latest copies. If the copy cannot be made, nothing is imported. To go back:
 

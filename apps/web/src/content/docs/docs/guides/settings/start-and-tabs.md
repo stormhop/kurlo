@@ -15,15 +15,11 @@ The switch is off by default. Turning it on leaves existing tabs open; turning i
 
 ## Find the open request in the sidebar
 
-**Unreleased.** This will be available in a future Kurlo release.
-
 When you switch to another tab, Kurlo opens the collection and folders that hold its request and scrolls the tree to it. A folder you close afterwards stays closed until you switch again.
 
 To find the open request at any other time, press `Cmd/Ctrl K` and choose **Show in sidebar**. It also clears the sidebar filter and shows a hidden sidebar.
 
 ## Two requests side by side
-
-**Unreleased.** Split view will be available in a future Kurlo release.
 
 Right-click a request in the sidebar or its tab and choose **Open to the side**. The second request appears next to the editor, dimmed, with the section and response you would see when editing it.
 

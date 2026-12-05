@@ -5,7 +5,7 @@ description: "Check status, headers, timing and JSON fields without writing code
 
 Assertions check a response without code: the status, a header, the response time or a field in the JSON body. Each row is a target, a check and the expected value.
 
-Open **Scripts → Assertions** on an HTTP or GraphQL request. The **Add** row inserts common ones: status 200, a 2xx status, a response faster than one second, a JSON content type and a field that exists. You can also [right-click a field in the response](/docs/guides/response-viewer/body/#use-a-field-from-the-response) (unreleased) to add an assertion for it.
+Open **Scripts → Assertions** on an HTTP or GraphQL request. The **Add** row inserts common ones: status 200, a 2xx status, a response faster than one second, a JSON content type and a field that exists. You can also [right-click a field in the response](/docs/guides/response-viewer/body/#use-a-field-from-the-response) to add an assertion for it.
 
 ![Three assertions on the status, the content type and the length of a JSON array](../../../../../assets/screenshots/request-assertions.png)
 
