@@ -5,7 +5,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ---
 
-## [Unreleased]
+## [3.3.1] - 2026-12-05
 
 Every change and fix is listed in the full release notes at https://kurlo.dev/changelog/.
 
@@ -1261,7 +1261,8 @@ this repository.
 - Configurable keyboard shortcuts throughout, global search (`⌘K`), quick send (`⌘Enter`), and tab switching (`⌘1`–`⌘9`).
 - Settings search and full keyboard navigation, theme previews, and onboarding empty states.
 
-[Unreleased]: https://github.com/stormhop/kurlo/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/stormhop/kurlo/compare/v3.3.1...HEAD
+[3.3.1]: https://github.com/stormhop/kurlo/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/stormhop/kurlo/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/stormhop/kurlo/compare/v3.1.5...v3.2.0
 [3.1.5]: https://github.com/stormhop/kurlo/compare/v3.1.4...v3.1.5
