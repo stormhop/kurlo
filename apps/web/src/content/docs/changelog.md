@@ -12,6 +12,12 @@ This page lists the notable changes of every Kurlo release, with every fix and l
 in the app and attached to each tag on the [Kurlo releases page](https://github.com/stormhop/kurlo/releases) can be
 shorter.
 
+## Unreleased
+
+### Added
+
+- **Open tabs.** Overview, Capture and other workspace screens now show their tab icons in the open tabs menu.
+
 ## 3.3.1
 
 ### Added

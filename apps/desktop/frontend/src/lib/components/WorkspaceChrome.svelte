@@ -431,6 +431,60 @@
   }
 </script>
 
+{#snippet overviewIcon()}
+  <svg width="0.9375rem" height="0.9375rem" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M2 8.2h4.5M2 4.2h11M2 12.2h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+{/snippet}
+
+{#snippet runnerIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="14.5" cy="4.5" r="2" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M9.5 9.5l3.4-1.8 2.4 3.1 3.2.6M12.2 10.6l-2 4.2-4 1.4M14.7 13.2l-1 3.7 2.5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+{/snippet}
+
+{#snippet gitIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+    <path d="M4 12.2V4.8a2 2 0 114 0v5.4a2 2 0 104 0V3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+  </svg>
+{/snippet}
+
+{#snippet mockIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+    <rect x="2" y="3" width="11" height="9" rx="1.6" stroke="currentColor" stroke-width="1.35"/>
+    <path d="M2 6.2h11" stroke="currentColor" stroke-width="1.35"/>
+  </svg>
+{/snippet}
+
+{#snippet cookiesIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20.6 13.1A8.5 8.5 0 1 1 10.9 3.4a3 3 0 0 0 3.9 3.9 3 3 0 0 0 3.9 3.9 3 3 0 0 0 1.9 1.9z"/><path d="M8.2 9h.01M11.5 14.2h.01M7.4 16.2h.01M14.8 11.7h.01" stroke-width="2.8"/>
+  </svg>
+{/snippet}
+
+{#snippet loadtestIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17l5-6 4 3 4-7 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+{/snippet}
+
+{#snippet collectionIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+    <path d="M2.2 4h3.3l1.2 1.2h6.1v6.1a1.2 1.2 0 01-1.2 1.2H3.4a1.2 1.2 0 01-1.2-1.2V4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M5 8.2h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>
+{/snippet}
+
+{#snippet agentIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 3.5 13.6 8a2 2 0 0 0 1.4 1.4l4.5 1.6-4.5 1.6a2 2 0 0 0-1.4 1.4L12 18.5 10.4 14A2 2 0 0 0 9 12.6L4.5 11 9 9.4A2 2 0 0 0 10.4 8z"/><path d="M18.5 3v3M17 4.5h3"/>
+  </svg>
+{/snippet}
+
+{#snippet historyIcon()}
+  <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+    <circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.35"/>
+    <path d="M7.5 4.6v3.1l2 1.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+{/snippet}
+
 {#snippet environmentItem(environment: Environment, isDefault: boolean)}
   <button class="menu-item" class:active={environment.id === activeEnvironmentId} type="button" onclick={() => useEnvironment(environment.id)} disabled={workspaceBlocked}>
     <span class="environment-menu-dot" class:in-use={environment.id === activeEnvironmentId} class:env-colored={Boolean(environment.color)} style:--env-color={environmentColorVar(environment)} aria-hidden="true"></span>
@@ -505,17 +559,14 @@
     <div class="saved-request-tabs" class:reordering={Boolean(draggedTabId)} class:instant={tabsInstant} class:fade-start={tabsHiddenBefore} class:fade-end={tabsHiddenAfter} role="tablist" use:tabListKeyboard bind:this={tabListEl}>
       <div class="saved-request-tab overview-request-tab" class:active={topView === 'overview'}>
         <button class="saved-request-tab-btn" role="tab" type="button" aria-label={overviewLabel} aria-selected={topView === 'overview'} tabindex={topView === 'overview' ? 0 : -1} onclick={() => (topView = 'overview')}>
-          <svg width="0.9375rem" height="0.9375rem" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M2 8.2h4.5M2 4.2h11M2 12.2h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          {@render overviewIcon()}
           <span class="tab-title">{overviewLabel}</span>
         </button>
       </div>
       {#if collectionRunnerOpen}
         <div class="saved-request-tab runner-tab" class:active={topView === 'runner'} class:dirty={collectionRunnerRunning} use:middleClick={workspaceBlocked ? undefined : closeCollectionRunner}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'runner'} tabindex={topView === 'runner' ? 0 : -1} onclick={() => (topView = 'runner')} disabled={workspaceBlocked}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="14.5" cy="4.5" r="2" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M9.5 9.5l3.4-1.8 2.4 3.1 3.2.6M12.2 10.6l-2 4.2-4 1.4M14.7 13.2l-1 3.7 2.5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            {@render runnerIcon()}
             <span class="tab-title">Runner</span>
           </button>
           <button class="tab-close" type="button" onclick={closeCollectionRunner} aria-label="Close runner tab" disabled={workspaceBlocked}><AddCloseIcon /></button>
@@ -524,9 +575,7 @@
       {#if gitTabOpen}
         <div class="saved-request-tab runner-tab git-workspace-tab" class:active={topView === 'git'} class:dirty={gitChangeCount > 0} use:middleClick={closeGitTab}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'git'} tabindex={topView === 'git' ? 0 : -1} onclick={openGitTab}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-              <path d="M4 12.2V4.8a2 2 0 114 0v5.4a2 2 0 104 0V3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
-            </svg>
+            {@render gitIcon()}
             <span class="tab-title">Git</span>
             {#if gitChangeCount > 0}
               <span class="git-tab-count">{gitChangeCount > 99 ? '99+' : gitChangeCount}</span>
@@ -538,10 +587,7 @@
       {#if mockTabOpen}
         <div class="saved-request-tab runner-tab" class:active={topView === 'mock'} use:middleClick={closeMockTab}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'mock'} tabindex={topView === 'mock' ? 0 : -1} onclick={openMockTab}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-              <rect x="2" y="3" width="11" height="9" rx="1.6" stroke="currentColor" stroke-width="1.35"/>
-              <path d="M2 6.2h11" stroke="currentColor" stroke-width="1.35"/>
-            </svg>
+            {@render mockIcon()}
             <span class="tab-title">Mock</span>
             {#if mockRunning}
               <span class="mock-tab-dot" aria-label="Mock server is running"></span>
@@ -559,9 +605,7 @@
       {#if cookiesTabOpen}
         <div class="saved-request-tab runner-tab cookies-tab" class:active={topView === 'cookies'} use:middleClick={workspaceBlocked ? undefined : closeCookiesTab}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'cookies'} tabindex={topView === 'cookies' ? 0 : -1} onclick={openCookiesTab} disabled={workspaceBlocked}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20.6 13.1A8.5 8.5 0 1 1 10.9 3.4a3 3 0 0 0 3.9 3.9 3 3 0 0 0 3.9 3.9 3 3 0 0 0 1.9 1.9z"/><path d="M8.2 9h.01M11.5 14.2h.01M7.4 16.2h.01M14.8 11.7h.01" stroke-width="2.8"/>
-            </svg>
+            {@render cookiesIcon()}
             <span class="tab-title">Cookies</span>
           </button>
           <button class="tab-close" type="button" onclick={closeCookiesTab} aria-label="Close Cookies tab" disabled={workspaceBlocked}><AddCloseIcon /></button>
@@ -570,7 +614,7 @@
       {#if loadTestTabTitle}
         <div class="saved-request-tab runner-tab loadtest-tab" class:active={topView === 'loadtest'} class:unsaved={Boolean(loadTestTabUnsaved)} use:middleClick={workspaceBlocked ? undefined : closeLoadTestTab}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'loadtest'} tabindex={topView === 'loadtest' ? 0 : -1} onclick={openLoadTestTab}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17l5-6 4 3 4-7 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            {@render loadtestIcon()}
             <span class="tab-title">{loadTestTabTitle}</span>
           </button>
           <button class="tab-close" type="button" onclick={closeLoadTestTab} aria-label="Close load test tab" disabled={workspaceBlocked}><AddCloseIcon /></button>
@@ -579,10 +623,7 @@
       {#if activeCollectionSettings}
         <div class="saved-request-tab runner-tab collection-settings-tab" class:active={topView === 'collection'} use:middleClick={workspaceBlocked ? undefined : closeCollectionSettings}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'collection'} tabindex={topView === 'collection' ? 0 : -1} onclick={() => (topView = 'collection')} disabled={workspaceBlocked}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-              <path d="M2.2 4h3.3l1.2 1.2h6.1v6.1a1.2 1.2 0 01-1.2 1.2H3.4a1.2 1.2 0 01-1.2-1.2V4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
-              <path d="M5 8.2h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-            </svg>
+            {@render collectionIcon()}
             <span class="tab-title">{activeFolderSettingsPath.at(-1) ?? activeCollectionSettings.name}</span>
           </button>
           <button class="tab-close" type="button" onclick={closeCollectionSettings} aria-label="Close collection settings" disabled={workspaceBlocked}><AddCloseIcon /></button>
@@ -591,9 +632,7 @@
       {#if agentTabOpen}
         <div class="saved-request-tab runner-tab" class:active={topView === 'agent'} use:middleClick={closeAgentTab}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'agent'} tabindex={topView === 'agent' ? 0 : -1} onclick={openAgentTab}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3.5 13.6 8a2 2 0 0 0 1.4 1.4l4.5 1.6-4.5 1.6a2 2 0 0 0-1.4 1.4L12 18.5 10.4 14A2 2 0 0 0 9 12.6L4.5 11 9 9.4A2 2 0 0 0 10.4 8z"/><path d="M18.5 3v3M17 4.5h3"/>
-            </svg>
+            {@render agentIcon()}
             <span class="tab-title">Agent</span>
           </button>
           <button class="tab-close" type="button" onclick={closeAgentTab} aria-label="Close agent"><AddCloseIcon /></button>
@@ -602,10 +641,7 @@
       {#if historyDetailOpen}
         <div class="saved-request-tab runner-tab" class:active={topView === 'history'} use:middleClick={closeHistoryDetail}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'history'} tabindex={topView === 'history' ? 0 : -1} onclick={() => (topView = 'history')}>
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-              <circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.35"/>
-              <path d="M7.5 4.6v3.1l2 1.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            {@render historyIcon()}
             <span class="tab-title">History</span>
           </button>
           <button class="tab-close" type="button" onclick={closeHistoryDetail} aria-label="Close history entry"><AddCloseIcon /></button>
@@ -656,48 +692,60 @@
         {#if tabMenuOpen}
           <div class="menu tab-overflow-menu" role="listbox" aria-label="Open tabs">
             <button class="menu-item" role="option" class:active={topView === 'overview'} aria-selected={topView === 'overview'} type="button" onclick={() => pickTab(() => (topView = 'overview'))}>
+              {@render overviewIcon()}
               <span class="tab-overflow-name">Overview</span>
             </button>
             {#if collectionRunnerOpen}
               <button class="menu-item" role="option" class:active={topView === 'runner'} aria-selected={topView === 'runner'} type="button" onclick={() => pickTab(() => (topView = 'runner'))} disabled={workspaceBlocked}>
+                {@render runnerIcon()}
                 <span class="tab-overflow-name">Runner</span>
               </button>
             {/if}
             {#if gitTabOpen}
               <button class="menu-item" role="option" class:active={topView === 'git'} aria-selected={topView === 'git'} type="button" onclick={() => pickTab(openGitTab)}>
+                {@render gitIcon()}
                 <span class="tab-overflow-name">Git</span>
               </button>
             {/if}
             {#if proxyTabOpen}
-              <button class="menu-item" role="option" aria-selected={topView === 'proxy'} type="button" onclick={() => pickTab(openProxyTab)}>Capture</button>
+              <button class="menu-item" role="option" aria-selected={topView === 'proxy'} type="button" onclick={() => pickTab(openProxyTab)}>
+                <ProxyIcon size="0.875rem" strokeWidth={2} />
+                <span class="tab-overflow-name">Capture</span>
+              </button>
             {/if}
             {#if mockTabOpen}
               <button class="menu-item" role="option" class:active={topView === 'mock'} aria-selected={topView === 'mock'} type="button" onclick={() => pickTab(openMockTab)}>
+                {@render mockIcon()}
                 <span class="tab-overflow-name">Mock</span>
               </button>
             {/if}
             {#if cookiesTabOpen}
               <button class="menu-item" role="option" class:active={topView === 'cookies'} aria-selected={topView === 'cookies'} type="button" onclick={() => pickTab(openCookiesTab)} disabled={workspaceBlocked}>
+                {@render cookiesIcon()}
                 <span class="tab-overflow-name">Cookies</span>
               </button>
             {/if}
             {#if loadTestTabTitle}
               <button class="menu-item" role="option" class:active={topView === 'loadtest'} aria-selected={topView === 'loadtest'} type="button" onclick={() => pickTab(openLoadTestTab)}>
+                {@render loadtestIcon()}
                 <span class="tab-overflow-name">{loadTestTabTitle}</span>
               </button>
             {/if}
             {#if activeCollectionSettings}
               <button class="menu-item" role="option" class:active={topView === 'collection'} aria-selected={topView === 'collection'} type="button" onclick={() => pickTab(() => (topView = 'collection'))} disabled={workspaceBlocked}>
+                {@render collectionIcon()}
                 <span class="tab-overflow-name">{activeFolderSettingsPath.at(-1) ?? activeCollectionSettings.name}</span>
               </button>
             {/if}
             {#if agentTabOpen}
               <button class="menu-item" role="option" class:active={topView === 'agent'} aria-selected={topView === 'agent'} type="button" onclick={() => pickTab(openAgentTab)}>
+                {@render agentIcon()}
                 <span class="tab-overflow-name">Agent</span>
               </button>
             {/if}
             {#if historyDetailOpen}
               <button class="menu-item" role="option" class:active={topView === 'history'} aria-selected={topView === 'history'} type="button" onclick={() => pickTab(() => (topView = 'history'))}>
+                {@render historyIcon()}
                 <span class="tab-overflow-name">History</span>
               </button>
             {/if}

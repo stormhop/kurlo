@@ -324,9 +324,13 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect.poll(async () => tabs.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
     await expect.poll(async () => page.locator('.saved-request-tab:not(.overview-request-tab)').first().evaluate(tab => tab.getBoundingClientRect().width)).toBeLessThan(140);
 
+    await page.getByRole('button', { name: 'Capture proxy' }).click();
     await overflowButton.click();
     const list = page.getByRole('listbox', { name: 'Open tabs' });
-    await expect(list.getByRole('option')).toHaveCount(9);
+    await expect(list.getByRole('option')).toHaveCount(10);
+    for (const name of ['Overview', 'Capture']) {
+      await expect(list.getByRole('option', { name, exact: true }).locator('svg[aria-hidden="true"]')).toBeVisible();
+    }
     expect(await list.evaluate(menu => {
       const box = menu.getBoundingClientRect();
       return menu.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 16));

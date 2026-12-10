@@ -5,6 +5,12 @@ All notable changes to Kurlo are documented here. This project follows
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Open tabs.** Overview, Capture and other workspace screens now show their tab icons in the open tabs menu.
+
 ## [3.3.1] - 2026-12-05
 
 Every change and fix is listed in the full release notes at https://kurlo.dev/changelog/.
