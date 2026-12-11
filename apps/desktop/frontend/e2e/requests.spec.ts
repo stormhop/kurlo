@@ -1154,6 +1154,52 @@ test('keeps the empty response actions reachable in a short window', async ({ pa
   expect(box!.y + box!.height).toBeLessThanOrEqual(panel!.y + panel!.height + 1);
 });
 
+test('finds text in pre-request and test scripts with case, word and regex options', async ({ page }, testInfo) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'HTTP Request');
+  await chooseRequestSection(page, 'Scripts');
+  await page.getByRole('tab', { name: /Tests/ }).click();
+  const testsEditor = page.getByTestId('test-script-editor');
+  await fillCodeEditor(page, 'test-script-editor', 'const total = pm.response.json().totalCount;\npm.test("Total", () => pm.expect(total).to.be.above(0));');
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+F`);
+  const panel = testsEditor.getByRole('search', { name: 'Find in editor' });
+  const find = panel.getByRole('textbox', { name: 'Find' });
+  await expect(find).toBeFocused();
+  await find.pressSequentially('total');
+  await expect(testsEditor.locator('.cm-searchMatch')).toHaveCount(4);
+  await expect(panel.locator('.editor-search-count')).toHaveText('4 found');
+  await panel.getByRole('button', { name: 'Match case', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Match case', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(testsEditor.locator('.cm-searchMatch')).toHaveCount(3);
+  await find.press('Alt+W');
+  await expect(panel.getByRole('button', { name: 'Match whole word', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(testsEditor.locator('.cm-searchMatch')).toHaveCount(2);
+  await find.press('Enter');
+  await expect(panel.locator('.editor-search-count')).toHaveText('1/2');
+  await find.press('Enter');
+  await expect(panel.locator('.editor-search-count')).toHaveText('2/2');
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-script-search-${testInfo.project.name}.png`), animations: 'disabled' });
+  await panel.getByRole('textbox', { name: 'Replace' }).fill('sum');
+  await panel.getByRole('button', { name: 'Replace all', exact: true }).click();
+  await expect(testsEditor.locator('.cm-content')).toContainText('const sum = pm.response.json().totalCount;');
+  await expect(testsEditor.locator('.cm-content')).toContainText('pm.expect(sum)');
+  await find.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  await page.getByRole('tab', { name: /Pre-request/ }).click();
+  const preEditor = page.getByTestId('pre-request-script-editor');
+  await fillCodeEditor(page, 'pre-request-script-editor', 'pm.environment.set("token1", "a");\npm.environment.set("token22", "b");');
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+F`);
+  const prePanel = preEditor.getByRole('search', { name: 'Find in editor' });
+  await prePanel.getByRole('button', { name: 'Use regular expression', exact: true }).click();
+  await prePanel.getByRole('textbox', { name: 'Find' }).fill('token\\d{2}');
+  await expect(preEditor.locator('.cm-searchMatch')).toHaveCount(1);
+  await prePanel.getByRole('textbox', { name: 'Find' }).fill('token(');
+  await expect(prePanel.locator('.editor-search-field').first()).toHaveClass(/invalid/);
+});
+
 test('shows every assertion check in the menu of a single assertion row', async ({ page }, testInfo) => {
   await installKurloBridge(page);
   await page.goto('/');

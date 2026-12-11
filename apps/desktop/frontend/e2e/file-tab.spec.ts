@@ -303,7 +303,7 @@ test('saves a newly created request file from the File tab and updates the reque
   await expect(searchInput).toBeFocused();
   await searchInput.fill('https://updated');
   await page.keyboard.press('Escape');
-  await expect(page.locator('.cm-search')).toHaveCount(0);
+  await expect(page.getByRole('search', { name: 'Find in editor' })).toHaveCount(0);
   await expect(page.getByTestId('request-file-editor').locator('.cm-content')).toBeFocused();
   await page.locator('.file-tab').getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.requests.find(request => request.name === 'Created in editor')?.url)).toBe('https://updated.kurlo.test');

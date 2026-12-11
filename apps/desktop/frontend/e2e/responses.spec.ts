@@ -959,3 +959,36 @@ test('copies a JSON response with escaped Cyrillic as readable text', async ({ p
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.clipboard)).toBe('{"name":"Иван","quote":"\\u0022","path":"C:\\\\u0418"}');
 });
 
+test('filters, copies, selects and wheel-scrolls script output', async ({ page }, testInfo) => {
+  const tests = Array.from({ length: 60 }, (_, index) => ({ name: `Item ${index} has a price`, passed: index !== 7, ...(index === 7 ? { error: 'expected 0 to be above 0' } : {}) }));
+  await sendMockedResponse(page, '{"ok":true}', { tests, logs: ['price total: 1200', '[warn] cache is stale'] });
+  await page.locator('.tab-script').click();
+  const panel = page.locator('#response-panel-scripts');
+  await expect(panel.locator('.test-row')).toHaveCount(60);
+
+  const row = panel.locator('.test-row').first();
+  const rowBox = (await row.boundingBox())!;
+  expect(await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('.test-row')), { x: rowBox.x + 40, y: rowBox.y + rowBox.height / 2 })).toBe(true);
+  await page.mouse.move(rowBox.x + 40, rowBox.y + rowBox.height / 2);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await panel.locator('.test-name').first().evaluate(element => getComputedStyle(element).userSelect)).toBe('text');
+  await panel.evaluate(element => { element.scrollTop = 0; });
+
+  const filter = page.getByLabel('Filter tests and logs');
+  await filter.fill('item 7 ');
+  await expect(panel.locator('.test-row')).toHaveCount(1);
+  await expect(panel.locator('.test-row')).toContainText('expected 0 to be above 0');
+  await expect(panel.locator('.script-log-row')).toHaveCount(0);
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-script-output-filter-${testInfo.project.name}.png`), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.clipboard)).toBe('Tests\nFAIL Item 7 has a price — expected 0 to be above 0');
+
+  await filter.fill('stale');
+  await expect(panel.locator('.test-row')).toHaveCount(0);
+  await expect(panel.locator('.script-log-row')).toHaveCount(1);
+  await filter.fill('nothing like this');
+  await expect(panel.getByText('Nothing matches')).toBeVisible();
+  await filter.press('Escape');
+  await expect(panel.locator('.test-row')).toHaveCount(60);
+});

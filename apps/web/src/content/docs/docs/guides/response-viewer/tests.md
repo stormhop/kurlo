@@ -17,6 +17,12 @@ The *Scripts* tab is enabled whenever a request had a pre-request or test script
 
 If a request had no scripts attached, this tab shows *"No scripts ran for this request."*
 
+## Filter and copy the output
+
+Type in **Filter** above the blocks to keep only the tests and log lines that contain the text, for example a test name or a value you logged. Letter case is ignored, and `Esc` clears the filter.
+
+**Copy** puts the shown output on the clipboard as plain text: one line per test with `PASS` or `FAIL` and its error, then the logs. You can also select any test name, error or log line with the mouse and copy it.
+
 For the full script API, see the [Scripting API reference](/docs/reference/scripting-api/).
 
 ## Common gotchas

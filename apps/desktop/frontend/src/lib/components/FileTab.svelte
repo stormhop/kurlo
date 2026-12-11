@@ -1,10 +1,10 @@
 <script module lang="ts">
   import { autocompletion } from '@codemirror/autocomplete';
-  import { search, searchKeymap } from '@codemirror/search';
   import { EditorView, keymap } from '@codemirror/view';
+  import { editorSearch } from '../editorSearch';
 
   const fileExtensions = [
-    search({ top: true }), keymap.of(searchKeymap), EditorView.lineWrapping,
+    editorSearch, EditorView.lineWrapping,
     autocompletion({ activateOnCompletion: option => option.type === 'property' }),
   ];
 </script>

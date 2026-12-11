@@ -22,4 +22,6 @@ pm.log("captured userId:", body.user.id)
 
 ![Passing test result and script output after an HTTP request](../../../../../assets/screenshots/response-viewer-tests.png)
 
+To find a line in a long script, press `Cmd/Ctrl F` in the editor. The search bar has the same **Aa**, **ab** and **.\*** options as the response search, `Enter` and `Shift+Enter` move between matches, and the second row replaces them. It works the same in pre-request scripts.
+
 Test results appear in the response **Scripts** panel with pass/fail counts. A `pm.test` in a pre-request script is reported too: it appears in the **Pre-request** block and counts in the collection runner, `kurlo run` and `kurlo mcp`.

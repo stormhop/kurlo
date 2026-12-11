@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOG_PREVIEW_CHARS, parseScriptLog, scriptLogPreview, scriptProblemCount } from '../lib/scriptLogs';
+import { LOG_PREVIEW_CHARS, parseScriptLog, scriptLogMatches, scriptLogPreview, scriptOutputText, scriptProblemCount, scriptTestMatches } from '../lib/scriptLogs';
 import { isVariableReferenceOnly } from '../lib/variables';
 
 describe('parseScriptLog', () => {
@@ -63,5 +63,23 @@ describe('scriptLogPreview', () => {
   it('keeps the first lines of a many-line log', () => {
     const text = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join('\n');
     expect(scriptLogPreview(text)).toBe(`${Array.from({ length: 8 }, (_, i) => `line ${i + 1}`).join('\n')}…`);
+  });
+});
+
+describe('script output filter and copy', () => {
+  it('filters tests by name or error and logs by text', () => {
+    expect(scriptTestMatches({ name: 'Status is 200', passed: true }, 'status')).toBe(true);
+    expect(scriptTestMatches({ name: 'Body', passed: false, error: 'expected 1 to equal 2' }, 'EQUAL')).toBe(true);
+    expect(scriptTestMatches({ name: 'Body', passed: true }, 'status')).toBe(false);
+    expect(scriptLogMatches('[warn] token expires soon', 'token')).toBe(true);
+    expect(scriptLogMatches('[warn] token expires soon', 'warn')).toBe(false);
+    expect(scriptLogMatches('anything', '  ')).toBe(true);
+  });
+
+  it('copies the output as plain text', () => {
+    expect(scriptOutputText([
+      { title: 'Pre-request', tests: [], logs: [] },
+      { title: 'Tests', error: '', tests: [{ name: 'Status is 200', passed: true }, { name: 'Has id', passed: false, error: 'missing id' }], logs: ['user: 42', '[error] boom'] },
+    ])).toBe('Tests\nPASS Status is 200\nFAIL Has id — missing id\nuser: 42\nerror: boom');
   });
 });

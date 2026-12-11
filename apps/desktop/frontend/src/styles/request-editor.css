@@ -2125,12 +2125,34 @@
   }
 }
 
+.script-results-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+
+.script-results-filter {
+  flex: 0 1 18rem;
+  min-width: 0;
+  color: var(--text-3);
+}
+
+.script-results-filter input {
+  min-width: 0;
+  flex: 1;
+}
+
+.script-results-copy {
+  margin-left: auto;
+}
+
 .script-result-block {
   flex: 0 0 auto;
   min-height: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .script-result-header {

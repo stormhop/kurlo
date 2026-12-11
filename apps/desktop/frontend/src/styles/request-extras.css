@@ -97,6 +97,64 @@
   border-color: var(--danger);
 }
 
+.editor-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1-5) var(--space-2);
+  font-family: var(--font-ui);
+}
+
+.editor-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.editor-search-field {
+  flex: 0 1 24rem;
+  min-width: 0;
+  color: var(--text-3);
+}
+
+.editor-search-field > input {
+  min-width: 3rem;
+  flex: 1;
+}
+
+.editor-search-field.invalid {
+  border-color: var(--danger);
+}
+
+.editor-search-toggle {
+  min-width: 1.375rem;
+  padding: 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  color: var(--text-3);
+}
+
+.editor-search-toggle[aria-pressed="true"] {
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+
+.editor-search-toggle-wholeWord .search-toggle-glyph {
+  border-bottom: 1px solid currentColor;
+  line-height: 1;
+}
+
+.editor-search-count {
+  color: var(--text-3);
+  font-size: var(--text-micro);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.editor-search-close {
+  margin-left: auto;
+}
+
 .body-editor-wrap {
   display: flex;
   flex-direction: column;

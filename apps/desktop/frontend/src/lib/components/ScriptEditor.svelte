@@ -1,5 +1,6 @@
 <script lang="ts">
   import CodeEditor from '../CodeEditor.svelte';
+  import { editorSearch } from '../editorSearch';
   import { completeScript, type ScriptScope } from '../scriptCompletion';
   import { editorVm } from '../stores/editorVm';
   import type { Collection, KVRow } from '../types/models';
@@ -34,4 +35,5 @@
 </script>
 
 <CodeEditor bind:value language="javascript" fillHeight {placeholder} {testId} {ariaLabel}
+  editorExtensions={editorSearch}
   completionSource={context => completeScript(context, { tests, names })} />

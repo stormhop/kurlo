@@ -1001,7 +1001,11 @@ code,
 .resp-header-val,
 .kv-auto-key,
 .kv-auto-value,
-.kv-auto-note {
+.kv-auto-note,
+.test-name,
+.test-err,
+.log-msg,
+.script-error-msg {
   -webkit-user-select: text;
   user-select: text;
 }
