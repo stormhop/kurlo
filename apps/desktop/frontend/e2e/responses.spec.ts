@@ -8,7 +8,7 @@ import { DOCS_VIEWPORT, docsScreenshotDir } from './support/config';
 
 import { captureDocsScreenshot } from './support/screenshots';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { readFile } from 'node:fs/promises';
 
@@ -871,3 +871,91 @@ test('explains the status and size, lists cookies and wraps lines on request', a
   expect((await tokenLine.boundingBox())!.height).toBeLessThan(30);
   expect(await page.evaluate(() => localStorage.getItem('kurlo.responseWrap.v1'))).toBe('false');
 });
+
+async function sendMockedResponse(page: Page, body: string, scripts: { tests?: Array<{ name: string; passed: boolean; error?: string }>; logs?: string[] } = {}) {
+  await installKurloBridge(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('Clipboard is not available')) } }));
+  await page.goto('/');
+  await page.evaluate(({ body, scripts }) => {
+    (window as E2EWindow).go.api.App.SendRequest = async () => ({
+      statusCode: 200, status: '200 OK',
+      headers: [{ key: 'Content-Type', value: 'application/json' }],
+      body, duration: 9, size: body.length,
+      preRequestResult: { tests: [], logs: [] },
+      testResult: { tests: scripts.tests ?? [], logs: scripts.logs ?? [] },
+    });
+  }, { body, scripts });
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'HTTP Request');
+  await page.getByLabel('Request URL').fill('https://api.kurlo.test/people');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('200 OK')).toBeVisible();
+}
+
+test('searches a long response by case, whole word and regex without moving the app', async ({ page }, testInfo) => {
+  const people = Array.from({ length: 900 }, (_, index) => ({ id: index, name: index % 3 ? `Ivan ${index}` : `иван_${index}`, title: index === 777 ? 'IVAN the Great' : 'member' }));
+  await page.addInitScript(() => {
+    const original = Element.prototype.scrollIntoView;
+    (window as unknown as { searchScrolls: number }).searchScrolls = 0;
+    Element.prototype.scrollIntoView = function (this: Element, ...args: Parameters<Element['scrollIntoView']>) {
+      if (this.classList.contains('rsp-search-hit')) (window as unknown as { searchScrolls: number }).searchScrolls += 1;
+      return original.apply(this, args);
+    };
+  });
+  await sendMockedResponse(page, JSON.stringify(people));
+  const viewer = page.getByRole('textbox', { name: 'Response body', exact: true });
+  const shellBox = await page.locator('.response-status-bar').boundingBox();
+
+  await page.getByRole('button', { name: 'Search response', exact: true }).click();
+  const search = page.getByLabel('Search response body');
+  const count = page.locator('.response-search-count');
+  await search.fill('Great');
+  await expect(count).toHaveText('1/1');
+  await expect(viewer.locator('.rsp-search-current')).toHaveText('Great');
+  const shifted = await page.evaluate(() => {
+    const viewerNode = document.querySelector('.response-body-viewer');
+    const moved: string[] = [];
+    for (let node = viewerNode?.parentElement; node; node = node.parentElement) {
+      if (node.scrollTop || node.scrollLeft) moved.push(`${node.tagName}.${node.className}`);
+    }
+    if (document.scrollingElement?.scrollTop || document.scrollingElement?.scrollLeft) moved.push('document');
+    return moved;
+  });
+  expect(shifted).toEqual([]);
+  await search.press('Enter');
+  expect(await page.evaluate(() => (window as unknown as { searchScrolls: number }).searchScrolls)).toBe(0);
+  expect(await page.locator('.response-status-bar').boundingBox()).toEqual(shellBox);
+
+  await search.fill('ivan');
+  await expect(count).toHaveText('1/601');
+  await page.getByRole('button', { name: 'Match case', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Match case', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(count).toHaveText('0/0');
+  await search.fill('иван');
+  await expect(count).toHaveText('1/300');
+  await page.getByRole('button', { name: 'Match whole word', exact: true }).click();
+  await expect(count).toHaveText('0/0');
+  await page.getByRole('button', { name: 'Match whole word', exact: true }).click();
+  await page.getByRole('button', { name: 'Match case', exact: true }).click();
+
+  await search.fill('IVAN \\d+');
+  await expect(count).toHaveText('0/0');
+  await search.press('Alt+R');
+  await expect(page.getByRole('button', { name: 'Use regular expression', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(count).toHaveText('1/600');
+  await expect(viewer.locator('.rsp-search-current')).toHaveText('Ivan 1');
+  await search.fill('Ivan (');
+  await expect(page.locator('.response-search-box')).toHaveClass(/invalid/);
+  await expect(count).toHaveText('0/0');
+  await search.fill('"title": "[A-Z]{4} ');
+  await expect(count).toHaveText('1/1');
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-response-search-options-${testInfo.project.name}.png`), animations: 'disabled' });
+});
+
+test('copies a JSON response with escaped Cyrillic as readable text', async ({ page }) => {
+  const body = '{"name":"\\u0418\\u0432\\u0430\\u043d","quote":"\\u0022","path":"C:\\\\u0418"}';
+  await sendMockedResponse(page, body);
+  await page.getByRole('button', { name: 'Copy response', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.clipboard)).toBe('{"name":"Иван","quote":"\\u0022","path":"C:\\\\u0418"}');
+});
+

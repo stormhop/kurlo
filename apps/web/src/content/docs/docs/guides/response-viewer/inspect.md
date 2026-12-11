@@ -15,4 +15,4 @@ The thin row at the top of the response panel summarizes the result:
 - **Duration** — total time from request build to body fully read, in milliseconds. Hover the duration pill to see a timing breakdown (DNS, TCP connect, TLS handshake, time-to-first-byte, body read).
 - **Size** — uncompressed body size. For [paged responses](/docs/guides/response-viewer/large-responses/), this is the size of the whole payload. Hover it to see the size of the headers and the body. When the server compressed the body, for example with `gzip` or `br`, Kurlo also shows the compressed size it received, and the total uses that size.
 
-Click **Save to file** (the download arrow) to write the body to a file. Click **Copy response** to copy it to the clipboard.
+Click **Save to file** (the download arrow) to write the body to a file. Click **Copy response** to copy it to the clipboard. In a JSON response, escaped characters such as `\u0418\u0432\u0430\u043d` are copied as the text they stand for (`Иван`); quotes, backslashes and control characters stay escaped, so the copy is still valid JSON.

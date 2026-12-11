@@ -154,6 +154,21 @@ export function prettyJson(raw: string) {
   try { return JSON.stringify(JSON.parse(raw), null, 2); } catch { return raw; }
 }
 
+function printableJsonChar(code: number) {
+  return code >= 0x20 && code !== 0x22 && code !== 0x5c && (code < 0x7f || code > 0x9f) && code !== 0x2028 && code !== 0x2029;
+}
+
+export function unescapeJsonUnicode(raw: string) {
+  if (!raw.includes('\\u')) return raw;
+  return raw.replace(/\\(?:\\|u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4}))/g, (match, high?: string, low?: string, single?: string) => {
+    if (high && low) return String.fromCharCode(parseInt(high, 16), parseInt(low, 16));
+    if (!single) return match;
+    const code = parseInt(single, 16);
+    if (code >= 0xd800 && code <= 0xdfff) return match;
+    return printableJsonChar(code) ? String.fromCharCode(code) : match;
+  });
+}
+
 const MARKUP_VOID_TAGS = new Set([
   'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
   'param', 'source', 'track', 'wbr',

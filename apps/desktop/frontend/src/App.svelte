@@ -437,6 +437,7 @@
   $effect(() => {
     vm.response;
     vm.responseSearch;
+    vm.responseSearchOptions;
     vm.responseBodyPage;
     vm.responseBodyIsPaged;
     vm.responseFilterOpen;

@@ -13,7 +13,11 @@ Click the magnifying glass at the right end of the status row (or press the sear
 - `Enter` / `Shift+Enter` — same as next / previous
 - `Esc` — close the search bar without clearing the response
 
-Search is case-insensitive.
+Search ignores letter case by default. The three buttons in the search bar narrow it down, as in VS Code:
+
+- **Aa** (`Alt+C`) — match case
+- **ab** (`Alt+W`) — match whole words only, Cyrillic and other alphabets included
+- **.\*** (`Alt+R`) — read the query as a JavaScript regular expression, such as `"id": \d{3,}`. An invalid expression outlines the bar in red and finds nothing.
 
 ![Response body search highlighting one match](../../../../../assets/screenshots/response-viewer-search.png)
 
@@ -40,6 +44,7 @@ For a JSON response, the funnel button next to search opens a filter bar above t
 ## Limits and details
 
 - **Search in paged responses** covers the visible page. Switch pages to search the rest.
+- A regular expression matches within one line at a time, so `^` and `$` mean the start and end of a line, and a match never spans a line break.
 - The filter applies once you pause typing, or at once when you press `Enter`, so a large body is not filtered again on every keystroke. **Copy** always uses what is in the bar.
 - Numbers larger than JavaScript can hold exactly, such as long numeric IDs, can lose their last digits in the filtered view. The unfiltered body shows them as received.
 

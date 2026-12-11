@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import { editorVm } from '../stores/editorVm';
   import { tabListKeyboard } from '../a11y';
-  import type { ResponseRenderMode } from '../response-render';
+  import { responseSearchError, type ResponseRenderMode, type ResponseSearchOptions } from '../response-render';
   import type { HttpResponse } from '../backend';
   import ResponseBodyViewer from './ResponseBodyViewer.svelte';
   import KurloBird from './KurloBird.svelte';
@@ -109,6 +109,17 @@
   } = $props();
 
   let responseSearchInput = $state<HTMLInputElement | undefined>();
+  const searchToggles: Array<{ key: keyof ResponseSearchOptions; label: string; text: string }> = [
+    { key: 'caseSensitive', label: 'Match case', text: 'Aa' },
+    { key: 'wholeWord', label: 'Match whole word', text: 'ab' },
+    { key: 'regex', label: 'Use regular expression', text: '.*' },
+  ];
+  const responseSearchProblem = $derived(responseSearchError(responseSearch, vm.responseSearchOptions));
+
+  function toggleSearchOption(key: keyof ResponseSearchOptions) {
+    vm.responseSearchOptions = { ...vm.responseSearchOptions, [key]: !vm.responseSearchOptions[key] };
+    responseSearchIndex = 0;
+  }
   let responseFilterInput = $state<HTMLInputElement | undefined>();
   let canFilter = $derived(Boolean(response?.body && !response.bodyIsBinary && !response.error && vm.isJsonResponse(response)));
   let filterResult = $derived(vm.responseFilterResult);
@@ -359,7 +370,7 @@
       </div>
       <div class="status-right">
         {#if responseSearchOpen}
-          <div class="field field-md field-wrap response-search-box">
+          <div class="field field-md field-wrap response-search-box" class:invalid={Boolean(responseSearchProblem)}>
             <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
               <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
               <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
@@ -371,11 +382,22 @@
               onkeydown={onResponseSearchKeydown}
               placeholder="Search…"
               aria-label="Search response body"
+              aria-invalid={Boolean(responseSearchProblem)}
               autocomplete="off"
               autocorrect="off"
               autocapitalize="none"
               spellcheck={false}
             />
+            {#each searchToggles as toggle (toggle.key)}
+              <button
+                class="btn btn-ghost btn-xs response-search-toggle response-search-toggle-{toggle.key}"
+                type="button"
+                aria-label={toggle.label}
+                aria-pressed={Boolean(vm.responseSearchOptions[toggle.key])}
+                onmousedown={event => event.preventDefault()}
+                onclick={() => toggleSearchOption(toggle.key)}
+              ><span class="search-toggle-glyph">{toggle.text}</span></button>
+            {/each}
             <span class="response-search-count">{responseSearchTotal ? Math.min(Math.max(responseSearchIndex, 0), responseSearchTotal - 1) + 1 : 0}/{responseSearchTotal}</span>
             <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={prevResponseMatch} disabled={!responseSearchTotal} aria-label="Previous match">↑</button>
             <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={nextResponseMatch} disabled={!responseSearchTotal} aria-label="Next match">↓</button>
@@ -573,6 +595,7 @@
           mode={responseRenderMode}
           search={responseSearch}
           searchIndex={responseSearchIndex}
+          searchOptions={vm.responseSearchOptions}
           virtualized={responseBodyVirtualized}
           page={responseBodyPage}
           bind:folded={foldedLines}

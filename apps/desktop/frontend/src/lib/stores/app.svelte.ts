@@ -83,6 +83,7 @@ import { requestStateFeature } from './features/requestState';
 import { realtimeFeature } from './features/realtime';
 import { responseFeature } from './features/response';
 import type { ResponseFormatChoice } from '../responseFormat';
+import type { ResponseSearchOptions } from '../response-render';
 import { snippetsFeature } from './features/snippets';
 import { sseFeature } from './features/sse';
 import { websocketFeature } from './features/websocket';
@@ -1278,6 +1279,7 @@ class AppVM {
 
   responseSearchOpen = $state(false);
   responseSearch = $state('');
+  responseSearchOptions = $state<ResponseSearchOptions>({});
   responseFilterOpen = $state(false);
   responseFilter = $state('');
   responseFilterQuery = $state('');

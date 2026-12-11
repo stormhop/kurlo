@@ -6,10 +6,12 @@
     renderResponseBodyLine,
     responseMatchLine,
     type ResponseRenderMode,
+    type ResponseSearchOptions,
   } from '../response-render';
   import { responseFieldAtLine, type JsonPath, type ResponseField } from '../responseFields';
   import ResponseFieldMenu from './ResponseFieldMenu.svelte';
   import { responseFoldRegions, unfoldAround, visibleResponseLines } from '../responseFolding';
+  import { scrollIntoViewWithin } from '../scrollWithin';
 
   const BASE_LINE_HEIGHT = 20;
   const VIRTUAL_OVERSCAN = 600;
@@ -20,6 +22,7 @@
     mode,
     search,
     searchIndex,
+    searchOptions = {},
     virtualized,
     page,
     folded = $bindable(new Set<number>()),
@@ -32,6 +35,7 @@
     mode: ResponseRenderMode;
     search: string;
     searchIndex: number;
+    searchOptions?: ResponseSearchOptions;
     virtualized: boolean;
     page: number;
     folded?: Set<number>;
@@ -56,7 +60,7 @@
   let rawLines = $derived(source.split(/\r\n|\r|\n/));
   let foldRegions = $derived(responseFoldRegions(source, mode));
   let displayLines = $derived(visibleResponseLines(rawLines.length, foldRegions, folded));
-  let matchOffsets = $derived(buildResponseMatchOffsets(rawLines, search));
+  let matchOffsets = $derived(buildResponseMatchOffsets(rawLines, search, searchOptions));
   let currentMatchLine = $derived(responseMatchLine(matchOffsets, searchIndex));
   let virtualWindow = $derived.by(() => {
     if (!virtualized) return { start: 0, end: displayLines.length, before: 0, after: 0 };
@@ -82,6 +86,7 @@
         search,
         { value: matchOffsets[index] ?? 0 },
         searchIndex,
+        searchOptions,
       );
       const region = foldRegions.get(index);
       if (!region) return { ...rendered, region: null, isFolded: false };
@@ -326,10 +331,10 @@
         scrollTop = nextTop;
       }
     }
-    queueMicrotask(() => viewer?.querySelector('.rsp-search-current')?.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-    }));
+    queueMicrotask(() => {
+      const hit = viewer?.querySelector<HTMLElement>('.rsp-search-current');
+      if (viewer && hit) scrollIntoViewWithin(viewer, hit);
+    });
   });
 </script>
 

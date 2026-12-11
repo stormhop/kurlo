@@ -1,14 +1,16 @@
 import { openFileDialog, readTextFile, saveFileDialog, saveResponseBody } from '../../backend';
 import { emptyHttpResponse } from '../../wire';
 import type { HttpResponse, ScriptResult } from '../../backend';
-import { countMatchesAsync, shouldVirtualizeResponseBody } from '../../response-render';
+import { countMatchesAsync, shouldVirtualizeResponseBody, type ResponseSearchOptions } from '../../response-render';
 import { diffResponseBodies, type ResponseDiff } from '../../responseDiff';
 import { applyJsonFilter, type JsonFilterResult } from '../../jsonFilter';
 import type { GrpcResponse, RequestExample, RequestType, ResponseTab } from '../../types/models';
 import { responseFromExample } from '../../examples';
-import { clamp, clipboardCopy, formatSize } from '../../utils';
+import { clamp, clipboardCopy, formatSize, unescapeJsonUnicode } from '../../utils';
+import { scrollIntoViewWithin } from '../../scrollWithin';
 import { fileExtensionForFormat, formatResponseText, renderModeForFormat, resolveResponseFormat, type ResolvedResponseFormat, type ResponseFormatChoice } from '../../responseFormat';
 
+const RESPONSE_SEARCH_OPTION_KEYS: Record<string, keyof ResponseSearchOptions> = { KeyC: 'caseSensitive', KeyW: 'wholeWord', KeyR: 'regex' };
 const RESPONSE_PAGE_CHARS = 512 * 1024;
 const LARGE_RESPONSE_BYTES = 10 * 1024 * 1024;
 const responseDisplayCache = new WeakMap<HttpResponse, {
@@ -69,6 +71,7 @@ type ResponseHost = {
   resolvedResponseFormat: (resp?: HttpResponse | null) => ResolvedResponseFormat;
   responseFormatChoiceFor: (resp: HttpResponse | null) => ResponseFormatChoice;
   responseSearch: string;
+  responseSearchOptions: ResponseSearchOptions;
   responseSearchCounting: boolean;
   responseSearchIndex: number;
   responseSearchOpen: boolean;
@@ -394,8 +397,10 @@ export const responseFeature = {
   },
 
   scheduleResponseSearchCount(this: ResponseHost) {
-    const query = this.responseSearch.trim();
+    const options = this.responseSearchOptions;
+    const query = options.regex ? this.responseSearch : this.responseSearch.trim();
     const key = [
+      `${options.caseSensitive ? 1 : 0}${options.wholeWord ? 1 : 0}${options.regex ? 1 : 0}`,
       this.response?.statusCode ?? 0,
       this.response?.size ?? 0,
       this.response?.duration ?? 0,
@@ -423,6 +428,7 @@ export const responseFeature = {
     this._responseSearchCountTimer = window.setTimeout(() => {
       this._responseSearchCountTimer = undefined;
       void countMatchesAsync(source, query, {
+        search: options,
         shouldContinue: () => token === this._responseSearchCountToken,
       }).then((count) => {
         if (token !== this._responseSearchCountToken) return;
@@ -435,7 +441,9 @@ export const responseFeature = {
 
   scrollCurrentSearchMatch(this: ResponseHost) {
     setTimeout(() => {
-      document.querySelector('.rsp-search-current')?.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const hit = document.querySelector<HTMLElement>('.rsp-search-current');
+      const viewer = hit?.closest<HTMLElement>('.response-body-viewer');
+      if (hit && viewer) scrollIntoViewWithin(viewer, hit);
     }, 0);
   },
 
@@ -471,6 +479,12 @@ export const responseFeature = {
       else this.nextResponseMatch();
     }
     if (e.key === 'Escape') this.responseSearchOpen = false;
+    const option = e.altKey && !e.ctrlKey && !e.metaKey ? RESPONSE_SEARCH_OPTION_KEYS[e.code] : undefined;
+    if (option) {
+      e.preventDefault();
+      this.responseSearchOptions = { ...this.responseSearchOptions, [option]: !this.responseSearchOptions[option] };
+      this.responseSearchIndex = 0;
+    }
   },
 
   clampResponseSearchIndex(this: ResponseHost) {
@@ -485,7 +499,8 @@ export const responseFeature = {
     if (!this.response) return;
     if (this.responseFilterQuery !== this.responseFilter) this.applyResponseFilterNow();
     const filtered = this.responseFilterResult;
-    await clipboardCopy(this.response.error || (filtered?.ok ? filtered.text : this.response.body));
+    const body = this.resolvedResponseFormat(this.response).format === 'json' ? unescapeJsonUnicode(this.response.body) : this.response.body;
+    await clipboardCopy(this.response.error || (filtered?.ok ? filtered.text : body));
     this.copiedBody = true;
     setTimeout(() => (this.copiedBody = false), 2000);
   },

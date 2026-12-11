@@ -3,10 +3,25 @@ import { escapeHtml } from './utils';
 
 export type ResponseRenderMode = 'json' | 'html' | 'text';
 
+export type ResponseSearchOptions = {
+  caseSensitive?: boolean;
+  wholeWord?: boolean;
+  regex?: boolean;
+};
+
 type CountMatchesOptions = {
   chunkSize?: number;
   shouldContinue?: () => boolean;
+  search?: ResponseSearchOptions;
 };
+
+type SearchPlan =
+  | { kind: 'none' }
+  | { kind: 'literal'; needle: string; caseSensitive: boolean }
+  | { kind: 'pattern'; re: RegExp };
+
+const searchPlanCache = new Map<string, SearchPlan>();
+const SEARCH_PLAN_CACHE_LIMIT = 32;
 
 const DEFAULT_MATCH_CHUNK_SIZE = 256 * 1024;
 const RESPONSE_DOM_NODE_BUDGET = 2_500;
@@ -14,9 +29,99 @@ const RESPONSE_LONG_LINE_CHARS = 4_096;
 const RESPONSE_TEXT_CHARS_PER_COST_UNIT = 256;
 const JSON_TOKEN_RE = /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
 
-function countMatchesChunk(source: string, needle: string, start: number, end: number) {
+function escapeRegExp(text: string) {
+  return text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+}
+
+function compilePattern(source: string, options: ResponseSearchOptions): RegExp | null {
+  const flags = options.caseSensitive ? 'gu' : 'giu';
+  const body = options.wholeWord ? `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])` : source;
+  try {
+    return new RegExp(body, flags);
+  } catch {
+    if (!options.regex) return null;
+  }
+  const loose = options.wholeWord ? `(?<!\\w)(?:${source})(?!\\w)` : source;
+  try {
+    return new RegExp(loose, flags.replace('u', ''));
+  } catch {
+    return null;
+  }
+}
+
+function buildSearchPlan(query: string, options: ResponseSearchOptions): SearchPlan {
+  const text = options.regex ? query : query.trim();
+  if (!text) return { kind: 'none' };
+  if (!options.regex && !options.wholeWord) {
+    return { kind: 'literal', needle: options.caseSensitive ? text : text.toLowerCase(), caseSensitive: Boolean(options.caseSensitive) };
+  }
+  const re = compilePattern(options.regex ? text : escapeRegExp(text), options);
+  return re ? { kind: 'pattern', re } : { kind: 'none' };
+}
+
+function searchPlan(query: string, options: ResponseSearchOptions = {}): SearchPlan {
+  const key = `${options.caseSensitive ? 1 : 0}${options.wholeWord ? 1 : 0}${options.regex ? 1 : 0}${query}`;
+  const cached = searchPlanCache.get(key);
+  if (cached) return cached;
+  const plan = buildSearchPlan(query, options);
+  if (searchPlanCache.size >= SEARCH_PLAN_CACHE_LIMIT) searchPlanCache.clear();
+  searchPlanCache.set(key, plan);
+  return plan;
+}
+
+export function responseSearchError(query: string, options: ResponseSearchOptions = {}): string {
+  if (!options.regex || !query) return '';
+  return searchPlan(query, options).kind === 'none' ? 'Invalid regular expression' : '';
+}
+
+function lineMatchRanges(line: string, plan: SearchPlan): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  if (plan.kind === 'literal') {
+    const haystack = plan.caseSensitive ? line : line.toLowerCase();
+    let pos = 0;
+    while (true) {
+      const idx = haystack.indexOf(plan.needle, pos);
+      if (idx === -1) break;
+      ranges.push([idx, idx + plan.needle.length]);
+      pos = idx + plan.needle.length;
+    }
+  } else if (plan.kind === 'pattern') {
+    const re = plan.re;
+    re.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(line)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (end === start) {
+        re.lastIndex = start + ((line.codePointAt(start) ?? 0) > 0xffff ? 2 : 1);
+        if (re.lastIndex > line.length) break;
+        continue;
+      }
+      ranges.push([start, end]);
+    }
+  }
+  return ranges;
+}
+
+function countPatternLines(source: string, plan: SearchPlan, from: number, budget: number) {
+  let count = 0;
+  let pos = from;
+  while (pos <= source.length && budget > 0) {
+    let next = source.indexOf('\n', pos);
+    if (next === -1) next = source.length;
+    let end = next;
+    if (end > pos && source.charCodeAt(end - 1) === 13) end -= 1;
+    count += lineMatchRanges(source.slice(pos, end), plan).length;
+    budget -= end - pos + 1;
+    pos = next + 1;
+  }
+  return { count, next: pos };
+}
+
+function countMatchesChunk(source: string, needle: string, start: number, end: number, caseSensitive = false) {
   const scanEnd = Math.min(source.length, end + needle.length - 1);
-  const haystack = source.slice(start, scanEnd).toLowerCase();
+  const slice = source.slice(start, scanEnd);
+  const haystack = caseSensitive ? slice : slice.toLowerCase();
   let count = 0;
   let pos = 0;
   let nextStart = end;
@@ -29,24 +134,38 @@ function countMatchesChunk(source: string, needle: string, start: number, end: n
   }
 }
 
+function countStep(source: string, plan: SearchPlan, start: number, chunkSize: number) {
+  if (plan.kind === 'pattern') return countPatternLines(source, plan, start, chunkSize);
+  if (plan.kind !== 'literal') return { count: 0, next: source.length + 1 };
+  const end = Math.min(source.length, start + chunkSize);
+  const chunk = countMatchesChunk(source, plan.needle, start, end, plan.caseSensitive);
+  return { count: chunk.count, next: Math.max(chunk.nextStart, end) };
+}
+
+function countEnd(source: string, plan: SearchPlan) {
+  return plan.kind === 'pattern' ? source.length + 1 : source.length;
+}
+
 export function countMatches(source: string, query: string, options: CountMatchesOptions = {}) {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return 0;
+  const plan = searchPlan(query, options.search);
+  if (plan.kind === 'none') return 0;
   let count = 0;
-  const chunkSize = Math.max(needle.length, options.chunkSize ?? DEFAULT_MATCH_CHUNK_SIZE);
-  for (let start = 0; start < source.length;) {
+  const chunkSize = Math.max(plan.kind === 'literal' ? plan.needle.length : 1, options.chunkSize ?? DEFAULT_MATCH_CHUNK_SIZE);
+  const end = countEnd(source, plan);
+  for (let start = 0; start < end;) {
     if (options.shouldContinue && !options.shouldContinue()) return count;
-    const chunk = countMatchesChunk(source, needle, start, Math.min(source.length, start + chunkSize));
-    count += chunk.count;
-    start = Math.max(chunk.nextStart, start + chunkSize);
+    const step = countStep(source, plan, start, chunkSize);
+    count += step.count;
+    start = step.next;
   }
   return count;
 }
 
 export async function countMatchesAsync(source: string, query: string, options: CountMatchesOptions = {}) {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return 0;
-  const chunkSize = Math.max(needle.length, options.chunkSize ?? DEFAULT_MATCH_CHUNK_SIZE);
+  const plan = searchPlan(query, options.search);
+  if (plan.kind === 'none') return 0;
+  const chunkSize = Math.max(plan.kind === 'literal' ? plan.needle.length : 1, options.chunkSize ?? DEFAULT_MATCH_CHUNK_SIZE);
+  const total = countEnd(source, plan);
   let count = 0;
   let start = 0;
 
@@ -56,11 +175,10 @@ export async function countMatchesAsync(source: string, query: string, options: 
         resolve(count);
         return;
       }
-      const end = Math.min(source.length, start + chunkSize);
-      const chunk = countMatchesChunk(source, needle, start, end);
+      const chunk = countStep(source, plan, start, chunkSize);
       count += chunk.count;
-      start = Math.max(chunk.nextStart, end);
-      if (start >= source.length) {
+      start = chunk.next;
+      if (start >= total) {
         resolve(count);
       } else {
         globalThis.setTimeout(step, 0);
@@ -85,19 +203,11 @@ function normalizeRenderMode(mode: ResponseRenderMode | boolean): ResponseRender
 
 type SearchMarks = { ranges: Array<{ start: number; end: number; index: number }>; currentIndex: number };
 
-function lineSearchMarks(line: string, query: string, counter: { value: number }, currentIndex: number): SearchMarks {
-  const needle = query.trim().toLowerCase();
+function lineSearchMarks(line: string, query: string, counter: { value: number }, currentIndex: number, options?: ResponseSearchOptions): SearchMarks {
   const ranges: SearchMarks['ranges'] = [];
-  if (needle) {
-    const lower = line.toLowerCase();
-    let pos = 0;
-    while (true) {
-      const idx = lower.indexOf(needle, pos);
-      if (idx === -1) break;
-      ranges.push({ start: idx, end: idx + needle.length, index: counter.value });
-      counter.value += 1;
-      pos = idx + needle.length;
-    }
+  for (const [start, end] of lineMatchRanges(line, searchPlan(query, options))) {
+    ranges.push({ start, end, index: counter.value });
+    counter.value += 1;
   }
   return { ranges, currentIndex };
 }
@@ -236,26 +346,17 @@ export function shouldVirtualizeResponseBody(source: string, mode: ResponseRende
   return false;
 }
 
-export function countLineMatches(line: string, query: string) {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return 0;
-  const source = line.toLowerCase();
-  let count = 0;
-  let pos = 0;
-  while (true) {
-    const idx = source.indexOf(needle, pos);
-    if (idx === -1) return count;
-    count += 1;
-    pos = idx + needle.length;
-  }
+export function countLineMatches(line: string, query: string, options?: ResponseSearchOptions) {
+  return lineMatchRanges(line, searchPlan(query, options)).length;
 }
 
-export function buildResponseMatchOffsets(lines: string[], query: string) {
-  if (!query.trim()) return [0];
+export function buildResponseMatchOffsets(lines: string[], query: string, options?: ResponseSearchOptions) {
+  const plan = searchPlan(query, options);
+  if (plan.kind === 'none') return [0];
   const offsets = new Array<number>(lines.length + 1);
   offsets[0] = 0;
   for (let i = 0; i < lines.length; i += 1) {
-    offsets[i + 1] = offsets[i] + countLineMatches(lines[i], query);
+    offsets[i + 1] = offsets[i] + lineMatchRanges(lines[i], plan).length;
   }
   return offsets;
 }
@@ -279,10 +380,11 @@ export function renderResponseBodyLine(
   query: string,
   counter: { value: number },
   currentIndex: number,
+  options?: ResponseSearchOptions,
 ): ResponseLine {
   const before = counter.value;
   const renderMode = normalizeRenderMode(mode);
-  const marks = lineSearchMarks(line, query, counter, currentIndex);
+  const marks = lineSearchMarks(line, query, counter, currentIndex, options);
   const html = renderMode === 'json'
     ? renderJsonLine(line, marks)
     : renderMode === 'html'
@@ -295,10 +397,10 @@ export function renderResponseBodyLine(
   };
 }
 
-export function renderResponseBodyLines(source: string, mode: ResponseRenderMode | boolean, query: string, currentIndex: number): ResponseLine[] {
+export function renderResponseBodyLines(source: string, mode: ResponseRenderMode | boolean, query: string, currentIndex: number, options?: ResponseSearchOptions): ResponseLine[] {
   const lines = source.split(/\r\n|\r|\n/);
   const counter = { value: 0 };
   return (lines.length ? lines : ['']).map((line, idx) => (
-    renderResponseBodyLine(line, idx + 1, mode, query, counter, currentIndex)
+    renderResponseBodyLine(line, idx + 1, mode, query, counter, currentIndex, options)
   ));
 }
