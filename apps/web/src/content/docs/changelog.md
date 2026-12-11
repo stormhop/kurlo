@@ -17,6 +17,18 @@ shorter.
 ### Added
 
 - **Open tabs.** Overview, Capture and other workspace screens now show their tab icons in the open tabs menu.
+- **Search options.** Response search can match case, whole words or a regular expression, and `Cmd/Ctrl F` in pre-request and test scripts opens a search bar with the same options and replace. [Search and filter a response](/docs/guides/response-viewer/search-and-filter/).
+- **Script output.** Filter the response **Scripts** tab, copy what it shows, or select any test name, error or log line. [Test results](/docs/guides/response-viewer/tests/#filter-and-copy-the-output).
+
+### Changed
+
+- **Copy response** turns `\uXXXX` escapes in a JSON response into readable characters, such as Cyrillic text.
+
+### Fixed
+
+- **Response search** no longer shifts the whole window when it jumps to a match in a long response.
+- **Script output** scrolls with the mouse wheel.
+- **Assertions** show the remove button when you point at a row, the check menu shows every option even with a single row, and the button to clear a gRPC proto file is always visible.
 
 ## 3.3.1
 

@@ -10,6 +10,18 @@ All notable changes to Kurlo are documented here. This project follows
 ### Added
 
 - **Open tabs.** Overview, Capture and other workspace screens now show their tab icons in the open tabs menu.
+- **Search options.** Response search and the new `Cmd/Ctrl F` search in pre-request and test scripts can match case, whole words or a regular expression.
+- **Script output.** The response **Scripts** tab has a filter and a **Copy** button, and its test names, errors and logs can be selected.
+
+### Changed
+
+- **Copy response** turns `\uXXXX` escapes in a JSON response into readable characters, such as Cyrillic text.
+
+### Fixed
+
+- **Response search** no longer shifts the whole window when it jumps to a match in a long response.
+- **Script output** scrolls with the mouse wheel.
+- **Assertions** show the remove button when you point at a row, and the check menu shows every option even with a single row. The button to clear a gRPC proto file is always visible.
 
 ## [3.3.1] - 2026-12-05
 
