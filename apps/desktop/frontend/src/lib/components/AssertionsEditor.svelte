@@ -69,7 +69,7 @@
             />
           </span>
           <span role="cell">
-            <Select value={row.operator} options={operatorOptions} className="assertions-operator" ariaLabel="Assertion check" onChange={value => setOperator(row, value)} />
+            <Select value={row.operator} options={operatorOptions} className="assertions-operator" ariaLabel="Assertion check" floating onChange={value => setOperator(row, value)} />
           </span>
           <span role="cell">
             {#if assertionNeedsValue(row.operator)}

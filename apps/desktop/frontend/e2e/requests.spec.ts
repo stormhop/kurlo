@@ -809,6 +809,11 @@ test('checks a response with assertions and sends them with the request', async 
   await rows.nth(0).getByLabel('Assertion check').click();
   await page.getByRole('option', { name: 'exists', exact: true }).click();
   await expect(rows.nth(0).getByLabel('Expected value')).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await expect(rows.nth(0).getByLabel('Remove assertion')).toHaveCSS('opacity', '0');
+  await rows.nth(0).hover();
+  await expect(rows.nth(0).getByLabel('Remove assertion')).toHaveCSS('opacity', '1');
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-assertions-remove-${testInfo.project.name}.png`), animations: 'disabled' });
   await rows.nth(0).getByLabel('Remove assertion').click();
   await expect(rows).toHaveCount(2);
 });
@@ -1147,4 +1152,29 @@ test('keeps the empty response actions reachable in a short window', async ({ pa
   await expect(load).toBeVisible();
   const [box, panel] = await Promise.all([load.boundingBox(), page.locator('.response-idle').boundingBox()]);
   expect(box!.y + box!.height).toBeLessThanOrEqual(panel!.y + panel!.height + 1);
+});
+
+test('shows every assertion check in the menu of a single assertion row', async ({ page }, testInfo) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'HTTP Request');
+  await chooseRequestSection(page, 'Scripts');
+  await page.getByRole('tab', { name: 'Assertions' }).click();
+  await page.getByRole('button', { name: 'Status is 200', exact: true }).click();
+  const row = page.getByTestId('assertion-row');
+  await expect(row).toHaveCount(1);
+  await row.getByLabel('Assertion check').click();
+  const options = page.getByRole('option');
+  expect(await options.count()).toBeGreaterThan(5);
+  const hidden = await options.evaluateAll(nodes => nodes.filter(node => {
+    node.scrollIntoView({ block: 'nearest' });
+    const box = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return !hit || !node.contains(hit);
+  }).map(node => node.textContent?.trim()));
+  expect(hidden).toEqual([]);
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-assertions-check-menu-${testInfo.project.name}.png`), animations: 'disabled' });
+  await page.getByRole('option', { name: 'contains', exact: true }).click();
+  await expect(row.getByLabel('Assertion check')).toContainText('contains');
 });

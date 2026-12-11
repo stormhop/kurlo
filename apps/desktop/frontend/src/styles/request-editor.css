@@ -1082,7 +1082,10 @@
   display: flex;
   opacity: 0;
 }
-.kv-row:hover .kv-del { opacity: 1; }
+.kv-row:hover .kv-del,
+.assertions-row:hover .kv-del,
+.grpc-proto-row .kv-del,
+.kv-del:focus-visible { opacity: 1; }
 
 .auth-section {
   --auth-fields-width: 27.5rem;
