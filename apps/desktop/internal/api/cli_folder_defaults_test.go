@@ -52,7 +52,7 @@ func TestApplyCollectionDefaultsLayersFoldersBetweenCollectionAndRequest(t *test
 	if got.PreRequestScriptJs != "collection-pre\n\norders-pre\n\nwrite-pre\n\nrequest-pre" {
 		t.Fatalf("pre-request order = %q", got.PreRequestScriptJs)
 	}
-	if got.TestScriptJs != "request-test\n\nwrite-test\n\norders-test\n\ncollection-test" {
+	if got.TestScriptJs != "collection-test\n\norders-test\n\nwrite-test\n\nrequest-test" {
 		t.Fatalf("test order = %q", got.TestScriptJs)
 	}
 }

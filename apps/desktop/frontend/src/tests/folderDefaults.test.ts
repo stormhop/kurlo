@@ -60,7 +60,7 @@ describe('folder defaults', () => {
     expect(Object.fromEntries(effective.headers.map(row => [row.key, row.value]))).toEqual({ 'X-Team': 'core', Accept: 'application/json', 'X-Write': 'request' });
     expect(effective.auth.bearerToken).toBe('orders-token');
     expect(effective.preRequestScriptJs).toBe('collection-pre\n\norders-pre\n\nwrite-pre\n\nrequest-pre');
-    expect(effective.testScriptJs).toBe('request-test\n\nwrite-test\n\norders-test\n\ncollection-test');
+    expect(effective.testScriptJs).toBe('collection-test\n\norders-test\n\nwrite-test\n\nrequest-test');
   });
 
   it('let a folder turn auth off and leave other folders on the collection', () => {

@@ -368,13 +368,12 @@ export function applyCollectionDefaultsToRequest(req: SavedRequest, collection: 
   const folders = folderDefaultsChain(collection, req.folderPath);
   if (!folders.length && !collectionDefaultsHaveContent(defaults) && req.auth.type !== 'inherit') return req;
   const outerFirst = folders;
-  const innerFirst = [...folders].reverse();
   return {
     ...req,
     headers: mergeDefaultRows(inheritedHeaderRows(collection, req.folderPath), req.headers),
     auth: mergeCollectionAuth(inheritedAuth(collection, req.folderPath) ?? defaults.auth, req.auth),
     preRequestScriptJs: joinScripts(defaults.preRequestScriptJs, ...outerFirst.map(folder => folder.preRequestScriptJs), req.preRequestScriptJs ?? ''),
-    testScriptJs: joinScripts(req.testScriptJs ?? '', ...innerFirst.map(folder => folder.testScriptJs), defaults.testScriptJs),
+    testScriptJs: joinScripts(defaults.testScriptJs, ...outerFirst.map(folder => folder.testScriptJs), req.testScriptJs ?? ''),
     settings: mergeCollectionSettings(defaults.settings, req.settings, req.settingsOverrides),
   };
 }

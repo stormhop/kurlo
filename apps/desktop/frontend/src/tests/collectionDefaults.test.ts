@@ -159,14 +159,14 @@ describe('collection defaults', () => {
     expect(merged.settings.followRedirects).toBe(true);
   });
 
-  it('runs request tests before collection tests like Bruno sandwich post flow', () => {
+  it('runs collection tests before request tests so request tests can use collection helpers', () => {
     const defaults = emptyCollectionDefaults();
     defaults.testScriptJs = 'pm.test("collection", true)';
     const request = { ...baseRequest, testScriptJs: 'pm.test("request", true)' };
 
     const merged = applyCollectionDefaultsToRequest(request, collection(defaults));
 
-    expect(merged.testScriptJs).toBe('pm.test("request", true)\n\npm.test("collection", true)');
+    expect(merged.testScriptJs).toBe('pm.test("collection", true)\n\npm.test("request", true)');
   });
 
   it('resolves environment variables above collection values like Bruno', () => {

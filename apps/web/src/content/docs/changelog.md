@@ -12,6 +12,12 @@ This page lists the notable changes of every Kurlo release, with every fix and l
 in the app and attached to each tag on the [Kurlo releases page](https://github.com/stormhop/kurlo/releases) can be
 shorter.
 
+## Unreleased
+
+### Changed
+
+- **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman, so a request's tests can call a helper defined in the collection's Tests tab. [Precedence](/docs/guides/collection-defaults/precedence/#scripts-and-tests).
+
 ## 3.3.2
 
 ### Added

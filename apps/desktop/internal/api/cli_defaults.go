@@ -24,23 +24,20 @@ func applyCollectionDefaults(req cliSavedRequest, collection *cliCollection) cli
 	auth := defaults.Auth
 	headers := defaults.Headers
 	pre := []string{defaults.PreRequestScriptJs}
+	tests := []string{defaults.TestScriptJs}
 	for _, folder := range folders {
 		if folder.Auth.Type != "" && !strings.EqualFold(folder.Auth.Type, "inherit") {
 			auth = folder.Auth
 		}
 		headers = mergeDefaultRows(headers, folder.Headers)
 		pre = append(pre, folder.PreRequestScriptJs)
-	}
-
-	tests := []string{req.TestScriptJs}
-	for i := len(folders) - 1; i >= 0; i-- {
-		tests = append(tests, folders[i].TestScriptJs)
+		tests = append(tests, folder.TestScriptJs)
 	}
 
 	req.Auth = mergeCollectionAuth(auth, req.Auth)
 	req.Headers = mergeDefaultRows(headers, req.Headers)
 	req.PreRequestScriptJs = joinScripts(append(pre, req.PreRequestScriptJs)...)
-	req.TestScriptJs = joinScripts(append(tests, defaults.TestScriptJs)...)
+	req.TestScriptJs = joinScripts(append(tests, req.TestScriptJs)...)
 	req.Settings = mergeCollectionSettings(defaults.Settings, req.Settings)
 	req.Settings = mergeBrowserSettings(defaults.Settings, req.Settings, req.SettingsOverrides)
 	return req

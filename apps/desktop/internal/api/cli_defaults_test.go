@@ -221,6 +221,48 @@ func TestRunCLIAppliesCollectionHeadersAndScripts(t *testing.T) {
 	}
 }
 
+func TestRunCLIRequestTestsUseCollectionTestHelpers(t *testing.T) {
+	httpTransports.closeAll()
+	t.Cleanup(httpTransports.closeAll)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "{}")
+	}))
+	defer server.Close()
+
+	root := writeDefaultsWorkspace(t, server.URL, strings.Join([]string{
+		"    preRequestScriptJs: |",
+		"      scripts = { log: function (text) { console.log(\"BEFORE-\" + text) } }",
+		"    testScriptJs: |",
+		"      scripts = { log: function (text) { console.log(\"AFTER-\" + text); pm.test(\"collection helper \" + text, () => {}) } }",
+		"    settings: {}",
+	}, "\n"), strings.Join([]string{
+		"  auth:",
+		"    type: none",
+		"  preRequestScriptJs: |",
+		"    scripts.log(1)",
+		"  testScriptJs: |",
+		"    scripts.log(1)",
+		"  bodyType: none",
+		"  bodyContent: \"\"",
+		"  settings: {}",
+	}, "\n"))
+
+	var out bytes.Buffer
+	code := runCLI(cliOptions{workspace: root, reporters: []string{"json"}, iterations: 1, stdout: &out, stderr: &out})
+	if code != 0 {
+		t.Fatalf("expected exit 0, got %d\n%s", code, out.String())
+	}
+	for _, want := range []string{"BEFORE-1", "AFTER-1", "collection helper 1"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q:\n%s", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "is not defined") {
+		t.Errorf("request test could not see the collection helper:\n%s", out.String())
+	}
+}
+
 func TestMergeCollectionAuth(t *testing.T) {
 	collectionAuth := cliAuth{Type: "bearer", BearerToken: "t"}
 

@@ -27,17 +27,31 @@ See [Authentication](/docs/guides/authentication/) for each supported scheme.
 
 ## Scripts and tests
 
-Kurlo combines scripts in a defined order:
+**Unreleased.** The new test script order will be available in a future Kurlo release. In 3.3.2, tests run from the request through its folders, innermost first, to the collection.
+
+Pre-request scripts and tests each run from the collection down to the request.
 
 1. Collection pre-request script.
 2. Folder pre-request scripts, outermost folder first.
 3. Request pre-request script.
 4. The network request.
-5. Request test script.
-6. Folder test scripts, innermost folder first.
-7. Collection test script.
+5. Collection test script.
+6. Folder test scripts, outermost folder first.
+7. Request test script.
 
-The combined script shares one scope. A top-level `const`, `let` or `class` with the same name at two levels is a redeclaration error that fails the whole request; give each level its own names, or use `var` for a helper you want to share. Postman combines its scripts the same way.
+Scripts in the same phase share a scope. For example, define a helper in the collection's **Tests** tab.
+
+```js
+var helpers = { expectOk: () => pm.test("status is 200", () => pm.response.to.have.status(200)) }
+```
+
+Call it in the request's **Tests** tab.
+
+```js
+helpers.expectOk()
+```
+
+The pre-request phase and the test phase have separate scopes. If you need a helper in both, define it in both. Within one phase, declaring the same top-level `const`, `let` or `class` at two levels fails the request. Give each declaration a distinct name.
 
 ## Transport settings
 

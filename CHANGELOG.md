@@ -5,6 +5,12 @@ All notable changes to Kurlo are documented here. This project follows
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman. A helper defined in the collection's Tests tab can be called from a request's tests.
+
 ## [3.3.2] - 2026-12-11
 
 ### Added
