@@ -1,5 +1,6 @@
 import type { E2EWindow } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
+import { expectUnobstructed, zoomToMaximum } from './support/layout';
 import { chooseRequestSection, chooseRequestType, collectionRow, fillCodeEditor, fillPrompt } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
@@ -891,6 +892,92 @@ async function sendMockedResponse(page: Page, body: string, scripts: { tests?: A
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('200 OK')).toBeVisible();
 }
+
+test('keeps the response below the editor when zooming, resizing and opening Performance', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await sendMockedResponse(page, '{"order":42}');
+  const editor = page.locator('.request-editor');
+  const divider = page.getByRole('button', { name: 'Resize panels' });
+  const toggle = page.getByRole('button', { name: 'Toggle performance dock' });
+  const height = () => editor.evaluate(element => element.clientHeight);
+  const checkResponse = async () => {
+    await expectUnobstructed(page.locator('.response-area .status-badge'));
+    await expectUnobstructed(page.locator('.response-line-code').first());
+  };
+  await divider.press('ArrowDown');
+  const preferred = await height();
+  await toggle.click();
+  await expect(page.getByRole('region', { name: 'Performance dock' })).toBeVisible();
+  await checkResponse();
+  await toggle.click();
+  await expect.poll(height).toBe(preferred);
+  await page.setViewportSize({ width: 1120, height: 680 });
+  await zoomToMaximum(page);
+  await checkResponse();
+  const limited = await height();
+  await divider.press('ArrowUp');
+  await expect.poll(height).toBeLessThan(limited);
+  const box = (await divider.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, 650, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(height).toBe(limited);
+  await checkResponse();
+  await page.getByRole('button', { name: 'Search response', exact: true }).click();
+  await page.getByLabel('Search response body').fill('order');
+  const match = page.locator('.rsp-search-current');
+  await expectUnobstructed(match);
+  await page.getByRole('button', { name: 'Filter response' }).click();
+  await expectUnobstructed(match);
+  await page.getByRole('button', { name: 'Close filter' }).click();
+  await toggle.click();
+  await expect(page.getByRole('region', { name: 'Performance dock' })).toBeVisible();
+  await expect.poll(() => page.locator('.request-pane').evaluate(pane => pane.scrollHeight > pane.clientHeight)).toBe(true);
+  await page.locator('.request-composer').hover({ position: { x: 12, y: 12 } });
+  await page.mouse.wheel(0, 900);
+  await expectUnobstructed(match);
+  await toggle.click();
+  await expectUnobstructed(match);
+});
+
+test('keeps a visible match in view when the response shrinks without undoing manual scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await sendMockedResponse(page, JSON.stringify({ order: 42, items: Array.from({ length: 150 }, (_, i) => i) }));
+  const toggle = page.getByRole('button', { name: 'Toggle performance dock' });
+  const viewer = page.getByRole('textbox', { name: 'Response body', exact: true });
+  const search = page.getByLabel('Search response body');
+  await page.getByRole('button', { name: 'Search response', exact: true }).click();
+  await search.fill('order');
+  await toggle.click();
+  await expect(page.getByRole('region', { name: 'Performance dock' })).toBeVisible();
+  await expectUnobstructed(page.locator('.rsp-search-current'));
+  await toggle.click();
+  await search.press('Escape');
+  await expect(search).toBeHidden();
+  await viewer.evaluate(node => { node.scrollTop = 1000; });
+  await toggle.click();
+  await expect(page.getByRole('region', { name: 'Performance dock' })).toBeVisible();
+  await expect.poll(() => viewer.evaluate(node => node.clientHeight)).toBeLessThan(100);
+  expect(await viewer.evaluate(node => node.scrollTop)).toBe(1000);
+});
+
+test('keeps the first response match visible below the search field in both layouts', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 680 });
+  await sendMockedResponse(page, '"Order processing complete"');
+  await page.getByRole('button', { name: 'Show the response beside the request' }).click();
+  await page.getByRole('button', { name: 'Search response', exact: true }).click();
+  const search = page.getByLabel('Search response body');
+  const match = page.locator('.rsp-search-current');
+  await search.fill('processing');
+  await expect(match).toHaveText('processing');
+  await expectUnobstructed(match);
+  await page.getByRole('button', { name: 'Show the response below the request' }).click();
+  await expectUnobstructed(match);
+  await search.press('Escape');
+  await expect(search).toBeHidden();
+  await expectUnobstructed(page.locator('.response-line-code').first());
+});
 
 test('searches a long response by case, whole word and regex without moving the app', async ({ page }, testInfo) => {
   const people = Array.from({ length: 900 }, (_, index) => ({ id: index, name: index % 3 ? `Ivan ${index}` : `иван_${index}`, title: index === 777 ? 'IVAN the Great' : 'member' }));

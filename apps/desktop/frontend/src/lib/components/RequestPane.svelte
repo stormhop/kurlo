@@ -1,8 +1,9 @@
 <script lang="ts">
   import { requestTypeSupportsAssertions } from '../assertions';
+  import { chainWheel } from '../chainWheel';
   import { METHODS, RAW_BODY_TYPES, REQUEST_TYPES } from '../constants';
   import { editorVm } from '../stores/editorVm';
-  import { responseRightMinWidth } from '../stores/features/uiShell';
+  import { REQUEST_PANEL_MIN_HEIGHT, RESPONSE_PANEL_MIN_HEIGHT, responseRightMinWidth } from '../stores/features/uiShell';
   import { appLazyComponents as lazy } from '../stores/lazyComponents.svelte';
   import type { RequestSection } from '../stores/requestFiles.svelte';
   import type { ResponseTab } from '../types/models';
@@ -26,6 +27,11 @@
   let sseSessionVisible = $derived(vm.sseSessionIsVisible());
   let graphqlSubscriptionView = $derived(vm.requestType === 'graphql' && (vm.graphqlIsSubscription() || vm.webSocketConnected || vm.webSocketConnecting));
   let requestSplitWidth = $state(0);
+  let requestSplitHeight = $state(0);
+  const availableHeight = $derived(requestSplitHeight / $uiScale - RESPONSE_PANEL_MIN_HEIGHT);
+  const extraToolbarHeight = $derived(vm.responseTab === 'body' && vm.responseSearchOpen && (vm.responseFilterOpen || vm.responseBodyIsPaged) ? 40 : 0);
+  const maxPanelHeight = $derived(Math.max(REQUEST_PANEL_MIN_HEIGHT, availableHeight) - extraToolbarHeight);
+  const panelHeight = $derived(rem(Math.min(vm.requestPanelHeight, maxPanelHeight)));
   let requestBarName = $derived(vm.requestNameAuto ? numberedTabLabel(vm.requestHeaderName(), requestTabNumbers.get(vm.activeRequestId)) : vm.requestHeaderName());
   let activeRequestLocation = $derived.by(() => {
     const request = vm.activeRequest;
@@ -95,7 +101,7 @@
   });
 </script>
 
-<div class="request-pane">
+<div class="request-pane" class:scrollable={!onRight && availableHeight < REQUEST_PANEL_MIN_HEIGHT}>
   <RequestBar
     bind:codePanelOpen={vm.codePanelOpen}
     {codePanelAvailable}
@@ -137,8 +143,15 @@
     onGrpcDiscover={vm.discoverGrpcServices}
   />
 
-  <div class="request-split" class:split-right={onRight} bind:clientWidth={requestSplitWidth} style="--request-split: {vm.requestSplitRatio}">
-  <div class="request-editor" role="presentation" onkeydowncapture={reserveEditorSendShortcut} style={onRight ? '' : `height: ${rem(vm.requestPanelHeight)}; --request-panel-h: ${rem(vm.requestPanelHeight)}`}>
+  <div
+    class="request-split"
+    class:split-right={onRight}
+    bind:clientWidth={requestSplitWidth}
+    bind:clientHeight={requestSplitHeight}
+    style="--request-split: {vm.requestSplitRatio}; --response-min-height: {rem(RESPONSE_PANEL_MIN_HEIGHT + extraToolbarHeight)}"
+    use:chainWheel={'.scrollable .tab-content, .scrollable .response-body-viewer'}
+  >
+  <div class="request-editor" role="presentation" onkeydowncapture={reserveEditorSendShortcut} style:height={onRight ? null : panelHeight}>
     <RequestEditorTabs
       requestTab={requestSection}
       onselect={selectRequestSection}
@@ -255,8 +268,8 @@
     <button
       class="panel-divider"
       type="button"
-      onmousedown={vm.startPanelResize}
-      onkeydown={vm.onPanelDividerKeydown}
+      onmousedown={event => vm.startPanelResize(event, maxPanelHeight)}
+      onkeydown={event => vm.onPanelDividerKeydown(event, maxPanelHeight)}
       aria-label="Resize panels"
     ></button>
   {/if}

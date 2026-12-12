@@ -535,12 +535,14 @@
 
 .rsp-search-hit {
   border-radius: var(--radius-xs);
-  background: var(--warning-bg-strong);
-  color: inherit;
+  background: var(--warning-bg);
+  color: var(--text);
+  outline: 1px solid var(--warning-border);
 }
 
 .rsp-search-current {
-  background: var(--accent-mix-72);
+  background: var(--accent);
+  color: var(--on-accent);
   outline: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
 }
 

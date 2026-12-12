@@ -52,15 +52,18 @@
 }
 
 .response-search-box {
-  width: clamp(11.25rem, 28vw, 18.75rem);
-  color: var(--text-3);
-  flex-shrink: 1;
-  min-width: 11.25rem;
+  flex: 0 0 auto;
+  width: min(24rem, 100%);
 }
 
-.response-search-box input {
-  min-width: 4.375rem;
-  flex: 1;
+.response-area > .response-search-box {
+  margin: var(--space-1-5) var(--space-4) var(--space-1-5) auto;
+  max-width: calc(100% - var(--space-8));
+}
+
+.sse-postman-bar > .response-search-box {
+  order: 2;
+  margin: var(--space-1) 0 var(--space-1) auto;
 }
 
 .response-search-count {
@@ -1428,6 +1431,14 @@ input::-webkit-calendar-picker-indicator { opacity: 0; }
   flex-grow: var(--editor-share, 1);
 }
 
+.request-pane.scrollable {
+  overflow-y: auto;
+}
+
+.request-pane.scrollable > .request-split > .panel-divider + * {
+  min-height: var(--response-min-height);
+}
+
 .request-split {
   display: flex;
   flex-direction: column;
@@ -1761,29 +1772,6 @@ input::-webkit-calendar-picker-indicator { opacity: 0; }
   }
 }
 
-.response-area .response-search-box,
-.sse-panel .response-search-box {
-  position: absolute;
-  top: 5.375rem;
-  right: 1.25rem;
-  z-index: 6;
-  width: min(24rem, calc(100% - 2.5rem));
-  min-width: 0;
-  height: 2rem;
-  border-color: var(--border);
-  background: var(--modal-bg);
-  box-shadow: var(--shadow-popover);
-}
-
-.response-area .response-search-box input,
-.sse-panel .response-search-box input {
-  min-width: 0;
-}
-
 .sse-postman-bar {
   position: relative;
-}
-
-.sse-postman-bar > .response-search-box {
-  top: calc(100% + 0.5rem);
 }

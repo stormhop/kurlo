@@ -133,6 +133,25 @@ describe('interface size', () => {
     expect(host.sidebarWidth).toBe(320);
   });
 
+  it('resizes from the visible editor height and preserves the preference at the limit', () => {
+    applyUiScale(1.5);
+    const host = { requestPanelHeight: 280 } as ThisParameterType<typeof uiShellFeature.startPanelResize>;
+    const press = (key: string) => uiShellFeature.onPanelDividerKeydown.call(host, { key, preventDefault() {} } as KeyboardEvent, 160);
+    press('ArrowDown');
+    expect(host.requestPanelHeight).toBe(280);
+    uiShellFeature.startPanelResize.call(host, { clientY: 300, preventDefault() {} } as MouseEvent, 160);
+    const move = (clientY: number) => uiShellFeature.onWindowMouseMove.call(host, { clientY } as MouseEvent);
+    move(315);
+    expect(host.requestPanelHeight).toBe(280);
+    move(270);
+    expect(host.requestPanelHeight).toBe(140);
+    move(500);
+    expect(host.requestPanelHeight).toBe(160);
+    uiShellFeature.onWindowMouseUp.call(host);
+    press('ArrowUp');
+    expect(host.requestPanelHeight).toBe(144);
+  });
+
   it('sizes virtual rows with the current scale unless they were measured', () => {
     const rows = [
       { key: 'a', height: 28 },

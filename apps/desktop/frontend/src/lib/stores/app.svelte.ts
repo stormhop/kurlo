@@ -1676,6 +1676,7 @@ class AppVM {
   sidebarResizeStartW = 0;
   panelResizeStartY = 0;
   panelResizeStartH = 0;
+  panelResizeMaxH = 0;
   codePanelResizeStartX = 0;
   codePanelResizeStartW = 0;
   colResizeStartX = 0;

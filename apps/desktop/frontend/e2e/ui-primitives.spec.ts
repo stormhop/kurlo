@@ -1,6 +1,7 @@
 import { reviewShot } from './support/reviewShot';
 import { chooseRequestSection, chooseRequestType } from './support/actions';
 import { installKurloBridge } from './support/bridge';
+import { expectUnobstructed, zoomToMaximum } from './support/layout';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -257,6 +258,21 @@ test.describe('UI primitives', () => {
     await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(before);
   });
 
+  test('keeps the first SSE event below search at the smallest window and maximum zoom', async ({ page }) => {
+    await page.setViewportSize({ width: 1120, height: 680 });
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.getByLabel('New unsaved request').click();
+    await chooseRequestType(page, 'SSE');
+    await page.getByLabel('Request URL').fill('https://sse.kurlo.test/events');
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    const header = page.getByTestId('stream-header');
+    await header.getByRole('button', { name: 'Search response' }).click();
+    await zoomToMaximum(page);
+    await expectUnobstructed(header.getByLabel('Search events'));
+    await expectUnobstructed(page.locator('.sse-event-main').first());
+  });
+
   test('gives every realtime stream the same header with Messages and Headers', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 860 });
     await installKurloBridge(page);
@@ -276,6 +292,7 @@ test.describe('UI primitives', () => {
       await expect(header.getByRole('button', { name: 'Search response' })).toBeVisible();
       await expect(header.getByRole('button', { name: /^Clear (messages|events)$/ })).toBeEnabled();
       await header.getByRole('button', { name: 'Search response' }).click();
+      await expectUnobstructed(page.locator('.sse-event-row').first());
       await header.getByLabel(/^Search (messages|events)$/).fill('nothing-like-this');
       await expect(page.locator('.sse-empty-state .empty-state-title')).toHaveText('No ' + (label === 'WebSocket Request' ? 'messages' : 'events') + ' match “nothing-like-this”');
       expect(await page.locator('.sse-empty-state').evaluate(node => getComputedStyle(node).fontFamily)).not.toMatch(/mono/i);

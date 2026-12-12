@@ -29,6 +29,8 @@ const SPLIT_MIN_RATIO = 0.28;
 const SPLIT_MAX_RATIO = 0.72;
 const SPLIT_EDITOR_MIN_REM = 24;
 const SPLIT_RESPONSE_MIN_REM = 22;
+export const REQUEST_PANEL_MIN_HEIGHT = 120;
+export const RESPONSE_PANEL_MIN_HEIGHT = 160;
 const PANES_MIN_RATIO = 0.4;
 const PANES_MAX_RATIO = 0.6;
 
@@ -120,6 +122,7 @@ type UiShellHost = {
   kvTypeW: number;
   kvValW: number;
   panelResizeStartH: number;
+  panelResizeMaxH: number;
   panelResizeStartY: number;
   panelResizing: boolean;
   responseLayout: ResponseLayout;
@@ -218,6 +221,11 @@ type UiShellHost = {
   appRuntime: string;
 };
 
+function resizeRequestPanel(host: UiShellHost, height: number, maxHeight: number) {
+  const next = clamp(height, REQUEST_PANEL_MIN_HEIGHT, maxHeight);
+  if (next !== Math.min(host.requestPanelHeight, maxHeight)) host.requestPanelHeight = next;
+}
+
 export const uiShellFeature = {
   get globalSearchResults(): SavedRequest[] {
     const host = this as unknown as UiShellHost;
@@ -299,10 +307,12 @@ export const uiShellFeature = {
     e.preventDefault();
   },
 
-  startPanelResize(this: UiShellHost, e: MouseEvent) {
+  startPanelResize(this: UiShellHost, e: MouseEvent, maxHeight: number) {
+    if (maxHeight <= REQUEST_PANEL_MIN_HEIGHT) return;
     this.panelResizing = true;
     this.panelResizeStartY = e.clientY;
-    this.panelResizeStartH = this.requestPanelHeight;
+    this.panelResizeStartH = Math.min(this.requestPanelHeight, maxHeight);
+    this.panelResizeMaxH = maxHeight;
     e.preventDefault();
   },
 
@@ -389,7 +399,10 @@ export const uiShellFeature = {
         this.codePanelWidth = Math.min(this.codePanelWidth, codePanelMaxWidth(toLogicalPx(window.innerWidth), sidebarWidth));
       }
     }
-    if (this.panelResizing) this.requestPanelHeight = clamp(this.panelResizeStartH + toLogicalPx(e.clientY - this.panelResizeStartY), 120, toLogicalPx(window.innerHeight) - 220);
+    if (this.panelResizing) {
+      const height = this.panelResizeStartH + toLogicalPx(e.clientY - this.panelResizeStartY);
+      resizeRequestPanel(this, height, this.panelResizeMaxH);
+    }
     if (this.splitResizing && this.splitResizeWidth > 0) {
       const delta = (e.clientX - this.splitResizeStartX) / this.splitResizeWidth;
       const [min, max] = splitRatioBounds(this.splitResizeWidth, rootRemPx());
@@ -423,10 +436,12 @@ export const uiShellFeature = {
     this.colResizing = null;
   },
 
-  onPanelDividerKeydown(this: UiShellHost, e: KeyboardEvent) {
+  onPanelDividerKeydown(this: UiShellHost, e: KeyboardEvent, maxHeight: number) {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
-    this.requestPanelHeight = clamp(this.requestPanelHeight + (e.key === 'ArrowDown' ? 16 : -16), 120, toLogicalPx(window.innerHeight) - 220);
+    if (maxHeight <= REQUEST_PANEL_MIN_HEIGHT) return;
+    const height = Math.min(this.requestPanelHeight, maxHeight);
+    resizeRequestPanel(this, height + (e.key === 'ArrowDown' ? 16 : -16), maxHeight);
   },
 
   onCodePanelDividerKeydown(this: UiShellHost, e: KeyboardEvent) {

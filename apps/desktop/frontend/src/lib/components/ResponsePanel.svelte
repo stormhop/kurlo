@@ -369,40 +369,6 @@
         {/if}
       </div>
       <div class="status-right">
-        {#if responseSearchOpen}
-          <div class="field field-md field-wrap response-search-box" class:invalid={Boolean(responseSearchProblem)}>
-            <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-              <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
-              <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-            </svg>
-            <input
-              bind:this={responseSearchInput}
-              bind:value={responseSearch}
-              oninput={() => (responseSearchIndex = 0)}
-              onkeydown={onResponseSearchKeydown}
-              placeholder="Search…"
-              aria-label="Search response body"
-              aria-invalid={Boolean(responseSearchProblem)}
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="none"
-              spellcheck={false}
-            />
-            {#each searchToggles as toggle (toggle.key)}
-              <button
-                class="btn btn-ghost btn-xs response-search-toggle response-search-toggle-{toggle.key}"
-                type="button"
-                aria-label={toggle.label}
-                aria-pressed={Boolean(vm.responseSearchOptions[toggle.key])}
-                onmousedown={event => event.preventDefault()}
-                onclick={() => toggleSearchOption(toggle.key)}
-              ><span class="search-toggle-glyph">{toggle.text}</span></button>
-            {/each}
-            <span class="response-search-count">{responseSearchTotal ? Math.min(Math.max(responseSearchIndex, 0), responseSearchTotal - 1) + 1 : 0}/{responseSearchTotal}</span>
-            <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={prevResponseMatch} disabled={!responseSearchTotal} aria-label="Previous match">↑</button>
-            <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={nextResponseMatch} disabled={!responseSearchTotal} aria-label="Next match">↓</button>
-          </div>
-        {/if}
         <div class="resp-actions">
           {#if showFormatSelect}
             <Select
@@ -507,6 +473,41 @@
         {/if}
       </div>
     </div>
+
+    {#if responseSearchOpen}
+      <div class="field field-md field-wrap response-search-box" class:invalid={Boolean(responseSearchProblem)}>
+        <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+          <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
+          <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+        <input
+          bind:this={responseSearchInput}
+          bind:value={responseSearch}
+          oninput={() => (responseSearchIndex = 0)}
+          onkeydown={onResponseSearchKeydown}
+          placeholder="Search…"
+          aria-label="Search response body"
+          aria-invalid={Boolean(responseSearchProblem)}
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck={false}
+        />
+        {#each searchToggles as toggle (toggle.key)}
+          <button
+            class="btn btn-ghost btn-xs response-search-toggle response-search-toggle-{toggle.key}"
+            type="button"
+            aria-label={toggle.label}
+            aria-pressed={Boolean(vm.responseSearchOptions[toggle.key])}
+            onmousedown={event => event.preventDefault()}
+            onclick={() => toggleSearchOption(toggle.key)}
+          ><span class="search-toggle-glyph">{toggle.text}</span></button>
+        {/each}
+        <span class="response-search-count">{responseSearchTotal ? Math.min(Math.max(responseSearchIndex, 0), responseSearchTotal - 1) + 1 : 0}/{responseSearchTotal}</span>
+        <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={prevResponseMatch} disabled={!responseSearchTotal} aria-label="Previous match">↑</button>
+        <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={nextResponseMatch} disabled={!responseSearchTotal} aria-label="Next match">↓</button>
+      </div>
+    {/if}
 
       {#if responseTab === 'body'}
         <div class="response-tab-panel" id="response-panel-body" role="tabpanel">

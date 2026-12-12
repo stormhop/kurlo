@@ -245,6 +245,18 @@
     }
   }
 
+  function revealCurrentMatch(previousHeight?: number) {
+    if (!viewer || !search) return;
+    const hit = viewer.querySelector<HTMLElement>('.rsp-search-current');
+    if (!hit) return;
+    if (previousHeight !== undefined) {
+      const top = viewer.getBoundingClientRect().top;
+      const rect = hit.getBoundingClientRect();
+      if (rect.bottom <= top || rect.top >= top + previousHeight) return;
+    }
+    scrollIntoViewWithin(viewer, hit);
+  }
+
   function trackViewport(node: HTMLDivElement) {
     viewer = node;
     const update = () => {
@@ -252,7 +264,11 @@
       measure(node);
     };
     update();
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => {
+      const previousHeight = viewportHeight;
+      update();
+      if (viewportHeight < previousHeight) revealCurrentMatch(previousHeight);
+    });
     observer.observe(node);
     node.addEventListener('wheel', onWheel, { passive: false });
     return {
@@ -331,10 +347,7 @@
         scrollTop = nextTop;
       }
     }
-    queueMicrotask(() => {
-      const hit = viewer?.querySelector<HTMLElement>('.rsp-search-current');
-      if (viewer && hit) scrollIntoViewWithin(viewer, hit);
-    });
+    queueMicrotask(revealCurrentMatch);
   });
 </script>
 

@@ -19,6 +19,8 @@ All notable changes to Kurlo are documented here. This project follows
 ### Fixed
 
 - **Narrow request panes.** The gRPC method and **Invoke** button stay in view when you open two requests side by side or zoom in. Kafka keeps the broker address editable alongside the connection check and **Produce** or **Consume**.
+- **Response below the request.** Opening Performance or zooming in could leave no room for a response. The editor now makes room for it and returns to your preferred height when space allows.
+- **Response search** no longer covers the first match or the first message in a stream. The current match and other matches stay readable across themes, including inside highlighted JSON.
 - **MCP requests in Postman collections.** Exporting to Postman v2.1 kept the endpoint but lost the method, tool and arguments of an MCP request.
 - **MCP errors.** When an MCP call could not be completed, for example because the server was down, the response panel said the server answered with an empty result. It now shows the error.
 - **Agent MCP servers started as a command** are found on macOS and Linux when Kurlo is opened from the Dock or a launcher: Kurlo also looks commands such as `npx` up in your login shell's `PATH`. Kurlo also answers a server's `ping`.

@@ -133,6 +133,17 @@ test.describe('new screens in every theme', () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.locator('.response-panel, .response-area, main').getByText('sku').first()).toBeVisible();
     expect(await audit(page, 'response-json', '.response-panel, .response-area, main')).toEqual([]);
+    await page.getByRole('button', { name: 'Search response', exact: true }).click();
+    await page.getByLabel('Search response body').fill('42');
+    await expect(page.locator('.response-search-count')).toHaveText('1/2');
+    await page.getByLabel('Search response body').press('Enter');
+    await expect(page.locator('.js .rsp-search-current')).toHaveText('42');
+    expect(await everyTheme(page, async variant => {
+      const hits = await paints(page, '.rsp-search-hit');
+      return hits.map(hit => contrastRatio(hit.text, hit.fill))
+        .filter(value => below(value, 4.5))
+        .map(value => `${variant}: search match ${value.toFixed(2)}`);
+    })).toEqual([]);
   });
 
   test('request tab menu and file tab', async ({ page }) => {

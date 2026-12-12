@@ -1,5 +1,6 @@
 
 .sse-panel {
+  container: stream / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -713,6 +714,16 @@
 
 .sse-postman-bar > .sse-summary {
   min-width: min(100%, 14rem);
+}
+
+@container stream (max-width: 28rem) {
+  .sse-postman-bar > .sse-tabs {
+    flex-basis: 50%;
+  }
+
+  .sse-postman-bar > .resp-actions {
+    order: 1;
+  }
 }
 
 .btn-send.btn-sse-disconnect,
