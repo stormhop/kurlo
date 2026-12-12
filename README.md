@@ -229,8 +229,9 @@ send.
   14-day retention, 1000 entries)
 - [Static API documentation](https://kurlo.dev/docs/guides/cli-runner/docs/) — build a standalone HTML reference with
   `kurlo docs build` or **Build documentation** in the collection menu
-- Collection runner — sequential or parallel, data files, iterations, an HTML report, and the last run of every
-  collection kept
+- [Collection runner](https://kurlo.dev/docs/guides/collection-runner/execution/) — sequential or parallel runs, data
+  files, iterations, an HTML report and the last run of each collection. In the development build, scripts can
+  [choose the next request](https://kurlo.dev/docs/guides/collection-runner/execution/#choose-the-next-request) with `pm.execution.setNextRequest()`.
 - [Load testing with k6](https://kurlo.dev/docs/guides/load-testing/) — collection flows with extraction and checks,
   virtual users or iteration rates, thresholds, CSV/JSON data, script export, local runs and last-run reports
 - Git-backed YAML workspaces with diagnostics, conflict helpers, and local-only secrets; branch, commit, pull, push and

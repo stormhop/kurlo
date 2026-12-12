@@ -7,6 +7,10 @@ All notable changes to Kurlo are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- **`setNextRequest` in collection runs.** A pre-request or test script can choose the next request with `pm.execution.setNextRequest(nameOrId)` or `postman.setNextRequest(...)`. Pass `null` to end the current iteration. The Collection Runner, `kurlo run` and `run_collection` report requests in execution order. A missing target fails the current request. A per-iteration limit stops endless loops.
+
 ### Changed
 
 - **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman. A helper defined in the collection's Tests tab can be called from a request's tests.

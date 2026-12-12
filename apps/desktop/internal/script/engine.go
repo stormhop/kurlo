@@ -98,6 +98,8 @@ type Context struct {
 
 	SkipRequest bool
 
+	NextRequest *string
+
 	Tests []model.TestResult
 	Logs  []string
 
@@ -240,6 +242,7 @@ func run(src string, ctx *Context, hasResponse bool) (result model.ScriptResult)
 	result.Tests = ctx.Tests
 	result.Logs = ctx.Logs
 	result.SkippedRequest = ctx.SkipRequest
+	result.NextRequest = ctx.NextRequest
 	result.CollectionVariables, result.CollectionVariablesRemoved = collectionVariableDelta(before, ctx.CollectionVariables)
 	return
 }

@@ -20,6 +20,15 @@ type ScriptResult struct {
 
 	SkippedRequest bool `json:"skippedRequest,omitempty"`
 
+	NextRequest *string `json:"nextRequest,omitempty"`
+
 	CollectionVariables        map[string]string `json:"collectionVariables,omitempty"`
 	CollectionVariablesRemoved []string          `json:"collectionVariablesRemoved,omitempty"`
+}
+
+func NextRequestAfter(pre, test ScriptResult) *string {
+	if test.NextRequest != nil {
+		return test.NextRequest
+	}
+	return pre.NextRequest
 }

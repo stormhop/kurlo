@@ -11,6 +11,19 @@ import type { TopView } from '../ui';
 import { collectionRunRecord, type CollectionRunRecord } from '../../collectionRuns';
 
 const REQUEST_CANCELED_ERROR = 'Request canceled';
+export const RUNNER_MAX_STEPS_PER_ITERATION = 10000;
+
+type RunnerScriptOutcome = { nextRequest?: string };
+type RunnerResponse = EnvironmentChanges & GlobalVariableChanges & { preRequestResult?: RunnerScriptOutcome; testResult?: RunnerScriptOutcome };
+
+export function runnerNextRequest(resp: RunnerResponse | undefined): string | undefined {
+  return resp?.testResult?.nextRequest ?? resp?.preRequestResult?.nextRequest;
+}
+
+export function runnerNextRequestIndex(requests: Pick<SavedRequest, 'id' | 'name'>[], next: string): number {
+  const byId = requests.findIndex(request => request.id === next);
+  return byId >= 0 ? byId : requests.findIndex(request => request.name === next);
+}
 
 type CollectionRunnerHost = {
   collections: Collection[];
@@ -92,7 +105,7 @@ type CollectionRunnerHost = {
   buildCollectionRunnerSummary: () => { total: number; completed: number; passed: number; failed: number; skipped: number; testsPassed: number; testsTotal: number; duration: number; allPassed: boolean };
   updateCollectionRunnerResult: (runId: string, patch: Partial<CollectionRunnerResult>) => void;
   waitForCollectionRunnerDelay: (ms: number) => Promise<void>;
-  executeCollectionRunnerRequest: (req: SavedRequest, runId: string, iteration: number, envValues: Record<string, string>, secretValues: string[], secretKeys: string[], dataRow?: RunnerDataRow, context?: RunnerRequestContext) => Promise<(EnvironmentChanges & GlobalVariableChanges) | undefined>;
+  executeCollectionRunnerRequest: (req: SavedRequest, runId: string, iteration: number, envValues: Record<string, string>, secretValues: string[], secretKeys: string[], dataRow?: RunnerDataRow, context?: RunnerRequestContext) => Promise<RunnerResponse | undefined>;
 };
 
 type RunnerRequestContext = { globals?: Record<string, string>; iterationCount?: number; workspaceId?: string };
@@ -108,6 +121,14 @@ function runnerResultIndex(results: CollectionRunnerResult[], runId: string): nu
   const index = indexes.get(runId);
   if (index !== undefined && results[index]?.runId === runId) return index;
   return results.findIndex(result => result.runId === runId);
+}
+
+function spliceRunnerResults(results: CollectionRunnerResult[], start: number, deleteCount: number, items: CollectionRunnerResult[]) {
+  const removed = results.splice(start, deleteCount, ...items);
+  const indexes = runnerResultIndexes.get(results);
+  if (!indexes) return;
+  for (const result of removed) indexes.delete(result.runId);
+  for (let index = start; index < results.length; index += 1) indexes.set(results[index].runId, index);
 }
 
 export const collectionRunnerFeature = {
@@ -566,6 +587,7 @@ export const collectionRunnerFeature = {
     this.collectionRunnerActiveRequestIds = new Set();
     let envValues = initialEnvValues;
     let globals = initialGlobals;
+    let ignoredNextRequest = false;
     const executeRun = async (run: (typeof runs)[number]) => {
       const changes = await this.executeCollectionRunnerRequest(run.request, run.runId, run.iteration, envValues, secretValues, secretKeys, dataRows[run.iteration - 1] ?? {}, { globals, iterationCount: iterations, workspaceId });
       if (changes) {
@@ -574,6 +596,34 @@ export const collectionRunnerFeature = {
         try { await this.applyEnvironmentChangesFromResponse(changes, environmentId); } catch {}
         try { await this.applyGlobalVariableChangesFromResponse(changes); } catch {}
       }
+      return runnerNextRequest(changes);
+    };
+    const failRun = (runId: string, problem: string) => {
+      const current = this.collectionRunnerResults[runnerResultIndex(this.collectionRunnerResults, runId)];
+      this.updateCollectionRunnerResult(runId, { status: 'failed', error: current?.error ? `${current.error}; ${problem}` : problem });
+    };
+    const stepsByIteration = new Map<number, number>();
+    const stepLimit = Math.max(RUNNER_MAX_STEPS_PER_ITERATION, runnableRequests.length);
+    const limitError = `setNextRequest: stopped the iteration after ${stepLimit} requests`;
+    const followNextRequest = (index: number, next: string) => {
+      const run = runs[index];
+      let end = index + 1;
+      while (end < runs.length && runs[end].iteration === run.iteration) end += 1;
+      let inserted: typeof runs = [];
+      if (next !== '') {
+        const target = runnerNextRequestIndex(runnableRequests, next);
+        const steps = stepsByIteration.get(run.iteration) ?? 0;
+        if (target < 0) failRun(run.runId, `setNextRequest: no request named "${next}" in this run`);
+        else if (steps >= stepLimit) failRun(run.runId, limitError);
+        else inserted = runnableRequests.slice(target).map((request, offset) => ({
+          request,
+          iteration: run.iteration,
+          runId: `${request.id}:${run.iteration}:${target + offset}:${steps}`,
+        }));
+      }
+      const at = runnerResultIndex(this.collectionRunnerResults, run.runId) + 1;
+      runs.splice(index + 1, end - index - 1, ...inserted);
+      spliceRunnerResults(this.collectionRunnerResults, at, end - index - 1, inserted.map(item => this.runnerResultShell(item.request, 'queued', item.runId, item.iteration)));
     };
     if (skippedRealtimeRequests.length) {
       this.collectionImportToast = `Skipped ${skippedRealtimeRequests.length} request${skippedRealtimeRequests.length === 1 ? '' : 's'} that can't run here`;
@@ -587,7 +637,9 @@ export const collectionRunnerFeature = {
           for (const run of batch) this.updateCollectionRunnerResult(run.runId, { status: 'skipped' });
           continue;
         }
-        await forEachWithConcurrency(batch, concurrency, executeRun);
+        await forEachWithConcurrency(batch, concurrency, async run => {
+          if ((await executeRun(run)) !== undefined) ignoredNextRequest = true;
+        });
         if (delayMs > 0 && iteration < iterations && !this.collectionRunnerCancelRequested) {
           await this.waitForCollectionRunnerDelay(delayMs);
         }
@@ -606,8 +658,20 @@ export const collectionRunnerFeature = {
             continue;
           }
         }
-        await executeRun(run);
+        const steps = (stepsByIteration.get(run.iteration) ?? 0) + 1;
+        stepsByIteration.set(run.iteration, steps);
+        const next = await executeRun(run);
+        if (this.collectionRunnerCancelRequested) continue;
+        if (next !== undefined) followNextRequest(index, next);
+        else if (steps >= stepLimit && runs[index + 1]?.iteration === run.iteration) {
+          failRun(run.runId, limitError);
+          followNextRequest(index, '');
+        }
       }
+    }
+    if (ignoredNextRequest) {
+      this.collectionImportToast = 'setNextRequest is ignored when requests run in parallel';
+      setTimeout(() => (this.collectionImportToast = ''), 3200);
     }
     this.collectionRunnerFinishedAt = Date.now();
     this.collectionRunnerRunning = false;

@@ -78,6 +78,8 @@ npx -y @kurlo/cli run ./api --env CI --reporters cli,junit
 
 The run exits non-zero when a request fails or a test does not pass.
 
+In a pre-request or test script, use `pm.execution.setNextRequest(nameOrId)` to repeat a request or jump ahead in the run. Pass `null` to end the current iteration. See [Choose the next request](https://kurlo.dev/docs/guides/collection-runner/execution/#choose-the-next-request) for the selection rules and loop limit.
+
 ## Check OpenAPI drift
 
 For a collection synced with an OpenAPI spec in the app, compare the spec at its source with the last applied sync:

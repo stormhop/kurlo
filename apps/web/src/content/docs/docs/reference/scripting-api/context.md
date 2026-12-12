@@ -1,6 +1,6 @@
 ---
 title: "Run context and cookies"
-description: "pm.info, pm.cookies and pm.execution.skipRequest() for reading the current run and skipping a request."
+description: "pm.info, pm.cookies and pm.execution for reading the current run, skipping a request and choosing the next one."
 ---
 
 ## `pm.info`
@@ -36,6 +36,18 @@ Called from a **pre-request** script, skips the send entirely. The request is re
 // Only hit the billing API when the environment opts in.
 if (pm.environment.get("mode") !== "live") pm.execution.skipRequest()
 ```
+
+## `pm.execution.setNextRequest(nameOrId)`
+
+**Unreleased.** `setNextRequest` will be available in a future Kurlo release.
+
+In a collection run, chooses the request that runs after this one. Pass a request's name or ID; `null` ends the current iteration. The last call wins, and a call in the test script wins over one in the pre-request script. `postman.setNextRequest` is the same function.
+
+```js
+if (pm.response.json().status !== "ready") pm.execution.setNextRequest(pm.info.requestName)
+```
+
+See [Choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request) for how the runner, `kurlo run` and `run_collection` follow it.
 
 ## See also
 

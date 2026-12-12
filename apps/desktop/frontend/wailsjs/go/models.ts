@@ -2444,6 +2444,7 @@ export namespace model {
 	    logs?: string[];
 	    error?: string;
 	    skippedRequest?: boolean;
+	    nextRequest?: string;
 	    collectionVariables?: Record<string, string>;
 	    collectionVariablesRemoved?: string[];
 	
@@ -2457,6 +2458,7 @@ export namespace model {
 	        this.logs = source["logs"];
 	        this.error = source["error"];
 	        this.skippedRequest = source["skippedRequest"];
+	        this.nextRequest = source["nextRequest"];
 	        this.collectionVariables = source["collectionVariables"];
 	        this.collectionVariablesRemoved = source["collectionVariablesRemoved"];
 	    }

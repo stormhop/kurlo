@@ -14,6 +14,10 @@ shorter.
 
 ## Unreleased
 
+### Added
+
+- **`setNextRequest` in collection runs.** Scripts choose the request that runs next with `pm.execution.setNextRequest(nameOrId)` or `postman.setNextRequest(...)`, in the Collection Runner, `kurlo run` and `run_collection`. [Choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request).
+
 ### Changed
 
 - **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman, so a request's tests can call a helper defined in the collection's Tests tab. [Precedence](/docs/guides/collection-defaults/precedence/#scripts-and-tests).

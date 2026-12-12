@@ -417,6 +417,10 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 				ctx.SkipRequest = true
 			}
 		},
+		"setNextRequest": func(name string) {
+			name = limitJSHostString(name)
+			ctx.NextRequest = &name
+		},
 
 		"cookieGet": func(name string) goja.Value {
 			for _, cookie := range ctx.Cookies {
@@ -822,6 +826,8 @@ var __kurloAPI = (function (host) {
     uuid: function () { return host.cryptoUUID(); }
   };
 
+  function setNextRequest(next) { host.setNextRequest(next === null || next === undefined ? '' : String(next)); }
+
   var pm = {
     variables: kv('varGet', 'varSet', 'varUnset', 'varClear'),
     environment: kv('envGet', 'envSet', 'envUnset', 'envClear'),
@@ -847,7 +853,8 @@ var __kurloAPI = (function (host) {
       names: function () { return host.cookieNames(); }
     },
     execution: {
-      skipRequest: function () { host.skipRequest(); }
+      skipRequest: function () { host.skipRequest(); },
+      setNextRequest: setNextRequest
     },
     iterationData: { get: function (k) { return host.iterGet(String(k)); } },
     request: {
@@ -1256,7 +1263,7 @@ var __kurloAPI = (function (host) {
     clearGlobalVariable: function (k) { pm.globals.unset(k); },
     clearGlobalVariables: function () { pm.globals.clear(); },
     getResponseHeader: function (k) { return pm.response ? pm.response.headers.get(k) : undefined; },
-    setNextRequest: function () { throw new Error("postman.setNextRequest is not supported — Kurlo's Collection Runner runs requests in their declared order"); }
+    setNextRequest: setNextRequest
   };
 
   var legacy = { tests: {}, postman: postman, xml2Json: xml2Json };

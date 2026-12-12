@@ -70,6 +70,7 @@ export const testSnippets: readonly ScriptSnippet[] = [
   },
   { label: 'Every item has a field', code: 'pm.test("All items have ids", () => pm.expect(pm.response.json().every(item => item.id !== undefined)).to.be.true)' },
   { label: 'Save value for next request', code: 'pm.environment.set("userId", String(pm.response.json().id))' },
+  { label: 'Repeat until ready', code: 'if (pm.response.json().status !== "ready") pm.execution.setNextRequest(pm.info.requestName)' },
   { label: 'Use lodash', code: 'const _ = require("lodash")\npm.test("Has an admin", () => pm.expect(_.some(pm.response.json(), { role: "admin" })).to.be.true)' },
 ];
 

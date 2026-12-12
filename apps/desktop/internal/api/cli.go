@@ -61,6 +61,7 @@ type cliTestResult struct {
 
 type cliRunResult struct {
 	secrets     []string
+	next        *string
 	Name        string          `json:"name"`
 	Method      string          `json:"method"`
 	URL         string          `json:"url"`
@@ -351,7 +352,7 @@ runLoop:
 		if len(dataRows) > 0 {
 			dataRow = dataRows[iteration-1]
 		}
-		for _, req := range selected {
+		send := func(req cliSavedRequest) (cliRunResult, bool) {
 			if opts.delayMs > 0 && !firstRequest {
 				time.Sleep(time.Duration(opts.delayMs) * time.Millisecond)
 			}
@@ -360,13 +361,17 @@ runLoop:
 			sm.SetEnvironment(envValues[req.WorkspaceID])
 			result := runCLIRequest(sm, jars, cache, tokens, req, iteration, dataRow, opts, envSecrets[req.WorkspaceID])
 			envValues[req.WorkspaceID] = sm.GetEnvironment()
+			return result, true
+		}
+		emit := func(result cliRunResult) bool {
 			results = append(results, result)
 			if opts.verbose {
 				printVerbose(opts.stdout, result)
 			}
-			if opts.failFast && result.failed() {
-				break runLoop
-			}
+			return !opts.failFast || !result.failed()
+		}
+		if !walkRunIteration(selected, send, emit) {
+			break runLoop
 		}
 	}
 
@@ -451,6 +456,8 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	for _, logs := range [][]string{resp.PreRequestResult.Logs, resp.TestResult.Logs} {
 		base.Logs = append(base.Logs, logs...)
 	}
+
+	base.next = model.NextRequestAfter(resp.PreRequestResult, resp.TestResult)
 
 	if resp.Skipped {
 		base.Skipped = true

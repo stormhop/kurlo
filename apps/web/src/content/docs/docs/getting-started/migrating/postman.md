@@ -57,7 +57,7 @@ Most simple Postman scripts import with minimal edits:
 | `pm.sendRequest(...)` | ✓ same, once **Allow pm.sendRequest** is enabled in the request's Settings tab |
 | `tests["name"] = ...`, `responseBody`, `postman.setEnvironmentVariable(...)` (legacy) | ✓ same; see [Postman legacy globals](/docs/reference/scripting-api/compatibility/#postman-legacy-globals) |
 | `pm.variables.replaceIn("{{baseUrl}}/x")`, `xml2Json(...)` | ✓ same |
-| `postman.setNextRequest(...)` | Not supported — Kurlo's Collection Runner runs in declared order |
+| `postman.setNextRequest(...)` | ✓ same in the Collection Runner, `kurlo run` and `run_collection`; see [Choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request) (unreleased) |
 | `require("lodash")`, `ajv`, `tv4`, `uuid`, `crypto-js`, `chai` | ✓ works via Kurlo's [bundled stand-ins](/docs/reference/scripting-api/compatibility/#require) |
 | `require("...")` of any other Node.js library (`xml2js`, `moment`, `cheerio`, …) | Not supported — the sandbox has no filesystem, process access or real npm modules. Hashing and HMAC are covered by `pm.crypto` / `CryptoJS`, XML by `xml2Json`, HTTP calls by `pm.sendRequest`. |
 | `setTimeout` / `async` / `await` | Not supported — the sandbox has no event loop. `pm.sendRequest` is synchronous, and its callback runs immediately. |

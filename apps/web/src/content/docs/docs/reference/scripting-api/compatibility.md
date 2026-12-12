@@ -32,8 +32,7 @@ JavaScript scripts written for Postman's older API run unchanged:
 | `postman.setGlobalVariable` / `getGlobalVariable` / `clearGlobalVariable` | Same as `pm.globals` |
 | `postman.getResponseHeader(name)` | Same as `pm.response.headers.get(name)` |
 | `xml2Json(xml)` | Parses XML into an object: attributes under `$`, text beside child elements under `_`, repeated elements as arrays; `null` when the input is not XML |
-
-`postman.setNextRequest` throws, because the Collection Runner always runs requests in their declared order.
+| `postman.setNextRequest(nameOrId)` | Same as [`pm.execution.setNextRequest`](/docs/reference/scripting-api/context/#pmexecutionsetnextrequestnameorid) (unreleased) |
 
 ## JetBrains HTTP Client globals
 

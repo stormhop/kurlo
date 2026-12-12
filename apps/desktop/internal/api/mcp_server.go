@@ -1654,20 +1654,23 @@ func (s *mcpServer) toolRunCollection(ctx context.Context, arguments json.RawMes
 		}
 		iterations = len(rows)
 	}
-	if iterations > 10000/len(selected) {
-		return nil, fmt.Errorf("a collection run can send at most 10000 requests")
+	if iterations > mcpRunMaxRequests/len(selected) {
+		return nil, fmt.Errorf("a collection run can send at most %d requests", mcpRunMaxRequests)
 	}
 	opts := s.runOptions()
 	opts.iterationCount = iterations
 	start := time.Now()
 	results := make([]cliRunResult, 0, len(selected))
-runLoop:
-	for iteration := 1; iteration <= iterations; iteration++ {
+	stoppedEarly := false
+	for iteration := 1; iteration <= iterations && !stoppedEarly; iteration++ {
 		var row map[string]string
 		if len(rows) > 0 {
 			row = rows[iteration-1]
 		}
-		for _, req := range selected {
+		send := func(req cliSavedRequest) (cliRunResult, bool) {
+			if len(results) >= mcpRunMaxRequests {
+				return cliRunResult{}, false
+			}
 			if len(results) > 0 && args.DelayMs > 0 {
 				timer := time.NewTimer(time.Duration(args.DelayMs) * time.Millisecond)
 				select {
@@ -1677,24 +1680,27 @@ runLoop:
 				timer.Stop()
 			}
 			if ctx.Err() != nil {
-				return nil, ctx.Err()
+				return cliRunResult{}, false
 			}
-			var result cliRunResult
 			if mcpRequestType(req) == "grpc" {
-				result = s.executeGrpcIteration(ctx, run, req, grpcRunIteration{index: iteration, count: iterations, data: row})
-			} else {
-				result, _ = s.executeIteration(ctx, run, req, iteration, row, opts)
+				return s.executeGrpcIteration(ctx, run, req, grpcRunIteration{index: iteration, count: iterations, data: row}), true
 			}
+			result, _ := s.executeIteration(ctx, run, req, iteration, row, opts)
+			return result, true
+		}
+		emit := func(result cliRunResult) bool {
 			result.URL = redactSecrets(result.URL, run.secrets)
 			result.Error = redactSecrets(result.Error, run.secrets)
 			for i := range result.Tests {
 				result.Tests[i].Error = redactSecrets(result.Tests[i].Error, run.secrets)
 			}
 			results = append(results, result)
-			s.progress(ctx, len(results), iterations*len(selected), mcpProgressMessage(result))
-			if args.FailFast && result.failed() {
-				break runLoop
-			}
+			s.progress(ctx, len(results), max(len(results), iterations*len(selected)), mcpProgressMessage(result))
+			return !args.FailFast || !result.failed()
+		}
+		stoppedEarly = !walkRunIteration(selected, send, emit)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
 	}
 
@@ -1710,7 +1716,7 @@ runLoop:
 		Summary: map[string]any{
 			"requests":         summary.requests,
 			"iterations":       iterations,
-			"stoppedEarly":     len(results) < iterations*len(selected),
+			"stoppedEarly":     stoppedEarly,
 			"passed":           summary.passed,
 			"failed":           summary.failed,
 			"skipped":          skipped,
@@ -1723,6 +1729,8 @@ runLoop:
 		VariablesChanged: s.remember(run),
 	}, nil
 }
+
+const mcpRunMaxRequests = 10000
 
 func mcpProgressMessage(result cliRunResult) string {
 	outcome := fmt.Sprint(result.StatusCode)

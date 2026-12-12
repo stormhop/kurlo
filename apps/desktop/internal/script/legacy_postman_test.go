@@ -80,13 +80,61 @@ postman.clearGlobalVariable("g");
 	}
 }
 
-func TestJSSetNextRequestExplainsItIsUnsupported(t *testing.T) {
+func TestJSSetNextRequestRecordsTheTarget(t *testing.T) {
 	t.Parallel()
 
-	res := jsTests(`postman.setNextRequest("Login")`, responseContext())
-	if !strings.Contains(res.Error, "setNextRequest is not supported") {
-		t.Fatalf("unexpected error %q", res.Error)
+	cases := []struct {
+		name   string
+		script string
+		want   *string
+	}{
+		{"legacy name", `postman.setNextRequest("Login")`, ptr("Login")},
+		{"pm.execution", `pm.execution.setNextRequest("req-2")`, ptr("req-2")},
+		{"last call wins", `postman.setNextRequest("A"); pm.execution.setNextRequest("B")`, ptr("B")},
+		{"null stops", `postman.setNextRequest(null)`, ptr("")},
+		{"undefined stops", `pm.execution.setNextRequest()`, ptr("")},
+		{"number becomes a name", `postman.setNextRequest(42)`, ptr("42")},
+		{"not called", `pm.test("ok", function () {})`, nil},
 	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			for _, run := range []func(string, *Context) model.ScriptResult{jsTests, jsPre} {
+				ctx := responseContext()
+				res := run(tc.script, ctx)
+				if res.Error != "" {
+					t.Fatalf("script error %q", res.Error)
+				}
+				if (res.NextRequest == nil) != (tc.want == nil) || (res.NextRequest != nil && *res.NextRequest != *tc.want) {
+					t.Fatalf("NextRequest = %v, want %v", deref(res.NextRequest), deref(tc.want))
+				}
+			}
+		})
+	}
+}
+
+func TestNextRequestAfterPrefersTheTestScript(t *testing.T) {
+	t.Parallel()
+
+	pre := model.ScriptResult{NextRequest: ptr("A")}
+	if got := model.NextRequestAfter(pre, model.ScriptResult{}); got == nil || *got != "A" {
+		t.Fatalf("pre-request target lost: %v", deref(got))
+	}
+	if got := model.NextRequestAfter(pre, model.ScriptResult{NextRequest: ptr("")}); got == nil || *got != "" {
+		t.Fatalf("test script stop ignored: %v", deref(got))
+	}
+	if got := model.NextRequestAfter(model.ScriptResult{}, model.ScriptResult{}); got != nil {
+		t.Fatalf("unexpected target %q", *got)
+	}
+}
+
+func ptr(value string) *string { return &value }
+
+func deref(value *string) string {
+	if value == nil {
+		return "<unset>"
+	}
+	return "\"" + *value + "\""
 }
 
 func TestJSVariablesReplaceIn(t *testing.T) {

@@ -353,6 +353,7 @@ func (s *mcpServer) executeGrpcIteration(ctx context.Context, run *mcpRunContext
 	}
 	result.URL = prepared.Target
 	resp := sendGrpcRequestWith(ctx, prepared, run.sm, nil, doUnaryGrpcRequest, iteration)
+	result.next = model.NextRequestAfter(resp.PreRequestResult, resp.TestResult)
 	if resp.Skipped {
 		result.Skipped, result.SkipReason = true, resp.SkipReason
 		s.applyCollectionUpdates(run, req, resp.CollectionVariableUpdates, resp.CollectionVariablesRemoved)
