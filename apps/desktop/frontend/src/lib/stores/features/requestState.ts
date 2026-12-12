@@ -12,7 +12,7 @@ import {
 } from '../../graphql';
 import { cloneRequestExample, requestExamplesPending } from '../../examples';
 import { AI_DEFAULT_PRESET, aiDefaultAuthFor } from './ai';
-import { extraRequestFileFields, filesystemNameFromName, normalizeSavedRequest, normalizeSioArgs } from '../../normalizers';
+import { extraRequestFileFields, filesystemNameFromName, normalizeMcpTransport, normalizeSavedRequest, normalizeSioArgs } from '../../normalizers';
 import { pathParamsFromUrl } from '../../pathParams';
 import { cloneSavedMessages, normalizeSavedMessages, requestTypeSupportsSavedMessages } from '../../savedMessages';
 import { assertionsForStore, normalizeAssertions, requestTypeSupportsAssertions, type AssertionRow } from '../../assertions';
@@ -118,6 +118,9 @@ type RequestStateHost = {
   mcpName: string;
   mcpArguments: string;
   mcpProtocolVersion: string;
+  mcpTransport: '' | 'stdio';
+  mcpCommand: string;
+  mcpEnv: KVRow[];
   aiProvider: string;
   aiModel: string;
   aiSystem: string;
@@ -255,6 +258,7 @@ export const requestStateFeature = {
       grpcProtoFileName: this.grpcProtoFileName, grpcProtoImportPaths: this.grpcProtoImportPaths,
       mcpMethod: this.mcpMethod, mcpName: this.mcpName,
       mcpArguments: this.mcpArguments, mcpProtocolVersion: this.mcpProtocolVersion,
+      mcpTransport: this.mcpTransport, mcpCommand: this.mcpCommand, mcpEnv: this.mcpEnv,
       aiProvider: this.aiProvider, aiModel: this.aiModel, aiSystem: this.aiSystem, aiPrompt: this.aiPrompt,
       aiTemperature: this.aiTemperature, aiTopP: this.aiTopP, aiMaxTokens: this.aiMaxTokens, aiMaxSteps: this.aiMaxSteps, aiIdleTimeoutSec: this.aiIdleTimeoutSec,
       aiThinking: this.aiThinking, aiStream: this.aiStream, aiToolRequestIds: this.aiToolRequestIds,
@@ -353,6 +357,9 @@ export const requestStateFeature = {
       mcpName: this.mcpName,
       mcpArguments: this.mcpArguments,
       mcpProtocolVersion: this.mcpProtocolVersion,
+      ...(normalizedType === 'mcp' && this.mcpTransport === 'stdio' ? { mcpTransport: this.mcpTransport } : {}),
+      ...(normalizedType === 'mcp' && this.mcpCommand ? { mcpCommand: this.mcpCommand } : {}),
+      ...(normalizedType === 'mcp' && cloneRowsForStore(this.mcpEnv).length ? { mcpEnv: cloneRowsForStore(this.mcpEnv) } : {}),
       aiProvider: this.aiProvider,
       aiModel: this.aiModel,
       aiSystem: this.aiSystem,
@@ -413,7 +420,9 @@ export const requestStateFeature = {
       const hasMcpContent =
         Boolean(req.mcpName?.trim()) ||
         Boolean(req.mcpArguments?.trim()) ||
-        Boolean(req.mcpMethod?.trim() && req.mcpMethod !== 'tools/list');
+        Boolean(req.mcpMethod?.trim() && req.mcpMethod !== 'tools/list') ||
+        Boolean(req.mcpCommand?.trim()) ||
+        (req.mcpEnv ?? []).some(rowHasContent);
       return Boolean(hasName || hasUrl || hasSharedContent || hasMcpContent);
     }
     if (requestType === 'ai') {
@@ -456,7 +465,7 @@ export const requestStateFeature = {
     this.url = editorQuery.url;
     const workspaceId = this.collections.find(collection => collection.id === req.collectionId)?.workspaceId ?? this.activeWorkspaceId;
     const section = requestSectionPreference(this.requestFiles?.root ?? '', workspaceId, req.id);
-    this.requestTab = resolveFormRequestTab(this.requestType, this.method, section, req.requestTab);
+    this.requestTab = resolveFormRequestTab(this.requestType, this.method, section, req.requestTab, normalizeMcpTransport(req.mcpTransport) === 'stdio');
     this.sioEvents = this.restoreSioEventRows(req.sioEvents ?? []);
     this.sioEventName = req.sioEventName ?? '';
     this.sioArgs = normalizeSioArgs(req.sioArgs);
@@ -471,6 +480,9 @@ export const requestStateFeature = {
     this.mcpName = req.mcpName ?? '';
     this.mcpArguments = req.mcpArguments ?? '';
     this.mcpProtocolVersion = req.mcpProtocolVersion ?? '';
+    this.mcpTransport = normalizeMcpTransport(req.mcpTransport);
+    this.mcpCommand = req.mcpCommand ?? '';
+    this.mcpEnv = restoreRows(req.mcpEnv ?? []);
     this.aiProvider = req.aiProvider || (this.requestType === 'ai' ? 'openai' : '');
     this.aiModel = req.aiModel ?? '';
     this.aiSystem = req.aiSystem ?? '';

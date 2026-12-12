@@ -3520,6 +3520,10 @@ export namespace model {
 	    mcpRequestState: string;
 	    mcpInputSchema: string;
 	    mcpOutputSchema: string;
+	    mcpTransport?: string;
+	    mcpRequestId?: string;
+	    mcpCommand?: string;
+	    mcpEnv?: KeyValue[];
 	
 	    static createFrom(source: any = {}) {
 	        return new HttpRequest(source);
@@ -3605,6 +3609,10 @@ export namespace model {
 	        this.mcpRequestState = source["mcpRequestState"];
 	        this.mcpInputSchema = source["mcpInputSchema"];
 	        this.mcpOutputSchema = source["mcpOutputSchema"];
+	        this.mcpTransport = source["mcpTransport"];
+	        this.mcpRequestId = source["mcpRequestId"];
+	        this.mcpCommand = source["mcpCommand"];
+	        this.mcpEnv = this.convertValues(source["mcpEnv"], KeyValue);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -5219,6 +5227,7 @@ export namespace model {
 	    rpcErrorData?: string;
 	    warnings: string[];
 	    error?: string;
+	    stderr?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new McpResponse(source);
@@ -5252,6 +5261,7 @@ export namespace model {
 	        this.rpcErrorData = source["rpcErrorData"];
 	        this.warnings = source["warnings"];
 	        this.error = source["error"];
+	        this.stderr = source["stderr"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

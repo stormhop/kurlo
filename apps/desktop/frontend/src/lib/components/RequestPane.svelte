@@ -199,6 +199,8 @@
         {#if lazy.VarsTabComponent}<lazy.VarsTabComponent />{/if}
       {:else if vm.requestTab === 'metadata'}
         {#if lazy.GrpcMetadataTabComponent}<lazy.GrpcMetadataTabComponent />{/if}
+      {:else if vm.requestTab === 'environment'}
+        {#if lazy.McpEnvironmentTabComponent}<lazy.McpEnvironmentTabComponent />{/if}
       {:else if vm.requestTab === 'body'}
         {#if vm.requestType === 'ws'}
           {#if lazy.WebSocketMessageTabComponent}<lazy.WebSocketMessageTabComponent />{/if}

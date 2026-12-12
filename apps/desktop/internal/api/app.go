@@ -55,6 +55,7 @@ type App struct {
 	cookieSync         *cookieSyncServer
 	binaryBodies       *binaryResponseCache
 	mcpSessions        *mcpSessionRegistry
+	mcpStdio           *mcpStdioPool
 	loadRuns           loadRunManager
 	agentOnce          sync.Once
 	agent              *agentRuntime
@@ -85,6 +86,7 @@ func NewApp() *App {
 		requestCancels: make(map[string]requestCancel),
 		binaryBodies:   newBinaryResponseCache(),
 		mcpSessions:    newMCPSessionRegistry(),
+		mcpStdio:       newMCPStdioPool(),
 		state:          state.New(),
 		cookieJars:     jars,
 		preflightCache: newPreflightCache(),
@@ -140,6 +142,7 @@ func (a *App) Shutdown(_ context.Context) {
 	a.StopPerformanceStream()
 	a.CancelCodexLogin()
 	a.agentRuntime().closeMcpClients()
+	a.mcpStdio.closeAll()
 	a.requestMu.Lock()
 	for _, pending := range a.requestCancels {
 		pending.cancel()

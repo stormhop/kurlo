@@ -135,7 +135,7 @@ export type BodyType = 'none' | 'json' | 'text' | 'xml' | 'html' | 'form' | 'url
 export type BodyMode = 'none' | 'form' | 'urlencoded' | 'raw' | 'binary' | 'graphql';
 export type RawBodyType = 'text' | 'json' | 'html' | 'xml';
 export type HttpVersion = 'auto' | '1.1' | '2';
-export type RequestTab = 'docs' | 'params' | 'query' | 'auth' | 'headers' | 'vars' | 'metadata' | 'body' | 'schema' | 'service' | 'events' | 'scripts' | 'settings' | 'examples' | 'tools' | 'properties' | 'will';
+export type RequestTab = 'docs' | 'params' | 'query' | 'auth' | 'headers' | 'vars' | 'metadata' | 'environment' | 'body' | 'schema' | 'service' | 'events' | 'scripts' | 'settings' | 'examples' | 'tools' | 'properties' | 'will';
 export type ScriptTab = 'pre-request' | 'tests' | 'assertions';
 export type ResponseTab = 'body' | 'preview' | 'headers' | 'cookies' | 'test-results' | 'timeline' | 'diff';
 export type GrpcResponseTab = 'messages' | 'metadata' | 'trailers' | 'scripts';
@@ -326,6 +326,9 @@ export type SavedRequest = {
   mcpName?: string;
   mcpArguments?: string;
   mcpProtocolVersion?: string;
+  mcpTransport?: string;
+  mcpCommand?: string;
+  mcpEnv?: KVRow[];
   aiProvider?: string;
   aiModel?: string;
   aiSystem?: string;

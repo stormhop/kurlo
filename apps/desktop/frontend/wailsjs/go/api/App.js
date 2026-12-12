@@ -742,6 +742,10 @@ export function RestartApp() {
   return window['go']['api']['App']['RestartApp']();
 }
 
+export function RestartMcpServer(arg1) {
+  return window['go']['api']['App']['RestartMcpServer'](arg1);
+}
+
 export function ResumeProxyResponse(arg1, arg2, arg3) {
   return window['go']['api']['App']['ResumeProxyResponse'](arg1, arg2, arg3);
 }

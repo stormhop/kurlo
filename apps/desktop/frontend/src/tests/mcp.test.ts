@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/backend', async () => {
   const wire = await import('../lib/wire');
-  return { ...wire, sendMcpRequest: vi.fn() };
+  return { ...wire, sendMcpRequest: vi.fn(), restartMcpServer: vi.fn() };
 });
 
 import * as backend from '../lib/backend';
 import type { McpResponse } from '../lib/backend';
 import { emptyHttpResponse } from '../lib/wire';
 import {
+  MCP_COMMAND_MISSING,
   MCP_METHODS,
   mcpSessionProtocolVersion,
   mcpArgumentTemplate,
@@ -49,6 +50,11 @@ function makeHost(overrides: Record<string, unknown> = {}) {
     mcpName: '',
     mcpArguments: '',
     mcpProtocolVersion: '',
+    mcpTransport: '',
+    mcpCommand: '',
+    mcpEnv: [],
+    mcpServerRestarting: false,
+    collectionImportToast: '',
     mcpResponse: null,
     mcpResponses: new Map(),
     mcpCatalog: null,
@@ -382,5 +388,66 @@ describe('mcp calls', () => {
     const host = makeHost({ mcpMethod: 'tools/call', mcpName: 'get_weather' });
     host.selectMcpMethod('tools/list');
     expect(host.mcpName).toBe('');
+  });
+});
+
+describe('mcp over stdio', () => {
+  beforeEach(() => {
+    vi.mocked(backend.sendMcpRequest).mockReset();
+    vi.mocked(backend.restartMcpServer).mockReset();
+  });
+
+  it('asks for the command before sending or discovering', async () => {
+    const host = makeHost({ url: '', mcpTransport: 'stdio', mcpCommand: '  ' });
+    await host.sendMcpCall();
+    expect(host.requestError).toBe(MCP_COMMAND_MISSING);
+    await host.discoverMcpServer();
+    expect(host.mcpCatalogError).toBe(MCP_COMMAND_MISSING);
+    expect(backend.sendMcpRequest).not.toHaveBeenCalled();
+  });
+
+  it('sends with only a command, without an endpoint URL', async () => {
+    vi.mocked(backend.sendMcpRequest).mockResolvedValue(mcpResponse({ tools: [{ name: 'echo' }] as never, stderr: 'ready' }));
+    const host = makeHost({ url: '', mcpTransport: 'stdio', mcpCommand: 'npx -y server' });
+    await host.sendMcpCall();
+    expect(backend.sendMcpRequest).toHaveBeenCalledOnce();
+    expect(host.requestError).toBe('');
+    expect(host.historyRecorded).toBe(1);
+  });
+
+  it('moves off the HTTP-only tabs when the transport changes', () => {
+    const host = makeHost({ requestTab: 'headers', mcpCatalog: mcpResponse() });
+    host.setMcpTransport('stdio');
+    expect(host.mcpTransport).toBe('stdio');
+    expect(host.requestTab).toBe('body');
+    expect(host.mcpCatalog).toBeNull();
+    host.requestTab = 'environment';
+    host.setMcpTransport('http');
+    expect(host.mcpTransport).toBe('');
+    expect(host.requestTab).toBe('body');
+  });
+
+  it('restarts the server and says when it starts again', async () => {
+    vi.mocked(backend.restartMcpServer).mockResolvedValue('');
+    const host = makeHost({ url: '', mcpTransport: 'stdio', mcpCommand: 'node server.js', requestError: 'old', mcpCatalog: mcpResponse() });
+    await host.restartMcpServer();
+    expect(backend.restartMcpServer).toHaveBeenCalledOnce();
+    expect(host.requestError).toBe('');
+    expect(host.mcpCatalog).toBeNull();
+    expect(host.collectionImportToast).toBe('The MCP server starts again on the next call');
+    expect(host.mcpServerRestarting).toBe(false);
+  });
+
+  it('shows why a restart failed', async () => {
+    vi.mocked(backend.restartMcpServer).mockResolvedValue('the command has an unclosed " quote');
+    const host = makeHost({ url: '', mcpTransport: 'stdio', mcpCommand: 'node "server.js' });
+    await host.restartMcpServer();
+    expect(host.requestError).toBe('the command has an unclosed " quote');
+  });
+
+  it('does nothing for an HTTP server', async () => {
+    const host = makeHost();
+    await host.restartMcpServer();
+    expect(backend.restartMcpServer).not.toHaveBeenCalled();
   });
 });

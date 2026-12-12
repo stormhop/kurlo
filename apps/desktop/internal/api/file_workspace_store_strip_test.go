@@ -271,6 +271,13 @@ func TestSanitizeRequestsForFilesystemKeepsSecretRowsOutOfTheYAML(t *testing.T) 
 			"grpcMetadata": []any{map[string]any{"id": "md-1", "key": "authorization", "value": "grpc-secret", "enabled": true, "secret": true}},
 		},
 		{
+			"id":           "req-mcp",
+			"requestType":  "mcp",
+			"mcpTransport": "stdio",
+			"mcpCommand":   "npx -y server",
+			"mcpEnv":       []any{map[string]any{"id": "env-1", "key": "API_TOKEN", "value": "mcp-secret", "enabled": true, "secret": true}},
+		},
+		{
 			"id":          "req-no-id",
 			"requestType": "http",
 			"method":      "GET",
@@ -292,7 +299,8 @@ func TestSanitizeRequestsForFilesystemKeepsSecretRowsOutOfTheYAML(t *testing.T) 
 	}{
 		{0, "sioEvents", 0, "request.req-sio.sioEvents.row.ev-1.value", "sio-secret"},
 		{1, "grpcMetadata", 0, "request.req-grpc.grpcMetadata.row.md-1.value", "grpc-secret"},
-		{2, "headers", 1, "request.req-no-id.headers.row.index-1.value", "imported-secret"},
+		{2, "mcpEnv", 0, "request.req-mcp.mcpEnv.row.env-1.value", "mcp-secret"},
+		{3, "headers", 1, "request.req-no-id.headers.row.index-1.value", "imported-secret"},
 	} {
 		rows, ok := sanitized[tt.index][tt.field].([]any)
 		if !ok || len(rows) <= tt.row {
@@ -483,5 +491,27 @@ func TestStripCollectionOpenAPIHeadersCompactsDefaultsAndKeepsIDs(t *testing.T) 
 	}
 	if second["enabled"] != false || second["id"] != "row-off" {
 		t.Fatal("explicit false or row ID was lost")
+	}
+}
+
+func TestStripRequestForFilesystemKeepsTheStdioServerOnlyOnMCPRequests(t *testing.T) {
+	stdio := func(requestType string) map[string]any {
+		request := stripTestRequest(requestType, "POST", "body", "none")
+		request["mcpTransport"] = "stdio"
+		request["mcpCommand"] = "npx -y @modelcontextprotocol/server-everything"
+		request["mcpEnv"] = []any{map[string]any{"id": float64(3), "enabled": true, "key": "DEBUG", "value": "1", "description": ""}}
+		return request
+	}
+	mcp := stdio("mcp")
+	stripRequestForFilesystem(mcp)
+	assertMapHasKeys(t, mcp, []string{"mcpTransport", "mcpCommand", "mcpEnv"})
+	rows := mcp["mcpEnv"].([]any)
+	if row := rows[0].(map[string]any); row["id"] != nil || row["enabled"] != nil || row["key"] != "DEBUG" {
+		t.Fatalf("environment rows should be compacted like headers: %#v", row)
+	}
+	for _, requestType := range []string{"http", "graphql", "grpc", "ai"} {
+		other := stdio(requestType)
+		stripRequestForFilesystem(other)
+		assertMapMissingKeys(t, other, []string{"mcpTransport", "mcpCommand", "mcpEnv"})
 	}
 }

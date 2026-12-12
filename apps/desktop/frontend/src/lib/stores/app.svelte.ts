@@ -554,6 +554,8 @@ class AppVM {
   declare mcpArgumentsError: typeof mcpFeature.mcpArgumentsError;
   declare discoverMcpServer: typeof mcpFeature.discoverMcpServer;
   declare sendMcpCall: typeof mcpFeature.sendMcpCall;
+  declare setMcpTransport: typeof mcpFeature.setMcpTransport;
+  declare restartMcpServer: typeof mcpFeature.restartMcpServer;
   declare aiTurns: typeof aiFeature.aiTurns;
   declare setAiTurns: typeof aiFeature.setAiTurns;
   declare updateAiTurn: typeof aiFeature.updateAiTurn;
@@ -1214,7 +1216,7 @@ class AppVM {
   postResponseVars = $state<KVRow[]>([mkRow()]);
   reqHeaders = $state<KVRow[]>([mkRow()]);
   formRows = $state<KVRow[]>([mkRow()]);
-  bulkEditTables = $state<{ params: boolean; headers: boolean; form: boolean; vars: boolean; postVars: boolean; metadata: boolean }>({ params: false, headers: false, form: false, vars: false, postVars: false, metadata: false });
+  bulkEditTables = $state<{ params: boolean; headers: boolean; form: boolean; vars: boolean; postVars: boolean; metadata: boolean; mcpEnv: boolean }>({ params: false, headers: false, form: false, vars: false, postVars: false, metadata: false, mcpEnv: false });
 
   authType = $state<AuthType>('none');
   bearerToken = $state('');
@@ -1360,6 +1362,10 @@ class AppVM {
   mcpName = $state('');
   mcpArguments = $state('');
   mcpProtocolVersion = $state('');
+  mcpTransport = $state<'' | 'stdio'>('');
+  mcpCommand = $state('');
+  mcpEnv = $state<KVRow[]>([mkRow()]);
+  mcpServerRestarting = $state(false);
   aiProvider = $state('');
   aiModel = $state('');
   aiSystem = $state('');

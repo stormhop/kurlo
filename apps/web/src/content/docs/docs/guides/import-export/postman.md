@@ -71,3 +71,5 @@ The export includes collection variables and supported auth and JavaScript hooks
 ## Export to Postman v2.1
 
 Choose **Postman collection v2.1** to export a single JSON file. The file stores a gRPC request's method, message and metadata in `x-kurlo` for re-import into Kurlo. Use the v3 folder to open gRPC as a native request in Postman.
+
+Kurlo also stores the MCP method, tool or resource name, arguments and protocol version in `x-kurlo`. For [local MCP servers](/docs/guides/request-types/mcp/#start-a-local-server), the metadata includes the command and environment rows so you can reopen the request in Kurlo (unreleased).

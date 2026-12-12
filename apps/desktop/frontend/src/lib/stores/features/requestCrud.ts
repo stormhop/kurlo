@@ -160,6 +160,7 @@ type RequestCrudHost = {
   requestTypeEditable: boolean;
   requestIsRunning: (id: string) => boolean;
   mcpMethod: string;
+  mcpTransport: '' | 'stdio';
   aiProvider: string;
   bearerToken: string;
   apiKeyName: string;
@@ -476,7 +477,7 @@ export const requestCrudFeature = {
       this.graphqlSchemaStatus = '';
       this.graphqlSchemaError = '';
     }
-    this.requestTab = resolveFormRequestTab(this.requestType, this.method, blank ? undefined : this.requestTab);
+    this.requestTab = resolveFormRequestTab(this.requestType, this.method, blank ? undefined : this.requestTab, undefined, this.requestType === 'mcp' && this.mcpTransport === 'stdio');
   },
 
   async createNewRequest(this: RequestCrudHost, collectionId?: string, requestType?: RequestType) {

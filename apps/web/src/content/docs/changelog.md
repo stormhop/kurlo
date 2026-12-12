@@ -17,6 +17,7 @@ shorter.
 ### Added
 
 - **`setNextRequest` in collection runs.** Scripts choose the request that runs next with `pm.execution.setNextRequest(nameOrId)` or `postman.setNextRequest(...)`, in the Collection Runner, `kurlo run` and `run_collection`. [Choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request).
+- **Local MCP servers.** An MCP request can start a server as a command and talk to it over stdio, with its stderr in **Server log** and a **Restart server** button. [Start a local server](/docs/guides/request-types/mcp/#start-a-local-server).
 
 ### Changed
 
@@ -24,6 +25,9 @@ shorter.
 
 ### Fixed
 
+- **MCP requests in Postman collections** keep their method, tool and arguments when exported to Postman v2.1.
+- **MCP errors** are shown in the response panel instead of an empty result.
+- **Agent MCP servers started as a command** find `npx` and similar tools on macOS and Linux when Kurlo is opened from the Dock or a launcher.
 - **Git and storage screen.** The **Refresh** button is gone from the screen of a workspace without Git: Kurlo notices a repository created outside the app, such as with `git init` in a terminal, when you switch back to its window. [Open or clone a workspace](/docs/guides/git-workspaces/open/#starting-a-folder-workspace).
 
 ## 3.3.2

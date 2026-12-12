@@ -18,6 +18,9 @@ description: "Every field a request file can hold, for each request type."
 | `savedMessages` | WebSocket, Socket.IO and gRPC only. Messages kept in the **Saved** menu, each with a `name`. A WebSocket message has `content` and `bodyType` (`text`, the default, `json`, `html`, `xml` or `binary`); a gRPC message has `content` with the JSON message; a Socket.IO message has `event`, `args` (the same shape as `sioArgs`) and `ack: true` when it waits for an acknowledgement. Omitted when empty. |
 | `mcpMethod`, `mcpName`, `mcpArguments` | The MCP call: the method (`tools/list`, `tools/call` and the like), the tool, resource or prompt name, and the arguments as JSON text. |
 | `mcpProtocolVersion` | Pins an MCP protocol revision, such as `2025-06-18`. Empty lets Kurlo find the one the server speaks. |
+| `mcpTransport` | `stdio` starts the MCP server with `mcpCommand` instead of calling `url`. Empty means HTTP. (unreleased) |
+| `mcpCommand` | The command line that starts a local MCP server, such as `npx -y @modelcontextprotocol/server-everything`. (unreleased) |
+| `mcpEnv` | Environment variables for the local MCP server, as rows like `headers`. A secret row's value is kept out of the file. (unreleased) |
 | `grpcMethod`, `grpcUseReflection`, `grpcProtoFilePath`, `grpcProtoFileName`, `grpcProtoImportPaths` | gRPC method and service-definition source metadata. |
 | `aiProvider` | `openai` (Chat Completions, also for OpenAI-compatible servers), `anthropic` (Messages), or `kurlo` (the default connection in Settings → AI on the machine that sends; `url` is empty). Otherwise `url` is the provider's base URL. |
 | `aiModel`, `aiSystem`, `aiPrompt` | Model ID, system prompt (up to 50,000 characters) and prompt (up to 200,000); all accept `{{variables}}`. |

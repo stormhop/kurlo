@@ -168,6 +168,7 @@ type cliSavedRequest struct {
 	GrpcProtoImportPaths []string `json:"grpcProtoImportPaths"`
 	SIOEvents            []cliKV  `json:"sioEvents"`
 	McpProtocolVersion   string   `json:"mcpProtocolVersion"`
+	McpTransport         string   `json:"mcpTransport"`
 	McpMethod            string   `json:"mcpMethod"`
 	McpName              string   `json:"mcpName"`
 	McpArguments         string   `json:"mcpArguments"`

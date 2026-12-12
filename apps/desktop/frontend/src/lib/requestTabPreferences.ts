@@ -4,11 +4,11 @@ import { requestTabIds } from './requestEditorTabs';
 
 const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'kafka', 'mqtt', 'grpc', 'mcp', 'ai'];
 
-function formTabs(protocol: RequestType, method = 'GET'): RequestTab[] {
-  return requestTabIds({ requestType: protocol, method, kafkaConsume: false }).filter((tab): tab is RequestTab => tab !== 'file');
+function formTabs(protocol: RequestType, method = 'GET', mcpStdio = false): RequestTab[] {
+  return requestTabIds({ requestType: protocol, method, kafkaConsume: false, mcpStdio }).filter((tab): tab is RequestTab => tab !== 'file');
 }
 
-const sections = new Set<string>(['file', ...REQUEST_TYPES.flatMap(type => formTabs(type))]);
+const sections = new Set<string>(['file', ...REQUEST_TYPES.flatMap(type => formTabs(type)), ...formTabs('mcp', 'POST', true)]);
 const volatilePreferences = new Map<string, RequestSection>();
 
 function isSection(value: unknown): value is RequestSection {
@@ -63,8 +63,9 @@ export function resolveFormRequestTab(
   method: string | undefined,
   preferred?: RequestSection,
   legacy?: RequestTab,
+  mcpStdio = false,
 ): RequestTab {
-  const tabs = formTabs(protocol, method?.toUpperCase() === 'SSE' ? 'SSE' : 'GET');
+  const tabs = formTabs(protocol, method?.toUpperCase() === 'SSE' ? 'SSE' : 'GET', mcpStdio);
   if (preferred && preferred !== 'file' && tabs.includes(preferred)) return preferred;
   if (legacy && tabs.includes(legacy)) return legacy;
   return protocol === 'graphql' ? 'query' : protocol === 'http' ? 'params' : 'body';

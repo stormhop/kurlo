@@ -17,7 +17,7 @@ type TextEdit = { from: number; to: number; insert: string };
 
 let lastParsed: ParsedRequestFileBar | null = null;
 const cacheLimit = 100 * 1024 * 1024;
-const barFields = new Set(['name', 'nameAuto', 'url', 'requestType', 'method', 'bodyType', 'aiProvider', 'aiModel', 'aiConnectionId', 'grpcMethod']);
+const barFields = new Set(['name', 'nameAuto', 'url', 'requestType', 'method', 'bodyType', 'aiProvider', 'aiModel', 'aiConnectionId', 'grpcMethod', 'mcpTransport', 'mcpCommand']);
 
 function decodedScalar(source: string): string | null {
   const text = source.trim();

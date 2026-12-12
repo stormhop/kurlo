@@ -97,6 +97,14 @@ export async function sendMcpRequest(req: HttpRequest): Promise<McpResponse> {
   return app.SendMcpRequest(req);
 }
 
+export async function restartMcpServer(req: HttpRequest): Promise<string> {
+  const app = window.go?.api?.App;
+  if (!app?.RestartMcpServer) {
+    throw new Error('Wails bridge not available');
+  }
+  return app.RestartMcpServer(req);
+}
+
 export async function grpcStreamSend(requestId: string, message: string): Promise<GrpcStreamSendResult> {
   return (await window.go?.api?.App?.GrpcStreamSend?.(requestId, message)) ?? { ok: false, sent: 0, error: 'Wails bridge not available' };
 }

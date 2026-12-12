@@ -7,13 +7,15 @@
 
   const vm = editorVm();
 
-  type McpTab = 'result' | 'raw' | 'notifications';
+  type McpTab = 'result' | 'raw' | 'notifications' | 'stderr';
 
   let tab = $state<McpTab>('result');
 
   const response = $derived(vm.mcpResponse);
   const http = $derived(response?.http ?? null);
   const notificationCount = $derived(response?.notifications.length ?? 0);
+  const stdio = $derived(vm.requestType === 'mcp' && vm.mcpTransport === 'stdio');
+  const stderr = $derived(response?.stderr ?? '');
   const hasResult = $derived(Boolean(
     response && (
       response.content.length ||
@@ -26,6 +28,7 @@
   $effect(() => {
     if (!response) return;
     if (tab === 'notifications' && !response.notifications.length) tab = 'result';
+    if (tab === 'stderr' && !response.stderr) tab = 'result';
   });
 </script>
 
@@ -52,7 +55,13 @@
   {:else if response}
     <div class="response-status-bar">
       <div class="status-left">
-        {#if http}
+        {#if stdio}
+          <span class="status-badge {response.error ? 'status-5xx' : 'status-2xx'}">{response.error ? 'Failed' : 'stdio'}</span>
+          {#if http && !response.error}
+            <span class="status-meta">{http.duration} ms</span>
+            <span class="status-meta">{formatSize(http.size)}</span>
+          {/if}
+        {:else if http}
           <span class="status-badge {statusClass(http.statusCode)}">{http.statusCode || '—'}</span>
           <span class="status-meta">{http.duration} ms</span>
           <span class="status-meta">{formatSize(http.size)}</span>
@@ -68,6 +77,11 @@
         {/if}
       </div>
       <div class="status-right">
+        {#if stdio}
+          <button class="btn btn-secondary btn-sm" type="button" disabled={vm.mcpServerRestarting || vm.loading} onclick={() => vm.restartMcpServer()}>
+            {vm.mcpServerRestarting ? 'Restarting…' : 'Restart server'}
+          </button>
+        {/if}
       </div>
       <div class="tab-bar response-mini-tabs" role="tablist" use:tabListKeyboard>
         <button class="tab"
@@ -105,6 +119,19 @@
             Notifications<span class="badge">{notificationCount}</span>
           </button>
         {/if}
+        {#if stderr}
+          <button class="tab"
+            role="tab"
+            type="button"
+            class:active={tab === 'stderr'}
+            aria-selected={tab === 'stderr'}
+            aria-controls="mcp-response-stderr"
+            tabindex={tab === 'stderr' ? 0 : -1}
+            onclick={() => (tab = 'stderr')}
+          >
+            Server log
+          </button>
+        {/if}
       </div>
     </div>
 
@@ -122,6 +149,13 @@
 
     {#if tab === 'result'}
       <div class="response-tab-panel mcp-result-panel" id="mcp-response-result" role="tabpanel">
+        {#if response.error}
+          <div class="mcp-block">
+            <div class="mcp-block-head mcp-block-head-bad">Could not complete the call</div>
+            <pre class="mcp-code">{response.error}</pre>
+          </div>
+        {/if}
+
         {#if response.rpcErrorMessage}
           <div class="mcp-block">
             <div class="mcp-block-head mcp-block-head-bad">JSON-RPC error {response.rpcErrorCode}</div>
@@ -167,7 +201,7 @@
           </div>
         {/if}
 
-        {#if !hasResult && !response.rpcErrorMessage}
+        {#if !hasResult && !response.rpcErrorMessage && !response.error}
           <div class="response-placeholder response-empty-state" role="status">
             <span class="response-placeholder-text">The server answered with an empty result</span>
           </div>
@@ -183,6 +217,12 @@
             <span class="response-placeholder-text">The server sent no body</span>
           </div>
         {/if}
+      </div>
+
+    {:else if tab === 'stderr'}
+      <div class="response-tab-panel mcp-result-panel" id="mcp-response-stderr" role="tabpanel">
+        <p class="mcp-block-message">What the server wrote to stderr during this call.</p>
+        <pre class="mcp-code mcp-code-raw">{stderr}</pre>
       </div>
 
     {:else}

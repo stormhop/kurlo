@@ -30,6 +30,8 @@ export type RequestTabsInput = {
   grpcMethodSelected: boolean;
   willEnabled: boolean;
   kafkaConsume: boolean;
+  mcpStdio?: boolean;
+  environmentCount?: number;
 };
 
 export const PAYLOAD_TAB_IDS: RequestSection[] = ['body', 'query'];
@@ -44,6 +46,7 @@ export const REQUEST_TAB_ORDER: RequestSection[] = [
   'auth',
   'headers',
   'metadata',
+  'environment',
   'vars',
   'scripts',
   'examples',
@@ -96,6 +99,7 @@ export function buildRequestTabs(input: RequestTabsInput): RequestTabItem[] {
     auth: { id: 'auth', label: 'Authorization', short: 'Auth', ...on(input.authConfigured) },
     headers: { id: 'headers', label: 'Headers', badge: count(input.headerCount) },
     metadata: { id: 'metadata', label: 'Metadata', badge: count(input.metadataCount) },
+    environment: { id: 'environment', label: 'Environment', short: 'Env', badge: count(input.environmentCount ?? 0) },
     vars: { id: 'vars', label: 'Vars', badge: count(input.varCount) },
     scripts: { id: 'scripts', label: 'Scripts', ...on(Boolean(scriptsBadge), scriptsBadge) },
     examples: { id: 'examples', label: 'Examples', badge: count(input.exampleCount) },
@@ -113,13 +117,15 @@ export function buildRequestTabs(input: RequestTabsInput): RequestTabItem[] {
   return order.filter(id => present.includes(id)).map(id => tabs[id]!);
 }
 
-export function requestTabIds({ requestType, method, kafkaConsume }: Pick<RequestTabsInput, 'requestType' | 'method' | 'kafkaConsume'>): RequestSection[] {
+export function requestTabIds({ requestType, method, kafkaConsume, mcpStdio = false }: Pick<RequestTabsInput, 'requestType' | 'method' | 'kafkaConsume' | 'mcpStdio'>): RequestSection[] {
   const common: RequestSection[] = ['docs', 'auth', 'vars', 'file', 'settings'];
   switch (requestType) {
     case 'graphql': return [...common, 'query', 'schema', 'headers', 'scripts', 'examples'];
     case 'mqtt': return [...common, 'body', 'events', 'properties', 'will'];
     case 'kafka': return [...common, 'body', 'scripts', ...(kafkaConsume ? [] : ['headers' as const])];
-    case 'mcp': return [...common, 'body', 'headers', 'scripts', 'examples'];
+    case 'mcp': return mcpStdio
+      ? [...common.filter(id => id !== 'auth'), 'body', 'environment', 'scripts', 'examples']
+      : [...common, 'body', 'headers', 'scripts', 'examples'];
     case 'ai': return [...common, 'body', 'tools', 'headers', 'scripts'];
     case 'grpc': return [...common, 'body', 'service', 'metadata', 'scripts'];
     case 'socketio': return [...common, 'body', 'events', 'params', 'headers'];

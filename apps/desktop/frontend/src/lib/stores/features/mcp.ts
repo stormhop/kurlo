@@ -1,7 +1,7 @@
-import { sendMcpRequest } from '../../backend';
+import { restartMcpServer, sendMcpRequest } from '../../backend';
 import { emptyHttpResponse } from '../../wire';
 import type { HttpRequest, McpResponse, McpTool } from '../../backend';
-import type { RequestTab, RequestType, SavedRequest } from '../../types/models';
+import type { KVRow, RequestTab, RequestType, SavedRequest } from '../../types/models';
 import { newRequestId } from '../../utils';
 
 export const MCP_METHODS = [
@@ -15,6 +15,13 @@ export const MCP_METHODS = [
 ] as const;
 
 export const MCP_STATELESS_PROTOCOL_VERSION = '2026-07-28';
+
+export const MCP_COMMAND_MISSING = 'Enter the command that starts the MCP server first.';
+
+export function mcpTargetMissing(host: { mcpTransport: string; mcpCommand: string; url: string }): string {
+  if (host.mcpTransport === 'stdio') return host.mcpCommand.trim() ? '' : MCP_COMMAND_MISSING;
+  return host.url.trim() ? '' : 'Enter the MCP endpoint first.';
+}
 
 export function mcpSessionProtocolVersion(response: McpResponse | null | undefined): string {
   const version = response?.protocolVersion ?? '';
@@ -48,6 +55,11 @@ type McpHost = {
   mcpName: string;
   mcpArguments: string;
   mcpProtocolVersion: string;
+  mcpTransport: '' | 'stdio';
+  mcpCommand: string;
+  mcpEnv: KVRow[];
+  mcpServerRestarting: boolean;
+  collectionImportToast: string;
   mcpResponse: McpResponse | null;
   mcpResponses: Map<string, McpResponse>;
   mcpCatalog: McpResponse | null;
@@ -86,6 +98,44 @@ type McpHost = {
 };
 
 export const mcpFeature = {
+  setMcpTransport(this: McpHost, transport: string) {
+    const next = transport === 'stdio' ? 'stdio' : '';
+    if (next === this.mcpTransport) return;
+    this.mcpTransport = next;
+    this.mcpCatalog = null;
+    this.mcpCatalogError = '';
+    if (next === 'stdio' && (this.requestTab === 'headers' || this.requestTab === 'auth')) this.requestTab = 'body';
+    if (next === '' && this.requestTab === 'environment') this.requestTab = 'body';
+  },
+
+  async restartMcpServer(this: McpHost) {
+    if (this.mcpTransport !== 'stdio' || this.mcpServerRestarting) return;
+    const missing = mcpTargetMissing(this);
+    if (missing) {
+      this.requestError = missing;
+      return;
+    }
+    const snapshot = this.snapshotActiveRequest();
+    this.mcpServerRestarting = true;
+    try {
+      const message = await restartMcpServer(this.savedRequestToRunnableMcpRequest(
+        snapshot, this.activeEnvironmentValues(), this.activeSecretEnvironmentValues(), this.activeSecretEnvironmentKeys(), this.activeRequestId,
+      ));
+      if (message) {
+        this.requestError = message;
+        return;
+      }
+      this.requestError = '';
+      this.mcpCatalog = null;
+      this.collectionImportToast = 'The MCP server starts again on the next call';
+      setTimeout(() => (this.collectionImportToast = ''), 2400);
+    } catch (error) {
+      this.requestError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.mcpServerRestarting = false;
+    }
+  },
+
   setActiveMcpResponse(this: McpHost, response: McpResponse | null, requestId = this.activeRequestId) {
     if (!requestId || requestId === this.activeRequestId) this.mcpResponse = response;
     if (!requestId) return;
@@ -138,8 +188,9 @@ export const mcpFeature = {
 
   async discoverMcpServer(this: McpHost) {
     if (this.requestType !== 'mcp' || this.mcpCatalogLoading) return;
-    if (!this.url.trim()) {
-      this.mcpCatalogError = 'Enter the MCP endpoint first.';
+    const missing = mcpTargetMissing(this);
+    if (missing) {
+      this.mcpCatalogError = missing;
       return;
     }
     const ownerId = this.activeRequestId;
@@ -196,7 +247,11 @@ export const mcpFeature = {
       await this.cancelActiveRequest();
       return;
     }
-    if (!this.url.trim()) return;
+    const missing = mcpTargetMissing(this);
+    if (missing) {
+      if (this.mcpTransport === 'stdio') this.requestError = missing;
+      return;
+    }
     if (mcpMethodNeedsName(this.mcpMethod) && !this.mcpName.trim()) {
       this.requestError = `${mcpNameLabelFor(this.mcpMethod)} is empty — choose one before sending.`;
       return;
@@ -234,7 +289,7 @@ export const mcpFeature = {
       await this.recordRequestHistory({
         ...emptyHttpResponse(),
         statusCode: response.http?.statusCode ?? 0,
-        status: response.http?.status || 'MCP',
+        status: this.mcpTransport === 'stdio' ? (response.error ? 'Failed' : 'stdio') : response.http?.status || 'MCP',
         headers: response.http?.headers ?? [],
         body: response.http?.body ?? '',
         duration: response.http?.duration ?? 0,

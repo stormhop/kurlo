@@ -1,6 +1,7 @@
 <script lang="ts">
   import KafkaConnection from './KafkaConnection.svelte';
   import KafkaMode from './KafkaMode.svelte';
+  import McpTransport from './McpTransport.svelte';
   import MqttVersion from './MqttVersion.svelte';
   import { mqttSession } from '../stores/mqtt.svelte';
   import RequestTypeIcon from './RequestTypeIcon.svelte';
@@ -125,6 +126,14 @@
   const connectionActive = $derived(connecting || connectionStatus === 'connected');
   const showSSEControls = $derived(sendType === 'http' && ((running ? vm.method : method) === 'SSE' || connectionActive));
   const sendBusy = $derived(loading || connectionActive);
+
+  const mcpTransport = $derived(fileDraft?.barValue('mcpTransport', vm.mcpTransport) ?? vm.mcpTransport);
+  const isMcpStdio = $derived(requestType === 'mcp' && mcpTransport === 'stdio');
+
+  function setMcpTransport(next: string) {
+    if (fileDraft) fileDraft.editBar({ mcpTransport: next });
+    else vm.setMcpTransport(next);
+  }
 
   function sendFromUrl() {
     if (!sendBusy) onSend();
@@ -336,11 +345,25 @@
       {#if requestType === 'kafka' && !fileDraft}
         <KafkaMode disabled={loading} />
       {/if}
+      {#if requestType === 'mcp'}
+        <McpTransport value={mcpTransport} disabled={loading || (!!fileDraft && !fileDraft.ready)} onChange={setMcpTransport} />
+      {/if}
       {#if isAI && aiProvider === 'kurlo'}
       <button class="field url-input ai-connection-url" type="button" aria-label={connectionId ? 'AI connection' : 'Default AI connection'} onclick={() => { aiConnectionsStore.reveal = 'models'; vm.openSettings('ai'); }}>
         <span class="ai-connection-url-label" class:missing={connectionId && !chosenAiConnection}>{connectionId ? chosenAiConnection?.label ?? 'Removed connection' : aiConnectionsStore.defaultConnection?.label ?? 'No AI connection yet'}</span>
         <span class="ai-connection-url-hint">Settings → AI</span>
       </button>
+      {:else if isMcpStdio}
+      <VariableInput
+        className="url-input mcp-command-input"
+        bind:inputRef={urlInputRef}
+        bind:value={() => fileDraft?.barValue('mcpCommand', vm.mcpCommand) ?? vm.mcpCommand, value => { if (fileDraft) fileDraft.editBar({ mcpCommand: value }); else vm.mcpCommand = value; }}
+        wheelScroll
+        suggestions={variableSuggestions}
+        placeholder="Command, e.g. npx -y @modelcontextprotocol/server-everything"
+        ariaLabel="MCP server command"
+        onenter={sendFromUrl}
+      />
       {:else}
       <VariableInput
         className="url-input"

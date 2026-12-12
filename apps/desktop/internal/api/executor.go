@@ -146,7 +146,9 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 
 	var resp model.HttpResponse
 	var messageResult model.ScriptResult
-	if req.Kafka != nil {
+	if exchange, ok := requestCtx.Value(mcpStdioExchangeKey{}).(mcpStdioExchange); ok {
+		resp = exchange(requestCtx, req)
+	} else if req.Kafka != nil {
 		resp, messageResult = runKafkaRequest(requestCtx, req, sm, preResult, &envDelta)
 	} else {
 		resp = doRequestWithBodySink(requestCtx, req, jar, cache, sinkFactory)

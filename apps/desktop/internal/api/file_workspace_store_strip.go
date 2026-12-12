@@ -91,7 +91,7 @@ var authFieldDefaults = map[string]any{
 	"jwtQueryParam":   "token",
 }
 
-var requestRowFieldsForStrip = []string{"params", "pathParams", "vars", "postResponseVars", "headers", "formRows", "sioEvents", "grpcMetadata"}
+var requestRowFieldsForStrip = []string{"params", "pathParams", "vars", "postResponseVars", "headers", "formRows", "sioEvents", "grpcMetadata", "mcpEnv"}
 
 var requestSettingFields = []string{
 	"sseDisableReconnect",
@@ -306,6 +306,9 @@ func stripRealtimeFieldsForType(request map[string]any, requestType string) {
 		delete(request, "mcpName")
 		delete(request, "mcpArguments")
 		delete(request, "mcpProtocolVersion")
+		delete(request, "mcpTransport")
+		delete(request, "mcpCommand")
+		delete(request, "mcpEnv")
 	}
 	if requestType != "ai" {
 		for _, field := range aiRequestFields {

@@ -391,7 +391,7 @@
         },
         "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "SSE"] },
         "url": { "type": "string" },
-        "requestTab": { "type": "string", "description": "Legacy editor section. Kurlo remembers the selection locally for each request.", "enum": ["docs", "params", "query", "auth", "headers", "vars", "metadata", "body", "schema", "service", "events", "scripts", "settings", "examples", "tools", "properties", "will"] },
+        "requestTab": { "type": "string", "description": "Legacy editor section. Kurlo remembers the selection locally for each request.", "enum": ["docs", "params", "query", "auth", "headers", "vars", "metadata", "environment", "body", "schema", "service", "events", "scripts", "settings", "examples", "tools", "properties", "will"] },
         "params": {
           "type": "array",
           "items": { "$ref": "#/definitions/kvRow" }
@@ -541,6 +541,13 @@
         "mcpName": { "type": "string" },
         "mcpArguments": { "type": "string" },
         "mcpProtocolVersion": { "type": "string" },
+        "mcpTransport": { "type": "string", "description": "How Kurlo reaches the MCP server: empty for HTTP, stdio to start it with mcpCommand.", "enum": ["", "http", "stdio"] },
+        "mcpCommand": { "type": "string", "description": "Command line that starts a local MCP server when mcpTransport is stdio." },
+        "mcpEnv": {
+          "type": "array",
+          "description": "Environment variables for the local MCP server process.",
+          "items": { "$ref": "#/definitions/kvRow" }
+        },
         "aiProvider": { "type": "string" },
         "aiModel": { "type": "string" },
         "aiSystem": { "type": "string", "maxLength": 50000 },

@@ -172,6 +172,9 @@ func (s *mcpServer) runSavedProtocol(ctx context.Context, ws mcpWorkspace, run *
 		}
 		s.applyCollectionUpdates(run, req, resp.CollectionVariableUpdates, resp.CollectionVariablesRemoved)
 	case "mcp":
+		if strings.EqualFold(strings.TrimSpace(req.McpTransport), model.McpTransportStdio) {
+			return nil, fmt.Errorf("%s starts a local MCP server with a command, so it runs only in the Kurlo app", mcpRequestPath(req))
+		}
 		if args.McpMethod != "" && args.McpMethod != "tools/list" && args.McpMethod != "tools/call" {
 			return nil, fmt.Errorf("mcpMethod must be tools/list or tools/call")
 		}

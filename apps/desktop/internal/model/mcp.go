@@ -2,6 +2,8 @@ package model
 
 const McpDefaultProtocolVersion = "2026-07-28"
 
+const McpTransportStdio = "stdio"
+
 type McpTool struct {
 	Name         string `json:"name"`
 	Title        string `json:"title,omitempty"`
@@ -75,6 +77,8 @@ type McpResponse struct {
 
 	Warnings []string `json:"warnings"`
 	Error    string   `json:"error,omitempty"`
+
+	Stderr string `json:"stderr,omitempty"`
 }
 
 func (r McpResponse) withSlices() McpResponse {

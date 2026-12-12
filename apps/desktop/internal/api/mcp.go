@@ -881,6 +881,11 @@ func (a *App) SendMcpRequest(req model.HttpRequest) model.McpResponse {
 	if failed != nil {
 		return model.NormalizeMcpResponse(model.McpResponse{HTTP: *failed, Error: failed.Error})
 	}
+	if isMCPStdioRequest(req) {
+		resp := model.NormalizeMcpResponse(a.sendMcpStdio(ctx, req))
+		redactLinkedSecretValues(&resp, linked.values)
+		return resp
+	}
 	transport := func(prepared model.HttpRequest) model.HttpResponse {
 		return sendRequest(ctx, prepared, a.state, a.cookieJars, a.preflightCache)
 	}

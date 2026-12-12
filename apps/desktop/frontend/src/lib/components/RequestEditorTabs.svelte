@@ -86,6 +86,8 @@
     grpcMethodSelected: Boolean(vm.grpcMethod),
     willEnabled: vm.mqtt.will.enabled,
     kafkaConsume: vm.kafka.mode === 'consume',
+    mcpStdio: requestType === 'mcp' && vm.mcpTransport === 'stdio',
+    environmentCount: activeCount(vm.mcpEnv),
   }));
   let activeTabItem = $derived(tabItems.find((item) => item.id === requestTab) ?? tabItems[0]);
 

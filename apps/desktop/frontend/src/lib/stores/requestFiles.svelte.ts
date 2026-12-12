@@ -51,7 +51,7 @@ export class RequestFiles {
       if (this.active && !await this.review([id])) return;
       if (selection !== this.selection || host.activeRequestId !== id || this.root !== root) return;
       this.entries.delete(id);
-      host.requestTab = resolveFormRequestTab(host.requestType, host.method, section);
+      host.requestTab = resolveFormRequestTab(host.requestType, host.method, section, undefined, host.requestType === 'mcp' && host.mcpTransport === 'stdio');
       this.rememberSection(id, host.requestTab);
       return;
     }

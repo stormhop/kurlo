@@ -19,6 +19,7 @@ export type KurloE2EState = {
   sseConnects: Array<{ sessionId: string; request: HttpRequest }>;
   grpcDiscoveries: GrpcRequest[];
   sentMcpRequests: HttpRequest[];
+  restartedMcpServers: HttpRequest[];
   sentAiRequests: AiRequest[];
   sentGrpcRequests: GrpcRequest[];
   grpcStreamMessages: Array<{ requestId: string; message: string }>;
@@ -131,6 +132,7 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
       sseConnects: [],
       grpcDiscoveries: [],
       sentMcpRequests: [],
+      restartedMcpServers: [],
       sentAiRequests: [],
       sentGrpcRequests: [],
       grpcStreamMessages: [],
@@ -641,6 +643,28 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
           notifications: [], rpcErrorCode: 0, rpcErrorMessage: '', rpcErrorData: '',
           warnings: [], error: '',
         };
+        if (req.mcpTransport === 'stdio') {
+          const stderr = `[weather-mcp] handled ${req.mcpMethod}\n`;
+          if ((req.mcpCommand ?? '').includes('missing-server')) {
+            return { ...base, http: { ...base.http, statusCode: 0, status: '' }, error: 'missing-server was not found: check the command, or enter its full path' };
+          }
+          if (req.mcpMethod === 'server/discover') {
+            return { ...base, serverName: 'E2E Local Weather', serverVersion: '1.4.0', protocolVersion: '2025-11-25', supportedVersions: ['2025-11-25'], capabilities: ['tools'], stderr: `[weather-mcp] listening on stdio\n${stderr}` };
+          }
+          if (req.mcpMethod === 'tools/list') {
+            return { ...base, protocolVersion: '2025-11-25', stderr, tools: [{ name: 'get_weather', title: 'Weather lookup', description: 'Current weather for a place.', inputSchema: '{"type":"object","properties":{"location":{"type":"string"}},"required":["location"]}', outputSchema: '', annotations: '', rejected: '' }] };
+          }
+          const token = (req.mcpEnv ?? []).find(row => row.key === 'WEATHER_TOKEN')?.value ?? '';
+          const raw = '{\n  "jsonrpc": "2.0",\n  "id": 1,\n  "result": {\n    "content": [{ "type": "text", "text": "It is 18C and windy." }]\n  }\n}';
+          return {
+            ...base,
+            protocolVersion: '2025-11-25',
+            http: { ...base.http, body: raw },
+            stderr: `${stderr}[weather-mcp] token ${token ? 'set' : 'missing'}\n`,
+            notifications: [{ method: 'notifications/message', params: '{\n  "level": "info",\n  "data": "fetching forecast"\n}' }],
+            content: [{ type: 'text', text: 'It is 18C and windy.', data: '', mimeType: '', uri: '', name: '', description: '' }],
+          };
+        }
         if (req.mcpMethod === 'server/discover' && req.url.includes('legacy')) {
           return {
             ...base,
@@ -681,6 +705,10 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
           http: { ...base.http, body: raw },
           content: [{ type: 'text', text: 'It is 21C and clear.', data: '', mimeType: '', uri: '', name: '', description: '' }],
         };
+      },
+      RestartMcpServer: async (req) => {
+        state.restartedMcpServers.push(clone(req));
+        return '';
       },
       GrpcDiscover: async (req) => {
         state.grpcDiscoveries.push(clone(req));

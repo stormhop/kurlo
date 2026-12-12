@@ -19,6 +19,7 @@ import { additionalQueryRows, resolveQueryUrl } from '../../queryParams';
 import { DEFAULT_GRPC_MESSAGE } from '../../requestBodyDefaults';
 import { jwtConfigFields, oauth1ConfigFields } from '../../utils';
 import { assertionsForSend, requestTypeSupportsAssertions } from '../../assertions';
+import { normalizeMcpTransport } from '../../normalizers';
 import type {
   Collection,
   BodyType,
@@ -319,6 +320,14 @@ export const requestSerializationFeature = {
       mcpRequestState: '',
       mcpInputSchema: overrides.inputSchema ?? '',
       mcpOutputSchema: overrides.outputSchema ?? '',
+      ...(normalizeMcpTransport(resolved.mcpTransport) === 'stdio' ? {
+        mcpTransport: 'stdio',
+        mcpRequestId: req.id,
+        mcpCommand: this.resolveTemplate((resolved.mcpCommand ?? '').trim(), values),
+        mcpEnv: (resolved.mcpEnv ?? [])
+          .filter(row => row.enabled && row.key.trim())
+          .map(row => ({ key: row.key.trim(), value: this.resolveTemplate(row.value, values), enabled: true, isFile: false, fileName: '', contentType: '' })),
+      } : {}),
     };
   },
 

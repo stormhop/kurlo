@@ -43,6 +43,9 @@ export function requestDirtyFingerprint(req: SavedRequest) {
     isDraft,
     examples,
     exampleCount,
+    mcpTransport,
+    mcpCommand,
+    mcpEnv,
     ...stable
   } = req;
   const editorQuery = req.requestType === 'grpc'
@@ -64,6 +67,9 @@ export function requestDirtyFingerprint(req: SavedRequest) {
     sioArgs: socketIoArgsWithoutUiIds(sioArgs),
     savedMessages: savedMessages?.length ? savedMessages : undefined,
     assertions: assertionsWithoutUiIds(assertions).length ? assertionsWithoutUiIds(assertions) : undefined,
+    mcpTransport: mcpTransport || undefined,
+    mcpCommand: mcpCommand || undefined,
+    mcpEnv: cloneRowsForStore(mcpEnv ?? []).length ? rowsWithoutUiIds(cloneRowsForStore(mcpEnv ?? [])) : undefined,
   });
 }
 

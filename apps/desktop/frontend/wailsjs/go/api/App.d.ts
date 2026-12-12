@@ -374,6 +374,8 @@ export function ReplaceRequestStoreWithError(arg1:string):Promise<api.SaveReques
 
 export function RestartApp():Promise<void>;
 
+export function RestartMcpServer(arg1:model.HttpRequest):Promise<string>;
+
 export function ResumeProxyResponse(arg1:number,arg2:number,arg3:string):Promise<void>;
 
 export function RevealRequestFile(arg1:string):Promise<string>;

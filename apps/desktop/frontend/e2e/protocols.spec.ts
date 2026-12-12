@@ -352,6 +352,70 @@ test.describe("Kurlo desktop browser E2E", () => {
     expect(sent).toEqual(['server/discover', 'tools/list', 'tools/call']);
   });
 
+  test('starts a local MCP server with a command and shows what it wrote to stderr', async ({ page }) => {
+    if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
+    await installKurloBridge(page);
+    await page.goto('/');
+
+    await page.getByLabel('New unsaved request').click();
+    await chooseRequestType(page, 'MCP Request');
+    await chooseAppSelect(page, page.locator('.mcp-transport'), 'stdio');
+    await expect(page.getByLabel('Request URL')).toHaveCount(0);
+    const command = page.getByLabel('MCP server command');
+    await command.fill('npx -y @kurlo/weather-mcp --units metric');
+
+    await expect(page.getByRole('tab', { name: /^Environment/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Headers/ })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: /^Authorization/ })).toHaveCount(0);
+
+    await page.getByRole('tab', { name: /^Environment/ }).click();
+    const envRow = page.locator('.tab-content .kv-row').first();
+    await envRow.getByPlaceholder('Key').fill('WEATHER_TOKEN');
+    await envRow.getByPlaceholder('Value').fill('local-token');
+    await expect(page.getByRole('tab', { name: /^Environment/ })).toContainText('1');
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-mcp-stdio-env.png') });
+
+    await page.getByRole('tab', { name: /^Arguments/ }).click();
+    await page.locator('.mcp-discover').click();
+    await expect(page.locator('.mcp-server')).toContainText('E2E Local Weather');
+    await expect(page.locator('.mcp-server')).toContainText('1 tool');
+
+    await chooseAppSelect(page, page.locator('.mcp-select').first(), 'tools/call');
+    await chooseAppSelect(page, page.locator('.mcp-select').nth(1), 'Weather lookup');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.locator('.mcp-result-panel')).toContainText('It is 18C and windy.');
+    await expect(page.locator('.mcp-response-area .status-badge')).toHaveText('stdio');
+    await captureDocsScreenshot(page, 'request-mcp-stdio');
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-mcp-stdio-result.png') });
+
+    await page.getByRole('tab', { name: 'Server log' }).click();
+    await expect(page.locator('#mcp-response-stderr')).toContainText('[weather-mcp] handled tools/call');
+    await expect(page.locator('#mcp-response-stderr')).toContainText('token set');
+    await page.getByRole('tab', { name: /^Notifications/ }).click();
+    await expect(page.locator('#mcp-response-notifications')).toContainText('fetching forecast');
+
+    await page.getByRole('button', { name: 'Restart server' }).click();
+    await expect(page.getByText('The MCP server starts again on the next call')).toBeVisible();
+
+    const sent = await page.evaluate(() => window.__kurloE2E.sentMcpRequests.map(r => ({ method: r.mcpMethod, transport: r.mcpTransport, command: r.mcpCommand, url: r.url, env: r.mcpEnv })));
+    expect(sent.map(r => r.method)).toEqual(['server/discover', 'tools/list', 'tools/call']);
+    expect(sent.every(r => r.transport === 'stdio' && r.url === '' && r.command === 'npx -y @kurlo/weather-mcp --units metric')).toBe(true);
+    expect(sent[2].env).toEqual([{ key: 'WEATHER_TOKEN', value: 'local-token', enabled: true, isFile: false, fileName: '', contentType: '' }]);
+    const restarted = await page.evaluate(() => window.__kurloE2E.restartedMcpServers.map(r => r.mcpCommand));
+    expect(restarted).toEqual(['npx -y @kurlo/weather-mcp --units metric']);
+
+    await command.fill('missing-server --stdio');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.locator('.mcp-result-panel')).toContainText('missing-server was not found');
+    await expect(page.locator('.mcp-response-area .status-badge')).toHaveText('Failed');
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-mcp-stdio-error.png') });
+
+    await chooseAppSelect(page, page.locator('.mcp-transport'), 'HTTP');
+    await expect(page.getByLabel('Request URL')).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Headers/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Environment/ })).toHaveCount(0);
+  });
+
   test('names the MCP revision of a server that needs a session', async ({ page }) => {
     await installKurloBridge(page);
     await page.goto('/');

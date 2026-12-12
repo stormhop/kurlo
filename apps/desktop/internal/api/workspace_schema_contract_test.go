@@ -101,6 +101,7 @@ func richWorkspacePayloadForTest(t *testing.T) string {
 		variant("sio", "socketio", "GET", map[string]any{"url": "https://sio.example.test", "sioEventName": "ping", "sioAck": true, "sioEvents": []any{row(4, "pong", "")}, "sioArgs": []any{map[string]any{"id": "1", "content": "{}", "bodyType": "json", "encoding": "base64"}}}),
 		variant("rpc", "grpc", "POST", map[string]any{"url": "grpc.example.test:443", "grpcMethod": "pkg.Service/Call", "grpcMetadata": []any{row(5, "x-id", "1")}, "requestTab": "service"}),
 		variant("tools", "mcp", "POST", map[string]any{"url": "https://mcp.example.test", "mcpMethod": "tools/call", "mcpName": "search", "mcpArguments": "{}"}),
+		variant("local-tools", "mcp", "POST", map[string]any{"url": "", "mcpTransport": "stdio", "mcpCommand": "npx -y @modelcontextprotocol/server-everything", "mcpEnv": []any{row(10, "DEBUG", "1")}, "mcpMethod": "tools/list"}),
 	}
 	for _, provider := range []string{"kurlo", "custom-provider"} {
 		requests = append(requests, variant("ai-"+provider, "ai", "POST", map[string]any{"aiProvider": provider}))
@@ -280,4 +281,73 @@ func TestBodyVariantContract(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestStdioMCPRequestSurvivesASaveAndLoad(t *testing.T) {
+	store, err := decodeJSONMap(richWorkspacePayloadForTest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, request := range mapSlice(store["requests"]) {
+		if request["id"] == "local-tools" {
+			request["mcpEnv"] = []any{
+				map[string]any{"id": 21, "enabled": true, "key": "DEBUG", "value": "1"},
+				map[string]any{"id": 22, "enabled": true, "key": "API_TOKEN", "value": "stdio-secret-value", "secret": true},
+				map[string]any{"id": 23, "enabled": false, "key": "OFF", "value": "x"},
+			}
+		}
+	}
+	payload, err := json.Marshal(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	root := filepath.Join(dir, "workspace")
+	local := filepath.Join(dir, "requests.json")
+	if err := saveKurloStorePayload(local, root, string(payload)); err != nil {
+		t.Fatal(err)
+	}
+	var file string
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && strings.Contains(filepath.Base(path), "local-tools") {
+			file = path
+		}
+		return nil
+	})
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatalf("request file %q: %v", file, err)
+	}
+	text := string(raw)
+	if strings.Contains(text, "stdio-secret-value") {
+		t.Fatalf("the secret environment value was written to the request file:\n%s", text)
+	}
+	for _, want := range []string{"mcpTransport: stdio", "mcpCommand: npx -y @modelcontextprotocol/server-everything", "key: DEBUG", "key: API_TOKEN"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("request file is missing %q:\n%s", want, text)
+		}
+	}
+
+	loaded, err := loadKurloStorePayload(local, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := decodeJSONMap(loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, request := range mapSlice(back["requests"]) {
+		if request["id"] != "local-tools" {
+			continue
+		}
+		if request["mcpTransport"] != "stdio" || request["mcpCommand"] != "npx -y @modelcontextprotocol/server-everything" {
+			t.Fatalf("request = %#v", request)
+		}
+		rows := mapSlice(request["mcpEnv"])
+		if len(rows) != 3 || rows[1]["key"] != "API_TOKEN" || rows[1]["value"] != "stdio-secret-value" || rows[1]["secret"] != true || rows[2]["enabled"] != false {
+			t.Fatalf("environment rows = %#v", rows)
+		}
+		return
+	}
+	t.Fatal("the stdio request did not load")
 }

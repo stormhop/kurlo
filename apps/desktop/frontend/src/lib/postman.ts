@@ -9,7 +9,7 @@ import { emptyAuthState, inheritAuthState } from './utils';
 import { safeExportRow, safeExportSettings, safeExportUrl, safeExportValue, sanitizeExportExample } from './secretExport';
 import { parseGraphQLPayload, parseGraphQLVariables, serializeGraphQLPayload } from './graphql';
 import { filterSocketIOTransportParams, graphQLBodyContentFromJsonText, isWebSocketUrl, socketIOImportDetails } from './importDetection';
-import { filesystemNameFromName } from './normalizers';
+import { filesystemNameFromName, normalizeMcpTransport } from './normalizers';
 import { emptyCollectionDefaults, emptyFolderDefaults, folderDefaultsHaveContent } from './collectionDefaults';
 import { mediaTypeOf, normalizeRequestExample } from './examples';
 import { DEFAULT_GRPC_MESSAGE } from './requestBodyDefaults';
@@ -490,6 +490,12 @@ export function postmanRequestsFromItems(
         mcpName: asText(kurlo.mcpName),
         mcpArguments: asText(kurlo.mcpArguments),
         mcpProtocolVersion: asText(kurlo.mcpProtocolVersion),
+        ...(normalizeMcpTransport(kurlo.mcpTransport) === 'stdio' ? {
+          url: '',
+          mcpTransport: 'stdio',
+          mcpCommand: asText(kurlo.mcpCommand),
+          mcpEnv: kurloRows(kurlo.mcpEnv),
+        } : {}),
       } : {}),
       ...(requestType === 'kafka' ? { kafka: kafkaConfig(isRecord(kurlo.kafka) ? kurlo.kafka : undefined) } : {}),
       ...(requestType === 'mqtt' ? { mqtt: mqttConfig(isRecord(kurlo.mqtt) ? kurlo.mqtt : undefined) } : {}),
@@ -826,6 +832,17 @@ function kurloExtensionFromRequest(req: SavedRequest, stripFn: (s: string, t: st
     extension.grpcProtoFilePath = req.grpcProtoFilePath ?? '';
     extension.grpcProtoFileName = req.grpcProtoFileName ?? '';
     extension.grpcProtoImportPaths = req.grpcProtoImportPaths ?? [];
+  }
+  if (requestType === 'mcp') {
+    extension.mcpMethod = req.mcpMethod ?? '';
+    extension.mcpName = req.mcpName ?? '';
+    extension.mcpArguments = exportBodyLikeValue(req.mcpArguments ?? '', 'json', stripFn, includeSecrets);
+    extension.mcpProtocolVersion = req.mcpProtocolVersion ?? '';
+    if (normalizeMcpTransport(req.mcpTransport) === 'stdio') {
+      extension.mcpTransport = 'stdio';
+      extension.mcpCommand = req.mcpCommand ?? '';
+      extension.mcpEnv = (req.mcpEnv ?? []).filter(row => row.key || row.value).map(row => postmanKv(row, includeSecrets));
+    }
   }
   const assertions = assertionsWithoutUiIds(req.assertions);
   if (assertions.length) extension.assertions = assertions;

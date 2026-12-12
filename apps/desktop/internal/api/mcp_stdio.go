@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,40 +17,71 @@ import (
 const (
 	mcpStdioProtocolVersion = "2025-06-18"
 	mcpStdioMaxLine         = 16 * 1024 * 1024
-	mcpStdioStderrBytes     = 4096
+	mcpStdioStderrBytes     = 64 * 1024
+	mcpStdioErrorTailBytes  = 4096
 )
 
 type mcpStdioMessage struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id,omitempty"`
-	Method  string          `json:"method,omitempty"`
-	Params  json.RawMessage `json:"params,omitempty"`
-	Result  json.RawMessage `json:"result,omitempty"`
-	Error   *struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-	} `json:"error,omitempty"`
+	JSONRPC string            `json:"jsonrpc"`
+	ID      json.RawMessage   `json:"id,omitempty"`
+	Method  string            `json:"method,omitempty"`
+	Params  json.RawMessage   `json:"params,omitempty"`
+	Result  json.RawMessage   `json:"result,omitempty"`
+	Error   *mcpStdioRPCError `json:"error,omitempty"`
+}
+
+type mcpStdioRPCError struct {
+	Code    int             `json:"code"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data,omitempty"`
+}
+
+func (e *mcpStdioRPCError) Error() string {
+	return fmt.Sprintf("%s (code %d)", e.Message, e.Code)
 }
 
 type mcpStdioClient struct {
-	cmd     *exec.Cmd
-	stdin   io.WriteCloser
-	writeMu sync.Mutex
-	mu      sync.Mutex
-	nextID  int64
-	pending map[string]chan mcpStdioMessage
-	done    chan struct{}
-	err     error
-	stderr  []byte
+	cmd          *exec.Cmd
+	stdin        io.WriteCloser
+	writeMu      sync.Mutex
+	mu           sync.Mutex
+	nextID       int64
+	pending      map[string]chan mcpStdioMessage
+	done         chan struct{}
+	err          error
+	stderr       []byte
+	stderrTotal  int64
+	notification func(method string, params json.RawMessage)
 }
 
 func startMCPStdio(ctx context.Context, command string, args []string, env []string) (*mcpStdioClient, error) {
+	client, err := spawnMCPStdio(command, args, env, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := client.initialize(ctx, mcpStdioProtocolVersion, "Kurlo agent"); err != nil {
+		client.close()
+		return nil, err
+	}
+	return client, nil
+}
+
+func spawnMCPStdio(command string, args []string, env []string, dir string, notification func(string, json.RawMessage)) (*mcpStdioClient, error) {
 	command = strings.TrimSpace(command)
 	if command == "" {
 		return nil, errors.New("enter the command that starts the MCP server")
 	}
-	cmd := exec.Command(command, args...)
-	cmd.Env = append(os.Environ(), env...)
+	environment := mcpStdioEnvironment(env)
+	if dir != "" && strings.ContainsAny(command, `/\`) && !filepath.IsAbs(command) {
+		command = filepath.Join(dir, command)
+	}
+	resolved, err := lookPathIn(command, environmentValue(environment, "PATH"))
+	if err != nil {
+		return nil, fmt.Errorf("%s was not found: check the command, or enter its full path", command)
+	}
+	cmd := exec.Command(resolved, args...)
+	cmd.Env = environment
+	cmd.Dir = dir
 	configureMCPStdioProcess(cmd)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -67,7 +98,7 @@ func startMCPStdio(ctx context.Context, command string, args []string, env []str
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("could not start %s: %v", command, err)
 	}
-	client := &mcpStdioClient{cmd: cmd, stdin: stdin, pending: map[string]chan mcpStdioMessage{}, done: make(chan struct{})}
+	client := &mcpStdioClient{cmd: cmd, stdin: stdin, pending: map[string]chan mcpStdioMessage{}, done: make(chan struct{}), notification: notification}
 	go client.readErrors(stderr)
 	go client.read(stdout)
 	perfTrackProcess(cmd.Process.Pid, "MCP server")
@@ -76,22 +107,27 @@ func startMCPStdio(ctx context.Context, command string, args []string, env []str
 		err := cmd.Wait()
 		client.finish(err)
 	}()
+	return client, nil
+}
+
+func (c *mcpStdioClient) initialize(ctx context.Context, version, clientName string) (json.RawMessage, error) {
 	initCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	_, err = client.request(initCtx, "initialize", map[string]any{
-		"protocolVersion": mcpStdioProtocolVersion,
+	result, err := c.request(initCtx, "initialize", map[string]any{
+		"protocolVersion": version,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "Kurlo agent", "version": appVersion},
+		"clientInfo":      map[string]any{"name": clientName, "version": appVersion},
 	})
 	if err != nil {
-		client.close()
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			err = errors.New("the MCP server did not answer initialize within 30 seconds")
+		}
 		return nil, err
 	}
-	if err := client.notify("notifications/initialized", nil); err != nil {
-		client.close()
+	if err := c.notify("notifications/initialized", nil); err != nil {
 		return nil, err
 	}
-	return client, nil
+	return result, nil
 }
 
 func (c *mcpStdioClient) readErrors(stderr io.Reader) {
@@ -100,6 +136,7 @@ func (c *mcpStdioClient) readErrors(stderr io.Reader) {
 		n, err := stderr.Read(buf)
 		if n > 0 {
 			c.mu.Lock()
+			c.stderrTotal += int64(n)
 			c.stderr = append(c.stderr, buf[:n]...)
 			if len(c.stderr) > mcpStdioStderrBytes {
 				c.stderr = c.stderr[len(c.stderr)-mcpStdioStderrBytes:]
@@ -125,8 +162,13 @@ func (c *mcpStdioClient) read(stdout io.Reader) {
 			continue
 		}
 		if message.Method != "" {
-			if len(message.ID) > 0 {
+			switch {
+			case len(message.ID) > 0 && message.Method == "ping":
+				_ = c.send(map[string]any{"jsonrpc": "2.0", "id": message.ID, "result": map[string]any{}})
+			case len(message.ID) > 0:
 				_ = c.send(map[string]any{"jsonrpc": "2.0", "id": message.ID, "error": map[string]any{"code": -32601, "message": "Kurlo does not support " + message.Method}})
+			case c.notification != nil:
+				c.notification(message.Method, message.Params)
 			}
 			continue
 		}
@@ -154,8 +196,12 @@ func (c *mcpStdioClient) finish(err error) {
 	if err == nil {
 		err = errors.New("the MCP server exited")
 	}
-	if tail := strings.TrimSpace(string(c.stderr)); tail != "" {
-		err = fmt.Errorf("%v: %s", err, tail)
+	tail := c.stderr
+	if len(tail) > mcpStdioErrorTailBytes {
+		tail = tail[len(tail)-mcpStdioErrorTailBytes:]
+	}
+	if text := strings.TrimSpace(string(tail)); text != "" {
+		err = fmt.Errorf("%v: %s", err, text)
 	}
 	c.err = err
 	close(c.done)
@@ -208,7 +254,7 @@ func (c *mcpStdioClient) request(ctx context.Context, method string, params any)
 	select {
 	case reply := <-waiter:
 		if reply.Error != nil {
-			return nil, fmt.Errorf("%s (code %d)", reply.Error.Message, reply.Error.Code)
+			return nil, reply.Error
 		}
 		return reply.Result, nil
 	case <-c.done:
@@ -223,6 +269,42 @@ func (c *mcpStdioClient) request(ctx context.Context, method string, params any)
 		_ = c.notify("notifications/cancelled", map[string]any{"requestId": seq, "reason": "cancelled"})
 		return nil, ctx.Err()
 	}
+}
+
+func (c *mcpStdioClient) stderrMark() int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stderrTotal
+}
+
+func (c *mcpStdioClient) waitForQuietStderr(quiet, limit time.Duration) {
+	deadline := time.Now().Add(limit)
+	last := c.stderrMark()
+	stableSince := time.Now()
+	for time.Now().Before(deadline) {
+		time.Sleep(quiet / 4)
+		current := c.stderrMark()
+		if current != last {
+			last, stableSince = current, time.Now()
+			continue
+		}
+		if time.Since(stableSince) >= quiet {
+			return
+		}
+	}
+}
+
+func (c *mcpStdioClient) stderrSince(mark int64) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	written := c.stderrTotal - mark
+	if written <= 0 {
+		return ""
+	}
+	if written > int64(len(c.stderr)) {
+		return "…" + string(c.stderr)
+	}
+	return string(c.stderr[int64(len(c.stderr))-written:])
 }
 
 func (c *mcpStdioClient) alive() bool {

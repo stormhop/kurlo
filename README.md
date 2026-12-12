@@ -153,8 +153,9 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
   validation, TLS and SASL
 - gRPC with server reflection or `.proto` files, and interactive client-streaming and bidirectional calls: send each
   message when you are ready and end the stream yourself
-- Server-Sent Events, WebSocket, Socket.IO and MCP request types — an MCP call discovers the server's tools, resources
-  and prompts, seeds the arguments from the tool's schema, and shows the raw JSON-RPC exchange
+- Server-Sent Events, WebSocket, Socket.IO and [MCP requests](https://kurlo.dev/docs/guides/request-types/mcp/) — discover
+  tools, resources and prompts, fill arguments from a tool's schema and inspect the raw JSON-RPC exchange.
+  [Local MCP servers over stdio](https://kurlo.dev/docs/guides/request-types/mcp/#start-a-local-server) are available in the development build.
 - Import Postman v2 JSON or v3 Native Git folders, Insomnia v4, Bruno/OpenCollection, OpenAPI/Swagger, AsyncAPI 2 and 3,
   HAR, cURL, and all-data backups
 - AsyncAPI import — Kafka producers and consumers per channel with example messages, broker variables, SASL and schema

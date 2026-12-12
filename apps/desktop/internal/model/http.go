@@ -204,6 +204,11 @@ type HttpRequest struct {
 	McpRequestState    string `json:"mcpRequestState"`
 	McpInputSchema     string `json:"mcpInputSchema"`
 	McpOutputSchema    string `json:"mcpOutputSchema"`
+
+	McpTransport string     `json:"mcpTransport,omitempty"`
+	McpRequestID string     `json:"mcpRequestId,omitempty"`
+	McpCommand   string     `json:"mcpCommand,omitempty"`
+	McpEnv       []KeyValue `json:"mcpEnv,omitempty"`
 }
 
 type GraphQLPayload struct {

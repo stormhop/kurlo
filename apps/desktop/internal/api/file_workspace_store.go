@@ -76,6 +76,7 @@ var requestSecretRowFields = []string{
 	"formRows",
 	"sioEvents",
 	"grpcMetadata",
+	"mcpEnv",
 }
 
 var collectionSecretRowFields = []string{

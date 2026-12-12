@@ -73,6 +73,10 @@ function optionalRows<K extends 'vars' | 'postResponseVars'>(key: K, rows: KVRow
     return cleaned.length ? { [key]: cleaned } as Partial<Record<K, KVRow[]>> : {};
 }
 
+export function normalizeMcpTransport(value: unknown): '' | 'stdio' {
+    return typeof value === 'string' && value.trim().toLowerCase() === 'stdio' ? 'stdio' : '';
+}
+
 const ENTITY_STRINGS = ['id', 'name', 'filesystemName', 'description', 'workspaceId'];
 
 const REQUEST_FIELDS: FieldTypes = {
@@ -80,11 +84,11 @@ const REQUEST_FIELDS: FieldTypes = {
         ...ENTITY_STRINGS, 'collectionId', 'collection', 'method', 'url', 'requestTab', 'requestType', 'bodyType', 'rawBodyType',
         'bodyContent', 'bodyFilePath', 'bodyFileName', 'activeBodyVariant', 'graphqlSchema',
         'preRequestScriptJs', 'testScriptJs', 'requestNotes', 'sioEventName', 'grpcMethod', 'grpcProtoFilePath',
-        'grpcProtoFileName', 'mcpMethod', 'mcpName', 'mcpArguments', 'mcpProtocolVersion',
+        'grpcProtoFileName', 'mcpMethod', 'mcpName', 'mcpArguments', 'mcpProtocolVersion', 'mcpTransport', 'mcpCommand',
         'aiProvider', 'aiModel', 'aiSystem', 'aiPrompt', 'aiTemperature', 'aiTopP', 'aiMaxTokens', 'aiMaxSteps', 'aiIdleTimeoutSec', 'aiThinking', 'aiConnectionId', 'openapi',
     ],
     booleans: ['nameAuto', 'isDraft', 'sioAck', 'grpcUseReflection', 'aiStream', 'aiKurloTools'],
-    arrays: ['folderPath', 'params', 'pathParams', 'vars', 'postResponseVars', 'headers', 'formRows', 'sioEvents', 'sioArgs', 'bodyVariants', 'savedMessages', 'assertions', 'grpcMetadata', 'grpcProtoImportPaths', 'aiToolRequestIds', 'examples'],
+    arrays: ['folderPath', 'params', 'pathParams', 'vars', 'postResponseVars', 'headers', 'formRows', 'sioEvents', 'sioArgs', 'bodyVariants', 'savedMessages', 'assertions', 'grpcMetadata', 'grpcProtoImportPaths', 'aiToolRequestIds', 'examples', 'mcpEnv'],
     objects: ['auth', 'settings', 'settingsOverrides', 'kafka', 'mqtt'],
 };
 
@@ -279,7 +283,7 @@ export function normalizeSavedRequest(
         folderPath,
         method: (isGraphQL || isGrpc || isAi ? 'POST' : input.method || 'GET') as Method,
         url: input.url || '',
-        requestTab: resolveFormRequestTab(normalizedRequestType, input.method, input.requestTab),
+        requestTab: resolveFormRequestTab(normalizedRequestType, input.method, input.requestTab, undefined, normalizeMcpTransport(input.mcpTransport) === 'stdio'),
         params: cloneRowsForStore(input.params ?? []),
         pathParams: cloneRowsForStore(input.pathParams ?? []),
         headers: cloneRowsForStore(input.headers ?? []),
@@ -315,6 +319,9 @@ export function normalizeSavedRequest(
         mcpName: input.mcpName || '',
         mcpArguments: input.mcpArguments || '',
         mcpProtocolVersion: input.mcpProtocolVersion || '',
+        mcpTransport: normalizeMcpTransport(input.mcpTransport),
+        mcpCommand: input.mcpCommand || '',
+        mcpEnv: cloneRowsForStore(input.mcpEnv ?? []),
         aiProvider: input.aiProvider || (isAi ? 'openai' : ''),
         aiModel: input.aiModel || '',
         aiSystem: input.aiSystem || '',

@@ -42,6 +42,7 @@ class AppLazyComponents {
   GraphQLSchemaTabComponent = $state<LazyComponent | null>(null);
   GrpcMessageTabComponent = $state<LazyComponent | null>(null);
   GrpcMetadataTabComponent = $state<LazyComponent | null>(null);
+  McpEnvironmentTabComponent = $state<LazyComponent | null>(null);
   VarsTabComponent = $state<LazyComponent | null>(null);
   MqttEditorComponent = $state<typeof import('../components/MqttEditor.svelte').default | null>(null);
   MqttPanelComponent = $state<typeof import('../components/MqttPanel.svelte').default | null>(null);
@@ -135,6 +136,10 @@ class AppLazyComponents {
 
   async loadGrpcMessageTab() {
     if (!this.GrpcMessageTabComponent) this.GrpcMessageTabComponent = (await import('../components/GrpcMessageTab.svelte')).default as LazyComponent;
+  }
+
+  async loadMcpEnvironmentTab() {
+    if (!this.McpEnvironmentTabComponent) this.McpEnvironmentTabComponent = (await import('../components/McpEnvironmentTab.svelte')).default as LazyComponent;
   }
 
   async loadGrpcMetadataTab() {
@@ -318,6 +323,7 @@ class AppLazyComponents {
     if (state.requestType === 'mcp') {
       void this.loadMcpResponsePanel();
       if (state.requestTab === 'body') void this.loadMcpCallTab();
+      if (state.requestTab === 'environment') void this.loadMcpEnvironmentTab();
     }
     if (state.requestType === 'ai') {
       void this.loadAiConversationPanel();
