@@ -29,6 +29,7 @@ shorter.
 - **Responses below the request** stay accessible when you zoom in or open Performance. The editor returns to your preferred height when space allows.
 - **Response search** keeps the first result and stream messages in view. Search matches stay readable in all built-in themes.
 - **Capture and Agent** keep **Stop capture**, the traffic list and all four model connection options accessible at larger interface sizes.
+- **Cookie Sync** shows the browser approval code only while waiting for approval.
 - **MCP requests in Postman collections** keep their method, tool and arguments when exported to Postman v2.1.
 - **MCP errors** are shown in the response panel instead of an empty result.
 - **Agent MCP servers started as a command** find `npx` and similar tools on macOS and Linux when Kurlo is opened from the Dock or a launcher.

@@ -32,11 +32,6 @@
         margin: 0 0 2px;
         font-size: 14px;
       }
-      p {
-        margin: 0 0 10px;
-        color: var(--text-2);
-        font-size: 12px;
-      }
       label {
         display: block;
         margin-bottom: 4px;
@@ -110,12 +105,12 @@
         border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
         color: var(--text);
       }
-      .approval {
+      .approval:not([hidden]) {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-bottom: 10px;
+        margin-block: 10px;
         padding: 8px 10px;
         border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
         border-radius: 7px;
@@ -157,11 +152,10 @@
   </head>
   <body>
     <h1>Kurlo Cookie Sync</h1>
-    <p>Turn on Sync Cookies in Kurlo, then press Connect — Kurlo will ask you to allow this browser.</p>
 
     <div class="approval" id="approval" hidden>
       <span class="approval-label">Code to match in Kurlo</span>
-      <span class="approval-code" id="approval-code">000000</span>
+      <span class="approval-code" id="approval-code"></span>
     </div>
 
     <div class="row">

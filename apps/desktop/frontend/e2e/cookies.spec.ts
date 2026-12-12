@@ -15,6 +15,45 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 test.describe("Kurlo desktop browser E2E", () => {
+  test('shows the Cookie Sync approval code only while pairing', async ({ page }) => {
+    await page.setViewportSize({ width: 348, height: 420 });
+    await page.addInitScript(() => {
+      const state = { browser: 'Test browser', domains: [], granted: [], pending: null as { code: string } | null, paired: false, connected: false };
+      function sendMessage({ type }: { type: string }, respond: (value: typeof state) => void) {
+        if (type === 'kurlo:connect') state.pending = { code: '123456' };
+        if (type === 'kurlo:forget') state.pending = null;
+        respond(state);
+      }
+      Object.assign(window, { browser: { runtime: { sendMessage } } });
+      window.addEventListener('approve-browser', () => {
+        state.pending = null;
+        state.paired = true;
+        state.connected = true;
+      });
+    });
+    await page.goto(new URL('../../extension/popup.html', import.meta.url).href);
+    const approval = page.locator('#approval');
+    const code = page.locator('#approval-code');
+    const connect = page.getByRole('button', { name: 'Connect', exact: true });
+    await expect(page.locator('#detail')).toContainText('Connect');
+    await expect(approval).toBeHidden();
+    await expect(code).toBeEmpty();
+    await connect.click();
+    await expect(page.locator('#headline')).toHaveText('Waiting for Kurlo');
+    await expect(approval).toBeVisible();
+    await expect(code).toHaveText('123456');
+    await page.getByRole('button', { name: 'Forget' }).click();
+    await expect(approval).toBeHidden();
+    await expect(code).toBeEmpty();
+    await connect.click();
+    await expect(approval).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('approve-browser')));
+    await expect(page.locator('#headline')).toHaveText('Connected as Test browser');
+    await expect(approval).toBeHidden();
+    await expect(code).toBeEmpty();
+    await expect(page.getByText(/press Connect/)).toBeHidden();
+  });
+
   test('pairs a browser from the Sync Cookies tab and syncs into the open workspace', async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
     await installKurloBridge(page);

@@ -40,7 +40,7 @@ async function render() {
   const waiting = Boolean(state.pending);
 
   approval.hidden = !waiting;
-  if (waiting) approvalCode.textContent = state.pending.code;
+  approvalCode.textContent = waiting ? state.pending.code : '';
 
   if (waiting) {
     headline.textContent = 'Waiting for Kurlo';
