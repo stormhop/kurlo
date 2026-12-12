@@ -67,6 +67,30 @@
     white-space: nowrap;
   }
 
+  @container composer (max-width: 37.5rem) {
+    .kafka-connection {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: var(--control-xl);
+      padding-inline: 0;
+    }
+  }
+
+  @container composer (max-width: 14rem) {
+    .kafka-connection {
+      position: static;
+      width: 100%;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .connection {
+      width: 100%;
+      padding-inline: var(--space-1);
+      white-space: normal;
+    }
+  }
+
   .connection-dot {
     width: 0.4375rem;
     height: 0.4375rem;

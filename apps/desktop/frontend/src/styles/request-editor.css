@@ -1,4 +1,5 @@
 .request-composer {
+  container: composer / inline-size;
   padding: var(--space-2-5) var(--space-4) var(--space-4);
   background: var(--bg);
   border-bottom: 1px solid var(--border);
@@ -318,6 +319,78 @@
   box-shadow: var(--shadow-popover);
   overflow: auto;
 }
+
+@container composer (max-width: 37.5rem) {
+  .grpc-method-menu {
+    left: auto;
+  }
+
+  .request-bar:has(.kafka-connection) {
+    position: relative;
+  }
+
+  .url-field:has(.kafka-connection) {
+    grid-column: 1 / -1;
+  }
+
+  .request-bar:has(.kafka-connection) .btn-send {
+    grid-column: 2;
+  }
+}
+
+@container composer (max-width: 32.5rem) {
+  .request-bar.request-bar-grpc {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .request-bar-grpc .url-field {
+    grid-column: 1 / -1;
+  }
+
+  .grpc-method-menu {
+    left: 0;
+    right: auto;
+    min-width: 100cqi;
+  }
+}
+
+@container composer (max-width: 20rem) {
+  .url-field:has(.kafka-connection) {
+    flex-wrap: wrap;
+  }
+
+  .url-field:has(.kafka-connection) > .variable-input-wrap {
+    flex-basis: 100%;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .request-bar:has(.kafka-connection) .btn-send {
+    min-width: 0;
+    padding-inline: var(--space-3);
+  }
+}
+
+@container composer (max-width: 14rem) {
+  .request-bar.request-bar-grpc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .request-bar-grpc .url-field {
+    flex-wrap: wrap;
+  }
+
+  .request-bar-grpc .url-field > .variable-input-wrap {
+    flex-basis: 100%;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .request-bar:is(.request-bar-grpc, :has(.kafka-connection)) .btn-send {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+  }
+}
+
 .grpc-method-search {
   grid-template-columns: auto minmax(0, 1fr);
   color: var(--text-3);

@@ -25,6 +25,7 @@ shorter.
 
 ### Fixed
 
+- **Narrow request panes** keep the gRPC method, **Invoke** button, Kafka broker address and connection controls in view.
 - **MCP requests in Postman collections** keep their method, tool and arguments when exported to Postman v2.1.
 - **MCP errors** are shown in the response panel instead of an empty result.
 - **Agent MCP servers started as a command** find `npx` and similar tools on macOS and Linux when Kurlo is opened from the Dock or a launcher.

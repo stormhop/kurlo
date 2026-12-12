@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { installKurloBridge } from './support/bridge';
+import { expectUnobstructed, tabKey, zoomToMaximum } from './support/layout';
 import { reviewShot } from './support/reviewShot';
 
 const collection = { id: 'split-collection', workspaceId: 'workspace-e2e', name: 'Split requests' };
@@ -34,6 +35,14 @@ async function sidebarSplit(page: Page, name: string) {
   await page.locator('.collection-list .collection-request').filter({ hasText: name }).click({ button: 'right' });
   await page.locator('.request-menu').getByText('Open to the side').click();
   await expect(side(page).getByLabel('Request name')).toHaveValue(name);
+}
+
+async function widenSidebar(page: Page) {
+  const bar = (await page.getByRole('button', { name: 'Resize sidebar' }).boundingBox())!;
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + 400, bar.y + bar.height / 2, { steps: 4 });
+  await page.mouse.up();
 }
 
 for (const autosave of [true, false]) {
@@ -129,6 +138,75 @@ for (const requestType of ['graphql', 'ws', 'socketio', 'grpc', 'kafka', 'mqtt',
     expect(errors).toEqual([]);
   });
 }
+
+test('keeps the gRPC target, method and Invoke accessible in a narrow pane', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1120, height: 820 });
+  await start(page, {}, [requests[0], { ...requests[1], requestType: 'grpc', method: 'POST', url: 'grpc.example.test:443', grpcMethod: 'shop.Inventory/GetItem', bodyContent: '{}' }]);
+  await splitFromTab(page, 'Two');
+  await side(page).getByRole('button', { name: 'Edit Two' }).click();
+  const invoke = editor(page).getByRole('button', { name: 'Invoke' });
+  const method = editor(page).getByRole('button', { name: 'gRPC method' });
+  await expectUnobstructed(invoke);
+  await expectUnobstructed(method);
+  await editor(page).getByLabel('gRPC target').focus();
+  await page.keyboard.press(tabKey(browserName));
+  await expect(method).toBeFocused();
+  await page.keyboard.press(tabKey(browserName));
+  await expect(invoke).toBeFocused();
+  await invoke.click();
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.sentGrpcRequests.at(-1)?.fullMethod)).toBe('shop.Inventory/GetItem');
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await method.click();
+  await expect(editor(page).getByRole('listbox', { name: 'gRPC methods' })).toBeInViewport({ ratio: 0.99 });
+  await editor(page).getByLabel('Filter gRPC methods').press('Escape');
+  await page.setViewportSize({ width: 1120, height: 680 });
+  await zoomToMaximum(page);
+  await expectUnobstructed(invoke);
+  await expectUnobstructed(method);
+  await widenSidebar(page);
+  await expectUnobstructed(invoke);
+  await expectUnobstructed(method);
+  await expectUnobstructed(editor(page).getByLabel('gRPC target'));
+  await side(page).getByRole('button', { name: 'Close split view' }).click();
+  await expectUnobstructed(invoke);
+});
+
+test('keeps Kafka brokers editable alongside connection and send controls in a narrow pane', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 820 });
+  await start(page, {}, [requests[0], { ...requests[1], requestType: 'kafka', url: 'broker.example.test:9092' }]);
+  await page.evaluate(() => {
+    let attempts = 0;
+    window.go!.api!.App!.ListKafkaTopics = async () => {
+      if (!attempts++) throw new Error('Try again');
+      return ['orders'];
+    };
+  });
+  await splitFromTab(page, 'Two');
+  await side(page).getByRole('button', { name: 'Edit Two' }).click();
+  const brokers = editor(page).getByLabel('Bootstrap brokers');
+  const testConnection = editor(page).getByRole('button', { name: 'Test connection' });
+  await expectUnobstructed(testConnection);
+  await expectUnobstructed(editor(page).getByRole('button', { name: 'Produce', exact: true }));
+  await expect.poll(() => brokers.evaluate(input => input.clientWidth)).toBeGreaterThan(100);
+  await brokers.fill('');
+  await expect(testConnection).toBeDisabled();
+  await brokers.fill('first.example.test:9092,second.example.test:9092');
+  await testConnection.click();
+  const retry = editor(page).getByRole('button', { name: 'Retry connection' });
+  await expectUnobstructed(retry);
+  await zoomToMaximum(page);
+  await expectUnobstructed(retry);
+  await widenSidebar(page);
+  await expectUnobstructed(retry);
+  await expectUnobstructed(editor(page).getByRole('button', { name: 'Produce', exact: true }));
+  await retry.click();
+  await expectUnobstructed(editor(page).getByRole('button', { name: 'Connected' }));
+  await editor(page).getByRole('button', { name: 'Kafka operation: Produce' }).click();
+  await page.getByRole('option', { name: 'Consume', exact: true }).click();
+  await expectUnobstructed(editor(page).getByRole('button', { name: 'Consume', exact: true }));
+  await expectUnobstructed(brokers);
+  await expect(brokers).toHaveValue('first.example.test:9092,second.example.test:9092');
+});
 
 test('resizes the two requests within limits and keeps the sizes when switching', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });

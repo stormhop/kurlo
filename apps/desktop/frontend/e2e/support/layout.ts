@@ -1,4 +1,25 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export function tabKey(browserName: string) {
+  return browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+}
+
+export async function expectUnobstructed(target: Locator) {
+  await expect(target).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => target.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    return [box.left + 2, box.left + box.width / 2, box.right - 2].every(x => element.contains(document.elementFromPoint(x, y)));
+  })).toBe(true);
+}
+
+export async function zoomToMaximum(page: Page) {
+  await page.evaluate(() => {
+    for (let step = 0; step < 3; step++) window.__kurloE2E.emit('kurlo:zoom', 'in');
+  });
+  await expect(page.locator('html')).toHaveCSS('font-size', '24px');
+  await expect.poll(() => page.locator('.shell').evaluate(shell => shell.getAnimations().length)).toBe(0);
+}
 
 export async function expectResponseTabsToFit(page: Page) {
   await expect.poll(async () => page.locator('.response-status-bar').evaluate((bar) => {
