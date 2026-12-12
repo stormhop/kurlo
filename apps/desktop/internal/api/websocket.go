@@ -195,10 +195,10 @@ func (m *websocketManager) disconnect(sessionID string) {
 	if !ok {
 		return
 	}
+	sess.cancel()
 	if gql != nil && conn != nil {
 		gql.stop()
 	}
-	sess.cancel()
 	if conn != nil {
 		_ = conn.Close()
 	}

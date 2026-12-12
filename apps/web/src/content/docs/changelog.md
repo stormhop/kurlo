@@ -25,6 +25,7 @@ shorter.
 
 ### Fixed
 
+- **GraphQL subscriptions** report a normal disconnect when you stop a subscription and the server closes the socket immediately.
 - **Narrow request panes** keep the gRPC method, **Invoke** button, Kafka broker address and connection controls in view.
 - **Responses below the request** stay accessible when you zoom in or open Performance. The editor returns to your preferred height when space allows.
 - **Response search** keeps the first result and stream messages in view. Search matches stay readable in all built-in themes.

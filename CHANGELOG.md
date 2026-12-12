@@ -18,6 +18,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **GraphQL subscriptions.** Disconnecting could show an unexpected connection error if the server closed the socket immediately after receiving the subscription's final `complete` message.
 - **Narrow request panes.** The gRPC method and **Invoke** button stay in view when you open two requests side by side or zoom in. Kafka keeps the broker address editable alongside the connection check and **Produce** or **Consume**.
 - **Response below the request.** Opening Performance or zooming in could leave no room for a response. The editor now makes room for it and returns to your preferred height when space allows.
 - **Response search** no longer covers the first match or the first message in a stream. The current match and other matches stay readable across themes, including inside highlighted JSON.

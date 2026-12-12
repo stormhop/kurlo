@@ -160,7 +160,15 @@ func TestGraphQLSubscriptionDisconnectSendsComplete(t *testing.T) {
 
 	manager := newWebSocketManager(nil)
 	em := newWSTestEmitter()
-	manager.connectWithCallbacks(context.Background(), "gql-2", graphqlSubscriptionRequest(wsURLFromHTTP(server.URL)), em.callbacks())
+	callbacks := em.callbacks()
+	var closeEvent model.WebSocketCloseEvent
+	callbacks.onEvent = func(ev model.WebSocketMessage) {
+		em.events <- ev
+		if ev.Direction == "outgoing" && strings.Contains(ev.Data, `"type":"complete"`) {
+			closeEvent = waitWSClose(t, em.closes)
+		}
+	}
+	manager.connectWithCallbacks(context.Background(), "gql-2", graphqlSubscriptionRequest(wsURLFromHTTP(server.URL)), callbacks)
 	waitWSOpen(t, em.opens)
 	collectWSEvents(em.events, func(ev model.WebSocketMessage) bool { return strings.Contains(ev.Data, `"next"`) })
 	manager.disconnect("gql-2")
@@ -173,7 +181,7 @@ func TestGraphQLSubscriptionDisconnectSendsComplete(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("server never received complete")
 	}
-	if closeEvent := waitWSClose(t, em.closes); closeEvent.Message != "Disconnected" {
+	if closeEvent.Message != "Disconnected" || closeEvent.Code != websocket.CloseNormalClosure {
 		t.Fatalf("unexpected close: %+v", closeEvent)
 	}
 }
