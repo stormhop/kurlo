@@ -315,7 +315,15 @@ export const gitFeature = {
     }
   },
   async refreshGitQuietly(this: GitHost) {
-    if (this.gitLoading || !this.gitStatus.isRepo) return;
+    if (this.gitLoading) return;
+    if (!this.gitStatus.isRepo) {
+      try {
+        const status = normalizeGitStatus(await gitStatus());
+        if (status.isRepo && !this.gitLoading && !this.gitStatus.isRepo) await this.refreshGitStatus();
+      } catch {
+      }
+      return;
+    }
     await this.refreshGitStatusAfterPersist();
     if (this.gitLoading || !this.gitStatus.isRepo) return;
     try {

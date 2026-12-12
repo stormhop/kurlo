@@ -12,6 +12,8 @@ A Git workspace starts as a folder of YAML files. Create one from what you have 
 3. Select **Create empty workspace** or **Copy current workspaces**, then click **Create** and pick the parent directory. Kurlo writes the workspace YAML files into the new folder.
 4. To track the folder with Git, choose **Init Git here**. Add a remote when you are ready to share.
 
+If you run `git init` in the folder yourself, Kurlo picks up the repository when you switch back to its window (unreleased).
+
 Kurlo only manages its own files. Other project files in the same repository are left alone.
 
 ## Opening or cloning

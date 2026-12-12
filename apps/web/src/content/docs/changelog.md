@@ -18,6 +18,10 @@ shorter.
 
 - **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman, so a request's tests can call a helper defined in the collection's Tests tab. [Precedence](/docs/guides/collection-defaults/precedence/#scripts-and-tests).
 
+### Fixed
+
+- **Git and storage screen.** The **Refresh** button is gone from the screen of a workspace without Git: Kurlo notices a repository created outside the app, such as with `git init` in a terminal, when you switch back to its window. [Open or clone a workspace](/docs/guides/git-workspaces/open/#starting-a-folder-workspace).
+
 ## 3.3.2
 
 ### Added

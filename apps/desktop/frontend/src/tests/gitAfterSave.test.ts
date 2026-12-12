@@ -122,3 +122,24 @@ describe('git status after a save', () => {
     expect(host.gitStatus.files.map(entry => entry.path)).toEqual(['ws/a.yml']);
   });
 });
+
+describe('quiet git refresh outside a repository', () => {
+  beforeEach(() => {
+    for (const fn of Object.values(backend)) fn.mockReset();
+  });
+
+  it('loads the repository once the folder becomes one', async () => {
+    const host = { ...makeHost([], false), gitLoading: false, refreshGitStatus: vi.fn().mockResolvedValue(undefined) };
+    backend.gitStatus.mockResolvedValue({ ...EMPTY_GIT_STATUS, isRepo: true, branch: 'main' });
+    await host.refreshGitQuietly();
+    expect(host.refreshGitStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet while the folder is still not a repository', async () => {
+    const host = { ...makeHost([], false), gitLoading: false, refreshGitStatus: vi.fn().mockResolvedValue(undefined) };
+    backend.gitStatus.mockResolvedValue({ ...EMPTY_GIT_STATUS, isRepo: false });
+    await host.refreshGitQuietly();
+    expect(backend.gitStatus).toHaveBeenCalledTimes(1);
+    expect(host.refreshGitStatus).not.toHaveBeenCalled();
+  });
+});

@@ -959,18 +959,6 @@
             </div>
           {/if}
         </div>
-      {:else}
-        <button
-          class="btn btn-secondary git-tool-btn"
-          class:loading={isBusy('refresh')}
-          type="button"
-          onclick={onRefresh}
-          disabled={loading}
-          aria-busy={isBusy('refresh')}
-        >
-          <GitIcon name="refresh" busy={isBusy('refresh')} />
-          Refresh
-        </button>
       {/if}
     </div>
   </div>

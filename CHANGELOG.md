@@ -11,6 +11,10 @@ All notable changes to Kurlo are documented here. This project follows
 
 - **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman. A helper defined in the collection's Tests tab can be called from a request's tests.
 
+### Fixed
+
+- **Git and storage screen.** The **Refresh** button that did nothing visible is gone from the screen of a workspace without Git. Kurlo now notices a repository created outside the app, such as with `git init` in a terminal, when you switch back to its window.
+
 ## [3.3.2] - 2026-12-11
 
 ### Added
