@@ -758,6 +758,85 @@
   }
 }
 
+@container mock (max-width: 42rem) {
+  .mock-workspace.capture {
+    overflow-y: auto;
+  }
+
+  .capture .mock-head,
+  .capture-toolbar {
+    flex-shrink: 0;
+    gap: var(--space-2);
+  }
+
+  .capture .page-header {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .capture .page-header-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .capture .page-header-actions > :last-child {
+    margin-left: auto;
+  }
+
+  .capture-filter {
+    flex: 1 1 12rem;
+  }
+
+  .capture-select {
+    min-width: 0;
+  }
+
+  .capture-body {
+    min-height: 20rem;
+  }
+
+  .capture-detail {
+    overflow-y: auto;
+  }
+
+  .capture-detail-body {
+    flex-shrink: 0;
+    min-height: 8rem;
+  }
+}
+
+@container mock (max-width: 29rem) {
+  .capture-toolbar {
+    row-gap: var(--space-1-5);
+  }
+
+  .capture-toolbar .segmented {
+    margin-left: auto;
+  }
+
+  .capture-filter,
+  .capture-actions {
+    flex: 1 1 100%;
+  }
+
+  .capture-select {
+    flex: 1;
+  }
+
+  .capture-select .app-select-trigger {
+    width: 100%;
+  }
+
+  .capture-actions:not(.capture-selection) .capture-action {
+    flex-grow: 1;
+  }
+
+  .capture-settings-toggle svg,
+  .capture-action svg {
+    display: none;
+  }
+}
+
 .capture-dialog-form {
   display: flex;
   flex-direction: column;

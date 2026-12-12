@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installKurloBridge } from './support/bridge';
+import { expectUnobstructed, zoomToMaximum } from './support/layout';
 import { connection, installAgentBridge } from './support/agent';
 import type { ProxyConfig, ProxyEntry, ProxyRule } from '../src/lib/wire';
 
@@ -88,6 +89,33 @@ test('capture, inspect a tunnel and save an HTTP request with its example', asyn
   expect(saved?.folderPath).toEqual(['Captured']);
   expect(saved?.url).toBe('http://shop.test/orders');
   expect(saved?.examples?.[0]?.response.body).toBe('{"total":42}');
+});
+
+test('keeps Stop capture and traffic controls accessible at maximum zoom', async ({ page }) => {
+  await installSaveCapture(page, { mimeType: 'application/json', text: '{}' });
+  await page.setViewportSize({ width: 1120, height: 680 });
+  await zoomToMaximum(page);
+  const stop = page.getByRole('button', { name: 'Stop capture' });
+  await expectUnobstructed(stop);
+  await expectUnobstructed(page.getByRole('heading', { name: 'Capture proxy' }));
+  await expectUnobstructed(page.getByRole('button', { name: 'Capture settings' }));
+  await expectUnobstructed(page.getByRole('button', { name: 'Capture rules' }));
+  await expectUnobstructed(page.getByRole('button', { name: 'Export HAR' }));
+  const first = page.locator('.capture-row').first();
+  await expect(first).toBeInViewport({ ratio: 0.99 });
+  await expectUnobstructed(first.locator('.mock-path'));
+  await first.hover();
+  await page.mouse.wheel(0, 900);
+  await expect(page.getByRole('button', { name: 'Save as request', exact: true })).toBeInViewport();
+  await page.mouse.wheel(0, -900);
+  await expectUnobstructed(stop);
+  await stop.click();
+  const record = page.getByRole('button', { name: 'Record', exact: true });
+  await expectUnobstructed(record);
+  await record.press('Enter');
+  await expectUnobstructed(stop);
+  await stop.press('Enter');
+  await expect(record).toBeEnabled();
 });
 
 test('refuses Save as request for binary responses and keeps HAR export available', async ({ page }) => {

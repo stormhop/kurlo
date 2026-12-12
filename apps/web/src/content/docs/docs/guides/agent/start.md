@@ -9,7 +9,7 @@ Without a connected model the tab offers four ways to connect one: **Connect Ope
 
 An empty chat offers four starting tasks, such as **Why did my request fail?** and **Run and check the collection**. Clicking one puts its text in the message box.
 
-![Agent tab without a connected model, offering OpenRouter, an API key or a local model](../../../../../assets/screenshots/agent-onboarding.png)
+![Four ways to connect a model from the Agent tab](../../../../../assets/screenshots/agent-onboarding.png)
 
 ## See also
 

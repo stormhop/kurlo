@@ -2273,8 +2273,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    width: min(44rem, calc(100% - var(--space-8)));
+    width: min(46rem, 100%);
+    min-height: 0;
     margin: auto;
+    padding: var(--space-4);
+    overflow-y: auto;
   }
   .agent-onboarding-title {
     margin: 0;
@@ -2290,7 +2293,7 @@
   }
   .agent-onboarding-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     gap: var(--space-2-5);
     margin-top: var(--space-2);
   }

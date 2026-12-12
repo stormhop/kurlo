@@ -33,6 +33,7 @@
   import { vm } from '../stores/app.svelte';
   import type { ProxyCertificateInfo, ProxyPaused, ProxyConfig, ProxyEntry, ProxyExchange, ProxyPlatformSupport, ProxyRule, ProxyStatus } from '../wire';
   import { openFileDialog, saveFileDialog } from '../backend';
+  import { chainWheel } from '../chainWheel';
   import { clipboardCopy, formatSize, methodColor, statusClass } from '../utils';
   import { filesystemNameFromName } from '../normalizers';
   import { capturedHarSaveProblem, harRequestsFromLog } from '../har';
@@ -797,7 +798,7 @@
     {/if}
   </div>
 
-  <div class="capture-body" bind:this={body}>
+  <div class="capture-body" bind:this={body} use:chainWheel={'.capture-pane, .capture-detail, .capture-detail-body, .response-body-viewer'}>
     <div class="capture-list" class:structure={layout === 'structure'}>
       {#if layout === 'structure'}
         <nav class="capture-hosts-nav" aria-label="Capture hosts">

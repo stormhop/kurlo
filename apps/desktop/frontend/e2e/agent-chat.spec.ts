@@ -8,7 +8,7 @@ import { installKurloBridge } from './support/bridge';
 
 import { DOCS_VIEWPORT, docsScreenshotDir } from './support/config';
 
-import { expectPanelSlide, samplePanelSlide } from './support/layout';
+import { expectPanelSlide, expectUnobstructed, samplePanelSlide, tabKey, zoomToMaximum } from './support/layout';
 
 import { captureDocsScreenshot } from './support/screenshots';
 
@@ -899,6 +899,29 @@ test.describe("Agent", () => {
       await expect.poll(sentRequests).toBe(1);
     });
   }
+
+  test('keeps every model connection reachable at maximum zoom', async ({ page, browserName }) => {
+    await page.setViewportSize({ width: 1120, height: 680 });
+    await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
+    await installAgentBridge(page, []);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Agent', exact: true }).click();
+    const cards = page.locator('.agent-onboarding-card');
+    await expect(cards).toHaveCount(4);
+    await zoomToMaximum(page);
+    await cards.first().hover();
+    await page.mouse.wheel(0, 800);
+    await expectUnobstructed(cards.last());
+    await cards.first().focus();
+    for (let i = 1; i < 4; i++) {
+      await page.keyboard.press(tabKey(browserName));
+      await expect(cards.nth(i)).toBeFocused();
+    }
+    await expectUnobstructed(cards.last());
+    await expect(page.locator('.agent-workspace')).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press(`Shift+${tabKey(browserName)}`);
+    await expect(cards.nth(2)).toBeFocused();
+  });
 
   test('offers four ways to connect a model when there is none', async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
