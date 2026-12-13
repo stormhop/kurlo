@@ -278,7 +278,7 @@
     {/if}
   </div>
 
-  <div class="request-bar" class:request-bar-ws={requestType === 'ws' || requestType === 'socketio' || requestType === 'graphql' || requestType === 'mcp' || requestType === 'kafka' || requestType === 'mqtt'} class:request-bar-code={codePanelAvailable} class:request-bar-grpc={requestType === 'grpc'} class:request-bar-ai={requestType === 'ai'}>
+  <div class="request-bar" class:request-bar-ws={requestType === 'ws' || requestType === 'socketio' || requestType === 'graphql' || requestType === 'kafka' || requestType === 'mqtt'} class:request-bar-code={codePanelAvailable} class:request-bar-grpc={requestType === 'grpc'} class:request-bar-ai={requestType === 'ai'}>
     <div class="url-field" inert={!!fileDraft && !fileDraft.ready}>
       <div class="method-wrap" onfocusout={closeMethodMenuOnFocusOut}>
         <button
@@ -474,7 +474,7 @@
         {connectionActive ? 'Unsubscribe' : 'Subscribe'}
         <RequestShortcutHint />
       </button>
-    {:else if sendType === 'kafka' || sendType === 'graphql' || sendType === 'grpc' || sendType === 'ai'}
+    {:else if sendType === 'kafka' || sendType === 'graphql' || sendType === 'grpc' || sendType === 'ai' || sendType === 'mcp'}
       <button
         class="btn-send"
         class:btn-graphql-query={sendType === 'graphql' || sendType === 'grpc'}

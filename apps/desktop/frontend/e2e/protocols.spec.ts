@@ -416,6 +416,36 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.getByRole('tab', { name: /^Environment/ })).toHaveCount(0);
   });
 
+  test('keeps the MCP send button as compact as HTTP and drops the transport focus after a pointer choice', async ({ page, browserName }) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+
+    await page.getByLabel('New unsaved request').click();
+    const httpSend = await page.locator('.request-bar .btn-send').boundingBox();
+    await chooseRequestType(page, 'MCP Request');
+
+    const send = page.locator('.request-bar .btn-send');
+    await expect(send).toHaveText(/^Send/);
+    await expect(page.locator('.request-bar .btn-send-caret')).toHaveCount(0);
+    const mcpSend = await send.boundingBox();
+    expect(Math.abs((mcpSend?.width ?? 0) - (httpSend?.width ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((mcpSend?.height ?? 0) - (httpSend?.height ?? 0))).toBeLessThanOrEqual(1);
+
+    const trigger = page.locator('.mcp-transport .app-select-trigger');
+    for (const choice of ['stdio', 'HTTP']) {
+      await chooseAppSelect(page, page.locator('.mcp-transport'), choice);
+      await expect(trigger).toContainText(choice);
+      await expect(trigger).toHaveCSS('box-shadow', 'none');
+      await expect(trigger).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    }
+
+    if (browserName !== 'chromium') return;
+    await page.locator('.request-bar').getByLabel('Request URL').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(trigger).toBeFocused();
+    await expect(trigger).not.toHaveCSS('box-shadow', 'none');
+  });
+
   test('names the MCP revision of a server that needs a session', async ({ page }) => {
     await installKurloBridge(page);
     await page.goto('/');

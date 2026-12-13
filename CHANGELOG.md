@@ -26,6 +26,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Cookie Sync** shows the approval code only while the browser is waiting for approval in Kurlo.
 - **MCP requests in Postman collections.** Exporting to Postman v2.1 kept the endpoint but lost the method, tool and arguments of an MCP request.
 - **MCP errors.** When an MCP call could not be completed, for example because the server was down, the response panel said the server answered with an empty result. It now shows the error.
+- **MCP request bar.** **Send** is now the same size as for an HTTP request and no longer shows a **Send and download** arrow, which did nothing for MCP. After you pick HTTP or stdio, the switch no longer stays highlighted as if it were still focused.
 - **Agent MCP servers started as a command** are found on macOS and Linux when Kurlo is opened from the Dock or a launcher: Kurlo also looks commands such as `npx` up in your login shell's `PATH`. Kurlo also answers a server's `ping`.
 - **Git and storage screen.** The **Refresh** button that did nothing visible is gone from the screen of a workspace without Git. Kurlo now notices a repository created outside the app, such as with `git init` in a terminal, when you switch back to its window.
 

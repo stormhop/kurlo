@@ -33,6 +33,7 @@ shorter.
 - **Cookie Sync** shows the browser approval code only while waiting for approval.
 - **MCP requests in Postman collections** keep their method, tool and arguments when exported to Postman v2.1.
 - **MCP errors** are shown in the response panel instead of an empty result.
+- **MCP request bar.** **Send** is the same size as for HTTP and no longer has a **Send and download** arrow that did nothing. The HTTP and stdio switch stops looking selected after you choose one.
 - **Agent MCP servers started as a command** find `npx` and similar tools on macOS and Linux when Kurlo is opened from the Dock or a launcher.
 - **Git and storage screen.** The **Refresh** button is gone from the screen of a workspace without Git: Kurlo notices a repository created outside the app, such as with `git init` in a terminal, when you switch back to its window. [Open or clone a workspace](/docs/guides/git-workspaces/open/#starting-a-folder-workspace).
 

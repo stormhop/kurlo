@@ -30,4 +30,9 @@
   .mcp-transport :global(.app-select-trigger:hover:not(:disabled)) {
     background: var(--hover);
   }
+
+  .mcp-transport :global(.app-select-trigger:focus:not(:focus-visible):not(.open)) {
+    border-color: transparent;
+    box-shadow: none;
+  }
 </style>
