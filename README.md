@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/profile-logo-dark.png">
+  <img src=".github/assets/profile-logo-light.png" alt="Kurlo" width="104" height="104">
+</picture>
+
 # Kurlo
 
 **The open-source API client with an agent inside and your secret managers built in.**<br>
