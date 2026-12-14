@@ -3,6 +3,8 @@ title: "Installation"
 description: "Get past macOS Gatekeeper and Windows SmartScreen warnings, and fix AppImage and GTK errors on Linux."
 ---
 
+Resolve first-launch OS security prompts and missing desktop runtime libraries on macOS, Windows, and Linux.
+
 ## macOS: "Kurlo Not Opened" or "Apple could not verify Kurlo"
 
 Current Kurlo DMGs are not Apple-notarized, so Gatekeeper blocks the first launch. On macOS 15 Sequoia and later the dialog only offers **Done** and **Move to Trash**, and right-click → **Open** no longer works. Pick one of these:

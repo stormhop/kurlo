@@ -1,12 +1,20 @@
 ---
-title: CLI runner (kurlo run and kurlo load)
-description: Run requests and load tests, or build collection documentation from a Kurlo YAML workspace in the terminal or CI.
+title: CLI (kurlo)
+description: Run collections, k6 load tests, Capture proxy, static docs, OpenAPI drift checks, and MCP from the terminal or CI.
 ---
 
 import DocsTopicIndex from "../../../../components/DocsTopicIndex.astro";
 
-`kurlo run` executes a [Git-backed YAML workspace](/docs/guides/git-workspaces/) from the command line — the same requests and JavaScript test scripts you run in the app, without the window. It's built for CI: a non-zero exit code fails the build when a request errors or an assertion fails.
+The `kurlo` CLI (`@kurlo/cli`) works directly against a [Git-backed YAML workspace](/docs/guides/git-workspaces/) without the desktop window.
 
-Use `kurlo docs build` to generate a self-contained HTML reference from a collection.
+| Command | What it does |
+|---|---|
+| `kurlo run` | Execute requests and JavaScript test scripts in CI with pretty, JSON, or JUnit output. |
+| `kurlo load list\|export\|run` | List saved load tests, export k6 scripts, or run k6 locally with thresholds. |
+| `kurlo proxy` / `kurlo proxy ca` | Capture HTTP/HTTPS traffic to HAR and inspect the local Capture CA. |
+| `kurlo docs build` | Generate a standalone, searchable HTML reference for a collection. |
+| `kurlo openapi check` | Fail CI when a synced OpenAPI spec has drifted from the collection. |
+| `kurlo mcp` / `kurlo mcp install` | Serve a workspace to AI agents over MCP and configure supported clients. |
+| `kurlo version` / `kurlo diagnostics` | Print the CLI version or an environment summary for bug reports. |
 
 <DocsTopicIndex />

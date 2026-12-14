@@ -3,6 +3,8 @@ title: "Run context and cookies"
 description: "pm.info, pm.cookies and pm.execution for reading the current run, skipping a request and choosing the next one."
 ---
 
+Inspect run metadata with `pm.info`, read jar cookies with `pm.cookies`, and control execution flow with `pm.execution`.
+
 ## `pm.info`
 
 Read-only facts about the current run.

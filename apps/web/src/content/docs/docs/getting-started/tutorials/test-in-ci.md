@@ -100,5 +100,5 @@ The log shows the same summary as your terminal, with the token masked as `[secr
 
 - [Fail the build when the spec changes](/docs/guides/cli-runner/openapi/) with `kurlo openapi check`.
 - [Run each request once per row](/docs/guides/cli-runner/data/#data-driven-runs) of a CSV or JSON file.
-- [Read the token from Vault, AWS or 1Password](/docs/guides/environments/secret-managers/#in-the-cli-and-ci) instead of a repository secret.
+- [Read the token from Vault, AWS or 1Password](/docs/guides/environments/secret-managers/ci-and-automation/#in-the-cli-and-ci) instead of a repository secret.
 - See every [flag and exit code](/docs/guides/cli-runner/options/).

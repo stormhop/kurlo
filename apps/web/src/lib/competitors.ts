@@ -165,7 +165,7 @@ export const competitors: Competitor[] = [
         'Pick an environment and send a request you use often to check it.',
       ],
       carries: 'Folders, including empty ones, and requests, GraphQL included, with the settings the format describes.',
-      link: 'docs/guides/import-export/bruno/#from-brunoopencollection',
+      link: 'docs/getting-started/migrating/bruno/',
     },
     sources: [{ label: 'Bruno pricing', url: 'https://www.usebruno.com/pricing' }],
   },

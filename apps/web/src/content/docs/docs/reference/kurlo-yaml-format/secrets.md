@@ -3,13 +3,21 @@ title: "Secrets and Git behavior"
 description: "How secret values become placeholders in YAML and stay out of Git."
 ---
 
+Kurlo keeps credentials out of shared workspace YAML by replacing secret fields with local placeholders and limiting Git actions to workspace-managed files.
+
 ## Secrets
 
-Shared YAML files may contain placeholders in sensitive request auth fields and in rows marked `secret: true`.
+Shared YAML files may contain placeholders in sensitive auth and setting fields and in rows marked `secret: true`:
 
 ```text
 {{kurloSecret:<stable key>}}
 ```
+
+Kurlo replaces these fields with placeholders when writing YAML:
+
+- **Request, collection, and folder auth:** `bearerToken`, `basicPass`, `apiKeyValue`, `oauth2Secret`, `oauth2Token`, `oauth2RefreshToken`, `oauth2Password`, `oauth2AssertionPrivateKey`, `awsAccessKey`, `awsSecretKey`, `awsSessionToken`, `oauth1ConsumerSecret`, `oauth1Token`, `oauth1TokenSecret`, `oauth1PrivateKey`, `jwtSecret`, and `jwtPrivateKey`.
+- **Request settings:** `clientKeyPassword`.
+- **Rows with `secret: true`:** request `params`, `pathParams`, `vars`, `postResponseVars`, `headers`, `formRows`, `sioEvents`, `grpcMetadata`, and `mcpEnv` (unreleased); collection `headers` and `variables`; and environment `values`.
 
 Kurlo stores the actual values in its encrypted local `requests.json` profile. They are not part of the workspace directory or this shared public contract.
 

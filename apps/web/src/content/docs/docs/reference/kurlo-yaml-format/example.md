@@ -51,6 +51,7 @@ reader must refuse a value containing a path separator.
 
 `match` records how a mock server would select the example. It is written from
 the start so that serving examples later needs no change to stored workspaces.
+Optional `notes` stores plain-text notes about the example.
 
 Examples are optional. A workspace written before they existed has no
 `examples/` directory, and readers must treat that as "no examples" rather than

@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { DOCS_HOME, DOCS_SECTIONS, docsSectionPages } from '../../docs.sidebar.mjs';
+import { DOCS_HOME, DOCS_SECTIONS, docsSectionPages, docsTopicPages } from '../../docs.sidebar.mjs';
 import { SITE_NAME } from '../../site.constants.mjs';
 import { absolute } from '../../site.config.mjs';
 
@@ -8,11 +8,11 @@ type SidebarItem = { label: string; link: string };
 export type LlmsPage = { group: string; label: string; url: string; description: string; body: string };
 
 export const LLMS_SUMMARY =
-  'Kurlo is a free, open-source (MIT) desktop API client for HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE and MCP. No account, no seats, no cloud, no telemetry: collections are plain YAML files on your disk, and Git is how a team shares them.';
+  'Kurlo is a free, open-source (MIT) desktop API client for HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, Kafka, MQTT, SOAP, MCP, and AI requests. No account, no seats, no cloud, no telemetry: collections are plain YAML files on your disk, and Git is how a team shares them.';
 
 export const LLMS_DETAILS = [
-  'It supports common Postman `pm.*` APIs, imports Postman v2 JSON and v3 Native Git folders, and reads Insomnia v4, Bruno, OpenAPI and HAR. It also has a local mock server, a collection runner, and browser CORS and CSP checks.',
-  'For AI agents, `kurlo mcp` is an MCP server that lists, runs and edits the saved requests of a workspace and reads what the user sent from the app. `npx -y @kurlo/cli mcp install` adds it to Claude Code, Cursor, Codex, VS Code and other clients. `kurlo run` runs collections in CI.',
+  'It runs Postman `pm.*` scripts as written, links variables to twelve secret managers (Vault, 1Password, AWS, GCP, Azure, KeePassXC, and more), and imports Postman v2/v3, Insomnia v4, Bruno, OpenAPI, AsyncAPI, WSDL, `.http`, HAR, and cURL. It also includes an intercepting Capture proxy, a local mock server, a collection runner, k6 load testing, OpenAPI sync and API reference, and browser CORS/CSP emulation.',
+  'Inside the app, Agent mode runs and edits requests with your own model, Claude Code, or Codex behind per-change approvals. From the terminal, `kurlo mcp` is an MCP server (`npx -y @kurlo/cli mcp install` configures Claude Code, Cursor, Codex, VS Code, and other clients), while `kurlo run`, `kurlo load`, `kurlo docs`, `kurlo openapi`, and `kurlo proxy` cover CI and automation.',
 ];
 
 function pageLink(id: string): string {
@@ -73,12 +73,21 @@ export async function llmsPages(): Promise<LlmsPage[]> {
     if (!item.link.startsWith('/')) return;
     const entry = byLink.get(item.link);
     if (!entry) return;
+    const topics = docsTopicPages(item.link);
+    const cleaned = cleanBody(entry.body ?? '');
+    const topicLines = topics.map(topic => {
+      const desc = byLink.get(topic.link)?.data.description ?? '';
+      return `- [${topic.label}](${absolute(topic.link)})${desc ? `: ${desc}` : ''}`;
+    });
+    const body = topicLines.length
+      ? [cleaned, '## In this guide', topicLines.join('\n')].filter(Boolean).join('\n\n')
+      : cleaned;
     pages.push({
       group,
       label: item.label,
       url: absolute(item.link),
       description: entry.data.description ?? '',
-      body: cleanBody(entry.body ?? ''),
+      body,
     });
   };
   add('Docs', { label: 'Overview', link: DOCS_HOME });

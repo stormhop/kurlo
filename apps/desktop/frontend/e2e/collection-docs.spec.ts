@@ -84,7 +84,6 @@ test('builds documentation from both collection menus and reports export errors'
   await layout.dispose();
   expect(samples.length).toBeGreaterThan(0);
   for (const sample of [...samples, after]) expect(sample).toEqual(before);
-  await captureDocsScreenshot(page, 'collection-docs-folders', dialog);
   await folderPicker.hover();
   await page.mouse.down();
   await expect(folderSearch).toBeFocused({ timeout: 1000 });

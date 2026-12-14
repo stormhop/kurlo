@@ -3,6 +3,8 @@ title: "Directory layout and root index"
 description: "How a workspace folder is laid out on disk, and what the root kurlo.yml index holds."
 ---
 
+Every folder-backed and Git workspace uses the same directory tree rooted at `kurlo.yml`, with readable YAML files for workspaces, collections, requests, examples, load tests, and environments.
+
 ## Directory layout
 
 ```text

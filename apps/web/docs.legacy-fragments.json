@@ -117,6 +117,19 @@
     "collection-and-request-urls": "/docs/guides/proxy/request-proxy/#collection-and-request-urls",
     "troubleshooting": "/docs/guides/proxy/request-proxy/#troubleshooting"
   },
+  "/docs/guides/capture-proxy/": {
+    "use-kurlo-as-the-system-proxy": "/docs/guides/capture-proxy/record/#use-kurlo-as-the-system-proxy",
+    "connect-a-single-browser-or-device": "/docs/guides/capture-proxy/record/#connect-a-single-browser-or-device",
+    "inspect-traffic": "/docs/guides/capture-proxy/record/#inspect-traffic",
+    "platform-support": "/docs/guides/capture-proxy/record/#platform-support",
+    "decrypt-https-for-selected-hosts": "/docs/guides/capture-proxy/https/#decrypt-https-for-selected-hosts",
+    "inspect-an-https-development-service": "/docs/guides/capture-proxy/https/#inspect-an-https-development-service",
+    "change-traffic-with-rules": "/docs/guides/capture-proxy/rules/#change-traffic-with-rules",
+    "reuse-a-request": "/docs/guides/capture-proxy/reuse-and-cli/#reuse-a-request",
+    "open-a-saved-session": "/docs/guides/capture-proxy/reuse-and-cli/#open-a-saved-session",
+    "work-with-several-requests": "/docs/guides/capture-proxy/reuse-and-cli/#work-with-several-requests",
+    "record-from-a-terminal": "/docs/guides/capture-proxy/reuse-and-cli/#record-from-a-terminal"
+  },
   "/docs/guides/browser-security/": {
     "browser-origin": "/docs/guides/browser-security/configure/#browser-origin",
     "request-emulation": "/docs/guides/browser-security/configure/#request-emulation",
@@ -188,6 +201,28 @@
     "sandbox-environments-for-the-agent": "/docs/guides/environments/secrets/#sandbox-environments-for-the-agent",
     "global-variables": "/docs/guides/environments/global/#global-variables",
     "manual-save-vs-autosave": "/docs/guides/environments/global/#manual-save-vs-autosave"
+  },
+  "/docs/guides/environments/secret-managers/": {
+    "set-it-up": "/docs/guides/environments/secret-managers/setup/#set-it-up",
+    "add-a-provider": "/docs/guides/environments/secret-managers/setup/#add-a-provider",
+    "link-a-variable": "/docs/guides/environments/secret-managers/setup/#link-a-variable",
+    "import-a-whole-secret": "/docs/guides/environments/secret-managers/setup/#import-a-whole-secret",
+    "trust-on-this-device": "/docs/guides/environments/secret-managers/setup/#trust-on-this-device",
+    "when-a-value-cannot-be-fetched": "/docs/guides/environments/secret-managers/setup/#when-a-value-cannot-be-fetched",
+    "cache": "/docs/guides/environments/secret-managers/setup/#cache",
+    "supported-providers": "/docs/guides/environments/secret-managers/providers/#supported-providers",
+    "vault-sign-in-methods": "/docs/guides/environments/secret-managers/providers/#vault-sign-in-methods",
+    "aws-roles-and-mfa": "/docs/guides/environments/secret-managers/providers/#aws-roles-and-mfa",
+    "keepassxc": "/docs/guides/environments/secret-managers/providers/#keepassxc",
+    "permissions-each-provider-needs": "/docs/guides/environments/secret-managers/providers/#permissions-each-provider-needs",
+    "command-provider": "/docs/guides/environments/secret-managers/providers/#command-provider",
+    "limits-and-details": "/docs/guides/environments/secret-managers/providers/#limits-and-details",
+    "in-the-collection-runner": "/docs/guides/environments/secret-managers/ci-and-automation/#in-the-collection-runner",
+    "in-the-cli-and-ci": "/docs/guides/environments/secret-managers/ci-and-automation/#in-the-cli-and-ci",
+    "load-tests": "/docs/guides/environments/secret-managers/ci-and-automation/#load-tests",
+    "scripts": "/docs/guides/environments/secret-managers/scripts-and-agents/#scripts",
+    "ai-agents-and-mcp": "/docs/guides/environments/secret-managers/scripts-and-agents/#ai-agents-and-mcp",
+    "postman-vault": "/docs/guides/environments/secret-managers/scripts-and-agents/#postman-vault"
   },
   "/docs/guides/git-workspaces/": {
     "when-to-use-git-storage": "/docs/guides/git-workspaces/setup/#when-to-use-git-storage",

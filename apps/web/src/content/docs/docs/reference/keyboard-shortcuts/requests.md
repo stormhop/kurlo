@@ -3,6 +3,8 @@ title: "Request editor shortcuts"
 description: "Keyboard shortcuts for sending requests, managing tabs and editing in the request editor."
 ---
 
+Default keyboard shortcuts for sending requests, switching and saving tabs, and working inside the request editor.
+
 ## Requests
 
 | Shortcut | Action |

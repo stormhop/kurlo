@@ -81,6 +81,7 @@ export const DOCS_SECTIONS = [
         items: [
           guide('Cookies', 'cookies'),
           guide('Proxy configuration', 'proxy'),
+          guide('Capture proxy', 'capture-proxy'),
           guide('Browser security emulation', 'browser-security'),
         ],
       },
@@ -98,6 +99,7 @@ export const DOCS_SECTIONS = [
           guide('Workspaces & collections', 'workspaces', true),
           guide('Collection defaults', 'collection-defaults'),
           guide('Environments & variables', 'environments', true),
+          guide('Secret managers', 'environments/secret-managers'),
         ],
       },
       {
@@ -105,7 +107,7 @@ export const DOCS_SECTIONS = [
         items: [
           guide('Git-backed workspaces', 'git-workspaces'),
           guide('Import & export', 'import-export'),
-          guide('OpenAPI sync', 'openapi-sync'),
+          guide('API specs & OpenAPI sync', 'openapi-sync'),
           guide('Backup & recovery', 'backup-recovery'),
         ],
       },
@@ -129,13 +131,12 @@ export const DOCS_SECTIONS = [
         items: [
           guide('Response examples', 'examples'),
           guide('Mock server', 'mock-server'),
-          guide('Capture proxy', 'capture-proxy'),
         ],
       },
       {
         label: 'CLI & load testing',
         items: [
-          guide('CLI runner (run & load)', 'cli-runner', true),
+          guide('CLI (kurlo)', 'cli-runner', true),
           guide('Load testing with k6', 'load-testing'),
         ],
       },

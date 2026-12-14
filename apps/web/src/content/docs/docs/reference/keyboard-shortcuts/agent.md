@@ -3,6 +3,8 @@ title: "Agent shortcuts"
 description: "Keyboard shortcuts for the agent's chat, message box and chat list."
 ---
 
+Default keyboard shortcuts for navigating chats, sending prompts, and managing messages in Agent mode.
+
 ## Agent
 
 | Shortcut | Action |

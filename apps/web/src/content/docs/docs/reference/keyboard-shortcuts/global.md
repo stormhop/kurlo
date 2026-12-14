@@ -3,6 +3,8 @@ title: "Global shortcuts"
 description: "Keyboard shortcuts that work anywhere in Kurlo, from the command palette to panels."
 ---
 
+Default keyboard shortcuts available from anywhere in the Kurlo window, including navigation, panels, and interface zoom.
+
 ## Global
 
 | Shortcut | Action |

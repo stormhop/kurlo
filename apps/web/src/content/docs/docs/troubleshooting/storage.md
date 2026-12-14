@@ -3,6 +3,8 @@ title: "Data and storage"
 description: "Find missing collections and environments, and fix decryption and saving errors."
 ---
 
+Locate missing workspaces, resolve local profile decryption errors, and fix file-saving warnings.
+
 ## My collections / environments are gone
 
 First, don't panic and don't reinstall — your data is on disk, not in the app bundle. Check whether:

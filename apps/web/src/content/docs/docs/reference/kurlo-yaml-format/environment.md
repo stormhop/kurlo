@@ -21,7 +21,7 @@ environment:
       secret: true
 ```
 
-`protected: true` on the environment marks it as one that AI agents connected through [`kurlo mcp`](/docs/guides/mcp-server/permissions/#protected-environments) may not send requests with or change. It is left out when false.
+`protected: true` on the environment marks it as one that AI agents connected through [`kurlo mcp`](/docs/guides/mcp-server/permissions/#protected-environments) may not send requests with or change. `sandbox: true` marks an environment as safe for Agent mode to run requests against without asking on mutating methods. Both flags are left out when false.
 
 `color` is the environment's color in the app: `red`, `amber`, `green`, `blue` or `gray`. It is left out when the environment has none; any other value is ignored.
 
@@ -49,5 +49,5 @@ environment:
       keys: [user, password]
 ```
 
-Each key becomes a secret variable named `prefix` + key, so this example adds `db_user` and `db_password`. `keys` limits the import to the listed keys; without it every key of the secret is imported. `version` works as in `secretRef`. A variable row with the same name wins over an imported key, in this environment and in the ones it inherits from. When two sources of one environment list the same name in `keys`, the workspace reports a problem. Child environments inherit their parents' sources. See [Import a whole secret](/docs/guides/environments/secret-managers/#import-a-whole-secret).
+Each key becomes a secret variable named `prefix` + key, so this example adds `db_user` and `db_password`. `keys` limits the import to the listed keys; without it every key of the secret is imported. `version` works as in `secretRef`. A variable row with the same name wins over an imported key, in this environment and in the ones it inherits from. When two sources of one environment list the same name in `keys`, the workspace reports a problem. Child environments inherit their parents' sources. See [Import a whole secret](/docs/guides/environments/secret-managers/setup/#import-a-whole-secret).
 

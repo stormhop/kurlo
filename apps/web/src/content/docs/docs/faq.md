@@ -3,6 +3,8 @@ title: FAQ
 description: Find answers about data storage, backups, installation, auto-updates, and Postman compatibility.
 ---
 
+Quick answers to the most common questions about licensing, privacy, installation, backups, and migrating from Postman.
+
 ## Is Kurlo free?
 
 Yes — free and open source under the [MIT license](https://github.com/stormhop/kurlo/blob/main/LICENSE), on macOS, Windows, and Linux. The full desktop application source is at [stormhop/kurlo](https://github.com/stormhop/kurlo), which is also where releases are published. You can read it, [build it yourself](https://github.com/stormhop/kurlo#building-from-source), or [contribute](https://github.com/stormhop/kurlo/blob/main/CONTRIBUTING.md).
@@ -11,7 +13,7 @@ Yes — free and open source under the [MIT license](https://github.com/stormhop
 
 Kurlo is local-first: requests, collections, history, environments, and secrets live on disk. There is no account system, Kurlo cloud sync, analytics, or telemetry.
 
-Network traffic still occurs for actions that inherently need it: requests and realtime connections you start, OAuth authorization/token calls, GraphQL introspection, Git fetch/pull/push/clone operations, and release update checks.
+Network traffic still occurs for actions that inherently need it: requests and realtime connections you start, OAuth authorization/token calls, GraphQL introspection, Git fetch/pull/push/clone operations, OpenAPI/WSDL URL imports and sync checks, secret manager lookups, AI provider requests you configure, and release update checks. See [Privacy & security](/privacy/) for the complete list.
 
 ## Where is my data stored?
 
@@ -38,7 +40,7 @@ See [Backup & recovery](/docs/guides/backup-recovery/) for contents, exclusions,
 If macOS reports the app is damaged after download, the file likely got the quarantine attribute from a non-standard download path. Run:
 
 ```sh
-xattr -d com.apple.quarantine /Applications/Kurlo.app
+xattr -dr com.apple.quarantine /Applications/Kurlo.app
 ```
 
 If that doesn't help, redownload from the [official releases page](https://github.com/stormhop/kurlo/releases/latest) and compare its SHA-256 checksum.
@@ -56,7 +58,7 @@ The NSIS installer is not currently Authenticode-signed, so SmartScreen may flag
 
 ## Postman compatibility — what doesn't carry over?
 
-See [Import & export](/docs/guides/import-export/). Short version: common `pm.*` scripts import into Kurlo's sandboxed script fields — including `pm.sendRequest`, `pm.collectionVariables`, and `CryptoJS` request signing. What still needs a rewrite: scripts that `require` a Node.js module or external package, anything using `async`/`await` or `setTimeout`, Visualizers, and cloud-only Postman features. Monitors have no direct equivalent — use the [CLI runner](/docs/guides/cli-runner/) on a schedule. Mock servers do have one, and it is local: Kurlo serves a collection's [saved examples](/docs/guides/examples/) over HTTP on your own machine. See [Mock server](/docs/guides/mock-server/).
+See [Migrating from Postman](/docs/getting-started/migrating/postman/). Short version: Kurlo imports Postman v2 JSON exports and Postman v3 Native Git folders. Common `pm.*` scripts import into Kurlo's sandboxed script fields — including `pm.sendRequest`, `pm.collectionVariables`, and `CryptoJS` request signing — and code-free [assertions](/docs/guides/scripting/assertions/) cover routine response checks. What still needs a rewrite: scripts that `require` a Node.js module or external package, anything using `async`/`await` or `setTimeout`, Visualizers, and cloud-only Postman features. Monitors have no direct equivalent — use the [CLI](/docs/guides/cli-runner/) on a schedule. Mock servers do have one, and it is local: Kurlo serves a collection's [saved examples](/docs/guides/examples/) over HTTP on your own machine. See [Mock server](/docs/guides/mock-server/).
 
 ## How do I report a bug?
 

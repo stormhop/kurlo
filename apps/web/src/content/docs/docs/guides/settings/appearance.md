@@ -3,7 +3,7 @@ title: "Appearance"
 description: "Choose an app icon, set light and dark themes, and zoom the whole interface."
 ---
 
-Open **Settings → Appearance** to change the app icon, theme and interface size.
+Open **Settings → Appearance** to change the theme, interface size, and app icon (unreleased).
 
 The **Mode** row chooses **Light**, **Dark**, or **System**, then select separate light and dark variants. Each variant is shown as a miniature of Kurlo in its own colours — sidebar, request bar, a table and a highlighted response — so you can compare them before switching. System mode follows the operating-system appearance and uses the matching selected variant.
 
@@ -23,6 +23,8 @@ The **Zoom** row makes the whole interface larger or smaller: **−** and **+** 
 On Windows and Linux Kurlo draws its own title bar: drag the top bar to move the window, double-click it to maximize, and use the buttons on the right to minimize, maximize or close. The empty spot between the request tabs and the environment switcher always stays free to grab, however many tabs are open: the tabs scroll instead of filling it. On Linux `Ctrl Q` quits.
 
 ## App icon
+
+**Unreleased.** Choosing a built-in app icon will be available in a future Kurlo release.
 
 Select a bird in the **App icon** row. A check mark shows your choice. The first icon, **Classic**, restores the original. The icon stays the same when you switch themes or workspaces. Kurlo saves it on this device and reapplies it at launch.
 

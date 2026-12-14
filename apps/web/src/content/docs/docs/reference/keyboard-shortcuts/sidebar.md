@@ -3,6 +3,8 @@ title: "Sidebar shortcuts"
 description: "Keyboard shortcuts for moving through, renaming and organizing items in the sidebar."
 ---
 
+Default keyboard shortcuts for selecting, renaming, duplicating, and organizing collections, folders, and requests in the sidebar.
+
 ## Sidebar
 
 | Shortcut | Action |

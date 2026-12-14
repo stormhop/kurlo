@@ -3,6 +3,8 @@ title: "Bundled modules and compatibility"
 description: "Modules scripts can require, and the Postman and JetBrains HTTP Client globals Kurlo supports."
 ---
 
+Kurlo's JavaScript sandbox ships with stand-ins for common Postman `require()` libraries and supports legacy Postman and JetBrains HTTP Client globals so imported scripts keep working.
+
 ## `require`
 
 JavaScript scripts can `require` a small set of stand-ins so imported Postman collections keep working. These are Kurlo implementations, not the npm packages.

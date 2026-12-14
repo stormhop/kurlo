@@ -3,6 +3,8 @@ title: "Logging and engine notes"
 description: "Print from scripts to the Scripts panel, and how the script engine runs your code."
 ---
 
+Print debug values to the response **Scripts** panel with `pm.log`, and check what the sandboxed JavaScript runtime supports.
+
 ## Logging
 
 **`pm.log(...values)`** — prints to the Scripts panel. Accepts any number of arguments, joined with spaces. Useful for debugging — the panel clears on each send.

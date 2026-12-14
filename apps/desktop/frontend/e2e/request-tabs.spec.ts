@@ -393,7 +393,6 @@ for (const [runtime, shortcut] of [['windows/e2e', 'Control+s'], ['darwin/e2e', 
       expect(item).not.toHaveProperty('preRequestScript');
       expect(item).not.toHaveProperty('testScript');
     }
-    await captureDocsScreenshot(page, 'folder-javascript-editor', page.locator('.collection-script-section'));
   });
 }
 

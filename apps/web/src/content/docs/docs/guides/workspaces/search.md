@@ -25,6 +25,18 @@ The sidebar search input filters requests by name, URL, and method as you type:
 
 Secret values are never searched or rewritten: secret rows, tokens, passwords, client secrets and private keys stay as they are. With autosave off, a request with unsaved edits is skipped until you save it, so the replace cannot overwrite your edits.
 
+## Bulk edit key-value tables
+
+**Params**, **Headers**, and the form body tabs each have a **Bulk edit** toggle that switches the table to plain `key:value` lines, with `//` in front of a line to disable it:
+
+```text
+Content-Type:application/json
+Authorization:Bearer {{token}}
+//X-Debug:1
+```
+
+Use it to paste a block of headers from elsewhere or reorder a dozen rows at once. Switching back rebuilds the table without losing row descriptions or attached files; untouched lines keep their exact rows even when a key contains a colon or a value spans multiple lines.
+
 ## See also
 
 - [Command palette](/docs/guides/workspaces/command-palette/)

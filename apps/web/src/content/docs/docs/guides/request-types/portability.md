@@ -3,6 +3,8 @@ title: "Import and export by protocol"
 description: "Check which request types can move between tools."
 ---
 
+Not every API format supports every protocol. Use this matrix to see which request types survive importing into Kurlo and exporting to another tool.
+
 ## Import and export notes
 
 | Format | Import into Kurlo | Export from Kurlo |

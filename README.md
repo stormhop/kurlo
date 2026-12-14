@@ -17,7 +17,7 @@ no telemetry. Collections live as YAML in your Git repo.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)](https://github.com/stormhop/kurlo/releases/latest)
 
-**[Download](https://github.com/stormhop/kurlo/releases/latest)** · [Website](https://kurlo.dev/) · [Docs](https://kurlo.dev/docs/getting-started/installation/) · [Secret managers](https://kurlo.dev/docs/guides/environments/secret-managers/) · [Agent mode](https://kurlo.dev/agent/) · [MCP server](https://kurlo.dev/mcp/) · [Compare](https://kurlo.dev/vs/postman/)
+**[Download](https://github.com/stormhop/kurlo/releases/latest)** · [Website](https://kurlo.dev/) · [Docs](https://kurlo.dev/docs/) · [Secret managers](https://kurlo.dev/docs/guides/environments/secret-managers/) · [Agent mode](https://kurlo.dev/agent/) · [MCP server](https://kurlo.dev/mcp/) · [Compare](https://kurlo.dev/vs/postman/)
 
 </div>
 
@@ -87,7 +87,7 @@ or `OPTIONS` waits for your approval, and the model never sees your secrets.
 - **Free for a team of any size.** There is no paid plan to grow into and no account to create. A team shares a
   workspace through any Git host, and every request is a readable YAML file that gets reviewed in the same pull request
   as the API change.
-- **Your Postman collections keep working.** Import a Postman, Insomnia, Bruno, OpenAPI, WSDL or HAR file. `pm.test`,
+- **Your Postman collections keep working.** Import a Postman, Insomnia, Bruno, OpenAPI, AsyncAPI, WSDL, `.http`, or HAR file. `pm.test`,
   `pm.expect` with chai, `pm.sendRequest` and `require('lodash')` run as they were written.
 - **Share an API reference.** Turn a collection into a searchable HTML file with saved requests and responses. Open it
   offline or publish it to a static host.
@@ -105,7 +105,7 @@ or `OPTIONS` waits for your approval, and the model never sees your secrets.
 | Mock server                  | ✅ Local, no cap                | Cloud, needs an account       | 1,000 requests/mo free | ✅ Local                    |
 | MCP                          | ✅ Client and server            | Client                        | Client                 | Community servers          |
 
-Checked against vendor pricing pages on 15 October 2026. Details and
+Checked against vendor pricing pages on 28 November 2026. Details and
 sources: [vs Postman](https://kurlo.dev/vs/postman/), [vs Insomnia](https://kurlo.dev/vs/insomnia/), [vs Bruno](https://kurlo.dev/vs/bruno/).
 
 If Kurlo saves you time, a ⭐ helps other people find it.
@@ -119,7 +119,7 @@ Grab the latest build from the [releases page](https://github.com/stormhop/kurlo
 | Platform                                          | Installer                        |
 |---------------------------------------------------|----------------------------------|
 | macOS 15 Sequoia or later (Apple Silicon + Intel) | `.dmg`                           |
-| Windows 10/11 (x64, arm64)                        | `.exe` (NSIS installer), `.msix` |
+| Windows 10/11 (x64, arm64)                        | `.exe` (NSIS installer), `.msix`, portable `.exe` |
 | Linux (x64)                                       | `.AppImage`                      |
 
 Every release ships SHA256 checksums and minisign signatures, and the in-app updater refuses any binary that fails
@@ -133,7 +133,7 @@ arm64. It does not need the desktop app:
 npx -y @kurlo/cli --version
 ```
 
-Guides, the scripting reference, and the YAML workspace format live in the **[documentation site](https://kurlo.dev/)**.
+Guides, the scripting reference, and the YAML workspace format live in the **[documentation site](https://kurlo.dev/docs/)**.
 
 ---
 
@@ -162,7 +162,7 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
   tools, resources and prompts, fill arguments from a tool's schema and inspect the raw JSON-RPC exchange.
   [Local MCP servers over stdio](https://kurlo.dev/docs/guides/request-types/mcp/#start-a-local-server) are available in the development build.
 - Import Postman v2 JSON or v3 Native Git folders, Insomnia v4, Bruno/OpenCollection, OpenAPI/Swagger, AsyncAPI 2 and 3,
-  HAR, cURL, and all-data backups
+  WSDL/SOAP, `.http`/`.rest` files (with JetBrains scripts), HAR, cURL, and all-data backups
 - AsyncAPI import — Kafka producers and consumers per channel with example messages, broker variables, SASL and schema
   validation, or an MQTT session with its subscriptions and saved messages
 - WSDL import — a SOAP 1.1 or 1.2 request with a sample envelope for every operation, from a file or a `?wsdl` link,
@@ -186,6 +186,7 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
 - API Key — in header or query string
 - JWT Bearer — signed on every send from a secret or a private key (HS, RS, PS and ES algorithms), with claims, an
   optional lifetime and a token preview
+- OAuth 1.0a
 - OAuth 2.0 — Client Credentials, Authorization Code (with PKCE), Password, and Device Code grants; loopback browser
   sign-in, refresh tokens, and automatic token refresh before each send
 - AWS Signature v4
@@ -418,10 +419,13 @@ See `make help` for every available target.
 ```
 apps/desktop/               Wails v2 desktop application
 apps/desktop/main.go        Entry point, window config, native menus
-apps/desktop/cmd/kurlo/     Headless CLI (run, load, mcp) published to npm as @kurlo/cli
+apps/desktop/cmd/kurlo/     Headless CLI (run, load, proxy, docs, openapi, mcp) published to npm as @kurlo/cli
 apps/desktop/internal/
   api/                      HTTP executor, auth, request store, state
-  api/auth/                 Bearer, Basic, Digest, API Key, OAuth2, AWS SigV4
+  api/auth/                 Bearer, Basic, Digest, NTLM, API Key, JWT, OAuth1/2, AWS SigV4
+  loadtest/                 k6 load-test generator and runner
+  proxycapture/             Intercepting capture proxy, rules, and HAR recording
+  secrets/                  Secret-manager providers (Vault, 1Password, AWS, GCP, Azure, KeePassXC, etc.)
   model/                    Shared Go types (request, response, auth config)
   script/                   JavaScript sandbox and pm.* API
 apps/desktop/frontend/src/

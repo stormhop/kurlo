@@ -34,14 +34,6 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.locator('.shell')).not.toHaveClass(/sidebar-hidden/);
     await tourPause(page, 'App loaded');
 
-    if (docsScreenshotDir) {
-      try {
-        await page.getByRole('button', { name: 'Cookies', exact: true }).click();
-        await expect(page.locator('.cookie-workspace')).toBeVisible();
-        await captureDocsScreenshot(page, 'cookie-jar-empty');
-      } catch (err) { console.log('docs screenshot cookie-jar-empty skipped:', err); }
-    }
-
     await page.getByRole('button', { name: 'Environments' }).click();
     await page.getByLabel('New environment').click();
     await fillPrompt(page, 'New environment', 'Local Smoke');

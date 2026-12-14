@@ -3,6 +3,8 @@ title: "Variable scopes"
 description: "Which scope a variable's value comes from, how to check and edit it in place, and how nested variables resolve."
 ---
 
+Every `{{variable}}` in Kurlo resolves through a fixed scope order, so you can share defaults across a workspace and override them per environment, request, or data row.
+
 ## Scopes
 
 A name is looked up in five scopes; when the same name exists in several, the later one in this list wins:

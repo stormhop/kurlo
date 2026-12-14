@@ -3,6 +3,8 @@ title: "Interface issues"
 description: "Fix interface problems: a DEV BUILD label on a release, sidebar drag and drop, and folders that refuse requests."
 ---
 
+Work through common UI quirks in the About screen, sidebar drag and drop, and folder limits.
+
 ## UI quirks
 
 ### Settings → About says "DEV BUILD" but I downloaded a release

@@ -3,6 +3,8 @@ title: "pm.response"
 description: "Read the status, headers, body and timing of the response in test scripts."
 ---
 
+Inspect the status code, headers, timing, size, and parsed JSON or text body of a response inside test scripts.
+
 ## `pm.response` (test scripts only)
 
 | Method | Description |

@@ -4,12 +4,12 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const docsRoot = join(root, 'apps/web/src/content/docs/docs');
+const docsRoot = join(root, 'apps/web/src/content/docs');
 const marks = /^\*\*Unreleased\.\*\* [^\n]*\n\n| \(unreleased\)/gm;
 const clear = process.argv.includes('--clear');
 
 let total = 0;
-for (const name of readdirSync(docsRoot, { recursive: true }).filter(path => /\.mdx?$/.test(path)).sort()) {
+for (const name of readdirSync(docsRoot, { recursive: true }).filter(path => /\.mdx?$/.test(path) && !path.startsWith('changelog')).sort()) {
   const path = join(docsRoot, name);
   const text = readFileSync(path, 'utf8');
   const found = text.match(marks)?.length ?? 0;

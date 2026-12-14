@@ -112,6 +112,53 @@ function checkInternalFragments(files) {
   }
 }
 
+function checkFrontDoorDocLinks() {
+  const ids = new Map();
+  const idsOf = href => {
+    if (!ids.has(href)) {
+      const file = distCandidates(href).find(candidate => existsSync(candidate) && statSync(candidate).isFile());
+      ids.set(href, new Set(file ? [...read(file).matchAll(/\bid="([^"]+)"/g)].map(match => match[1]) : []));
+    }
+    return ids.get(href);
+  };
+  const targets = [
+    join(root, 'README.md'),
+    join(root, 'npm/cli/README.md'),
+    join(webRoot, 'src/lib/competitors.ts'),
+    ...walk(join(webRoot, 'src/pages'), path => /\.(astro|ts|mjs)$/.test(path)),
+    ...walk(join(webRoot, 'src/components'), path => /\.(astro|ts|mjs)$/.test(path)),
+  ].filter(existsSync);
+
+  const linkRe = /(?:https:\/\/kurlo\.dev(\/docs\/[^)\s"'#?]+)|(?:href\(|link:\s*|href=)["'](\/?docs\/[^)"'#?]+))(?:(?:#([^)\s"'`]+)))?/g;
+  for (const file of targets) {
+    const text = read(file);
+    for (const match of text.matchAll(linkRe)) {
+      const raw = match[1] ?? match[2];
+      if (!raw || raw.includes('${')) continue;
+      const href = `${raw.startsWith('/') ? raw : `/${raw}`}`.replace(/\/?$/, '/');
+      if (!distPathExists(href)) {
+        fail(`${relative(root, file)} links to missing built docs page: ${href}`);
+        continue;
+      }
+      const fragment = match[3];
+      if (fragment && !idsOf(href).has(decodeURIComponent(fragment))) {
+        fail(`${relative(root, file)} links to a missing heading: ${href}#${fragment}`);
+      }
+    }
+  }
+}
+
+function checkLeadParagraphs(contentFiles) {
+  for (const file of contentFiles.filter(path => /\.md$/i.test(path))) {
+    const rel = relative(contentRoot, file).replaceAll('\\', '/');
+    if (!rel.startsWith('docs/')) continue;
+    const body = read(file).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '').trimStart();
+    if (body.startsWith('## ')) {
+      fail(`Documentation page starts directly with an H2 heading: ${rel}`);
+    }
+  }
+}
+
 function checkBasePrefixedLinks() {
   const base = process.env.KURLO_SITE_BASE ?? '/';
   const normalized = base.endsWith('/') ? base.slice(0, -1) : base;
@@ -308,17 +355,55 @@ function checkPagefind() {
   }
 }
 
+function collectSchemaProperties(node, output = new Set()) {
+  if (!node || typeof node !== 'object') return output;
+  if (node.properties) {
+    for (const [key, value] of Object.entries(node.properties)) {
+      output.add(key);
+      collectSchemaProperties(value, output);
+    }
+  }
+  if (node.items) collectSchemaProperties(node.items, output);
+  if (node.additionalProperties && typeof node.additionalProperties === 'object') {
+    collectSchemaProperties(node.additionalProperties, output);
+  }
+  for (const key of ['$defs', 'definitions', 'oneOf', 'anyOf', 'allOf']) {
+    if (!node[key]) continue;
+    const values = Array.isArray(node[key]) ? node[key] : Object.values(node[key]);
+    for (const value of values) collectSchemaProperties(value, output);
+  }
+  return output;
+}
+
+function goStringSlice(source, varName) {
+  const block = source.match(new RegExp(`var\\s+${varName}\\s*=\\s*\\[\\]string\\{([\\s\\S]*?)\\}`))?.[1] ?? '';
+  return [...block.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+}
+
 function checkCodeBackedDocs() {
   const stripGo = read(join(root, 'apps/desktop/internal/api/file_workspace_store_strip.go'));
   const secretsGo = read(join(root, 'apps/desktop/internal/api/file_workspace_store.go'));
   const schema = read(join(root, 'schemas/kurlo-workspace-yaml-v1.schema.json'));
   const publishedSchema = join(distRoot, 'schemas/kurlo-workspace-yaml-v1.schema.json');
   const yaml = join(contentRoot, 'docs/reference/kurlo-yaml-format');
-  const yamlDoc = [read(join(yaml, 'request.md')), read(join(yaml, 'request-fields.md')), read(join(yaml, 'secrets.md'))].join('\n');
+  const yamlDoc = walk(yaml, path => path.endsWith('.md')).map(read).join('\n');
+  const secretsDoc = read(join(yaml, 'secrets.md'));
   const coverage = read(join(webRoot, 'DOCS_COVERAGE.md'));
 
   if (!existsSync(publishedSchema) || read(publishedSchema) !== schema) {
     fail('The built workspace YAML schema differs from schemas/kurlo-workspace-yaml-v1.schema.json.');
+  }
+
+  for (const prop of collectSchemaProperties(JSON.parse(schema))) {
+    if (!yamlDoc.includes(prop)) fail(`Workspace YAML schema property ${prop} is missing from kurlo-yaml-format docs`);
+  }
+
+  for (const varName of ['requestAuthSecretFields', 'requestSettingSecretFields', 'requestSecretRowFields']) {
+    for (const field of goStringSlice(secretsGo, varName)) {
+      if (!secretsDoc.includes(`\`${field}\``)) {
+        fail(`Secret field ${field} (${varName}) is missing from kurlo-yaml-format/secrets.md`);
+      }
+    }
   }
 
   for (const field of ['oauth2GrantType', 'oauth2AuthURL', 'oauth2RefreshToken', 'oauth2TokenExpiry', 'oauth2UsePKCE']) {
@@ -340,6 +425,52 @@ function checkCodeBackedDocs() {
   }
   for (const snippet of ['wsHandshakeTimeoutMs: 0', 'wsReconnectIntervalMs: 5000', 'wsMaxMessageSizeMb: 10']) {
     if (!yamlDoc.includes(snippet)) fail(`YAML request settings example is out of sync: expected "${snippet}"`);
+  }
+
+  const cliMainGo = read(join(root, 'apps/desktop/cmd/kurlo/main.go'));
+  const cliOverviewDoc = read(join(contentRoot, 'docs/guides/cli-runner.mdx'));
+  for (const match of cliMainGo.matchAll(/^\s*case\s+"([a-z]+)"/gm)) {
+    const command = match[1];
+    if (command === 'help') continue;
+    if (!cliOverviewDoc.includes(`kurlo ${command}`)) {
+      fail(`CLI command "kurlo ${command}" is missing from docs/guides/cli-runner.mdx`);
+    }
+  }
+
+  const cliRunGo = read(join(root, 'apps/desktop/internal/api/cli.go'));
+  const cliOptionsDoc = read(join(contentRoot, 'docs/guides/cli-runner/options.md'));
+  for (const match of cliRunGo.matchAll(/fs\.(?:String|Bool|Int|Var)\w*\([^,]*,\s*"([^"]+)"/g)) {
+    const flag = match[1].length === 1 ? `-${match[1]}` : `--${match[1]}`;
+    if (!cliOptionsDoc.includes(flag)) {
+      fail(`CLI run flag ${flag} is missing from docs/guides/cli-runner/options.md`);
+    }
+  }
+
+  const cliProxyGo = read(join(root, 'apps/desktop/internal/api/proxy_capture.go'));
+  const cliProxyDoc = read(join(contentRoot, 'docs/guides/cli-runner/proxy.md'));
+  for (const match of cliProxyGo.matchAll(/fs\.(?:String|Bool|Int|Func)\w*\(\s*"([^"]+)"/g)) {
+    const flag = `--${match[1]}`;
+    if (!cliProxyDoc.includes(flag)) {
+      fail(`CLI proxy flag ${flag} is missing from docs/guides/cli-runner/proxy.md`);
+    }
+  }
+
+  const apiDir = join(root, 'apps/desktop/internal/api');
+  const mcpToolsDoc = read(join(contentRoot, 'docs/guides/mcp-server/tools.md'));
+  const mcpTools = new Set();
+  for (const name of readdirSync(apiDir).filter(file => file.startsWith('mcp_') && file.endsWith('.go') && !file.endsWith('_test.go'))) {
+    const text = read(join(apiDir, name));
+    for (const match of text.matchAll(/"name":\s*"([a-z][a-z0-9_]+)"/g)) {
+      if (!['kurlo', 'string'].includes(match[1])) mcpTools.add(match[1]);
+    }
+    for (const match of text.matchAll(/^\t"([a-z][a-z0-9_]+)":\s*(?:knowledgeReadTool|\{)/gm)) {
+      mcpTools.add(match[1]);
+    }
+  }
+  for (const tool of mcpTools) {
+    if (!mcpToolsDoc.includes(`\`${tool}\``)) {
+      fail(`MCP tool ${tool} is missing from docs/guides/mcp-server/tools.md`);
+    }
   }
 
   try {
@@ -447,6 +578,20 @@ function checkScreenshotInventory() {
     if (!existsSync(path)) fail(`Expected docs screenshot is missing: ${relative(root, path)}`);
     else if (statSync(path).size < 1024) fail(`Docs screenshot looks too small: ${relative(root, path)}`);
   }
+
+  const refCorpus = [
+    ...walk(contentRoot, path => /\.(mdx?|astro)$/i.test(path)),
+    ...walk(join(webRoot, 'src/pages'), path => /\.(astro|ts|mjs)$/i.test(path)),
+    ...walk(join(webRoot, 'src/components'), path => /\.(astro|ts|mjs)$/i.test(path)),
+    join(root, 'README.md'),
+  ].filter(existsSync).map(read).join('\n');
+
+  for (const file of walk(screenshotsRoot, path => /\.(png|jpe?g|webp)$/i.test(path))) {
+    const rel = relative(screenshotsRoot, file).replaceAll('\\', '/');
+    if (!refCorpus.includes(rel)) {
+      fail(`Unused docs screenshot: ${relative(root, file)}`);
+    }
+  }
 }
 
 if (!existsSync(distRoot)) {
@@ -456,6 +601,8 @@ if (!existsSync(distRoot)) {
   checkMarkdownAssets(contentFiles);
   checkInternalLinks(contentFiles);
   checkInternalFragments(contentFiles);
+  checkFrontDoorDocLinks();
+  checkLeadParagraphs(contentFiles);
   checkBasePrefixedLinks();
   checkDocumentationNavigation(contentFiles);
   checkPageDescriptions(contentFiles);

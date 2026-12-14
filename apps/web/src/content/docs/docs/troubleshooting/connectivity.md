@@ -3,6 +3,8 @@ title: "Connectivity"
 description: "Fix timeouts, TLS certificate errors, corporate proxies and DNS failures."
 ---
 
+Diagnose and fix common network issues when requests time out, fail TLS verification, or behave differently behind a corporate proxy.
+
 ## "The request timed out" on every request
 
 Check, in order:

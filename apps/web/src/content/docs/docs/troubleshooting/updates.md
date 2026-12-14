@@ -3,6 +3,8 @@ title: "Updates"
 description: "Fix update errors: no compatible package, a download that fails verification, or an AppImage that cannot be replaced."
 ---
 
+Troubleshoot auto-update errors, signature verification failures, and read-only AppImage locations.
+
 ## "No compatible update package is available for this device yet"
 
 This error means the auto-updater couldn't find a binary for your platform in the latest release. Either:

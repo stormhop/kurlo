@@ -17,6 +17,10 @@ export const DOCS_TOPICS = {
     ['login-token', 'Log in once, reuse the token'],
     ['mock-for-frontend', 'Mock an API for your frontend'],
     ['share-with-git', 'Share a workspace through Git'],
+    ['secret-managers', 'Use secret managers locally and in CI'],
+    ['agent-and-mcp', 'Cover an endpoint with Agent mode or MCP'],
+    ['capture-traffic', 'Capture browser traffic and save a collection'],
+    ['api-specs-sync', 'Track an OpenAPI repo and catch drift in CI'],
   ],
   '/docs/guides/request-types/': [
     ['choose', 'Choose a request type'],
@@ -82,6 +86,12 @@ export const DOCS_TOPICS = {
     ['bypass', 'Bypass rules'],
     ['request-proxy', 'Collection and request proxies'],
   ],
+  '/docs/guides/capture-proxy/': [
+    ['record', 'Record and inspect traffic'],
+    ['https', 'Decrypt HTTPS traffic'],
+    ['rules', 'Map local and rewrite rules'],
+    ['reuse-and-cli', 'Reuse traffic, HAR, and CLI'],
+  ],
   '/docs/guides/browser-security/': [
     ['configure', 'Browser origin and credentials'],
     ['cors', 'Enforce CORS'],
@@ -110,8 +120,13 @@ export const DOCS_TOPICS = {
     ['pin', 'Pin an environment to a collection'],
     ['scripts', 'Variables from scripts'],
     ['secrets', 'Secret variables and environment safety'],
-    ['secret-managers', 'Secret managers'],
     ['global', 'Global variables and saving'],
+  ],
+  '/docs/guides/environments/secret-managers/': [
+    ['setup', 'Set up and link variables'],
+    ['providers', 'Providers and permissions'],
+    ['ci-and-automation', 'CLI, CI, Runner, and load tests'],
+    ['scripts-and-agents', 'Scripts, AI agents, and Postman Vault'],
   ],
   '/docs/guides/git-workspaces/': [
     ['setup', 'Set up a Git workspace'],
@@ -176,6 +191,7 @@ export const DOCS_TOPICS = {
     ['options', 'Flags and exit codes'],
     ['ci', 'GitHub Actions'],
     ['load', 'Load tests with k6'],
+    ['proxy', 'Capture proxy and diagnostics'],
     ['docs', 'Build collection documentation'],
     ['openapi', 'Check OpenAPI drift'],
   ],

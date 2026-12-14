@@ -82,6 +82,7 @@ Only Kurlo writes this list. A save from the app keeps it as it is on disk.
 
 URLs must start with `https://` or `http://`, have a host, and contain no user name, password, `?` or `#`. Azure `auth.clientId` is a GUID and `auth.tenantId` is a GUID or a domain. A provider that breaks these rules is shown with the problem and is not used.
 
+Top-level `cookies` is optional and may hold saved workspace cookies; sensitive cookie values are replaced with `{{kurloSecret:...}}` placeholders.
 
 ## API specs
 

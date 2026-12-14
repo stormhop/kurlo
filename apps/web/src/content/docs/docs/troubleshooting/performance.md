@@ -3,6 +3,8 @@ title: "Performance"
 description: "Fix slow typing in the URL bar and huge responses that slow Kurlo down."
 ---
 
+Fix editor lag during typing and keep Kurlo responsive when working with very large payloads.
+
 ## "App feels sluggish when typing in the URL"
 
 Open **Settings → General → Editing** and find the **Saving** row. With **Autosave** enabled, Kurlo saves after the configured delay, which defaults to 1,200 ms. If this interrupts editing, increase the delay or choose **Manual save**. Save edits with **Save** or `Cmd/Ctrl S`.

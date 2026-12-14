@@ -32,21 +32,9 @@ The response panel shows the JSON body with syntax highlighting, response header
 
 ![Response status bar](../../../../assets/screenshots/status-bar.png)
 
-The URL bar is always one line high. A URL longer than the bar scrolls sideways as you type or move the cursor with the arrow keys, `Home` and `End`. Swipe sideways on the trackpad or turn the mouse wheel over the URL to see the rest of it without moving the cursor. The bar shows the start of the URL again when you click elsewhere.
+The URL bar is always one line high. A URL longer than the bar scrolls sideways as you type or move the cursor with the arrow keys, `Home`, and `End`.
 
-> Tip: you can paste a `curl ...` command into the URL field — Kurlo will parse method, headers, params, and body automatically.
-
-### Bulk edit
-
-**Params**, **Headers**, and the form body types each have a **Bulk edit** toggle that swaps the table for its text form — one `key:value` per line, with `//` in front of a line to disable it:
-
-```
-Content-Type:application/json
-Authorization:Bearer {{token}}
-//X-Debug:1
-```
-
-It is the quickest way to paste a block of headers from somewhere else, or to add and reorder a dozen rows at once. Switching back rebuilds the table. Descriptions and attached files stay with their key, so a round trip through bulk edit does not lose them. A line you leave as it is keeps its row exactly, even when the key holds a colon or the value spans several lines.
+> <span id="bulk-edit"></span>Tip: you can paste a `curl ...` command into the URL field — Kurlo parses the method, headers, params, and body automatically. To edit many params or headers at once as `key:value` text, use [Bulk edit](/docs/guides/workspaces/search/#bulk-edit-key-value-tables).
 
 ## 3. Save it to a collection
 
@@ -71,11 +59,11 @@ Use the **Headers** tab for API-specific metadata such as trace IDs, content neg
 
 ![Headers tab with a custom trace header](../../../../assets/screenshots/headers-tab.png)
 
-`Host` works here: set it to reach a virtual host or a service behind a load balancer, and the connection still goes to the URL's address. A handful of others — `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `Keep-Alive`, `TE`, `Trailer`, and the `Proxy-*` pair — control how the request is framed on the connection, so Kurlo sets them itself and does not send yours. When you have one enabled, the response panel says which ones were left off rather than letting you wonder why the server ignored them.
+## 5. Check the response
 
-## 5. Assert with a test script
+For quick checks without writing code, open **Scripts → Assertions** and add `status equals 200` and `body.args.lang equals go`. See [Assertions](/docs/guides/scripting/assertions/).
 
-Open the **Scripts** tab on the request and paste:
+For programmatic checks, open **Scripts → Tests** on the request and paste:
 
 ```js
 pm.test("status is 200", () => pm.response.to.have.status(200))
@@ -86,11 +74,11 @@ pm.test("query is echoed back", () => {
 })
 ```
 
-Send the request again. Your tests show green in the response **Scripts** panel.
+Send the request again. Both assertions and test scripts show green in the response **Scripts** panel.
 
 ## Next steps
 
-- [Follow a tutorial](/docs/getting-started/tutorials/) — test an API in CI, reuse a login token, mock an API, or share a workspace through Git.
+- [Follow a tutorial](/docs/getting-started/tutorials/) — test in CI, link secret managers, use Agent mode or MCP, capture traffic, mock an API, or share a workspace through Git.
 - [Configure auth](/docs/guides/authentication/) — Bearer, OAuth2, AWS SigV4, etc.
 - [Import an existing collection](/docs/guides/import-export/).
 - [Full scripting API](/docs/reference/scripting-api/).
