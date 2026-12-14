@@ -14,6 +14,46 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 test.describe("Kurlo desktop browser E2E", () => {
+  test('chooses a built-in app icon independently of the theme and restores Classic', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.addInitScript(() => {
+      const app = window.go!.api!.App!;
+      app.AppIcon = async () => sessionStorage.getItem('test.appIcon') ?? 'classic';
+      app.SetAppIcon = async (id) => {
+        if (id === 'graphite' && sessionStorage.getItem('failIcon')) throw new Error('Write failed');
+        sessionStorage.setItem('test.appIcon', id);
+        return '';
+      };
+    });
+    const open = async () => {
+      await page.goto('/');
+      await page.getByLabel('Settings', { exact: true }).click();
+      await page.getByRole('tab', { name: 'Appearance' }).click();
+    };
+    await open();
+    const group = page.getByRole('radiogroup', { name: 'App icon' });
+    const option = (name: string) => group.getByRole('radio', { name, exact: true });
+    await expect(group.getByRole('radio')).toHaveCount(6);
+    await expect(option('Classic')).toBeChecked();
+    await option('Classic').press('ArrowRight');
+    await expect(option('Luna')).toBeChecked();
+    for (const name of ['Sakura', 'Tide', 'Ember', 'Graphite']) {
+      await option(name).check();
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test.appIcon'))).toBe(name.toLowerCase());
+    }
+    await page.getByRole('group', { name: 'Theme mode' }).getByText('Dark').click();
+    await expect(option('Graphite')).toBeChecked();
+    await open();
+    await expect(option('Graphite')).toBeChecked();
+    await option('Classic').check();
+    await page.evaluate(() => sessionStorage.setItem('failIcon', '1'));
+    await option('Graphite').click();
+    await expect(page.getByText('Could not save the app icon. Try again.')).toBeVisible();
+    await expect(option('Classic')).toBeChecked();
+    await open();
+    await expect(option('Classic')).toBeChecked();
+  });
+
   test('shows what is new after an update and skips the changelog otherwise', async ({ page }) => {
     const changelogRequests: string[] = [];
     page.on('request', request => {

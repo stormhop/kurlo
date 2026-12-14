@@ -25,6 +25,18 @@ export async function getAppInfo(): Promise<AppInfo> {
   return app.AppInfo();
 }
 
+export async function getAppIcon(): Promise<string> {
+  const app = window.go?.api?.App;
+  return app?.AppIcon ? app.AppIcon() : localStorage.getItem('kurlo.appIcon') ?? 'classic';
+}
+
+export async function setAppIcon(id: string): Promise<string> {
+  const app = window.go?.api?.App;
+  if (app?.SetAppIcon) return app.SetAppIcon(id);
+  localStorage.setItem('kurlo.appIcon', id);
+  return '';
+}
+
 export async function diagnosticsReport(): Promise<string> {
   const app = window.go?.api?.App;
   if (!app?.DiagnosticsReport) return 'Kurlo (browser preview)\nDiagnostics are only available in the desktop app.\n';

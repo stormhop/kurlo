@@ -28,6 +28,8 @@ export function AiConnections():Promise<model.AiConnectionsState>;
 
 export function AnswerAgentApproval(arg1:string,arg2:string):Promise<model.AgentResult>;
 
+export function AppIcon():Promise<string>;
+
 export function AppInfo():Promise<model.AppInfo>;
 
 export function ApplyUpdate(arg1:model.UpdateInfo):Promise<string>;
@@ -449,6 +451,8 @@ export function SetCookieSyncWorkspace(arg1:string):Promise<model.CookieSyncStat
 export function SetDefaultAiConnection(arg1:string):Promise<model.AiConnectionsState>;
 
 export function SetDefaultWorkspaceLocation(arg1:string):Promise<api.DefaultWorkspaceLocationResult>;
+
+export function SetAppIcon(arg1:string):Promise<string>;
 
 export function SetEnvironment(arg1:Record<string, string>):Promise<void>;
 

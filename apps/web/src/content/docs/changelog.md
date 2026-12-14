@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- **App icons.** Choose from five new icons in [Settings → Appearance](/docs/guides/settings/appearance/) or return to Classic. Your choice stays on this device.
 - **`setNextRequest` in collection runs.** Scripts choose the request that runs next with `pm.execution.setNextRequest(nameOrId)` or `postman.setNextRequest(...)`, in the Collection Runner, `kurlo run` and `run_collection`. [Choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request).
 - **Local MCP servers.** An MCP request can start a server as a command and talk to it over stdio, with its stderr in **Server log** and a **Restart server** button. [Start a local server](/docs/guides/request-types/mcp/#start-a-local-server).
 

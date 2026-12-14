@@ -50,6 +50,10 @@ export function AnswerAgentApproval(arg1, arg2) {
   return window['go']['api']['App']['AnswerAgentApproval'](arg1, arg2);
 }
 
+export function AppIcon() {
+  return window['go']['api']['App']['AppIcon']();
+}
+
 export function AppInfo() {
   return window['go']['api']['App']['AppInfo']();
 }
@@ -892,6 +896,10 @@ export function SetDefaultAiConnection(arg1) {
 
 export function SetDefaultWorkspaceLocation(arg1) {
   return window['go']['api']['App']['SetDefaultWorkspaceLocation'](arg1);
+}
+
+export function SetAppIcon(arg1) {
+  return window['go']['api']['App']['SetAppIcon'](arg1);
 }
 
 export function SetEnvironment(arg1) {

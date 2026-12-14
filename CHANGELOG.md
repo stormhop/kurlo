@@ -9,6 +9,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **App icons.** Choose Luna, Sakura, Tide, Ember or Graphite in **Settings → Appearance**, or switch back to Classic. Kurlo remembers the icon on this device independently of the theme.
 - **`setNextRequest` in collection runs.** A pre-request or test script can choose the next request with `pm.execution.setNextRequest(nameOrId)` or `postman.setNextRequest(...)`. Pass `null` to end the current iteration. The Collection Runner, `kurlo run` and `run_collection` report requests in execution order. A missing target fails the current request. A per-iteration limit stops endless loops.
 - **Local MCP servers.** An MCP request can start a server as a command, such as `npx -y @modelcontextprotocol/server-everything`, and talk to it over stdio. Choose **stdio** next to the protocol, type the command and add variables on the **Env** tab. Kurlo keeps the server running between calls, shows what it wrote to stderr in **Server log**, starts it again after a crash and has a **Restart server** button.
 

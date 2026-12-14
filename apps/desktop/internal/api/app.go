@@ -101,6 +101,7 @@ func NewApp() *App {
 
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	go a.restoreAppIcon()
 	linkedSecrets.manager.SetBrowser(a.openAuthorizeURL)
 	a.prefetchWorkspace()
 	go a.watchWorkspaceDisk(ctx)
