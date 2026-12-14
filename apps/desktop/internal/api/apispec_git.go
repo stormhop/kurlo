@@ -653,23 +653,6 @@ func (r *apiSpecRepos) prepare(loc APISpecLocation) (string, APISpecLocation, fu
 	return dir, loc, unlock, nil
 }
 
-func apiSpecSpecVersionAt(dir, commit, specPath string) string {
-	blobs, err := apiSpecReadBlobs(dir, []string{commit + ":" + specPath})
-	if err != nil {
-		return ""
-	}
-	data, ok := blobs[commit+":"+specPath]
-	if !ok {
-		return ""
-	}
-	node, err := parseAPISpecNode(data)
-	if err != nil {
-		return ""
-	}
-	_, version := apiSpecInfo(node)
-	return version
-}
-
 type apiSpecHistoryEntry struct {
 	commit  string
 	date    string
