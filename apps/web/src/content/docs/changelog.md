@@ -17,6 +17,7 @@ shorter.
 ### Added
 
 - **App icons.** Choose from five new icons in [Settings → Appearance](/docs/guides/settings/appearance/) or return to Classic. Your choice stays on this device.
+- **API specs and reference.** List the workspace's OpenAPI specs, read only, from a Git repository, a URL or a file; pin each to a version from `info.version`, a tag or a branch; browse it as an API reference and try any operation. [API specs and reference](/docs/guides/openapi-sync/api-specs/).
 - **`setNextRequest` in collection runs.** Scripts choose the request that runs next with `pm.execution.setNextRequest(nameOrId)` or `postman.setNextRequest(...)`, in the Collection Runner, `kurlo run` and `run_collection`. [Choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request).
 - **Local MCP servers.** An MCP request can start a server as a command and talk to it over stdio, with its stderr in **Server log** and a **Restart server** button. [Start a local server](/docs/guides/request-types/mcp/#start-a-local-server).
 

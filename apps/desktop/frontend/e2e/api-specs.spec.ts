@@ -1,0 +1,464 @@
+import { installKurloBridge } from './support/bridge';
+import { reviewShot } from './support/reviewShot';
+import { captureDocsScreenshot } from './support/screenshots';
+import { expect, test, type Page } from '@playwright/test';
+
+const repo = 'ssh://git@bitbucket.kurlo.test/arch/contracts.git';
+
+function billing(version: string, extra: Record<string, unknown> = {}) {
+  return {
+    openapi: '3.1.0',
+    info: { title: 'Billing API', version },
+    servers: [{ url: 'https://billing.kurlo.test/v1' }],
+    tags: [{ name: 'Invoices' }],
+    paths: {
+      '/invoices': {
+        get: { tags: ['Invoices'], summary: 'List invoices', parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } }], responses: { 200: { description: 'Invoices', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Invoice' } } } } } } },
+        post: { tags: ['Invoices'], summary: 'Create invoice', operationId: 'createInvoice', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/NewInvoice' }, example: { orderId: 'o-1', amount: 1200 } } } }, responses: { 201: { description: 'Created', content: { 'application/json': { schema: { $ref: '#/components/schemas/Invoice' } } } }, 409: { description: 'Duplicate' } } },
+      },
+      ...extra,
+    },
+    components: {
+      schemas: {
+        NewInvoice: { type: 'object', required: ['orderId', 'amount'], properties: { orderId: { type: 'string', format: 'uuid', description: 'Order to bill' }, amount: { $ref: '#/components/schemas/Money' }, currency: { type: 'string', enum: ['EUR', 'USD'] } } },
+        Invoice: { allOf: [{ $ref: '#/components/schemas/NewInvoice' }, { type: 'object', required: ['id'], properties: { id: { type: 'string', readOnly: true } } }] },
+        Money: { type: 'integer', minimum: 0, description: 'Amount in cents' },
+      },
+    },
+  };
+}
+
+function bigSpec() {
+  const schemas: Record<string, unknown> = {};
+  for (let i = 0; i < 800; i++) schemas[`Model${i}`] = { type: 'object', properties: { id: { type: 'string' }, next: { $ref: `#/components/schemas/Model${(i + 1) % 800}` } } };
+  const paths: Record<string, unknown> = {};
+  for (let i = 0; i < 1500; i++) {
+    paths[`/resource${i}/{id}`] = {
+      get: { tags: [`Area ${i % 30}`], summary: `Get resource ${i}`, responses: { 200: { description: 'ok', content: { 'application/json': { schema: { $ref: `#/components/schemas/Model${i % 800}` } } } } } },
+      post: { tags: [`Area ${i % 30}`], summary: `Create resource ${i}`, responses: { 201: { description: 'ok' } } },
+    };
+  }
+  return { openapi: '3.0.3', info: { title: 'Big API', version: '9.0.0' }, servers: [{ url: 'https://big.kurlo.test' }], paths, components: { schemas } };
+}
+
+const orders = {
+  openapi: '3.0.3',
+  info: { title: 'Orders API', version: '2.4.0' },
+  servers: [{ url: 'https://orders.kurlo.test' }],
+  paths: { '/orders': { get: { summary: 'List orders', responses: { 200: { description: 'ok' } } } } },
+};
+
+async function installApiSpecBridge(page: Page) {
+  await installKurloBridge(page);
+  await page.addInitScript(({ repo, specs }) => {
+    type Call = (...args: unknown[]) => Promise<unknown>;
+    const win = window as unknown as { go: { api: { App: Record<string, Call> } }; __apiSpecs: { head: string; silent: number; fetches: number; reads: Array<Record<string, string>>; inspected: string[]; big: unknown } };
+    win.__apiSpecs = { head: '1.4.0', silent: 0, fetches: 0, reads: [], inspected: [], big: specs.big };
+    const app = win.go.api.App;
+    const versions = () => (win.__apiSpecs.head === '1.5.0' ? ['1.5.0', '1.4.0', '1.3.0'] : ['1.4.0', '1.3.0']);
+    app.InspectAPISpecRepo = async (address, branch) => {
+      win.__apiSpecs.inspected.push(address as string);
+      if (address !== repo) return { repo: address, defaultBranch: '', branch: '', commit: '', branches: [], tags: [], candidates: [], fetchedAt: 0, error: 'The repository was not found, or your account cannot read it.' };
+      return {
+        repo, defaultBranch: 'main', branch: (branch as string) || 'main', commit: 'a1b2c3d4e5f6', branches: ['main', 'release/2.x'], tags: [], fetchedAt: Date.now(),
+        candidates: [
+          ...(branch === 'release/2.x' ? [{ path: 'big/openapi.yaml', kind: 'openapi', title: 'Big API', version: '9.0.0', formatVersion: '3.0.3', operations: 3000, refFiles: 0, referencedBy: 0 }] : []),
+          { path: 'billing/openapi.yaml', kind: 'openapi', title: 'Billing API', version: '1.4.0', formatVersion: '3.1.0', operations: 2, refFiles: 1, referencedBy: 0 },
+          { path: 'orders/openapi.yaml', kind: 'openapi', title: 'Orders API', version: '2.4.0', formatVersion: '3.0.3', operations: 1, refFiles: 0, referencedBy: 0 },
+          { path: 'events/asyncapi.yaml', kind: 'asyncapi', title: 'Events', version: '1.0.0', formatVersion: '3.0.0', operations: 0, refFiles: 0, referencedBy: 0 },
+          { path: 'shared/components.yaml', kind: 'shared', operations: 0, refFiles: 0, referencedBy: 1 },
+        ],
+      };
+    };
+    const base: Record<string, string> = {};
+    app.ReadOpenAPIBaseSpec = async (id) => ({ content: base[id as string] ?? '', exists: (id as string) in base, path: 'openapi/spec.json' });
+    app.WriteOpenAPIBaseSpec = async (id, content) => { base[id as string] = content as string; return ''; };
+    app.DeleteOpenAPIBaseSpec = async (id) => { delete base[id as string]; return ''; };
+    app.FetchAPISpecRepo = async () => { win.__apiSpecs.fetches++; return { follow: '', versions: [], head: '', fetchedAt: Date.now() }; };
+    app.ListAPISpecVersions = async (location) => {
+      const loc = location as { path: string; follow: string };
+      if (loc.follow === 'branch') return { follow: 'branch', versions: [{ version: 'main', commit: 'c1', date: '2026-12-14T09:00:00Z', latest: true }, { version: 'release/2.x', commit: 'c2', date: '2026-12-01T09:00:00Z' }], head: 'main', fetchedAt: 1 };
+      if (loc.path.startsWith('orders')) return { follow: 'version', versions: [{ version: '2.4.0', commit: 'o1', date: '2026-12-10T09:00:00Z', latest: true }], head: '2.4.0', fetchedAt: 1 };
+      return { follow: 'version', versions: versions().map((version, index) => ({ version, commit: `b${index}`, date: '2026-12-1' + index + 'T09:00:00Z', latest: index === 0 })), head: win.__apiSpecs.head, fetchedAt: 1 };
+    };
+    app.ReadAPISpec = async (location) => {
+      const loc = location as Record<string, string>;
+      win.__apiSpecs.reads.push(loc);
+      const isOrders = loc.path.startsWith('orders');
+      const version = isOrders ? '2.4.0' : loc.version || win.__apiSpecs.head;
+      if (loc.path.startsWith('big')) return { content: JSON.stringify(specs.big), title: 'Big API', version: '9.0.0', ref: 'main', commit: 'big', date: '2026-12-14T09:00:00Z', files: [loc.path], fetchedAt: Date.now() };
+      const base = isOrders ? specs.orders : version === '1.5.0' ? specs.next : specs.current;
+      const isHead = !isOrders && version === win.__apiSpecs.head;
+      const doc = isHead && win.__apiSpecs.silent ? { ...base, info: { ...base.info, description: `silent ${win.__apiSpecs.silent}` } } : base;
+      return { content: JSON.stringify(doc), title: doc.info.title, version, ref: 'main', commit: `commit-${version}-${isHead ? win.__apiSpecs.silent : 0}`, date: '2026-12-14T09:00:00Z', files: [loc.path], fetchedAt: Date.now() };
+    };
+  }, { repo, specs: { big: bigSpec(), current: billing('1.4.0'), next: billing('1.5.0', { '/refunds': { post: { tags: ['Invoices'], summary: 'Refund invoice', responses: { 201: { description: 'ok' } } } } }), orders } });
+}
+
+async function addContracts(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await page.getByRole('button', { name: 'Add API specs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add API specs' });
+  await dialog.getByPlaceholder('ssh://git@bitbucket.example.com/team/contracts.git').fill(repo);
+  await dialog.getByRole('button', { name: 'Find specs' }).click();
+  await expect(dialog.getByText('Connected with your git access.')).toBeVisible();
+  return dialog;
+}
+
+test('adds specs from a Git repository, links collections and reads the reference', async ({ page }) => {
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  await expect(dialog.getByRole('radio', { name: 'Version' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByRole('checkbox', { name: /billing\/openapi\.yaml/ })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: /events\/asyncapi\.yaml/ })).toBeDisabled();
+  await expect(dialog.getByText('Shared file, fetched with the spec that references it')).toBeVisible();
+  await reviewShot(dialog, { path: test.info().outputPath('api-specs-add.png') });
+  await captureDocsScreenshot(page, 'api-specs-add');
+  await dialog.getByRole('button', { name: 'Add 2 specs' }).click();
+  await expect(dialog).toBeHidden();
+
+  const store = () => page.evaluate(() => window.__kurloE2E.store);
+  await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.specs?.map(spec => [spec.id, spec.path, spec.version])).toEqual([
+    ['billing', 'billing/openapi.yaml', '1.4.0'],
+    ['orders', 'orders/openapi.yaml', '2.4.0'],
+  ]);
+  const saved = await store();
+  expect(saved.workspaces?.[0]?.apiSpecs?.sources).toEqual([{ id: 'contracts', name: 'contracts', git: repo, follow: 'version' }]);
+  expect(saved.collections.map(collection => [collection.name, collection.openapi?.spec])).toEqual(expect.arrayContaining([['Billing API', 'billing'], ['Orders API', 'orders']]));
+
+  const sidebar = page.getByRole('region', { name: 'API specs' });
+  await expect(sidebar.getByRole('button', { name: /^contracts/ })).toBeVisible();
+  await sidebar.getByRole('button', { name: /billing\/openapi\.yaml/ }).click();
+  const reference = page.getByLabel('API reference');
+  await expect(reference.getByRole('heading', { name: 'Billing API' })).toBeVisible();
+  await expect(reference.getByText('2 of 2 operations have a request')).toBeVisible();
+  await reference.getByRole('navigation', { name: 'Operations' }).getByRole('button', { name: /Create invoice/ }).click();
+  const body = reference.getByRole('table', { name: 'Body fields' });
+  await expect(body.getByText('orderId')).toBeVisible();
+  await expect(body.getByText('string · uuid')).toBeVisible();
+  await expect(body.getByText('One of')).toBeVisible();
+  await reviewShot(page, { path: test.info().outputPath('api-specs-reference.png') });
+  await captureDocsScreenshot(page, 'api-specs-reference');
+
+  await body.getByRole('button', { name: 'Money' }).click();
+  await expect(reference.getByRole('heading', { name: 'Money' })).toBeVisible();
+  await expect(reference.getByRole('complementary', { name: 'Where it is used' }).getByRole('button', { name: /POST \/invoices/ })).toBeVisible();
+
+  await reference.getByRole('tab', { name: 'Operations' }).click();
+  await reference.getByRole('navigation', { name: 'Operations' }).getByRole('button', { name: /Create invoice/ }).click();
+  await reference.getByRole('button', { name: 'Try it' }).click();
+  await expect(page.getByRole('tab', { name: /Create invoice/ })).toBeVisible();
+});
+
+test('pins a newer info.version and warns about a silent contract change', async ({ page }) => {
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  await dialog.getByRole('checkbox', { name: /orders\/openapi\.yaml/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
+  await expect(dialog).toBeHidden();
+  const reference = page.getByLabel('API reference');
+  await expect(reference.getByRole('heading', { name: 'Billing API' })).toBeVisible();
+  await expect(reference.getByText('No collection uses this spec yet.')).toBeVisible();
+
+  await page.evaluate(() => { (window as unknown as { __apiSpecs: { head: string } }).__apiSpecs.head = '1.5.0'; });
+  await page.getByRole('region', { name: 'API specs' }).getByRole('button', { name: /^contracts/ }).click();
+  const source = page.locator('.apispec-source');
+  await source.getByRole('button', { name: 'Fetch now' }).click();
+  await expect(source.getByText('1.5.0 available')).toBeVisible();
+  await reviewShot(page, { path: test.info().outputPath('api-specs-source.png') });
+  await captureDocsScreenshot(page, 'api-specs-source');
+
+  await source.getByRole('button', { name: 'Review 1.5.0' }).click();
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.workspaces?.[0]?.apiSpecs?.specs?.[0]?.version)).toBe('1.5.0');
+  await expect(source.getByText('1.5.0 available')).toBeHidden();
+
+  await page.getByRole('region', { name: 'API specs' }).getByRole('button', { name: /billing\/openapi\.yaml/ }).click();
+  await expect(reference.getByRole('button', { name: /Refund invoice/ })).toBeVisible();
+  await reference.getByRole('button', { name: 'Version' }).click();
+  await page.getByRole('option', { name: /1\.3\.0/ }).click();
+  await expect(reference.getByText('You are reading 1.3.0. The workspace is pinned to 1.5.0.')).toBeVisible();
+  await expect(reference.getByRole('button', { name: /Refund invoice/ })).toBeHidden();
+  await reference.getByRole('button', { name: 'Back to 1.5.0' }).click();
+  await expect(reference.getByRole('button', { name: /Refund invoice/ })).toBeVisible();
+});
+
+test('reports a repository that cannot be read', async ({ page }) => {
+  await installApiSpecBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await page.getByRole('button', { name: 'Add API specs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add API specs' });
+  await dialog.getByPlaceholder('ssh://git@bitbucket.example.com/team/contracts.git').fill('ssh://git@bitbucket.kurlo.test/arch/missing.git');
+  await dialog.getByRole('button', { name: 'Find specs' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('The repository was not found, or your account cannot read it.');
+  await expect(dialog.getByRole('button', { name: /Add .*spec/ })).toBeDisabled();
+});
+
+test('warns about a silent change on the branch head while an older version is pinned', async ({ page }) => {
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  await dialog.getByRole('checkbox', { name: /orders\/openapi\.yaml/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
+  await expect(dialog).toBeHidden();
+  const sidebar = page.getByRole('region', { name: 'API specs' });
+  await sidebar.getByRole('button', { name: /^contracts/ }).click();
+  const source = page.locator('.apispec-source');
+  await page.evaluate(() => { (window as unknown as { __apiSpecs: { head: string } }).__apiSpecs.head = '1.5.0'; });
+  await source.getByRole('button', { name: 'Fetch now' }).click();
+  await expect(source.getByText('1.5.0 available')).toBeVisible();
+  await page.evaluate(() => { (window as unknown as { __apiSpecs: { silent: number } }).__apiSpecs.silent = 1; });
+  await source.getByRole('button', { name: 'Fetch now' }).click();
+  await expect(source.getByText('1.5.0 available · 1.5.0 changed without a new version')).toBeVisible();
+  await expect(source.getByText('Billing API changed, version did not.')).toBeVisible();
+  await expect(sidebar.locator('.apispec-sidebar-dot[data-kind="warning"]')).toHaveCount(1);
+  await reviewShot(page, { path: test.info().outputPath('api-specs-silent.png') });
+  await expect(page.locator('.apiref-banner[data-kind="danger"]')).toHaveCount(0);
+  await source.getByRole('button', { name: 'Mark as seen' }).click();
+  await expect(source.getByText('Billing API changed, version did not.')).toBeHidden();
+  await expect(source.getByText('1.5.0 available', { exact: true })).toBeVisible();
+
+  await sidebar.getByRole('button', { name: 'Hide specs of contracts' }).click();
+  await expect(sidebar.getByRole('button', { name: /billing\/openapi\.yaml/ })).toBeHidden();
+  await expect(sidebar.getByRole('button', { name: /^contracts.*1 spec/ })).toBeVisible();
+  await reviewShot(sidebar, { path: test.info().outputPath('api-specs-sidebar-collapsed.png') });
+  await sidebar.getByRole('button', { name: /^API specs/ }).click();
+  await expect(sidebar.getByRole('button', { name: /^contracts/ })).toBeHidden();
+  await expect(sidebar.getByRole('button', { name: /^API specs/ })).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kurlo.apiSpecs.sidebar.v1') ?? '{}'))).toEqual({ section: true, sources: ['contracts'] });
+});
+
+test('keeps the dialog in place while another branch loads, and stays smooth on a large spec', async ({ page }) => {
+  await installApiSpecBridge(page);
+  await page.addInitScript(() => {
+    const app = (window as unknown as { go: { api: { App: Record<string, (...args: unknown[]) => Promise<unknown>> } } }).go.api.App;
+    const inspect = app.InspectAPISpecRepo;
+    app.InspectAPISpecRepo = async (...args) => {
+      if (args[1]) await new Promise(resolve => setTimeout(resolve, 400));
+      return inspect(...args);
+    };
+  });
+  const dialog = await addContracts(page);
+  await dialog.getByRole('button', { name: 'Branch' }).click();
+  await page.getByRole('option', { name: 'release/2.x' }).click();
+  await expect(dialog.getByRole('group', { name: 'Specs found' })).toHaveAttribute('aria-busy', 'true');
+  await expect(dialog.getByRole('checkbox', { name: /billing\/openapi\.yaml/ })).toBeVisible();
+  await expect(dialog.getByText('Connected with your git access.')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: /big\/openapi\.yaml/ })).toBeVisible();
+  await dialog.getByRole('checkbox', { name: /billing\/openapi\.yaml/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: /orders\/openapi\.yaml/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
+  await expect(dialog).toBeHidden();
+
+  const reference = page.getByLabel('API reference');
+  await expect(reference.getByRole('heading', { name: 'Big API' })).toBeVisible();
+  const rendered = await reference.locator('.apiref-op').count();
+  expect(rendered).toBeLessThan(150);
+  const nav = reference.getByRole('list', { name: 'Operations list' });
+  const frame = await nav.evaluate(async element => {
+    const started = performance.now();
+    for (let step = 0; step < 20; step++) {
+      element.scrollTop += 800;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    return (performance.now() - started) / 20;
+  });
+  expect(frame).toBeLessThan(80);
+  await nav.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(reference.getByRole('button', { name: /Create resource 1499/ })).toBeInViewport();
+  expect(await nav.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(2);
+  await reference.getByPlaceholder('Filter operations').fill('resource 1499');
+  await reference.getByRole('button', { name: /Get resource 1499/ }).click();
+  await expect(reference.getByRole('heading', { name: 'Get resource 1499' })).toBeVisible();
+  await reference.getByRole('tab', { name: 'Schemas' }).click();
+  await expect(reference.getByRole('heading', { name: 'Model0' })).toBeVisible();
+  await expect(reference.getByRole('complementary', { name: 'Where it is used' }).getByRole('button').first()).toBeVisible();
+
+  await page.setViewportSize({ width: 900, height: 700 });
+  await reference.getByRole('tab', { name: 'Operations' }).click();
+  await expect(reference.getByRole('tab', { name: 'Operations' })).toHaveAttribute('aria-selected', 'true');
+  await expect(reference.getByRole('tab', { name: 'Schemas' })).toHaveAttribute('aria-selected', 'false');
+  const aside = reference.getByRole('complementary', { name: 'Use this operation' });
+  const main = reference.locator('.apiref-main');
+  const asideBox = await aside.boundingBox();
+  const mainBox = await main.boundingBox();
+  expect(asideBox && mainBox && asideBox.y >= mainBox.y + mainBox.height - 1).toBe(true);
+  await reviewShot(page, { path: test.info().outputPath('api-specs-narrow.png') });
+});
+
+test('resizes the operations list and keeps coverage dots off the names', async ({ page }) => {
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  await dialog.getByRole('button', { name: 'Add 2 specs' }).click();
+  await expect(dialog).toBeHidden();
+  const sidebar = page.getByRole('region', { name: 'API specs' });
+  await sidebar.getByRole('button', { name: /billing\/openapi\.yaml/ }).click();
+  const reference = page.getByLabel('API reference');
+  await expect(reference.getByText('2 of 2 operations have a request')).toBeVisible();
+
+  const expand = sidebar.getByRole('button', { name: 'Hide specs of contracts' });
+  await page.mouse.move(0, 0);
+  await expect(expand).toHaveAttribute('aria-expanded', 'true');
+  expect(await expand.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+
+  const nav = reference.getByRole('navigation', { name: 'Operations' });
+  const op = nav.getByRole('button', { name: /List invoices/ });
+  const gap = await op.evaluate(element => {
+    const name = element.querySelector('.apiref-op-name')!.getBoundingClientRect();
+    const dot = element.querySelector('.apiref-cover')!.getBoundingClientRect();
+    return { dotGap: dot.left - name.right, rightEdge: element.getBoundingClientRect().right - dot.right };
+  });
+  expect(gap.dotGap).toBeGreaterThanOrEqual(4);
+  expect(gap.rightEdge).toBeLessThan(16);
+
+  const before = (await nav.boundingBox())!.width;
+  const handle = reference.getByRole('separator', { name: 'Resize operations list' });
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBeGreaterThan(before + 100);
+  const stored = Number(await page.evaluate(() => localStorage.getItem('kurlo.apiReference.navWidth.v1')));
+  expect(stored).toBeGreaterThan(18);
+
+  await handle.focus();
+  await page.keyboard.press('Home');
+  await expect(handle).toHaveAttribute('aria-valuenow', '13');
+
+  const tryIt = reference.getByRole('button', { name: 'Try it' });
+  const tryBox = (await tryIt.boundingBox())!;
+  const endpointBox = (await reference.locator('.apiref-endpoint').boundingBox())!;
+  expect(tryBox.width).toBeLessThan(120);
+  expect(Math.abs(tryBox.y + tryBox.height / 2 - (endpointBox.y + endpointBox.height / 2))).toBeLessThan(2);
+
+  const aside = reference.getByRole('complementary', { name: 'Use this operation' });
+  const asideBefore = (await aside.boundingBox())!.width;
+  const asideHandle = reference.getByRole('separator', { name: 'Resize operation details' });
+  const asideHandleBox = (await asideHandle.boundingBox())!;
+  await page.mouse.move(asideHandleBox.x + asideHandleBox.width / 2, asideHandleBox.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(asideHandleBox.x + asideHandleBox.width / 2 - 80, asideHandleBox.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await aside.boundingBox())!.width).toBeGreaterThan(asideBefore + 60);
+  expect(Number(await page.evaluate(() => localStorage.getItem('kurlo.apiReference.asideWidth.v1')))).toBeGreaterThan(19);
+  await reviewShot(page, { path: test.info().outputPath('api-specs-nav-resize.png') });
+
+  await reference.getByRole('tab', { name: 'Schemas' }).click();
+  const schema = reference.getByRole('navigation', { name: 'Schemas' }).getByRole('button', { name: 'NewInvoice' });
+  await expect(schema).toBeVisible();
+  expect(await schema.locator('.apiref-op-name').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(reference.getByRole('separator', { name: 'Resize schemas list' })).toHaveAttribute('aria-valuenow', '13');
+});
+
+test('splits the sidebar between collections and 150 API specs', async ({ page }) => {
+  const sources = ['contracts', 'payments-specs', 'platform-api'].map((name, i) => ({ id: `src${i}`, name, git: `ssh://git@bitbucket.kurlo.test/arch/repo${i}.git`, follow: 'version' }));
+  const specs = Array.from({ length: 150 }, (_, i) => ({ id: `spec${i}`, name: `Service ${i}`, source: `src${i % 3}`, path: `services/service-${i}/openapi.yaml`, version: `1.${i}.0` }));
+  const collections = Array.from({ length: 25 }, (_, i) => ({ id: `col${i}`, workspaceId: 'workspace-e2e', name: `Collection ${i}`, filesystemName: `Collection-${i}`, description: '', collapsed: i !== 0, defaults: {} }));
+  const requests = Array.from({ length: 12 }, (_, i) => ({ id: `req${i}`, collectionId: 'col0', name: `Request ${i}`, method: 'GET', url: `https://api.kurlo.test/r${i}` }));
+  await installKurloBridge(page, '', 'browser/e2e', false, { workspaces: [{ id: 'workspace-e2e', name: 'E2E Workspace', filesystemName: 'E2E-Workspace', description: '', apiSpecs: { sources, specs } }], collections, requests });
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'API specs' });
+  const list = section.locator('.apispec-sidebar-list');
+  await expect(section.getByRole('button', { name: /^services\/service-0\/openapi\.yaml/ })).toBeVisible();
+
+  const key = section.getByRole('button', { name: /^services\/service-3\/openapi\.yaml/ }).locator('.apispec-path-key');
+  expect(await key.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await list.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(section.getByRole('button', { name: /^services\/service-149\/openapi\.yaml/ })).toBeInViewport();
+
+  const handle = section.getByRole('separator', { name: 'Resize API specs' });
+  const before = (await section.boundingBox())!.height;
+  let box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + box.height / 2 - 120, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await section.boundingBox())!.height).toBeGreaterThan(before + 100);
+
+  box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + 2000, { steps: 4 });
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute('aria-valuenow', '5');
+  expect(Number(await page.evaluate(() => localStorage.getItem('kurlo.apiSpecs.sidebarHeight.v1')))).toBe(5);
+  await expect(page.getByRole('button', { name: /^Collection 6/ })).toBeInViewport();
+
+  const filter = page.getByRole('textbox', { name: 'Filter requests and API specs' });
+  await filter.fill('service-14');
+  await expect(section.getByRole('button', { name: /^API specs 11 of 150/ })).toBeVisible();
+  await expect(section.getByRole('button', { name: /^services\/service-149\/openapi\.yaml/ })).toBeVisible();
+  await expect(section.getByRole('button', { name: /^services\/service-3\/openapi\.yaml/ })).toHaveCount(0);
+  await filter.fill('payments-specs');
+  await expect(section.getByRole('button', { name: /^API specs 50 of 150/ })).toBeVisible();
+  await filter.fill('no such spec');
+  await expect(section.getByRole('status')).toHaveText('No API specs match.');
+  await filter.fill('');
+  await expect(section.getByRole('button', { name: /^API specs 150/ })).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await handle.focus();
+  await page.keyboard.press('End');
+  const sidebarBox = (await page.locator('.sidebar').boundingBox())!;
+  const sectionBox = (await section.boundingBox())!;
+  expect(sectionBox.y - sidebarBox.y).toBeGreaterThan(80);
+  await expect(page.getByRole('button', { name: /^Collection 0/ })).toBeInViewport();
+  await reviewShot(page, { path: test.info().outputPath('api-specs-many.png') });
+});
+
+test('lists API specs on the workspace overview and scrolls long lists inside their own area', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const sources = [
+    { id: 'contracts', name: 'contracts', git: 'ssh://git@bitbucket.kurlo.test/arch/contracts.git', follow: 'version' },
+    { id: 'petstore', name: 'petstore', url: 'https://petstore.kurlo.test/v3/openapi.json' },
+  ];
+  const specs = [
+    { id: 'pets', name: 'Swagger Petstore', source: 'petstore', version: '1.0.27' },
+    ...Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, name: `Service ${i} API`, source: 'contracts', path: `services/service-${i}/openapi.yaml`, version: `1.${i}.0` })),
+  ];
+  const collections = Array.from({ length: 30 }, (_, i) => ({ id: `col${i}`, workspaceId: 'workspace-e2e', name: `Collection ${i}`, filesystemName: `Collection-${i}`, description: '', collapsed: true, defaults: {} }));
+  const requests = [{ id: 'req0', collectionId: 'col0', name: 'Request 0', method: 'GET', url: 'https://api.kurlo.test/r0' }];
+  await installKurloBridge(page, '', 'browser/e2e', false, { workspaces: [{ id: 'workspace-e2e', name: 'E2E Workspace', filesystemName: 'E2E-Workspace', description: '', apiSpecs: { sources, specs } }], collections, requests });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  const overview = page.locator('.workspace-overview');
+  await expect(overview.getByText('30 collections · 1 request · 0 environments · 41 API specs.', { exact: false })).toBeVisible();
+
+  const specsSection = overview.getByRole('region', { name: /^API specs/ });
+  const collectionsSection = overview.getByRole('region', { name: /^Collections/ });
+  await expect(specsSection.getByRole('heading', { name: 'API specs 41' })).toBeVisible();
+  await expect(collectionsSection.getByRole('heading', { name: 'Collections 30' })).toBeVisible();
+
+  for (const section of [collectionsSection, specsSection]) {
+    const list = section.locator('.overview-list-scroll');
+    const box = (await list.boundingBox())!;
+    expect(box.height).toBeLessThanOrEqual(23 * 16 + 1);
+    expect(await list.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+    await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  }
+  await expect(collectionsSection.getByRole('button', { name: /Collection 29/ })).toBeInViewport();
+  await expect(specsSection.getByRole('button', { name: /Service 39 API/ })).toBeVisible();
+  await reviewShot(page, { path: test.info().outputPath('api-specs-overview.png') });
+
+  await specsSection.getByRole('button', { name: /Swagger Petstore/ }).scrollIntoViewIfNeeded();
+  await specsSection.getByRole('button', { name: /Service 3 API/ }).first().click();
+  await expect(page.getByRole('tab', { name: /Service 3 API · Reference/ })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await overview.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Add API specs' })).toBeVisible();
+});
+
+test('offers to add API specs on an overview that has none', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, { collections: [{ id: 'col0', workspaceId: 'workspace-e2e', name: 'Billing', filesystemName: 'Billing', description: '', collapsed: true, defaults: {} }], requests: [{ id: 'req0', collectionId: 'col0', name: 'List', method: 'GET', url: 'https://api.kurlo.test' }] });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  const overview = page.locator('.workspace-overview');
+  await overview.getByRole('button', { name: /^Add the OpenAPI specs this workspace depends on/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Add API specs' })).toBeVisible();
+});

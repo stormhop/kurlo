@@ -713,9 +713,9 @@ test('reorders requests by dragging above and below siblings and restores the sa
   await expect.poll(titles).toEqual(['Nested one', 'Nested two', 'Alpha', 'Bravo', 'Charlie', 'Outside']);
   await row('Nested two').dragTo(row('Nested one'), { targetPosition: { x: 80, y: 3 } });
   await expect.poll(titles).toEqual(['Nested two', 'Nested one', 'Alpha', 'Bravo', 'Charlie', 'Outside']);
-  await page.getByRole('textbox', { name: 'Filter requests' }).fill('Alpha');
+  await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('Alpha');
   await expect(row('Alpha')).toHaveAttribute('draggable', 'false');
-  await page.getByRole('textbox', { name: 'Filter requests' }).fill('');
+  await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('');
   await expect(row('Alpha')).toHaveAttribute('draggable', 'true');
   await expect.poll(() => page.evaluate(() => {
     const requests = window.__kurloE2E.store.requests as Array<{ id: string }>;

@@ -130,6 +130,8 @@ export function ExportLoadTestK6Files(arg1:string,arg2:boolean):Promise<model.K6
 
 export function ExportSecretProviderEnv(arg1:string,arg2:string):Promise<api.SecretEnvExportResult>;
 
+export function FetchAPISpecRepo(arg1:string):Promise<api.APISpecVersionsResult>;
+
 export function FetchOAuth2Token(arg1:model.AuthConfig):Promise<model.OAuth2TokenResponse>;
 
 export function ForgetSecretProviderCredentials(arg1:string,arg2:string):Promise<api.SecretActionResult>;
@@ -240,6 +242,8 @@ export function GrpcStreamEnd(arg1:string):Promise<model.GrpcStreamSendResult>;
 
 export function GrpcStreamSend(arg1:string,arg2:string):Promise<model.GrpcStreamSendResult>;
 
+export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:boolean):Promise<api.APISpecRepoInfo>;
+
 export function InspectRequestFile(arg1:string):Promise<api.RequestFileInfo>;
 
 export function InstallBrowserExtension(arg1:string):Promise<api.BrowserExtensionResult>;
@@ -247,6 +251,8 @@ export function InstallBrowserExtension(arg1:string):Promise<api.BrowserExtensio
 export function K6Info(arg1:string):Promise<model.K6Info>;
 
 export function LastLoadRun(arg1:string,arg2:string):Promise<model.LoadRunResult>;
+
+export function ListAPISpecVersions(arg1:api.APISpecLocation):Promise<api.APISpecVersionsResult>;
 
 export function ListCookies(arg1:string):Promise<Array<model.Cookie>>;
 
@@ -346,6 +352,10 @@ export function PruneHistoryResponses(arg1:Array<string>):Promise<string>;
 
 export function Quit():Promise<void>;
 
+export function ReadAPISpec(arg1:api.APISpecLocation):Promise<api.APISpecReadResult>;
+
+export function ReadAPISpecFile(arg1:string):Promise<api.APISpecReadResult>;
+
 export function ReadCollectionTextFiles(arg1:string):Promise<api.CollectionTextFilesResult>;
 
 export function ReadImportFile(arg1:string):Promise<api.ImportFileResult>;
@@ -442,6 +452,8 @@ export function SetAgentActivityEnabled(arg1:boolean):Promise<model.AgentResult>
 
 export function SetAgentChatArchived(arg1:string,arg2:string,arg3:boolean):Promise<model.AgentChatSummary>;
 
+export function SetAppIcon(arg1:string):Promise<string>;
+
 export function SetAppThemeBackground(arg1:string,arg2:string):Promise<void>;
 
 export function SetCookieSyncDomains(arg1:Array<string>):Promise<model.CookieSyncStatus>;
@@ -451,8 +463,6 @@ export function SetCookieSyncWorkspace(arg1:string):Promise<model.CookieSyncStat
 export function SetDefaultAiConnection(arg1:string):Promise<model.AiConnectionsState>;
 
 export function SetDefaultWorkspaceLocation(arg1:string):Promise<api.DefaultWorkspaceLocationResult>;
-
-export function SetAppIcon(arg1:string):Promise<string>;
 
 export function SetEnvironment(arg1:Record<string, string>):Promise<void>;
 

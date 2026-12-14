@@ -82,3 +82,42 @@ Only Kurlo writes this list. A save from the app keeps it as it is on disk.
 
 URLs must start with `https://` or `http://`, have a host, and contain no user name, password, `?` or `#`. Azure `auth.clientId` is a GUID and `auth.tenantId` is a GUID or a domain. A provider that breaks these rules is shown with the problem and is not used.
 
+
+## API specs
+
+`apiSpecs` lists the [API specs](/docs/guides/openapi-sync/api-specs/) of the workspace (unreleased). Sources say where specs come from; specs name one file each and its pinned version. Specs are read only: Kurlo never writes to a source.
+
+```yaml
+workspace:
+  id: workspace-main
+  name: Main
+  apiSpecs:
+    sources:
+      - id: contracts
+        name: contracts
+        git: ssh://git@bitbucket.example.com/arch/contracts.git
+        follow: version
+        branch: main
+      - id: partner
+        name: Partner API
+        url: https://partner.example.com/openapi.json
+    specs:
+      - id: billing
+        name: Billing API
+        source: contracts
+        path: billing/openapi.yaml
+        version: 1.4.0
+      - id: partner
+        name: Partner API
+        source: partner
+```
+
+| Field | Meaning |
+|---|---|
+| `git`, `url`, `file` | Where the source is. Set one. `git` is any address your git can fetch; `url` may use `{{variables}}`; `file` is relative to the workspace folder. A `url` source may also have `headers` and `skipTlsVerification`. |
+| `follow` | For `git`: `version` reads `info.version` from the history of each spec file, `tag` uses git tags, `branch` follows every commit. Defaults to `version`. |
+| `branch` | For `git`: the branch read in `version` and `branch` modes. Defaults to the repository's default branch. |
+| `path` | For a spec of a `git` source: the spec file inside the repository. |
+| `version` | The pinned version: an `info.version` value, or a tag in `tag` mode. Empty follows the newest. |
+
+No credentials are stored here: each person reads the repository with their own git access. A collection links to a spec with `openapi.spec`, see [OpenAPI source](/docs/reference/kurlo-yaml-format/collection/#openapi-source).

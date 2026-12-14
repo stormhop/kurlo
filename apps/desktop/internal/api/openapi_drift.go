@@ -22,6 +22,7 @@ const openAPIDriftFetchLimit = 32 << 20
 
 type cliOpenAPISource struct {
 	Source              string   `json:"source"`
+	Spec                string   `json:"spec"`
 	Headers             []cliKV  `json:"headers"`
 	IntervalMinutes     int      `json:"intervalMinutes"`
 	SkipTLSVerification bool     `json:"skipTlsVerification"`
@@ -209,13 +210,13 @@ type openAPICheckOptions struct {
 func findOpenAPICollection(collections []cliCollection, name string) (cliCollection, error) {
 	var synced []string
 	for _, collection := range collections {
-		if collection.OpenAPI != nil && strings.TrimSpace(collection.OpenAPI.Source) != "" {
+		if collection.OpenAPI.connected() {
 			synced = append(synced, collection.Name)
 		}
 	}
 	for _, collection := range collections {
 		if collection.Name == name || collection.ID == name {
-			if collection.OpenAPI == nil || strings.TrimSpace(collection.OpenAPI.Source) == "" {
+			if !collection.OpenAPI.connected() {
 				return cliCollection{}, fmt.Errorf("collection %q has no OpenAPI source; connect one in Kurlo first", collection.Name)
 			}
 			return collection, nil
@@ -238,6 +239,10 @@ func findOpenAPICollection(collections []cliCollection, name string) (cliCollect
 	return cliCollection{}, fmt.Errorf("collection %q not found (synced collections: %s)", name, strings.Join(synced, ", "))
 }
 
+func (source *cliOpenAPISource) connected() bool {
+	return source != nil && (strings.TrimSpace(source.Source) != "" || strings.TrimSpace(source.Spec) != "")
+}
+
 func fetchOpenAPISource(ctx context.Context, root string, source *cliOpenAPISource, values map[string]string, insecure bool, client *http.Client) (string, string, error) {
 	resolved := strings.TrimSpace(substituteTemplates(source.Source, values))
 	if strings.Contains(resolved, "{{") {
@@ -249,7 +254,11 @@ func fetchOpenAPISource(ctx context.Context, root string, source *cliOpenAPISour
 		if file.Error != "" {
 			return "", resolved, errors.New(file.Error)
 		}
-		return file.Content, file.Path, nil
+		bundled := bundleLocalAPISpec(file.Path, file.Content)
+		if bundled.Error != "" {
+			return "", file.Path, errors.New(bundled.Error)
+		}
+		return bundled.Content, file.Path, nil
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, resolved, nil)
 	if err != nil {
@@ -289,7 +298,7 @@ func fetchOpenAPISource(ctx context.Context, root string, source *cliOpenAPISour
 
 func checkOpenAPIDrift(ctx context.Context, opts openAPICheckOptions) (openAPIDriftReport, error) {
 	root := opts.workspace
-	_, collections, requests, _, err := loadCLIWorkspace(root)
+	workspaces, collections, requests, _, err := loadCLIWorkspace(root)
 	if err != nil {
 		return openAPIDriftReport{}, err
 	}
@@ -314,11 +323,16 @@ func checkOpenAPIDrift(ctx context.Context, opts openAPICheckOptions) (openAPIDr
 	}
 	var content, where string
 	if opts.specPath != "" {
-		file := readOpenAPISourceFile(root, opts.specPath)
+		file := readAPISpecLocalFile(root, opts.specPath)
 		if file.Error != "" {
 			return openAPIDriftReport{}, errors.New(file.Error)
 		}
 		content, where = file.Content, opts.specPath
+	} else if spec := strings.TrimSpace(collection.OpenAPI.Spec); spec != "" {
+		content, where, err = readWorkspaceAPISpec(ctx, root, workspaces, collection.WorkspaceID, spec, values, opts)
+		if err != nil {
+			return openAPIDriftReport{}, err
+		}
 	} else {
 		content, where, err = fetchOpenAPISource(ctx, root, collection.OpenAPI, values, opts.insecure, opts.client)
 		if err != nil {
@@ -483,7 +497,7 @@ func RunOpenAPICLI(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		target := cliSavedRequest{CollectionVariables: enabledRowValues(selected.Defaults.Variables)}
-		if *specPath == "" && selected.OpenAPI != nil {
+		if *specPath == "" && selected.OpenAPI != nil && selected.OpenAPI.Spec == "" {
 			target.URL, target.Headers = selected.OpenAPI.Source, selected.OpenAPI.Headers
 		}
 		resolved, _, err := resolveCLIValuesForWorkspace(cliOptions{env: *envName, envFile: *envFile, vars: values, linked: newCLILinkedSecrets(root, 0, false).onlyFor(&target)}, environments, selected.WorkspaceID)

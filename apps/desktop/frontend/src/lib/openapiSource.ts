@@ -8,7 +8,8 @@ export function normalizeOpenApiSource(raw: unknown): OpenApiSource | undefined 
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const input = raw as Record<string, unknown>;
   const source = typeof input.source === 'string' ? input.source.trim() : '';
-  if (!source) return undefined;
+  const spec = typeof input.spec === 'string' ? input.spec.trim() : '';
+  if (!source && !spec) return undefined;
   const headers = Array.isArray(input.headers) ? cloneRowsForStore(input.headers as KVRow[]).filter(row => row.key.trim() || row.value.trim()) : [];
   const interval = typeof input.intervalMinutes === 'number' && Number.isFinite(input.intervalMinutes)
     ? Math.max(0, Math.round(input.intervalMinutes))
@@ -17,8 +18,9 @@ export function normalizeOpenApiSource(raw: unknown): OpenApiSource | undefined 
     ? [...new Set(input.ignored.filter((key): key is string => typeof key === 'string' && Boolean(key.trim())).map(key => key.trim()))]
     : [];
   return {
-    source,
-    ...(headers.length ? { headers } : {}),
+    source: spec ? '' : source,
+    ...(spec ? { spec } : {}),
+    ...(headers.length && !spec ? { headers } : {}),
     intervalMinutes: interval,
     ...(input.skipTlsVerification === true ? { skipTlsVerification: true } : {}),
     ...(ignored.length ? { ignored } : {}),

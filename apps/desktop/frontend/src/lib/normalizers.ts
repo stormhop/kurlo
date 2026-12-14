@@ -29,6 +29,7 @@ import { normalizeCollectionFolderPaths } from './collections';
 import { normalizeCollectionEnvironmentPins } from './collectionEnvironments';
 import { normalizeEnvironmentColor } from './environmentColors';
 import { normalizeOpenApiSource } from './openapiSource';
+import { normalizeWorkspaceApiSpecs } from './apiSpecs';
 import { normalizeSecretSources } from './linkedSecrets';
 import { defaultSocketIOArgs, requestBodyDefaultsFor } from './requestBodyDefaults';
 import {
@@ -181,11 +182,13 @@ export function normalizeWorkspace(raw: Partial<Workspace>): Workspace {
     const input = sanitizeFields(raw, { strings: ENTITY_STRINGS });
     const id = input.id || newEntityId('workspace');
     const name = input.name || DEFAULT_WORKSPACE;
+    const apiSpecs = normalizeWorkspaceApiSpecs(raw.apiSpecs);
     return {
         id,
         name,
         filesystemName: filesystemNameFromName(input.filesystemName || name, id),
         description: input.description || '',
+        ...(apiSpecs ? { apiSpecs } : {}),
         ...(typeof raw.readmeIssue === 'string' && raw.readmeIssue ? { readmeIssue: raw.readmeIssue } : {}),
     };
 }

@@ -254,6 +254,10 @@ export function ExportSecretProviderEnv(arg1, arg2) {
   return window['go']['api']['App']['ExportSecretProviderEnv'](arg1, arg2);
 }
 
+export function FetchAPISpecRepo(arg1) {
+  return window['go']['api']['App']['FetchAPISpecRepo'](arg1);
+}
+
 export function FetchOAuth2Token(arg1) {
   return window['go']['api']['App']['FetchOAuth2Token'](arg1);
 }
@@ -474,6 +478,10 @@ export function GrpcStreamSend(arg1, arg2) {
   return window['go']['api']['App']['GrpcStreamSend'](arg1, arg2);
 }
 
+export function InspectAPISpecRepo(arg1, arg2, arg3) {
+  return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3);
+}
+
 export function InspectRequestFile(arg1) {
   return window['go']['api']['App']['InspectRequestFile'](arg1);
 }
@@ -488,6 +496,10 @@ export function K6Info(arg1) {
 
 export function LastLoadRun(arg1, arg2) {
   return window['go']['api']['App']['LastLoadRun'](arg1, arg2);
+}
+
+export function ListAPISpecVersions(arg1) {
+  return window['go']['api']['App']['ListAPISpecVersions'](arg1);
 }
 
 export function ListCookies(arg1) {
@@ -686,6 +698,14 @@ export function Quit() {
   return window['go']['api']['App']['Quit']();
 }
 
+export function ReadAPISpec(arg1) {
+  return window['go']['api']['App']['ReadAPISpec'](arg1);
+}
+
+export function ReadAPISpecFile(arg1) {
+  return window['go']['api']['App']['ReadAPISpecFile'](arg1);
+}
+
 export function ReadCollectionTextFiles(arg1) {
   return window['go']['api']['App']['ReadCollectionTextFiles'](arg1);
 }
@@ -878,6 +898,10 @@ export function SetAgentChatArchived(arg1, arg2, arg3) {
   return window['go']['api']['App']['SetAgentChatArchived'](arg1, arg2, arg3);
 }
 
+export function SetAppIcon(arg1) {
+  return window['go']['api']['App']['SetAppIcon'](arg1);
+}
+
 export function SetAppThemeBackground(arg1, arg2) {
   return window['go']['api']['App']['SetAppThemeBackground'](arg1, arg2);
 }
@@ -896,10 +920,6 @@ export function SetDefaultAiConnection(arg1) {
 
 export function SetDefaultWorkspaceLocation(arg1) {
   return window['go']['api']['App']['SetDefaultWorkspaceLocation'](arg1);
-}
-
-export function SetAppIcon(arg1) {
-  return window['go']['api']['App']['SetAppIcon'](arg1);
 }
 
 export function SetEnvironment(arg1) {

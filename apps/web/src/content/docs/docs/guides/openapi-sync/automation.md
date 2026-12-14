@@ -15,7 +15,7 @@ The last check time, the `ETag` and a skipped version are kept on your computer 
 
 ## In CI and for agents
 
-`kurlo openapi check` compares the current spec with `openapi/spec.json` and exits with `1` when the spec has moved on, so a pipeline can flag drift. See [Contract drift](/docs/guides/cli-runner/openapi/#contract-drift-with-kurlo-openapi-check). The `check_openapi_sync` tool of [`kurlo mcp`](/docs/guides/mcp-server/) gives an assistant the same report.
+`kurlo openapi check` compares the current spec with `openapi/spec.json` and exits with `1` when the spec has moved on, so a pipeline can flag drift. See [Contract drift](/docs/guides/cli-runner/openapi/#contract-drift-with-kurlo-openapi-check). The `check_openapi_sync` tool of [`kurlo mcp`](/docs/guides/mcp-server/) gives an assistant the same report. For a collection linked to a [spec from a Git repository](/docs/guides/openapi-sync/api-specs/), the check fetches the repository with the git access of the machine it runs on and compares against the pinned version (unreleased).
 
 ## Limits
 

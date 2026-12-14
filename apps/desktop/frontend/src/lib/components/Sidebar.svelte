@@ -2,6 +2,8 @@
   import EmptyState from './EmptyState.svelte';
   import Chevron from './Chevron.svelte';
   import CollectionTreeMenu from './CollectionTreeMenu.svelte';
+  import ApiSpecsSidebarSection from './ApiSpecsSidebarSection.svelte';
+  import { vm as appVm } from '../stores/app.svelte';
   import { loadRunKey } from '../loadTests';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { untrack } from 'svelte';
@@ -1023,7 +1025,7 @@
           <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
           <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
         </svg>
-        <input bind:this={sidebarSearchInput} bind:value={sidebarSearch} placeholder="Filter requests…" aria-label="Filter requests" spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
+        <input bind:this={sidebarSearchInput} bind:value={sidebarSearch} placeholder="Filter requests and API specs…" aria-label="Filter requests and API specs" spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
       </div>
       {#if pinnedRequests.length}
         <section class="starred-section" aria-label="Starred requests">
@@ -1232,6 +1234,7 @@
                     <button class="menu-item" type="button" onclick={() => renameCollection(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="rename" />Rename</button>
                     <button class="menu-item" type="button" onclick={() => openFindReplace(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="replace" />Find and replace…</button>
                     <button class="menu-item" type="button" onclick={() => openOpenApiSettings(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="import" />OpenAPI sync…</button>
+                    {#if row.group.collection.openapi}<button class="menu-item" type="button" onclick={() => appVm.openApiReference({ collectionId: row.group.collection.id })}><MenuIcon name="docs" />API reference</button>{/if}
                     <button class="menu-item" type="button" onclick={() => buildCollectionDocs(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="docs" />Build documentation</button>
                     <button class="menu-item" type="button" onclick={() => exportCollection(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="export" />Export…</button>
                     {#if revealInFileManager && fileManagerLabel()}<button class="menu-item" type="button" onclick={() => revealInFileManager('collection', row.group.collection.id)}><MenuIcon name="open" />{fileManagerLabel()}</button>{/if}
@@ -1388,6 +1391,7 @@
         {/each}
         <div class="sidebar-virtual-spacer" style={`height: ${visibleCollectionRows.after}px`}></div>
       </div>
+      <ApiSpecsSidebarSection {workspaceBlocked} filter={sidebarSearch} />
     </div>
   {:else if sidebarView === 'history'}
     <div class="history-panel">

@@ -58,3 +58,12 @@ collection:
 ```
 
 `source` is a URL or a file path relative to the workspace folder, and may use `{{variables}}`, as may `headers`. `intervalMinutes` is how often the app checks while it is open; `0` means only by hand. `ignored` lists operations you chose not to add, so they are not offered again. The spec from the last applied sync is stored next to `collection.yml` as `openapi/spec.json`: commit it with the collection, because it is the base the next sync compares against. See [OpenAPI sync](/docs/guides/openapi-sync/).
+
+A collection linked to one of the workspace's [API specs](/docs/reference/kurlo-yaml-format/workspace/#api-specs) has `spec` with the spec's id instead of `source` (unreleased). The spec's version is pinned on the spec, not on the collection:
+
+```yaml
+collection:
+  openapi:
+    spec: billing
+    intervalMinutes: 30
+```

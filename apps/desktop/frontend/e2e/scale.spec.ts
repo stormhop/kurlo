@@ -32,7 +32,7 @@ test.describe('Scale', { tag: '@scale' }, () => {
     const firstPaint = Date.now() - started;
 
     const searchStarted = Date.now();
-    await page.getByRole('textbox', { name: 'Filter requests' }).fill('Заказ №9997');
+    await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('Заказ №9997');
     await expect(page.getByText('Заказ №9997 🚀 注文').first()).toBeVisible({ timeout: 30_000 });
     const searchMs = Date.now() - searchStarted;
 
@@ -102,14 +102,14 @@ test.describe('Perf fixtures', () => {
       (await import('node:fs')).writeFileSync(process.env.KURLO_PERF_PROFILE!, JSON.stringify(profile));
     }
     await time('sidebar search', async () => {
-      await page.getByRole('textbox', { name: 'Filter requests' }).fill('Заказ 04999');
+      await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('Заказ 04999');
       await expect(page.getByText(/Заказ 04999/).first()).toBeVisible({ timeout: 30_000 });
     });
     await time('open request', async () => {
       await page.getByText(/Заказ 04999/).first().click();
       await expect(page.getByLabel('Request URL')).toHaveValue(/resources\/4999/, { timeout: 30_000 });
     });
-    await page.getByRole('textbox', { name: 'Filter requests' }).fill('');
+    await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('');
     await time('history view', async () => {
       await page.getByLabel('History', { exact: true }).first().click();
       await expect(page.locator('.sidebar').getByText(/200|204|500/).first()).toBeVisible({ timeout: 30_000 });

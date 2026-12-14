@@ -1152,6 +1152,10 @@
       {/if}
     {:else if vm.topView === 'proxy'}
       <ProxyWorkspace />
+    {:else if vm.topView === 'apispec'}
+      {#if lazy.ApiSpecWorkspaceComponent}
+      <lazy.ApiSpecWorkspaceComponent />
+      {/if}
     {:else if vm.topView === 'mock'}
       {#if lazy.MockServerWorkspaceComponent}
       <lazy.MockServerWorkspaceComponent

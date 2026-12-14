@@ -1,5 +1,187 @@
 export namespace api {
 	
+	export class APISpecCandidate {
+	    path: string;
+	    kind: string;
+	    title?: string;
+	    version?: string;
+	    formatVersion?: string;
+	    operations: number;
+	    refFiles: number;
+	    referencedBy: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecCandidate(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.kind = source["kind"];
+	        this.title = source["title"];
+	        this.version = source["version"];
+	        this.formatVersion = source["formatVersion"];
+	        this.operations = source["operations"];
+	        this.refFiles = source["refFiles"];
+	        this.referencedBy = source["referencedBy"];
+	        this.error = source["error"];
+	    }
+	}
+	export class APISpecLocation {
+	    repo: string;
+	    follow: string;
+	    branch: string;
+	    path: string;
+	    version: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecLocation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repo = source["repo"];
+	        this.follow = source["follow"];
+	        this.branch = source["branch"];
+	        this.path = source["path"];
+	        this.version = source["version"];
+	    }
+	}
+	export class APISpecReadResult {
+	    content: string;
+	    title: string;
+	    version: string;
+	    ref: string;
+	    commit: string;
+	    date: string;
+	    files: string[];
+	    warnings?: string[];
+	    fetchedAt: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecReadResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.content = source["content"];
+	        this.title = source["title"];
+	        this.version = source["version"];
+	        this.ref = source["ref"];
+	        this.commit = source["commit"];
+	        this.date = source["date"];
+	        this.files = source["files"];
+	        this.warnings = source["warnings"];
+	        this.fetchedAt = source["fetchedAt"];
+	        this.error = source["error"];
+	    }
+	}
+	export class APISpecRepoInfo {
+	    repo: string;
+	    defaultBranch: string;
+	    branch: string;
+	    commit: string;
+	    branches: string[];
+	    tags: string[];
+	    candidates: APISpecCandidate[];
+	    fetchedAt: number;
+	    truncated?: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecRepoInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repo = source["repo"];
+	        this.defaultBranch = source["defaultBranch"];
+	        this.branch = source["branch"];
+	        this.commit = source["commit"];
+	        this.branches = source["branches"];
+	        this.tags = source["tags"];
+	        this.candidates = this.convertValues(source["candidates"], APISpecCandidate);
+	        this.fetchedAt = source["fetchedAt"];
+	        this.truncated = source["truncated"];
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class APISpecVersion {
+	    version: string;
+	    commit: string;
+	    date: string;
+	    latest?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecVersion(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.commit = source["commit"];
+	        this.date = source["date"];
+	        this.latest = source["latest"];
+	    }
+	}
+	export class APISpecVersionsResult {
+	    follow: string;
+	    versions: APISpecVersion[];
+	    head: string;
+	    fetchedAt: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecVersionsResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.follow = source["follow"];
+	        this.versions = this.convertValues(source["versions"], APISpecVersion);
+	        this.head = source["head"];
+	        this.fetchedAt = source["fetchedAt"];
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class BrowserExtensionResult {
 	    path: string;
 	    version: string;

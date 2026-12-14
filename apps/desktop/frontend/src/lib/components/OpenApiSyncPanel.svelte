@@ -23,6 +23,11 @@
   let skipTls = $state(false);
   let headers = $state<KVRow[]>([]);
   let busy = $state(false);
+  let linkSpecId = $state('');
+
+  const linkedSpec = $derived(collection.openapi?.spec ? vm.apiSpecById(collection.openapi.spec, collection.workspaceId) : undefined);
+  const linkedSource = $derived(linkedSpec ? vm.apiSpecSourceById(linkedSpec.source, collection.workspaceId) : undefined);
+  const workspaceSpecs = $derived(vm.workspaceApiSpecs(collection.workspaceId)?.specs ?? []);
 
   $effect(() => {
     const key = `${collection.id}\u001f${JSON.stringify(collection.openapi ?? null)}`;
@@ -103,6 +108,35 @@
     </div>
   {/if}
 
+  {#if collection.openapi?.spec}
+  <div class="settings-list">
+    <SettingRow title="API spec" element="div" className="openapi-linked-spec">
+      {#snippet description()}
+        {#if linkedSpec}
+          {linkedSpec.name}{linkedSource ? ` · ${linkedSource.name}` : ''}{linkedSpec.path ? ` · ${linkedSpec.path}` : ''}{linkedSpec.version ? ` · pinned ${linkedSpec.version}` : ''}. The version is chosen on the spec, for every collection that uses it.
+        {:else}
+          The spec <code>{collection.openapi?.spec}</code> is no longer in this workspace.
+        {/if}
+      {/snippet}
+      {#if linkedSpec}
+        <span class="openapi-linked-actions">
+          <button class="btn btn-secondary" type="button" onclick={() => vm.openApiReference({ specId: linkedSpec?.id, collectionId: collection.id })}>Open reference</button>
+          {#if linkedSource}<button class="btn btn-ghost" type="button" onclick={() => linkedSource && vm.openApiSpecSource(linkedSource.id)}>{linkedSource.name}</button>{/if}
+        </span>
+      {/if}
+    </SettingRow>
+  </div>
+  {:else}
+  {#if !connected && workspaceSpecs.length}
+    <div class="settings-list">
+      <SettingRow title="Workspace API spec" description="Link a spec listed under API specs. Its version is pinned on the spec." element="div">
+        <span class="openapi-linked-actions">
+          <Select value={linkSpecId} options={workspaceSpecs.map(spec => ({ value: spec.id, label: spec.path ? `${spec.name} · ${spec.path}` : spec.name }))} className="setting-select" ariaLabel="Workspace API spec" onChange={value => (linkSpecId = value)} />
+          <button class="btn btn-secondary" type="button" disabled={!linkSpecId || busy || workspaceBlocked} onclick={() => run(() => vm.connectCollectionToApiSpec(collection.id, linkSpecId))}>Link</button>
+        </span>
+      </SettingRow>
+    </div>
+  {/if}
   <div class="settings-list">
     <SettingRow title="Spec source" element="div" className="openapi-source-setting">
       {#snippet description()}A URL, or a file path relative to the workspace folder. <code>&#123;&#123;variables&#125;&#125;</code> work.{/snippet}
@@ -138,8 +172,12 @@
     {/if}
   </div>
 
+  {/if}
+
   <div class="openapi-sync-foot">
-    {#if connected}
+    {#if connected && collection.openapi?.spec}
+      <span class="openapi-sync-hint">The spec from the last sync is kept in <code>openapi/spec.json</code> next to <code>collection.yml</code>. Commit it with the collection so teammates see the same changes.</span>
+    {:else if connected}
       <span class="openapi-sync-hint">The spec from the last sync is kept in <code>openapi/spec.json</code> next to <code>collection.yml</code>. Commit it with the collection so teammates see the same changes.</span>
       <button class="btn btn-primary" type="button" disabled={!dirty || !draft.source || busy || workspaceBlocked} onclick={save}>Save</button>
     {:else}

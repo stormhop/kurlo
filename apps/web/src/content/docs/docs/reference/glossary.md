@@ -5,6 +5,10 @@ description: Short definitions of the terms used across the Kurlo docs, from wor
 
 The terms the docs use, in alphabetical order, each with a link to where it is explained in full.
 
+## API spec
+
+An OpenAPI or Swagger spec listed in the workspace, read only, from a Git repository, a URL or a file (unreleased). Kurlo shows it as an API reference and can keep a collection in step with the version you pin. See [API specs and reference](/docs/guides/openapi-sync/api-specs/).
+
 ## Assertion
 
 A check on a response that needs no code, such as `status equals 200` or `body.items is of type array`. Assertions sit next to test scripts and count the same way in the runner, the CLI and CI. See [Assertions](/docs/guides/scripting/assertions/).

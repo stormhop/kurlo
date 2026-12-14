@@ -636,7 +636,7 @@ test.describe('Starred requests', () => {
       const head = page.getByRole('button', { name: 'Starred 40' });
       await expect(head).toHaveAttribute('aria-expanded', 'true');
       const list = page.locator('.starred-list');
-      const collectionsHead = page.locator('.collections-head');
+      const collectionsHead = page.locator('.collections-head').filter({ hasText: 'Collections' });
 
       const geometry = await list.evaluate(node => {
         const row = node.querySelector('.collection-request-wrap')!.getBoundingClientRect().height;

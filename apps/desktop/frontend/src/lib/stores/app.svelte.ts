@@ -94,6 +94,7 @@ import { trashFeature, type TrashEntry } from './features/trash';
 import { mkSioEventRow, socketioFormFeature } from './features/socketioForm';
 import { mockServerFeature } from './features/mockServer';
 import { openApiSyncFeature, type OpenApiReviewState, type OpenApiSyncStatus } from './features/openapiSync';
+import { apiSpecsFeature, type ApiSpecStatus, type ApiSpecView } from './features/apiSpecs';
 import { dialogFeature } from './features/dialogs';
 import { environmentFeature, readEnvironmentView, type EnvironmentView } from './features/environments';
 import { environmentMenuGroups, type EnvironmentMenuGroups } from '../collectionEnvironments';
@@ -349,6 +350,37 @@ class AppVM {
   declare startOpenApiScheduler: typeof openApiSyncFeature.startOpenApiScheduler;
   declare stopOpenApiScheduler: typeof openApiSyncFeature.stopOpenApiScheduler;
   declare openOpenApiSettings: typeof openApiSyncFeature.openOpenApiSettings;
+  declare workspaceApiSpecs: typeof apiSpecsFeature.workspaceApiSpecs;
+  declare apiSpecById: typeof apiSpecsFeature.apiSpecById;
+  declare apiSpecSourceById: typeof apiSpecsFeature.apiSpecSourceById;
+  declare apiSpecStatusOf: typeof apiSpecsFeature.apiSpecStatusOf;
+  declare setApiSpecStatus: typeof apiSpecsFeature.setApiSpecStatus;
+  declare collectionsForApiSpec: typeof apiSpecsFeature.collectionsForApiSpec;
+  declare saveWorkspaceApiSpecs: typeof apiSpecsFeature.saveWorkspaceApiSpecs;
+  declare addApiSpecSource: typeof apiSpecsFeature.addApiSpecSource;
+  declare linkCollectionToApiSpec: typeof apiSpecsFeature.linkCollectionToApiSpec;
+  declare createCollectionFromApiSpec: typeof apiSpecsFeature.createCollectionFromApiSpec;
+  declare connectCollectionToApiSpec: typeof apiSpecsFeature.connectCollectionToApiSpec;
+  declare removeApiSpecSource: typeof apiSpecsFeature.removeApiSpecSource;
+  declare removeApiSpec: typeof apiSpecsFeature.removeApiSpec;
+  declare setApiSpecFollow: typeof apiSpecsFeature.setApiSpecFollow;
+  declare pinApiSpecVersion: typeof apiSpecsFeature.pinApiSpecVersion;
+  declare acknowledgeApiSpecChange: typeof apiSpecsFeature.acknowledgeApiSpecChange;
+  declare apiSpecCacheKey: typeof apiSpecsFeature.apiSpecCacheKey;
+  declare loadApiSpec: typeof apiSpecsFeature.loadApiSpec;
+  declare refreshApiSpecSource: typeof apiSpecsFeature.refreshApiSpecSource;
+  declare checkApiSpecSource: typeof apiSpecsFeature.checkApiSpecSource;
+  declare checkApiSpec: typeof apiSpecsFeature.checkApiSpec;
+  declare listApiSpecVersionsFor: typeof apiSpecsFeature.listApiSpecVersionsFor;
+  declare apiSpecSchedulerTick: typeof apiSpecsFeature.apiSpecSchedulerTick;
+  declare openApiSpecView: typeof apiSpecsFeature.openApiSpecView;
+  declare openApiSpecSource: typeof apiSpecsFeature.openApiSpecSource;
+  declare openApiReference: typeof apiSpecsFeature.openApiReference;
+  declare setApiReferenceView: typeof apiSpecsFeature.setApiReferenceView;
+  declare closeApiSpecView: typeof apiSpecsFeature.closeApiSpecView;
+  declare openAddApiSpecs: typeof apiSpecsFeature.openAddApiSpecs;
+  declare closeAddApiSpecs: typeof apiSpecsFeature.closeAddApiSpecs;
+  declare tryApiOperation: typeof apiSpecsFeature.tryApiOperation;
   declare mockServerTargetCollectionId: typeof mockServerFeature.mockServerTargetCollectionId;
   declare mockServerRoutes: typeof mockServerFeature.mockServerRoutes;
   declare mockServerLiveSignature: typeof mockServerFeature.mockServerLiveSignature;
@@ -1568,6 +1600,12 @@ class AppVM {
   collectionImportToast = $state('');
   openApiSync = $state<Record<string, OpenApiSyncStatus>>({});
   openApiReview = $state<OpenApiReviewState | null>(null);
+  apiSpecStatus = $state<Record<string, ApiSpecStatus>>({});
+  apiSpecSourceChecking = $state<Record<string, boolean>>({});
+  apiSpecSourceErrors = $state<Record<string, string>>({});
+  apiSpecView = $state<ApiSpecView | null>(null);
+  apiSpecDialog = $state<{ open: boolean; sourceId: string }>({ open: false, sourceId: '' });
+  apiSpecReturnView: TopView = 'overview';
   trash = $state<TrashEntry[]>([]);
   undoEntryId = $state('');
   collectionImportSummary = $state('');
@@ -2319,6 +2357,7 @@ applyFeatures(
   trashFeature,
   mockServerFeature,
   openApiSyncFeature,
+  apiSpecsFeature,
   realtimeFeature,
   collectionRunnerDerivedFeature,
   collectionRunnerFeature,

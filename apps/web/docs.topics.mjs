@@ -132,6 +132,7 @@ export const DOCS_TOPICS = {
   ],
   '/docs/guides/openapi-sync/': [
     ['connect', 'Connect an OpenAPI spec'],
+    ['api-specs', 'API specs and reference'],
     ['review', 'Review OpenAPI changes'],
     ['comparison', 'What sync compares'],
     ['automation', 'OpenAPI sync in CI and teams'],

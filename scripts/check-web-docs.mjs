@@ -440,6 +440,7 @@ function checkScreenshotInventory() {
     'graphql-query-builder.png', 'graphql-builder-variables.png',
     'scripting-pre-request.png', 'script-completion-api.png', 'script-completion-environment.png', 'script-completion-requests.png',
     'response-timeline.png', 'find-replace.png', 'environment-pinned-switcher.png', 'collection-runner-setup.png',
+    'api-specs-add.png', 'api-specs-reference.png', 'api-specs-source.png',
   ];
   for (const name of expected) {
     const path = join(screenshotsRoot, name);

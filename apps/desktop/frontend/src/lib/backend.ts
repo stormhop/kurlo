@@ -475,6 +475,50 @@ export async function readOpenApiSourceFile(source: string): Promise<OpenApiSpec
   return (await window.go?.api?.App?.ReadOpenAPISourceFile?.(source)) ?? NO_BRIDGE_SPEC;
 }
 
+export type ApiSpecLocation = { repo: string; follow: string; branch: string; path: string; version: string };
+export type ApiSpecCandidate = { path: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; refFiles: number; referencedBy: number; error?: string };
+export type ApiSpecRepoInfo = { repo: string; defaultBranch: string; branch: string; commit: string; branches: string[]; tags: string[]; candidates: ApiSpecCandidate[]; fetchedAt: number; truncated?: boolean; error?: string };
+export type ApiSpecVersion = { version: string; commit: string; date: string; latest?: boolean };
+export type ApiSpecVersionsResult = { follow: string; versions: ApiSpecVersion[]; head: string; fetchedAt: number; error?: string };
+export type ApiSpecReadResult = { content: string; title: string; version: string; ref: string; commit: string; date: string; files: string[]; warnings?: string[]; fetchedAt: number; error?: string };
+
+const NO_BRIDGE_API_SPECS = 'API specs from Git are only available in the desktop app.';
+
+function emptyApiSpecRead(error: string): ApiSpecReadResult {
+  return { content: '', title: '', version: '', ref: '', commit: '', date: '', files: [], fetchedAt: 0, error };
+}
+
+export async function inspectApiSpecRepo(repo: string, branch: string, fetch: boolean): Promise<ApiSpecRepoInfo> {
+  const result = await window.go?.api?.App?.InspectAPISpecRepo?.(repo, branch, fetch) as ApiSpecRepoInfo | undefined;
+  if (!result) return { repo, defaultBranch: '', branch: '', commit: '', branches: [], tags: [], candidates: [], fetchedAt: 0, error: NO_BRIDGE_API_SPECS };
+  return { ...result, branches: result.branches ?? [], tags: result.tags ?? [], candidates: result.candidates ?? [] };
+}
+
+export async function fetchApiSpecRepo(repo: string): Promise<{ fetchedAt: number; error?: string }> {
+  const result = await window.go?.api?.App?.FetchAPISpecRepo?.(repo);
+  if (!result) return { fetchedAt: 0, error: NO_BRIDGE_API_SPECS };
+  return { fetchedAt: result.fetchedAt ?? 0, ...(result.error ? { error: result.error } : {}) };
+}
+
+export async function listApiSpecVersions(location: ApiSpecLocation): Promise<ApiSpecVersionsResult> {
+  const result = await window.go?.api?.App?.ListAPISpecVersions?.(location) as ApiSpecVersionsResult | undefined;
+  if (!result) return { follow: location.follow, versions: [], head: '', fetchedAt: 0, error: NO_BRIDGE_API_SPECS };
+  return { ...result, versions: result.versions ?? [] };
+}
+
+export async function readApiSpec(location: ApiSpecLocation): Promise<ApiSpecReadResult> {
+  const result = await window.go?.api?.App?.ReadAPISpec?.(location) as ApiSpecReadResult | undefined;
+  if (!result) return emptyApiSpecRead(NO_BRIDGE_API_SPECS);
+  return { ...result, files: result.files ?? [] };
+}
+
+export async function readApiSpecFile(source: string): Promise<ApiSpecReadResult> {
+  const result = await window.go?.api?.App?.ReadAPISpecFile?.(source) as ApiSpecReadResult | undefined;
+  if (result) return { ...result, files: result.files ?? [] };
+  const legacy = await readOpenApiSourceFile(source);
+  return { ...emptyApiSpecRead(legacy.error ?? ''), content: legacy.content, ...(legacy.error ? {} : { error: undefined }) };
+}
+
 export async function readCollectionTextFiles(root: string): Promise<CollectionTextFilesResult> {
   return (await window.go?.api?.App?.ReadCollectionTextFiles?.(root)) ?? { root, name: '', files: [], error: 'Wails bridge not available' };
 }

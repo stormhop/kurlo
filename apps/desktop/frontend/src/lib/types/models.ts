@@ -162,8 +162,18 @@ export type PreviewHeader = { key: string; value: string; note: string; overridd
 export type ResponseLine = { number: number; html: string; hasCurrentMatch?: boolean };
 export type WorkspaceDiagnostic = import('../backend').WorkspaceDiagnostic;
 
+export type ApiSpecFollow = 'version' | 'tag' | 'branch';
+export type ApiSpecSource = {
+  id: string; name: string;
+  git?: string; url?: string; file?: string;
+  follow?: ApiSpecFollow; branch?: string;
+  headers?: KVRow[]; skipTlsVerification?: boolean;
+};
+export type ApiSpec = { id: string; name: string; source: string; path?: string; version?: string };
+export type WorkspaceApiSpecs = { sources: ApiSpecSource[]; specs: ApiSpec[] };
 export type Workspace = {
   id: string; name: string; filesystemName: string; description: string;
+  apiSpecs?: WorkspaceApiSpecs;
   readmeIssue?: string;
   workspaceDiagnostics?: WorkspaceDiagnostic[];
   isInvalid?: boolean;
@@ -227,6 +237,7 @@ export type Collection = {
 };
 export type OpenApiSource = {
   source: string;
+  spec?: string;
   headers?: KVRow[];
   intervalMinutes?: number;
   skipTlsVerification?: boolean;

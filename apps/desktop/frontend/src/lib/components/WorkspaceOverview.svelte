@@ -12,6 +12,9 @@
   import MenuIcon from './MenuIcon.svelte';
   import RequestTypeBadge from './RequestTypeBadge.svelte';
   import { requestTabLabel, statusClass } from '../utils';
+  import { vm } from '../stores/app.svelte';
+  import { apiSpecFollow, apiSpecSourceLabel } from '../apiSpecs';
+  import type { ApiSpec } from '../types/models';
   import type { CollectionGroup, FolderGroup, RequestHistoryEntry, SavedRequest, Workspace } from '../types/models';
   import type { SettingsTab } from '../stores/ui';
   import type { WorkspaceDiagnostic } from '../backend';
@@ -113,10 +116,30 @@
     return rows;
   });
 
+  const apiSpecs = $derived(vm.workspaceApiSpecs());
+  const specRows = $derived((apiSpecs?.specs ?? []).map(spec => {
+    const source = apiSpecs?.sources.find(item => item.id === spec.source);
+    return { spec, source, label: source ? apiSpecSourceLabel(source) : spec.source };
+  }));
+
+  function specVersion(spec: ApiSpec, follow: string) {
+    const status = vm.apiSpecStatusOf(spec.id);
+    return follow === 'branch' ? status.version : spec.version || status.version;
+  }
+
+  function specAttention(spec: ApiSpec) {
+    const status = vm.apiSpecStatusOf(spec.id);
+    if (status.state === 'error') return { kind: 'error', text: status.message };
+    if (status.newer) return { kind: 'warning', text: `${status.newer} available` };
+    if (status.silent) return { kind: 'warning', text: `${status.silent} changed without a new version` };
+    return null;
+  }
+
   let summary = $derived([
     `${collectionGroups.length} ${collectionGroups.length === 1 ? 'collection' : 'collections'}`,
     `${requestCount} ${requestCount === 1 ? 'request' : 'requests'}`,
     `${environmentCount} ${environmentCount === 1 ? 'environment' : 'environments'}`,
+    ...(specRows.length ? [`${specRows.length} API ${specRows.length === 1 ? 'spec' : 'specs'}`] : []),
   ].join(' · '));
 
   let isEmpty = $derived(collectionGroups.length === 0 && requestCount === 0);
@@ -299,8 +322,8 @@
 
       {#if collectionGroups.length}
         <section class="overview-section" aria-labelledby="overview-collections-title">
-          <h2 id="overview-collections-title">Collections</h2>
-          <div class="overview-list">
+          <h2 id="overview-collections-title">Collections{' '}<span class="overview-count">{collectionGroups.length}</span></h2>
+          <div class="overview-list overview-list-scroll">
             {#each collectionGroups as group (group.collection.id)}
               {@const folders = countFolders(group.folders)}
               <button class="overview-row overview-collection-row" type="button" onclick={() => openCollection(group.collection.id)} disabled={workspaceBlocked || group.collection.isInvalid}>
@@ -320,6 +343,7 @@
           </div>
         </section>
       {/if}
+
     </div>
 
     <aside class="overview-side">
@@ -352,6 +376,41 @@
           {#if shortcutCombo('shortcut-help')}<Keycaps combo={shortcutCombo('shortcut-help')} runtime={appRuntime} />{/if}
         </button>
       </section>
+
+      {#if !isEmpty || specRows.length}
+        <section class="overview-section" aria-labelledby="overview-specs-title">
+          <div class="overview-section-head">
+            <h2 id="overview-specs-title">API specs{#if specRows.length}{' '}<span class="overview-count">{specRows.length}</span>{/if}</h2>
+            {#if specRows.length}
+              <button class="btn btn-ghost btn-sm" type="button" onclick={() => vm.openAddApiSpecs()} disabled={workspaceBlocked}><AddCloseIcon add /> Add</button>
+            {/if}
+          </div>
+          {#if specRows.length}
+            <div class="overview-list overview-list-scroll">
+              {#each specRows as row (row.spec.id)}
+                {@const attention = specAttention(row.spec)}
+                {@const version = specVersion(row.spec, apiSpecFollow(row.source))}
+                <button class="overview-row overview-spec-row" type="button" onclick={() => vm.openApiReference({ specId: row.spec.id })}>
+                  <MenuIcon name="docs" />
+                  <span class="overview-spec-text">
+                    <span class="overview-row-name">{row.spec.name}</span>
+                    <span class="overview-row-meta">
+                      {#if attention}<span class="overview-spec-dot" data-kind={attention.kind} aria-hidden="true"></span>{/if}
+                      {attention ? attention.text : `${row.label}${row.spec.path ? ` · ${row.spec.path}` : ''}`}
+                    </span>
+                  </span>
+                  <span class="overview-spec-version">{version}</span>
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <button class="overview-spec-empty" type="button" onclick={() => vm.openAddApiSpecs()} disabled={workspaceBlocked}>
+              <AddCloseIcon add />
+              <span>Add the OpenAPI specs this workspace depends on, from Git, a URL or a file, and read them as an API reference.</span>
+            </button>
+          {/if}
+        </section>
+      {/if}
 
       <section class="overview-section overview-readme" aria-labelledby="overview-readme-title">
         <div class="overview-section-head">

@@ -14,6 +14,7 @@
   import { openAddSecretProvider, openSecretProviders } from '../secretProvidersNav';
   import { checkAllSecretProviders, clearSecretValues } from '../stores/secretProviders.svelte';
   import OpenApiReviewModal from './OpenApiReviewModal.svelte';
+  import ApiSpecAddDialog from './ApiSpecAddDialog.svelte';
 
   $effect(() => {
     if (vm.yamlEditorOpen) void lazy.loadWorkspaceYAMLEditor();
@@ -125,6 +126,10 @@
     onSave={vm.saveMissingSecrets}
     onDismiss={vm.dismissMissingSecretsWizard}
   />
+{/if}
+
+{#if vm.apiSpecDialog.open}
+  <ApiSpecAddDialog />
 {/if}
 
 {#if vm.openApiReview}

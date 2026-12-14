@@ -2,6 +2,7 @@
   import Chevron from './Chevron.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
+  import { vm as apiSpecVm } from '../stores/app.svelte';
   import ProxyIcon from './ProxyIcon.svelte';
   import { tabListKeyboard } from '../a11y';
   import { middleClick } from '../middleClick';
@@ -429,6 +430,14 @@
     if (workspaceBlocked) return;
     requestTabMenu = { id, x: event.clientX, y: event.clientY };
   }
+
+  function apiSpecTabTitle() {
+    const view = apiSpecVm.apiSpecView;
+    if (!view) return '';
+    if (view.kind === 'source') return apiSpecVm.apiSpecSourceById(view.sourceId)?.name ?? 'API specs';
+    const name = view.specId ? apiSpecVm.apiSpecById(view.specId)?.name : apiSpecVm.collections.find(collection => collection.id === view.collectionId)?.name;
+    return `${name ?? 'API'} · Reference`;
+  }
 </script>
 
 {#snippet overviewIcon()}
@@ -530,7 +539,7 @@
                     {/if}
                   </span>
                   <span>{workspace.name}</span>
-                  <small>{workspace.isInvalid ? 'Fix workspace.yml first' : `${workspaceCollectionCountFor(workspace.id)} collections · ${workspaceRequestCountFor(workspace.id)} requests`}</small>
+                  <small>{workspace.isInvalid ? 'Fix workspace.yml first' : `${workspaceCollectionCountFor(workspace.id)} collections · ${workspaceRequestCountFor(workspace.id)} requests${workspace.apiSpecs?.specs.length ? ` · ${workspace.apiSpecs.specs.length} API spec${workspace.apiSpecs.specs.length === 1 ? '' : 's'}` : ''}`}</small>
                 </button>
                 {#if workspaces.length >= 2}
                   <button class="btn btn-ghost btn-danger btn-icon workspace-delete-btn" type="button" onclick={(event) => { event.stopPropagation(); deleteWorkspace(workspace.id); }} aria-label="Delete workspace" disabled={workspaceBlocked || workspace.isInvalid}>
@@ -627,6 +636,15 @@
             <span class="tab-title">{activeFolderSettingsPath.at(-1) ?? activeCollectionSettings.name}</span>
           </button>
           <button class="tab-close" type="button" onclick={closeCollectionSettings} aria-label="Close collection settings" disabled={workspaceBlocked}><AddCloseIcon /></button>
+        </div>
+      {/if}
+      {#if apiSpecVm.apiSpecView}
+        <div class="saved-request-tab runner-tab apispec-tab" class:active={topView === 'apispec'} use:middleClick={() => apiSpecVm.closeApiSpecView()}>
+          <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'apispec'} tabindex={topView === 'apispec' ? 0 : -1} onclick={() => (topView = 'apispec')}>
+            <MenuIcon name="docs" />
+            <span class="tab-title">{apiSpecTabTitle()}</span>
+          </button>
+          <button class="tab-close" type="button" onclick={() => apiSpecVm.closeApiSpecView()} aria-label="Close API spec tab"><AddCloseIcon /></button>
         </div>
       {/if}
       {#if agentTabOpen}
@@ -735,6 +753,12 @@
               <button class="menu-item" role="option" class:active={topView === 'collection'} aria-selected={topView === 'collection'} type="button" onclick={() => pickTab(() => (topView = 'collection'))} disabled={workspaceBlocked}>
                 {@render collectionIcon()}
                 <span class="tab-overflow-name">{activeFolderSettingsPath.at(-1) ?? activeCollectionSettings.name}</span>
+              </button>
+            {/if}
+            {#if apiSpecVm.apiSpecView}
+              <button class="menu-item" role="option" aria-selected={topView === 'apispec'} type="button" onclick={() => pickTab(() => (topView = 'apispec'))}>
+                <MenuIcon name="docs" />
+                <span class="tab-overflow-name">{apiSpecTabTitle()}</span>
               </button>
             {/if}
             {#if agentTabOpen}

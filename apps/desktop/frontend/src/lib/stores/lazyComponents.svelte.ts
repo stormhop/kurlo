@@ -114,6 +114,11 @@ class AppLazyComponents {
     if (!this.GitWorkspaceComponent) this.GitWorkspaceComponent = (await import('../components/GitWorkspace.svelte')).default as LazyComponent;
   }
 
+  ApiSpecWorkspaceComponent = $state<LazyComponent | null>(null);
+  async loadApiSpecWorkspace() {
+    if (!this.ApiSpecWorkspaceComponent) this.ApiSpecWorkspaceComponent = (await import('../components/ApiSpecWorkspace.svelte')).default as LazyComponent;
+  }
+
   async loadMockServerWorkspace() {
     if (!this.MockServerWorkspaceComponent) this.MockServerWorkspaceComponent = (await import('../components/MockServerWorkspace.svelte')).default as LazyComponent;
   }
@@ -296,6 +301,7 @@ class AppLazyComponents {
     if (state.topView === 'git') void this.loadGitWorkspace();
     if (state.topView === 'runner') void this.loadCollectionRunnerWorkspace();
     if (state.topView === 'mock') void this.loadMockServerWorkspace();
+    if (state.topView === 'apispec') void this.loadApiSpecWorkspace();
     if (state.topView === 'loadtest') void this.loadLoadTestWorkspace();
     if (state.requestType === 'graphql' && state.requestTab === 'query') void this.loadGraphQLQueryTab();
     if (state.requestType === 'graphql' && state.requestTab === 'schema') void this.loadGraphQLSchemaTab();

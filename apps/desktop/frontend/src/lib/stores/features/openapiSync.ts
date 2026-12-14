@@ -1,4 +1,4 @@
-import { deleteOpenApiBaseSpec, readOpenApiBaseSpec, readOpenApiSourceFile, sendHttpRequest, writeOpenApiBaseSpec } from '../../backend';
+import { deleteOpenApiBaseSpec, readApiSpecFile, readOpenApiBaseSpec, sendHttpRequest, writeOpenApiBaseSpec } from '../../backend';
 import { emptyAuthConfig, emptyHttpRequest } from '../../wire';
 import type { Collection, OpenApiSource, PersistRequestStore, SavedRequest, Workspace } from '../../types/models';
 import { normalizeOpenApiSource, openApiSourceIsUrl } from '../../openapiSource';
@@ -113,6 +113,10 @@ type OpenApiSyncHost = {
   storeOpenApiBase: (collectionId: string, text: string) => Promise<boolean>;
   saveOpenApiSource: (collectionId: string, source: OpenApiSource | undefined) => Promise<boolean>;
   openApiSchedulerTick: () => void;
+  apiSpecSchedulerTick?: () => void;
+  refreshApiSpecSource?: (sourceId: string, options?: { force?: boolean; workspaceId?: string }) => Promise<boolean>;
+  apiSpecById?: (specId: string, workspaceId?: string) => { source: string } | undefined;
+  loadApiSpec?: (specId: string, version?: string, workspaceId?: string) => Promise<{ result: { content: string }; spec: unknown; hash: string }>;
 };
 
 export const openApiSyncFeature = {
@@ -132,6 +136,14 @@ export const openApiSyncFeature = {
   async fetchOpenApiSpec(this: OpenApiSyncHost, collection: Collection, conditional: boolean): Promise<FetchedSpec> {
     const source = collection.openapi;
     if (!source) throw new Error('This collection has no OpenAPI source.');
+    if (source.spec) {
+      const linked = this.apiSpecById?.(source.spec, collection.workspaceId);
+      if (!linked || !this.loadApiSpec) throw new Error('The API spec linked to this collection is no longer in the workspace.');
+      await this.refreshApiSpecSource?.(linked.source, { force: !conditional, workspaceId: collection.workspaceId });
+      const loadedSpec = await this.loadApiSpec(source.spec, undefined, collection.workspaceId);
+      if (conditional && loadedSpec.hash === localRecord(collection.id).etag) return { kind: 'unchanged' };
+      return { kind: 'spec', spec: loadedSpec.spec, text: loadedSpec.result.content, hash: loadedSpec.hash, etag: loadedSpec.hash, lastModified: '', sourceUrl: '' };
+    }
     const values: Record<string, string> = {};
     for (const row of collection.defaults.variables ?? []) if (row.enabled && row.key.trim()) values[row.key] = row.value;
     Object.assign(values, this.activeEnvironmentValues());
@@ -139,7 +151,7 @@ export const openApiSyncFeature = {
     const { parseOpenApiResponse } = await import('../../openapi');
     const { openApiSpecHash } = await import('../../openapiSync');
     if (!openApiSourceIsUrl(resolved)) {
-      const file = await readOpenApiSourceFile(resolved);
+      const file = await readApiSpecFile(resolved);
       if (file.error) throw new Error(file.error);
       const hash = await openApiSpecHash(file.content);
       if (conditional && hash === localRecord(collection.id).etag) return { kind: 'unchanged' };
@@ -358,7 +370,7 @@ export const openApiSyncFeature = {
     const collection = this.collections.find(candidate => candidate.id === collectionId);
     if (!collection || collection.isInvalid) return false;
     const next = normalizeOpenApiSource(source);
-    const sourceChanged = (collection.openapi?.source ?? '') !== (next?.source ?? '');
+    const sourceChanged = (collection.openapi?.source ?? '') !== (next?.source ?? '') || (collection.openapi?.spec ?? '') !== (next?.spec ?? '');
     this.collections = this.collections.map(candidate => {
       if (candidate.id !== collectionId) return candidate;
       const { openapi: _old, ...rest } = candidate;
@@ -413,6 +425,7 @@ export const openApiSyncFeature = {
 
   openApiSchedulerTick(this: OpenApiSyncHost) {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    this.apiSpecSchedulerTick?.();
     const now = Date.now();
     for (const collection of this.collections) {
       const interval = collection.openapi?.intervalMinutes ?? 0;

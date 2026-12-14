@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/backend', () => ({
   sendHttpRequest: vi.fn(),
-  readOpenApiSourceFile: vi.fn(),
+  readApiSpecFile: vi.fn(),
   readOpenApiBaseSpec: vi.fn(),
   writeOpenApiBaseSpec: vi.fn(async () => ''),
   deleteOpenApiBaseSpec: vi.fn(async () => ''),
 }));
 
-import { readOpenApiSourceFile, sendHttpRequest } from '../lib/backend';
+import { readApiSpecFile, sendHttpRequest } from '../lib/backend';
 import { openApiSyncFeature } from '../lib/stores/features/openapiSync';
 import { makeCollection } from '../lib/normalizers';
 import type { Collection } from '../lib/types/models';
@@ -52,7 +52,7 @@ beforeEach(() => {
   localStorage.clear();
   page.visibilityState = 'visible';
   vi.mocked(sendHttpRequest).mockReset();
-  vi.mocked(readOpenApiSourceFile).mockReset();
+  vi.mocked(readApiSpecFile).mockReset();
 });
 
 describe('fetchOpenApiSpec', () => {
@@ -86,9 +86,9 @@ describe('fetchOpenApiSpec', () => {
 
   it('reads a local file source and treats an identical file as unchanged', async () => {
     const collection = syncedCollection('../api/openapi.yaml');
-    vi.mocked(readOpenApiSourceFile).mockResolvedValue({ content: spec, exists: true, path: '/repo/api/openapi.yaml' });
+    vi.mocked(readApiSpecFile).mockResolvedValue({ content: spec, title: 'Pets', version: '', ref: '', commit: '', date: '', files: ['openapi.yaml'], fetchedAt: 0 });
     const first = await openApiSyncFeature.fetchOpenApiSpec.call(host([collection]) as never, collection, true);
-    expect(readOpenApiSourceFile).toHaveBeenCalledWith('../api/openapi.yaml');
+    expect(readApiSpecFile).toHaveBeenCalledWith('../api/openapi.yaml');
     expect(sendHttpRequest).not.toHaveBeenCalled();
     expect(first.kind).toBe('spec');
     localStorage.setItem('kurlo.openapiSync.v1', JSON.stringify({ [collection.id]: { etag: first.kind === 'spec' ? first.etag : '' } }));

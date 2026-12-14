@@ -62,7 +62,7 @@ function violations(check: (decl: { selector: string; property: string; value: s
 
 const KIT_BUTTON_CLASSES = new Set(['btn', 'btn-link', 'menu-item', 'segmented-item', 'field', 'option-card', 'tab']);
 const SPECIAL_BUTTON_CLASSES = new Set([
-  'about-item', 'activity-rail-btn', 'capture-host-link', 'capture-recent-open', 'capture-pill-button', 'capture-row', 'capture-rule-main', 'kafka-record', 'kafka-topic-name', 'loadtest-step-wait', 'agent-change-head', 'agent-picker-trigger', 'agent-tool-toggle', 'ai-combo-option', 'btn-send', 'btn-send-caret', 'code-panel-resizer', 'collection-collapse',
+  'about-item', 'activity-rail-btn', 'apiref-op', 'apispec-sidebar-row', 'capture-host-link', 'capture-recent-open', 'capture-pill-button', 'capture-row', 'capture-rule-main', 'kafka-record', 'kafka-topic-name', 'loadtest-step-wait', 'agent-change-head', 'agent-picker-trigger', 'agent-tool-toggle', 'ai-combo-option', 'btn-send', 'btn-send-caret', 'code-panel-resizer', 'collection-collapse',
   'collection-empty-row', 'collection-name', 'collection-request', 'cookie-domain-item', 'cookie-row-main', 'date-picker-day',
   'dialog-choice-card', 'disclosure-toggle', 'env-color-swatch', 'env-matrix-inherited', 'env-matrix-not-set',
   'cookie-nav-item', 'env-matrix-unset', 'env-type-toggle', 'environment-globals-item', 'environment-item-main',
@@ -72,7 +72,7 @@ const SPECIAL_BUTTON_CLASSES = new Set([
   'graphql-explorer-footer-action', 'graphql-explorer-introspection-link', 'graphql-introspection-status',
   'graphql-panel-tab-btn', 'grpc-method-option', 'history-day-toggle', 'history-entry-main',
   'input-validation-anchor', 'kv-auto-toggle', 'kv-col-resizer', 'method-trigger', 'mock-row-name',
-  'mock-url', 'openapi-update-dot', 'overview-name', 'overview-row', 'overview-tile', 'palette-command', 'panel-divider', 'pinned-head', 'response-fold-toggle', 'response-time-trigger',
+  'mock-url', 'openapi-update-dot', 'overview-name', 'overview-row', 'overview-spec-empty', 'overview-tile', 'palette-command', 'panel-divider', 'pinned-head', 'response-fold-toggle', 'response-time-trigger',
   'saved-messages-load', 'saved-request-tab-btn', 'search-picker-option', 'secret-browser-crumb', 'secret-browser-item', 'secret-chip', 'secret-provider-open', 'secret-sidebar-empty', 'secret-sidebar-item', 'secret-sidebar-title', 'secret-type-tile', 'secret-usage-group', 'secret-usage-row', 'settings-nav-item', 'shortcut-combo', 'side-request-open', 'sidebar-divider', 'sse-event-main',
   'subfolder-collapse', 'support-link-card', 'tab-close', 'theme-menu-item', 'theme-menu-mode', 'theme-menu-scrim',
   'version-pill', 'win-control', 'workspace-diagnostic-chip', 'workspace-menu-footer', 'workspace-menu-select',
