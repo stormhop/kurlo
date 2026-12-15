@@ -37,8 +37,9 @@ only, `npm run frontend:dev` serves the frontend by itself — note that the Wai
 unavailable there, so anything touching the backend (sending requests, persistence, file
 dialogs) won't work.
 
-If you change the app icon, `wails dev` caches the generated `iconfile.icns`. Run
-`make clean && make dev` to pick up the new one.
+On macOS, `make dev` keeps your custom app icon across rebuilds. Wails temporarily
+moves the Finder icon out of the app bundle for signing and restores it before
+launch. Release builds use the icon from `apps/desktop/build/appicon.png`.
 
 ## What CI enforces
 

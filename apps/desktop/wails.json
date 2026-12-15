@@ -7,6 +7,12 @@
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev -- --host 127.0.0.1",
   "frontend:dev:serverUrl": "auto",
+  "preBuildHooks": {
+    "darwin/*": "/bin/bash ../darwin/preserve-icon.sh prepare"
+  },
+  "postBuildHooks": {
+    "darwin/*": "/bin/bash ../darwin/preserve-icon.sh restore"
+  },
   "info": {
     "companyName": "Kurlo",
     "productName": "Kurlo",

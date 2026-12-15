@@ -17,6 +17,8 @@
         <string>{{.Info.ProductVersion}}</string>
         <key>CFBundleIconFile</key>
         <string>iconfile</string>
+        <key>KurloRestoreDevIcon</key>
+        <true/>
         <key>LSMinimumSystemVersion</key>
         <string>12.0</string>
         <key>NSHighResolutionCapable</key>
