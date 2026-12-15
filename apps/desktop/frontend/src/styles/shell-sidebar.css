@@ -503,9 +503,27 @@
   box-shadow: var(--focus-ring);
 }
 
-.collection-root-icon {
-  flex: 0 0 auto;
+.collection-folder .collection-glyph {
+  width: 1.125rem;
+  height: var(--control-xs);
+  padding: 0;
+}
+
+.collection-subfolder .folder-glyph {
+  width: 1rem;
+  height: var(--control-xs);
+  padding: 0;
   color: var(--text-2);
+}
+
+.collection-subfolder.customizing,
+.collection-folder.customizing {
+  background: var(--hover);
+}
+
+.collection-subfolder.customizing .folder-menu-btn,
+.collection-folder.customizing .collection-menu-btn {
+  opacity: 1;
 }
 
 .collection-drag-handle {
@@ -1113,7 +1131,6 @@
 }
 
 .collection-drag-handle,
-.collection-root-icon,
 .folder-icon {
   display: none;
 }
@@ -1153,6 +1170,10 @@
 .collection-request-wrap,
 .collection-empty {
   --tree-step: 0.875rem;
+}
+
+.collection-subfolder:has(> .folder-glyph) {
+  grid-template-columns: 1rem 1rem minmax(0, 1fr) auto 1.5rem;
 }
 
 .collection-subfolder {

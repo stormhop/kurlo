@@ -12,7 +12,7 @@ function visibleFocusable(node: HTMLElement): HTMLElement[] {
     .filter((item) => !item.hasAttribute('disabled') && item.getAttribute('aria-hidden') !== 'true');
 }
 
-export function trapFocus(node: HTMLElement) {
+export function trapFocus(node: HTMLElement, { restoreFocus = true } = {}) {
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   function focusInitial() {
@@ -45,7 +45,7 @@ export function trapFocus(node: HTMLElement) {
   return {
     destroy() {
       node.removeEventListener('keydown', onKeydown);
-      previous?.focus();
+      if (restoreFocus) previous?.focus();
     },
   };
 }

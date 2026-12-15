@@ -27,6 +27,7 @@
   import ActivityRail from './lib/components/ActivityRail.svelte';
   import { agentSidebarMaxWidth } from './lib/stores/features/uiShell';
   import { rem, toLogicalPx } from './lib/uiScale';
+  import { collectionIcons } from './lib/collectionIcons.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
   import StatusBar from './lib/components/StatusBar.svelte';
   import WorkspaceChrome from './lib/components/WorkspaceChrome.svelte';
@@ -479,6 +480,8 @@
   });
 
   const requestSection = $derived(vm.requestFiles.active ? 'file' : vm.requestTab);
+  $effect.pre(() => collectionIcons.load(vm.requestFiles.root, vm.activeWorkspaceId));
+
   let previousRequestSectionKey = '';
   let previousFormRequestTab: typeof vm.requestTab | undefined;
   $effect(() => {

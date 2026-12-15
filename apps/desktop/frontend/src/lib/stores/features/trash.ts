@@ -1,4 +1,6 @@
 import { addCollectionFolderPath, folderPathStartsWith } from '../../collections';
+import { collectionIcons } from '../../collectionIcons.svelte';
+import type { FolderIcon } from '../../folderIcons';
 import { normalizeCollectionEnvironmentPins } from '../../collectionEnvironments';
 import type { Collection, Environment, FolderDefaults, SavedRequest, Workspace } from '../../types/models';
 import type { AiTurn } from './ai';
@@ -23,6 +25,7 @@ export type TrashEntry = {
   folderPath?: string[];
   folderPaths?: string[][];
   folderDefaults?: FolderDefaults[];
+  folderIcons?: FolderIcon[];
   environment?: { environment: Environment; index: number; childIds: string[]; pins: { collectionId: string; isDefault: boolean }[] };
   aiConversations?: [string, AiTurn[]][];
 };
@@ -122,6 +125,7 @@ export const trashFeature = {
       requests: placed(this.requests, new Set(requestIds)),
       collectionId: collection.id,
       folderPath: [...folderPath],
+      folderIcons: collectionIcons.detachFolders(collection, folderPath),
       folderPaths: clone((collection.folderPaths ?? []).filter(path => folderPathStartsWith(path, folderPath))),
       folderDefaults: clone((collection.folderDefaults ?? []).filter(folder => folderPathStartsWith(folder.path, folderPath))),
     });
@@ -133,6 +137,7 @@ export const trashFeature = {
       workspaceId: collection.workspaceId,
       requests: placed(this.requests, new Set(requestIds)),
       collectionId: collection.id,
+      folderIcons: collectionIcons.detachFolders(collection, []),
       collection: { collection: clone(collection), index: this.collections.findIndex(candidate => candidate.id === collection.id) },
     });
   },
@@ -209,6 +214,7 @@ export const trashFeature = {
         return next;
       });
     }
+    if (entry.folderIcons?.length) collectionIcons.restoreFolders(entry.workspaceId, entry.folderIcons);
     if (requests.length) this.requests = insertAt(this.requests, requests);
     const restoredIds = new Set(requests.map(({ item }) => item.id));
     const conversations = (entry.aiConversations ?? []).filter(([id]) => restoredIds.has(id) && !this.aiConversations?.get(id)?.length);

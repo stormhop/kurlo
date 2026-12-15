@@ -7,6 +7,8 @@ import {
 } from '../../collections';
 import { removeFolderDefaultsTree, renameFolderDefaults } from '../../collectionDefaults';
 import type { Collection, PersistRequestStore, RequestType, SavedRequest } from '../../types/models';
+import { collectionIcons } from '../../collectionIcons.svelte';
+import type { TrashEntry } from './trash';
 import type { TopView } from '../ui';
 
 type FolderHost = {
@@ -23,6 +25,10 @@ type FolderHost = {
   folderCollapseState: Record<string, boolean>;
   openRequestIds: string[];
   requests: SavedRequest[];
+  savedRequestSnapshots: Map<string, SavedRequest>;
+  unsavedRequestSnapshots: Map<string, SavedRequest>;
+  draftTargets: Map<string, { collectionId: string; folderPath: string[] }>;
+  trash: TrashEntry[];
   topView: TopView;
   applySavedRequest: (request: SavedRequest) => void;
   blankSavedRequest: (collectionId?: string, requestType?: RequestType) => SavedRequest;
@@ -44,6 +50,18 @@ type FolderHost = {
   folderRequestCount: (collectionId: string, folderPath: string[]) => number;
   createRequestInFolder: (collectionId: string, folderPath: string[], requestType?: RequestType) => Promise<void>;
 };
+
+function renameCollapsedPaths(host: FolderHost, collectionId: string, from: string[], to: string[]) {
+  const oldKey = host.folderCollapseKey(collectionId, from);
+  const newKey = host.folderCollapseKey(collectionId, to);
+  const collapsed = { ...host.folderCollapseState };
+  for (const [key, state] of Object.entries(host.folderCollapseState)) {
+    if (key !== oldKey && !key.startsWith(oldKey + '/')) continue;
+    collapsed[newKey + key.slice(oldKey.length)] = state;
+    delete collapsed[key];
+  }
+  host.folderCollapseState = collapsed;
+}
 
 export const folderFeature = {
   folderCollapseKey(this: FolderHost, collectionId: string, path: string[]) {
@@ -138,24 +156,50 @@ export const folderFeature = {
     if (!name || name === oldName) return;
     const newPath = [...folderPath.slice(0, -1), name];
     const collection = this.collections.find(candidate => candidate.id === collectionId);
+    if (!collection || !folderPath.length) return;
     const taken = [
-      ...(collection?.folderPaths ?? []),
+      ...(collection.folderPaths ?? []),
       ...this.requests.filter(request => request.collectionId === collectionId).map(request => request.folderPath ?? []),
     ].some(path => this.folderPathMatches(path, newPath));
     if (taken) {
       await this.openAlertDialog('Folder already exists', `This level already has a folder named “${name}”.`);
       return;
     }
+    const rebase = (path: string[]) => [...newPath, ...path.slice(folderPath.length)];
+    const move = <T extends { collectionId: string; folderPath: string[] }>(item: T): T => {
+      return item.collectionId === collectionId && this.folderPathMatches(item.folderPath, folderPath)
+        ? { ...item, folderPath: rebase(item.folderPath) }
+        : item;
+    };
+    renameCollapsedPaths(this, collectionId, folderPath, newPath);
+    collectionIcons.renameFolder(collection, folderPath, newPath);
     this.collections = this.collections.map(collection =>
       collection.id === collectionId ? renameFolderDefaults(renameCollectionFolderPath(collection, folderPath, newPath), folderPath, newPath) : collection
     );
-    this.requests = this.requests.map(request =>
-      request.collectionId === collectionId && this.folderPathMatches(request.folderPath ?? [], folderPath)
-        ? { ...request, folderPath: [...newPath, ...(request.folderPath ?? []).slice(folderPath.length)] }
-        : request
-    );
+    this.requests = this.requests.map(move);
+    function moveTargets<T extends { collectionId: string; folderPath: string[] }>(targets: Map<string, T>) {
+      for (const [id, target] of targets) {
+        const moved = move(target);
+        if (moved !== target) targets.set(id, moved);
+      }
+    }
+    moveTargets(this.savedRequestSnapshots);
+    moveTargets(this.unsavedRequestSnapshots);
+    moveTargets(this.draftTargets);
+    for (const entry of this.trash) {
+      if (entry.workspaceId !== collection.workspaceId) continue;
+      if (entry.kind === 'folder') {
+        if (entry.collectionId !== collectionId || !entry.folderPath || entry.folderPath.length <= folderPath.length) continue;
+        if (!this.folderPathMatches(entry.folderPath, folderPath)) continue;
+        entry.folderPath = rebase(entry.folderPath);
+        entry.folderPaths = entry.folderPaths?.map(rebase);
+        entry.folderDefaults = entry.folderDefaults?.map(folder => ({ ...folder, path: rebase(folder.path) }));
+        entry.folderIcons = entry.folderIcons?.map(icon => ({ ...icon, folderPath: rebase(icon.folderPath) }));
+      } else if (entry.kind !== 'request') continue;
+      for (const placed of entry.requests) placed.request = move(placed.request);
+    }
     if (this.activeCollectionSettingsId === collectionId && this.folderPathMatches(this.activeFolderSettingsPath, folderPath)) {
-      this.activeFolderSettingsPath = [...newPath, ...this.activeFolderSettingsPath.slice(folderPath.length)];
+      this.activeFolderSettingsPath = rebase(this.activeFolderSettingsPath);
     }
     await this.persistRequestStore();
   },

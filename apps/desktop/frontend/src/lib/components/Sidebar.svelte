@@ -1,6 +1,9 @@
 <script lang="ts">
   import EmptyState from './EmptyState.svelte';
   import Chevron from './Chevron.svelte';
+  import CollectionIcon from './CollectionIcon.svelte';
+  import CollectionIconPicker from './CollectionIconPicker.svelte';
+  import { collectionIcons, type CollectionRef } from '../collectionIcons.svelte';
   import CollectionTreeMenu from './CollectionTreeMenu.svelte';
   import ApiSpecsSidebarSection from './ApiSpecsSidebarSection.svelte';
   import { vm as appVm } from '../stores/app.svelte';
@@ -363,6 +366,18 @@
   }
 
   const collectionRowHeights = new SvelteMap<string, number>();
+  const showCollectionIcons = $derived(activeWorkspaceCollections().some(collection => collectionIcons.has(collection)));
+
+  function editCollectionIcon(collection: CollectionRef) {
+    appVm.closeFloatingMenus();
+    if (collectionIcons.isEditing(collection)) collectionIcons.draft = null;
+    else collectionIcons.edit(collection);
+  }
+
+  function folderCollectionRef(row: Extract<CollectionSidebarRow, { type: 'folder' }>): CollectionRef & { name: string } {
+    return { id: row.collectionId, workspaceId: appVm.activeWorkspaceId, folderPath: row.folder.path, name: row.folder.name };
+  }
+
   let collectionsById = $derived(new Map(collectionGroups.map(group => [group.collection.id, group.collection])));
   let collectionRows = $derived(buildCollectionRows());
   let collectionOverscan = $derived(virtualOverscan(collectionViewportHeight, VIRTUAL_OVERSCAN * $uiScale));
@@ -1161,7 +1176,7 @@
               ondrop={(event) => onCollectionDrop(row.group.collection.id, event)}
               ondragend={clearCollectionDragState}
             >
-              <div class="collection-folder hover-managed" class:request-drop-target={dragOverFolderKey === folderDropKey(row.group.collection.id, [])} class:hovered={hoveredRowKey === row.key} data-sidebar-hover-key={row.key} role="presentation" oncontextmenu={(event) => { if (workspaceBlocked || row.group.collection.isInvalid || event.target instanceof HTMLInputElement) return; event.preventDefault(); toggleCollectionMenu(row.group.collection.id, event); }}>
+              <div class="collection-folder hover-managed" class:customizing={collectionIcons.isEditing(row.group.collection)} class:request-drop-target={dragOverFolderKey === folderDropKey(row.group.collection.id, [])} class:hovered={hoveredRowKey === row.key} data-sidebar-hover-key={row.key} role="presentation" oncontextmenu={(event) => { if (workspaceBlocked || row.group.collection.isInvalid || event.target instanceof HTMLInputElement) return; event.preventDefault(); toggleCollectionMenu(row.group.collection.id, event); }}>
                 <span class="collection-drag-handle" aria-hidden="true">
                   <svg width="0.625rem" height="0.875rem" viewBox="0 0 10 14" fill="none">
                     <circle cx="3" cy="3" r="1" fill="currentColor"/>
@@ -1175,9 +1190,14 @@
                 <button class="collection-collapse" type="button" onclick={() => toggleCollectionCollapsed(row.group.collection.id)} aria-label={row.group.collection.collapsed ? 'Expand collection' : 'Collapse collection'} disabled={workspaceBlocked}>
                   <Chevron collapsed={row.group.collection.collapsed} />
                 </button>
-                <svg class="collection-root-icon" width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-                  <path d="M2 2.5h9v2H2v-2zM2 5.5h9v2H2v-2zM2 8.5h9v2H2v-2z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
-                </svg>
+                {#if showCollectionIcons}
+                  <button class="btn btn-ghost btn-icon collection-glyph" type="button" aria-label={`Change icon and color for ${row.group.collection.name}`} aria-haspopup="dialog" onclick={() => editCollectionIcon(row.group.collection)} disabled={workspaceBlocked || row.group.collection.isInvalid}>
+                    <CollectionIcon collection={row.group.collection} />
+                  </button>
+                {/if}
+                {#if collectionIcons.draft && collectionIcons.isEditing(row.group.collection) && !workspaceBlocked && !row.group.collection.isInvalid && !appVm.sidebarHidden}
+                  <CollectionIconPicker collection={row.group.collection} draft={collectionIcons.draft} />
+                {/if}
                 {#if editingCollectionId === row.group.collection.id}
                   <input
                     class="collection-name-input"
@@ -1231,6 +1251,7 @@
                     <button class="menu-item" type="button" onclick={() => createLoadTest(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="load" />New load test</button>
                     <div class="menu-separator" role="separator"></div>
                     <button class="menu-item" type="button" onclick={() => openCollectionSettings(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="settings" />Settings</button>
+                    <button class="menu-item" type="button" onclick={() => editCollectionIcon(row.group.collection)} disabled={workspaceBlocked}><MenuIcon name="palette" />Change icon and color…</button>
                     <button class="menu-item" type="button" onclick={() => renameCollection(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="rename" />Rename</button>
                     <button class="menu-item" type="button" onclick={() => openFindReplace(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="replace" />Find and replace…</button>
                     <button class="menu-item" type="button" onclick={() => openOpenApiSettings(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="import" />OpenAPI sync…</button>
@@ -1319,12 +1340,20 @@
               </button>
             </div>
           {:else if row.type === 'folder'}
+            {@const folderRef = folderCollectionRef(row)}
             <div class="collection-tree-node" style={`--tree-depth: ${row.depth}`}>
-              <div ondragover={(event) => onFolderDragOver(row.collectionId, row.folder.path, event)} ondragleave={onFolderDragLeave} ondrop={(event) => onFolderDrop(row.collectionId, row.folder.path, event)} class:request-drop-target={dragOverFolderKey === folderDropKey(row.collectionId, row.folder.path)} class="collection-subfolder hover-managed" class:hovered={hoveredRowKey === row.key} data-sidebar-hover-key={row.key} role="presentation" oncontextmenu={(event) => { if (workspaceBlocked) return; event.preventDefault(); toggleFolderMenu(row.folder.key, event); }}>
+              <div ondragover={(event) => onFolderDragOver(row.collectionId, row.folder.path, event)} ondragleave={onFolderDragLeave} ondrop={(event) => onFolderDrop(row.collectionId, row.folder.path, event)} class:request-drop-target={dragOverFolderKey === folderDropKey(row.collectionId, row.folder.path)} class:customizing={collectionIcons.isEditing(folderRef)} class="collection-subfolder hover-managed" class:hovered={hoveredRowKey === row.key} data-sidebar-hover-key={row.key} role="presentation" oncontextmenu={(event) => { if (workspaceBlocked) return; event.preventDefault(); toggleFolderMenu(row.folder.key, event); }}>
                 <button class="subfolder-collapse" type="button" onclick={() => toggleFolderCollapsed(row.collectionId, row.folder.path)} aria-label={row.folder.collapsed ? 'Expand folder' : 'Collapse folder'} disabled={workspaceBlocked}>
                   <Chevron collapsed={row.folder.collapsed} />
                 </button>
-                <svg class="folder-icon" width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M1.5 3.2h3l1.1 1.1h5.9v5.5a1.2 1.2 0 01-1.2 1.2H2.7a1.2 1.2 0 01-1.2-1.2V3.2z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                {#if collectionIcons.showFolderIcons(folderRef)}
+                  <button class="btn btn-ghost btn-icon folder-glyph" type="button" aria-label={`Change icon and color for ${row.folder.name}`} aria-haspopup="dialog" onclick={() => editCollectionIcon(folderRef)} disabled={workspaceBlocked}>
+                    <CollectionIcon collection={folderRef} size="0.8125rem" />
+                  </button>
+                {/if}
+                {#if collectionIcons.draft && collectionIcons.isEditing(folderRef) && !workspaceBlocked && !appVm.sidebarHidden}
+                  <CollectionIconPicker collection={folderRef} draft={collectionIcons.draft} />
+                {/if}
                 {#if editingFolderKey === row.folder.key}
                   <input
                     class="collection-name-input folder-name-input"
@@ -1364,6 +1393,7 @@
                     <button class="menu-item" type="button" onclick={() => createLoadTest(row.collectionId, folderLoadIds)} disabled={workspaceBlocked || !folderLoadIds.length}><MenuIcon name="load" />New load test from folder</button>
                     <button class="menu-item" type="button" onclick={() => openFindReplace(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="replace" />Find and replace…</button>
                     <button class="menu-item" type="button" onclick={() => openFolderSettings(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="settings" />Settings</button>
+                    <button class="menu-item" type="button" onclick={() => editCollectionIcon(folderRef)} disabled={workspaceBlocked}><MenuIcon name="palette" />Change icon and color…</button>
                     <button class="menu-item" type="button" onclick={() => renameFolder(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="rename" />Rename</button>
                     <div class="menu-separator" role="separator"></div>
                     <button class="menu-item danger" type="button" onclick={() => deleteFolder(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="trash" />Delete folder</button>

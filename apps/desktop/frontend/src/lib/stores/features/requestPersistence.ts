@@ -1,3 +1,4 @@
+import { collectionIcons } from '../../collectionIcons.svelte';
 import { examplesOnDisk, markExamplesOnDisk } from '../../examplesOnDisk';
 import { noteSavedWorkspacePaths } from './git';
 import { loadRequestStore, saveRequestStore, saveRequestStoreDelta, saveRequestStoreView } from '../../backend';
@@ -314,6 +315,7 @@ export const requestPersistenceFeature = {
     const payload = this.requestStorePayload(storeRequests, activeId, nextOpenIds, nextWorkspaces, nextCollections, workspaceId, nextHistory, nextEnvironments, nextActiveEnvId);
     const persistEpoch = this.requestStorePersistEpoch;
     const snapshot = storeSnapshot(payload, persistEpoch);
+    const saveFolderIcons = collectionIcons.pendingFolderWrite();
     const queued = queuedStorePayloads.get(this);
     if (queued && sameStoreContent(queued, snapshot, this.savedRequestSnapshots)) {
       const queuedSaved = await queued.result;
@@ -329,6 +331,7 @@ export const requestPersistenceFeature = {
           if (viewSaved) queued.view = snapshot.view;
         }
         if (viewSaved) {
+          saveFolderIcons?.();
           this.recordSavedRequestSnapshots(storeRequests);
           return true;
         }
@@ -371,6 +374,7 @@ export const requestPersistenceFeature = {
     try {
       const saved = await persistJob;
       if (saved && persistEpoch === this.requestStorePersistEpoch) {
+        saveFolderIcons?.();
         saveFailures.delete(this);
         for (const request of payload.requests) markExamplesOnDisk(request.examples);
         this.recordSavedRequestSnapshots(storeRequests);

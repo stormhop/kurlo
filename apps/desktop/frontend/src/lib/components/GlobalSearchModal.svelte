@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CollectionIcon from './CollectionIcon.svelte';
+  import { collectionIcons } from '../collectionIcons.svelte';
   import AgentGlyph from './AgentGlyph.svelte';
   import Keycaps from './Keycaps.svelte';
   import KurloGlyph from './KurloGlyph.svelte';
@@ -23,6 +25,7 @@
     activeRequestId,
     requestTabLabel,
     collectionLabel,
+    workspaceId,
     shortcutCombo,
     appRuntime = '',
     onSwitchRequest,
@@ -35,6 +38,7 @@
     onOpenChat?: (chat: AgentChatSummary) => void;
     activeRequestId: string;
     requestTabLabel: (request: SavedRequest) => string;
+    workspaceId: string;
     collectionLabel: (request: SavedRequest) => string;
     shortcutCombo: (id: ShortcutId) => string;
     appRuntime?: string;
@@ -162,6 +166,7 @@
           <div class="palette-section" role="presentation">{item.heading}</div>
         {/if}
         {#if item.kind === 'request'}
+          {@const collection = { id: item.request.collectionId, workspaceId }}
           <button
             id={optionId(index)}
             class="global-search-item"
@@ -180,7 +185,9 @@
               <span class="gsr-name">{requestTabLabel(item.request)}</span>
               {#if item.request.url}<span class="gsr-url">{item.request.url}</span>{/if}
             </div>
-            <span class="gsr-collection">{collectionLabel(item.request)}</span>
+            <span class="gsr-collection">
+              {#if collectionIcons.has(collection)}<CollectionIcon {collection} size="0.8125rem" /> {/if}{collectionLabel(item.request)}
+            </span>
           </button>
         {:else if item.kind === 'chat'}
           <button

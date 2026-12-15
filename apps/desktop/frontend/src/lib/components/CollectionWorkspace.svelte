@@ -29,6 +29,8 @@
   import CollapsibleMarkdown from './CollapsibleMarkdown.svelte';
   import OpenApiSyncPanel from './OpenApiSyncPanel.svelte';
   import { vm } from '../stores/app.svelte';
+  import CollectionIcon from './CollectionIcon.svelte';
+  import { collectionIcons } from '../collectionIcons.svelte';
   import { markdownSizeLabel, markdownTooLongToPreview } from '../markdown';
   import MenuIcon from './MenuIcon.svelte';
   import { onDestroy, tick } from 'svelte';
@@ -530,7 +532,8 @@
     <PageHeader titleLabel={isFolder ? folderName : undefined} className={['collection-workspace-head', !isFolder && 'page-header-editable'].filter(Boolean).join(' ')}>
       {#snippet title()}
         {#if isFolder}
-          {folderName}
+          {@const target = { id: collection.id, workspaceId: collection.workspaceId, folderPath }}
+          {#if collectionIcons.has(target)}<CollectionIcon collection={target} size="1.125rem" /> {/if}{folderName}
         {:else if renaming}
           <input
             class="field overview-name-input"
@@ -547,6 +550,7 @@
           />
         {:else}
           <button class="overview-name" type="button" onclick={startRename} disabled={workspaceBlocked} aria-label={`Rename collection ${name}`}>
+            {#if collectionIcons.has(collection)}<CollectionIcon {collection} size="1.25rem" />{/if}
             <span>{name}</span>
             <MenuIcon name="rename" />
           </button>

@@ -18,6 +18,8 @@
   import type { CollectionGroup, FolderGroup, RequestHistoryEntry, SavedRequest, Workspace } from '../types/models';
   import type { SettingsTab } from '../stores/ui';
   import type { WorkspaceDiagnostic } from '../backend';
+  import CollectionIcon from './CollectionIcon.svelte';
+  import { collectionIcons } from '../collectionIcons.svelte';
 
   let {
     activeWorkspace,
@@ -327,9 +329,13 @@
             {#each collectionGroups as group (group.collection.id)}
               {@const folders = countFolders(group.folders)}
               <button class="overview-row overview-collection-row" type="button" onclick={() => openCollection(group.collection.id)} disabled={workspaceBlocked || group.collection.isInvalid}>
-                <svg class="overview-row-icon" width="1rem" height="1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                </svg>
+                {#if collectionIcons.has(group.collection)}
+                  <CollectionIcon collection={group.collection} size="1rem" />
+                {:else}
+                  <svg class="overview-row-icon" width="1rem" height="1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                  </svg>
+                {/if}
                 <span class="overview-row-name">{group.collection.name}</span>
                 <span class="overview-row-meta">
                   {#if group.collection.isInvalid}

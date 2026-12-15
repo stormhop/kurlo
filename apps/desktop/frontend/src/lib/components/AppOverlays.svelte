@@ -201,6 +201,7 @@
       shortcutCombo={(id: ShortcutId) => vm.shortcutCombo(id)}
       activeRequestId={vm.activeRequestId}
       {requestTabLabel}
+      workspaceId={vm.activeWorkspaceId}
       collectionLabel={(request: SavedRequest) => vm.collectionNameById(request.collectionId) || request.collection}
       {appRuntime}
       onSwitchRequest={vm.switchRequest}

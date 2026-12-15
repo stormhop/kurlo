@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- **Collection and folder icons.** Pick an [icon and color for each collection or folder](/docs/guides/workspaces/collections/#collection-menu) on this device without changing shared files.
 - **App icons.** Choose from five new icons in [Settings → Appearance](/docs/guides/settings/appearance/) or return to Classic. Your choice stays on this device.
 - **API specs and reference.** List the workspace's OpenAPI specs, read only, from a Git repository, a URL or a file; pin each to a version from `info.version`, a tag or a branch; browse it as an API reference and try any operation. [API specs and reference](/docs/guides/openapi-sync/api-specs/).
 - **`setNextRequest` in collection runs.** Scripts choose the request that runs next with `pm.execution.setNextRequest(nameOrId)` or `postman.setNextRequest(...)`, in the Collection Runner, `kurlo run` and `run_collection`. [Choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request).
@@ -28,6 +29,7 @@ shorter.
 ### Fixed
 
 - **Duplicating or pasting a request with examples** no longer stops later saves of the workspace or drops the copy's examples after a reload.
+- **Renaming a folder** keeps its branches expanded and updates the destination for drafts, unsaved edits and items restored from Recently deleted.
 - **Collection and folder tabs** now fit short names and keep the close button clear of the text.
 - **GraphQL subscriptions** report a normal disconnect when you stop a subscription and the server closes the socket immediately.
 - **Narrow request panes** keep the gRPC method, **Invoke** button, Kafka broker address and connection controls in view.

@@ -1,11 +1,14 @@
 <script lang="ts">
-  type MenuIconName = 'request' | 'folder' | 'settings' | 'rename' | 'docs' | 'export' | 'import' | 'trash' | 'duplicate' | 'star' | 'copy' | 'play' | 'open' | 'example' | 'collection' | 'collection-add' | 'lock' | 'replace' | 'load' | 'archive' | 'restore' | 'key' | 'warning' | 'link' | 'unlink' | 'eye' | 'refresh' | 'shield' | 'split';
+  type MenuIconName = 'palette' | 'request' | 'folder' | 'settings' | 'rename' | 'docs' | 'export' | 'import' | 'trash' | 'duplicate' | 'star' | 'copy' | 'play' | 'open' | 'example' | 'collection' | 'collection-add' | 'lock' | 'replace' | 'load' | 'archive' | 'restore' | 'key' | 'warning' | 'link' | 'unlink' | 'eye' | 'refresh' | 'shield' | 'split';
 
   let { name }: { name: MenuIconName } = $props();
 </script>
 
 <svg class="menu-icon" width="0.9375rem" height="0.9375rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  {#if name === 'request'}
+  {#if name === 'palette'}
+    <path d="M8 1.5a6.5 6.5 0 1 0 0 13c1.6 0 2-1.2 1.3-2.2-.8-1.1-.2-2.3 1.1-2.3H12c1.5 0 2.5-1.1 2.5-2.6C14.5 4 11.6 1.5 8 1.5Z"/>
+    <path d="M4.5 8h.1M6 5.2h.1M9 4.7h.1M11.5 6.7h.1" stroke-width="1.8"/>
+  {:else if name === 'request'}
     <path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3M8 8v4M6 10h4"/>
   {:else if name === 'split'}
     <rect x="2" y="3" width="12" height="10" rx="1.3"/><path d="M8 3v10"/>

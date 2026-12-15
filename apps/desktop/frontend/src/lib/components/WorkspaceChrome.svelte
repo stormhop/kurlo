@@ -14,6 +14,8 @@
   import type { TopView } from '../stores/ui';
   import type { EnvironmentMenuGroups } from '../collectionEnvironments';
   import { environmentColorVar } from '../environmentColors';
+  import CollectionIcon from './CollectionIcon.svelte';
+  import { collectionIcons } from '../collectionIcons.svelte';
 
   let {
     workspaceSearch = $bindable(''),
@@ -474,11 +476,16 @@
   <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17l5-6 4 3 4-7 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 {/snippet}
 
-{#snippet collectionIcon()}
-  <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-    <path d="M2.2 4h3.3l1.2 1.2h6.1v6.1a1.2 1.2 0 01-1.2 1.2H3.4a1.2 1.2 0 01-1.2-1.2V4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="M5 8.2h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-  </svg>
+{#snippet collectionIcon(collection: Collection)}
+  {@const target = { id: collection.id, workspaceId: collection.workspaceId, folderPath: activeFolderSettingsPath }}
+  {#if collectionIcons.has(target)}
+    <CollectionIcon collection={target} size="0.875rem" />
+  {:else}
+    <svg width="0.875rem" height="0.875rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+      <path d="M2.2 4h3.3l1.2 1.2h6.1v6.1a1.2 1.2 0 01-1.2 1.2H3.4a1.2 1.2 0 01-1.2-1.2V4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M5 8.2h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+  {/if}
 {/snippet}
 
 {#snippet agentIcon()}
@@ -632,7 +639,7 @@
       {#if activeCollectionSettings}
         <div class="saved-request-tab runner-tab collection-settings-tab" class:active={topView === 'collection'} use:middleClick={workspaceBlocked ? undefined : closeCollectionSettings}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'collection'} tabindex={topView === 'collection' ? 0 : -1} onclick={() => (topView = 'collection')} disabled={workspaceBlocked}>
-            {@render collectionIcon()}
+            {@render collectionIcon(activeCollectionSettings)}
             <span class="tab-title">{activeFolderSettingsPath.at(-1) ?? activeCollectionSettings.name}</span>
           </button>
           <button class="tab-close" type="button" onclick={closeCollectionSettings} aria-label="Close collection settings" disabled={workspaceBlocked}><AddCloseIcon /></button>
@@ -751,7 +758,7 @@
             {/if}
             {#if activeCollectionSettings}
               <button class="menu-item" role="option" class:active={topView === 'collection'} aria-selected={topView === 'collection'} type="button" onclick={() => pickTab(() => (topView = 'collection'))} disabled={workspaceBlocked}>
-                {@render collectionIcon()}
+                {@render collectionIcon(activeCollectionSettings)}
                 <span class="tab-overflow-name">{activeFolderSettingsPath.at(-1) ?? activeCollectionSettings.name}</span>
               </button>
             {/if}
