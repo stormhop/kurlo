@@ -99,6 +99,40 @@ func TestAPISpecRepoInspectFindsSpecsAndSharedFiles(t *testing.T) {
 	}
 }
 
+func TestAPISpecRepoInspectSortsFilesWithoutOperations(t *testing.T) {
+	t.Parallel()
+	repo := apiSpecTestRepo(t)
+	apiSpecTestCommit(t, repo, "specs", map[string]string{
+		"profile/public/api/api.yaml": "openapi: 3.0.3\ninfo: {title: Profile API, version: 1.0.0}\npaths:\n  /me:\n    get:\n      responses:\n        \"200\":\n          description: ok\n          content:\n            application/json:\n              schema:\n                $ref: ../../../common/api.yaml#/components/schemas/User\n",
+		"common/api.yaml":             "openapi: 3.0.3\ninfo: {title: Common, version: 1.0.0}\npaths: {}\ncomponents:\n  schemas:\n    User: {type: object}\n",
+		"templates/api.yaml":          "openapi: 3.0.3\ninfo: {title: Template, version: 0.0.0}\npaths: {}\n",
+		"events/api.yaml":             "openapi: 3.1.0\ninfo: {title: Events, version: 1.0.0}\nwebhooks:\n  userCreated:\n    post: {responses: {\"200\": {description: ok}}}\n  userDeleted:\n    post: {responses: {\"200\": {description: ok}}}\n",
+	})
+	info := newAPISpecTestRepos(t).inspect(repo, "", false)
+	if info.Error != "" {
+		t.Fatal(info.Error)
+	}
+	byPath := map[string]APISpecCandidate{}
+	for _, candidate := range info.Candidates {
+		byPath[candidate.Path] = candidate
+	}
+	if len(info.Candidates) != 4 {
+		t.Fatalf("candidates = %+v", info.Candidates)
+	}
+	if common := byPath["common/api.yaml"]; common.Kind != "shared" || common.ReferencedBy != 1 || common.Title != "Common" {
+		t.Fatalf("a referenced file without operations must be shared: %+v", common)
+	}
+	if template := byPath["templates/api.yaml"]; template.Kind != "openapi" || template.Operations != 0 || template.Webhooks != 0 {
+		t.Fatalf("template = %+v", template)
+	}
+	if events := byPath["events/api.yaml"]; events.Kind != "openapi" || events.Operations != 0 || events.Webhooks != 2 {
+		t.Fatalf("a webhooks-only spec = %+v", events)
+	}
+	if profile := byPath["profile/public/api/api.yaml"]; profile.Kind != "openapi" || profile.Operations != 1 || profile.RefFiles != 1 {
+		t.Fatalf("profile = %+v", profile)
+	}
+}
+
 func TestAPISpecVersionsFollowInfoVersionAndDetectSilentChanges(t *testing.T) {
 	t.Parallel()
 	repo := apiSpecTestRepo(t)

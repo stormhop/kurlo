@@ -2,10 +2,11 @@
   import { vm } from '../stores/app.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import Chevron from './Chevron.svelte';
+  import { fixedPopover } from '../fixedPopover';
   import PaneResizer from './PaneResizer.svelte';
   import GitIcon from './GitIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
-  import { apiSpecFollow, apiSpecSourceKind, apiSpecSourceLabel, filterApiSpecs } from '../apiSpecs';
+  import { apiSpecFollow, apiSpecNameHints, apiSpecSourceKind, apiSpecSourceLabel, filterApiSpecs } from '../apiSpecs';
   import type { ApiSpec, ApiSpecSource } from '../types/models';
 
   const STORAGE_KEY = 'kurlo.apiSpecs.sidebar.v1';
@@ -49,6 +50,12 @@
     collapsedSources = collapsedSources.includes(sourceId) ? collapsedSources.filter(id => id !== sourceId) : [...collapsedSources, sourceId];
     persist();
   }
+
+  const nameHints = $derived.by(() => {
+    const hints: Record<string, string> = {};
+    for (const source of allApiSpecs?.sources ?? []) Object.assign(hints, apiSpecNameHints(allApiSpecs?.specs.filter(spec => spec.source === source.id) ?? []));
+    return hints;
+  });
 
   function specsOf(sourceId: string) {
     return apiSpecs?.specs.filter(spec => spec.source === sourceId) ?? [];
@@ -125,13 +132,6 @@
     return () => observer.disconnect();
   });
 
-  function pathParts(path: string) {
-    const segments = path.split('/');
-    const file = segments.pop() ?? '';
-    const key = segments.pop();
-    const prefix = segments.length ? `${segments.join('/')}/` : '';
-    return { prefix, key: key ? `${key}/` : '', file };
-  }
 </script>
 
 <section class="apispec-sidebar" class:collapsed={!sectionOpen} class:sized={showResizer && height > 0} class:resizing bind:this={sectionEl} style:--apispec-sidebar-height={height > 0 ? `${Math.max(MIN_HEIGHT, Math.min(maxHeight, height))}rem` : undefined} aria-label="API specs">
@@ -179,14 +179,14 @@
                 class="apispec-sidebar-row apispec-sidebar-spec"
                 class:active={view?.kind === 'reference' && view.specId === spec.id}
                 type="button"
+                use:fixedPopover
                 onclick={() => vm.openApiReference({ specId: spec.id })}
               >
                 <MenuIcon name="docs" />
-                {#if source.git && spec.path}
-                  {@const parts = pathParts(spec.path)}
-                  <span class="sr-only">{spec.path}</span><span class="apispec-sidebar-name apispec-sidebar-path" aria-hidden="true">{#if parts.prefix}<span class="apispec-path-prefix">…/</span>{/if}<span class="apispec-path-key">{parts.key}</span><span class="apispec-path-file">{parts.file}</span></span>
-                {:else}
-                  <span class="apispec-sidebar-name">{spec.name}</span>
+                <span class="apispec-sidebar-name apispec-sidebar-titled"><span class="apispec-sidebar-title">{spec.name}</span>{#if nameHints[spec.id]}<span class="apispec-sidebar-hint" aria-hidden="true">{nameHints[spec.id]}</span>{/if}</span>
+                {#if spec.path}
+                  <span class="sr-only">{` ${spec.path}`}</span>
+                  <span class="resp-info-popover apispec-path-tip" role="tooltip" aria-hidden="true">{spec.path}</span>
                 {/if}
                 {#if specAttention(spec)}
                   <span class="apispec-sidebar-dot" data-kind={specAttention(spec)} role="img" aria-label={attentionLabel(spec)}></span>

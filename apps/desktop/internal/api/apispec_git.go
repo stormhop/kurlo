@@ -48,6 +48,7 @@ type APISpecCandidate struct {
 	Version       string `json:"version,omitempty"`
 	FormatVersion string `json:"formatVersion,omitempty"`
 	Operations    int    `json:"operations"`
+	Webhooks      int    `json:"webhooks"`
 	RefFiles      int    `json:"refFiles"`
 	ReferencedBy  int    `json:"referencedBy"`
 	Error         string `json:"error,omitempty"`
@@ -578,7 +579,7 @@ func (r *apiSpecRepos) inspect(repo, branch string, fetch bool) APISpecRepoInfo 
 			continue
 		}
 		title, version := apiSpecInfo(node)
-		candidate := APISpecCandidate{Path: name, Kind: kind, Title: title, Version: version, FormatVersion: apiSpecFormatVersion(node), Operations: apiSpecOperationCount(node)}
+		candidate := APISpecCandidate{Path: name, Kind: kind, Title: title, Version: version, FormatVersion: apiSpecFormatVersion(node), Operations: apiSpecOperationCount(node), Webhooks: apiSpecWebhookCount(node)}
 		candidateSet[name] = true
 		if kind != "asyncapi" {
 			bundle, err := bundleAPISpec(name, apiSpecBlobReader(dir, commit, cache))
@@ -587,12 +588,21 @@ func (r *apiSpecRepos) inspect(repo, branch string, fetch bool) APISpecRepoInfo 
 			} else {
 				candidate.RefFiles = len(bundle.files) - 1
 				candidate.Operations = apiSpecOperationCount(bundle.root)
+				candidate.Webhooks = apiSpecWebhookCount(bundle.root)
 				for _, file := range bundle.files[1:] {
 					referencedBy[file]++
 				}
 			}
 		}
 		info.Candidates = append(info.Candidates, candidate)
+	}
+	for i := range info.Candidates {
+		candidate := &info.Candidates[i]
+		if candidate.Kind == "asyncapi" || candidate.Error != "" || candidate.Operations > 0 || candidate.Webhooks > 0 || referencedBy[candidate.Path] == 0 {
+			continue
+		}
+		candidate.Kind = "shared"
+		candidate.ReferencedBy = referencedBy[candidate.Path]
 	}
 	var shared []string
 	for file := range referencedBy {

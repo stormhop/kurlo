@@ -168,6 +168,7 @@ export type ApiSpecSource = {
   git?: string; url?: string; file?: string;
   follow?: ApiSpecFollow; branch?: string;
   headers?: KVRow[]; skipTlsVerification?: boolean;
+  ignore?: string[];
 };
 export type ApiSpec = { id: string; name: string; source: string; path?: string; version?: string };
 export type WorkspaceApiSpecs = { sources: ApiSpecSource[]; specs: ApiSpec[] };

@@ -1,5 +1,5 @@
 import type { ApiSpec, ApiSpecFollow, ApiSpecSource, KVRow, WorkspaceApiSpecs } from './types/models';
-import type { ApiSpecLocation } from './backend';
+import type { ApiSpecCandidate, ApiSpecLocation } from './backend';
 import { cloneRowsForStore } from './utils';
 
 export const API_SPEC_FOLLOWS: ApiSpecFollow[] = ['version', 'tag', 'branch'];
@@ -25,6 +25,7 @@ export function normalizeApiSpecSource(raw: unknown): ApiSpecSource | null {
   const file = git || url ? '' : text(input.file);
   if (!git && !url && !file) return null;
   const headers = url && Array.isArray(input.headers) ? cloneRowsForStore(input.headers as KVRow[]) : [];
+  const ignore = git ? apiSpecIgnoreList(input.ignore) : [];
   return {
     id,
     name: text(input.name) || apiSpecSourceLabel({ id, name: '', git, url, file }),
@@ -34,7 +35,59 @@ export function normalizeApiSpecSource(raw: unknown): ApiSpecSource | null {
     ...(file ? { file } : {}),
     ...(headers.length ? { headers } : {}),
     ...(url && input.skipTlsVerification === true ? { skipTlsVerification: true } : {}),
+    ...(ignore.length ? { ignore } : {}),
   };
+}
+
+export function apiSpecIgnoreList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const paths = value.map(item => text(item).replace(/^\.\//, '')).filter(Boolean);
+  return [...new Set(paths)].sort();
+}
+
+export function withApiSpecIgnore(source: ApiSpecSource, ignore: Iterable<string>): ApiSpecSource {
+  const { ignore: _ignore, ...rest } = source;
+  const list = apiSpecIgnoreList([...ignore]);
+  return list.length ? { ...rest, ignore: list } : rest;
+}
+
+export type ApiSpecCandidateGroup = 'spec' | 'empty' | 'other';
+
+export function apiSpecCandidateGroup(candidate: ApiSpecCandidate): ApiSpecCandidateGroup {
+  if (candidate.kind !== 'openapi' && candidate.kind !== 'swagger') return 'other';
+  if (candidate.error) return 'spec';
+  return candidate.operations > 0 || (candidate.webhooks ?? 0) > 0 ? 'spec' : 'empty';
+}
+
+export function apiSpecHasOperations(spec: unknown): boolean {
+  const paths = spec && typeof spec === 'object' ? (spec as { paths?: unknown }).paths : undefined;
+  if (!paths || typeof paths !== 'object') return false;
+  const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
+  return Object.values(paths as Record<string, unknown>).some(item => item && typeof item === 'object' && Object.keys(item).some(key => methods.includes(key.toLowerCase())));
+}
+
+export function apiSpecNameHints(specs: ApiSpec[]): Record<string, string> {
+  const groups = new Map<string, ApiSpec[]>();
+  for (const spec of specs) {
+    const key = spec.name.trim().toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), spec]);
+  }
+  const hints: Record<string, string> = {};
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const paths = group.map(spec => (spec.path ?? '').split('/').filter(Boolean));
+    const dirs = paths.map(parts => parts.slice(0, -1));
+    const shortest = Math.min(...dirs.map(parts => parts.length));
+    let head = 0;
+    while (head < shortest && dirs.every(parts => parts[head] === dirs[0][head])) head++;
+    let tail = 0;
+    while (tail < shortest - head && dirs.every(parts => parts[parts.length - 1 - tail] === dirs[0][dirs[0].length - 1 - tail])) tail++;
+    group.forEach((spec, index) => {
+      const middle = dirs[index].slice(head, dirs[index].length - tail).join('/');
+      hints[spec.id] = middle || paths[index].join('/');
+    });
+  }
+  return hints;
 }
 
 export function normalizeApiSpec(raw: unknown, sources: ApiSpecSource[]): ApiSpec | null {

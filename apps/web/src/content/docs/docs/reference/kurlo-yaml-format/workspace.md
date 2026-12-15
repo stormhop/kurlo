@@ -115,9 +115,10 @@ workspace:
 
 | Field | Meaning |
 |---|---|
-| `git`, `url`, `file` | Where the source is. Set one. `git` is any address your git can fetch; `url` may use `{{variables}}`; `file` is relative to the workspace folder. A `url` source may also have `headers` and `skipTlsVerification`. |
+| `git`, `url`, `file` | Where the source is. Set one. `git` is any address your git can fetch; `url` and `file` may use `{{variables}}`; a relative `file` is read from the workspace folder. A `url` source may also have `headers` and `skipTlsVerification`. |
 | `follow` | For `git`: `version` reads `info.version` from the history of each spec file, `tag` uses git tags, `branch` follows every commit. Defaults to `version`. |
 | `branch` | For `git`: the branch read in `version` and `branch` modes. Defaults to the repository's default branch. |
+| `ignore` | For `git`: spec files inside the repository that **Add API specs** lists as ignored, such as templates. |
 | `path` | For a spec of a `git` source: the spec file inside the repository. |
 | `version` | The pinned version: an `info.version` value, or a tag in `tag` mode. Empty follows the newest. |
 

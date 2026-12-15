@@ -93,6 +93,82 @@ func (a *App) ReadAPISpecFile(source string) APISpecReadResult {
 	return readAPISpecLocalFile(fileWorkspaceStorePath(), source)
 }
 
+type APISpecFilePath struct {
+	Path     string `json:"path"`
+	Relative string `json:"relative"`
+	Exists   bool   `json:"exists"`
+	Error    string `json:"error,omitempty"`
+}
+
+func (a *App) ResolveAPISpecFilePath(source string) APISpecFilePath {
+	return resolveAPISpecFilePath(fileWorkspaceStorePath(), source)
+}
+
+func resolveAPISpecFilePath(root, source string) APISpecFilePath {
+	resolved, err := resolveOpenAPISourcePath(root, source)
+	if err != nil {
+		return APISpecFilePath{Error: err.Error()}
+	}
+	result := APISpecFilePath{Path: resolved}
+	if info, err := os.Stat(resolved); err == nil && !info.IsDir() {
+		result.Exists = true
+	}
+	value := strings.TrimPrefix(strings.TrimSpace(source), "file://")
+	if filepath.IsAbs(value) || strings.HasPrefix(value, "~/") {
+		result.Relative = apiSpecRelativeFilePath(root, resolved)
+	}
+	return result
+}
+
+func apiSpecRelativeFilePath(root, target string) string {
+	base := realPathOrSelf(root)
+	target = realPathOrSelf(target)
+	limit := apiSpecRepoRoot(base)
+	if limit == "" {
+		limit = base
+	}
+	if !pathWithin(limit, target) {
+		return ""
+	}
+	rel, err := filepath.Rel(base, target)
+	if err != nil || rel == "." {
+		return ""
+	}
+	return filepath.ToSlash(rel)
+}
+
+func realPathOrSelf(value string) string {
+	clean := filepath.Clean(value)
+	if real, err := filepath.EvalSymlinks(clean); err == nil {
+		return real
+	}
+	if real, err := filepath.EvalSymlinks(filepath.Dir(clean)); err == nil {
+		return filepath.Join(real, filepath.Base(clean))
+	}
+	return clean
+}
+
+func apiSpecRepoRoot(dir string) string {
+	for current := dir; ; {
+		if _, err := os.Stat(filepath.Join(current, ".git")); err == nil {
+			return current
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return ""
+		}
+		current = parent
+	}
+}
+
+func pathWithin(parent, child string) bool {
+	rel, err := filepath.Rel(parent, child)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
 type workspaceAPISpecSource struct {
 	ID              string  `json:"id"`
 	Name            string  `json:"name"`
@@ -179,11 +255,15 @@ func readWorkspaceAPISpec(ctx context.Context, root string, workspaces []map[str
 		}
 		return result.Content, where, nil
 	case strings.TrimSpace(source.File) != "":
-		result := readAPISpecLocalFile(root, source.File)
-		if result.Error != "" {
-			return "", source.File, errors.New(result.Error)
+		file := strings.TrimSpace(substituteTemplates(source.File, values))
+		if strings.Contains(file, "{{") {
+			return "", file, fmt.Errorf("the spec file %q uses a variable that is not set; pass it with --var or --env", source.File)
 		}
-		return result.Content, source.File, nil
+		result := readAPISpecLocalFile(root, file)
+		if result.Error != "" {
+			return "", file, errors.New(result.Error)
+		}
+		return result.Content, file, nil
 	case strings.TrimSpace(source.URL) != "":
 		return fetchOpenAPISource(ctx, root, &cliOpenAPISource{Source: source.URL, Headers: source.Headers, SkipTLSVerification: source.SkipTLSVerified}, values, opts.insecure, opts.client)
 	}

@@ -12,10 +12,12 @@ When your team writes the spec first and builds the server after it, the spec li
 1. In the sidebar, under **API specs**, click **+**.
 2. Keep **Git repository** selected, enter the repository address, such as `ssh://git@bitbucket.example.com/arch/contracts.git` or `https://github.com/team/contracts.git`, and click **Find specs**.
 3. Choose how versions are read with **Follow**: **Version**, **Tag** or **Branch**, and pick the branch.
-4. Tick the specs to add. Kurlo lists every OpenAPI 3.x and Swagger 2.0 file on the branch with its title, version and number of operations. Files that other specs `$ref`, such as `shared/components.yaml`, are fetched with them and are not listed as specs.
+4. Tick the specs to add. Kurlo lists every OpenAPI 3.x and Swagger 2.0 file on the branch by its `info.title`, with its path, version and number of operations or webhooks. Files that other specs `$ref`, such as `shared/components.yaml`, are fetched with them and cannot be added on their own, even when they have an `openapi` header of their own. Files with neither operations nor webhooks are listed under **No operations** and are not ticked: add one to read its schemas in the reference, and Kurlo creates no collection for it.
 5. Leave **Create a collection for each spec** ticked to get a request per operation, or clear it to only read the reference. Click **Add**.
 
 ![The Add API specs dialog with a Bitbucket repository, Version selected and the specs found on main](../../../../../assets/screenshots/api-specs-add.png)
+
+To keep a file out of the list, such as a template for new APIs or an old proof of concept, point at it and click **Ignore**. Ignored files move to **Ignored** at the end of the list and are saved with the source in the workspace, so the whole team skips them. **Restore** brings one back. To change the list later, open the source and click **Add spec**; with nothing ticked, the button saves the list as **Save**.
 
 Kurlo uses the `git` on your computer, so any host works: Bitbucket, GitHub, GitLab, GitVerse, Gitea or your own server. Access is whatever your git already has: an SSH key, a token saved in Kurlo's [Git sign-in](/docs/guides/git-workspaces/), or your credential helper. Read access is enough. Kurlo only fetches from the repository and never pushes to it.
 
@@ -34,11 +36,19 @@ Kurlo fetches the repository every 30 minutes while the app is open, and when yo
 - **A newer version.** `info.version` on the branch went up, or a newer tag appeared. The spec gets a dot in the sidebar and the source page offers **Review**.
 - **A contract that changed while its version did not.** The newest version on the branch changed its files, or files it `$ref`s, but `info.version` stayed the same. This usually means someone forgot to raise the version. Kurlo checks the branch even when the spec is pinned to an older version. **Mark as seen** hides the warning until the next change.
 
-Both show as a yellow dot next to the spec in the sidebar and a note on the source page. Click the arrow next to a source, or **API specs** itself, to fold it; a folded one keeps the dot. Drag the line above **API specs** to share the sidebar between specs and collections; Kurlo remembers the height. The filter at the top of the sidebar finds specs too, by path, name, version or source.
+Both changes appear as a yellow dot next to the spec in the sidebar and a note on the source page. Click the arrow next to a source or **API specs** to collapse it. The dot stays visible.
+
+The sidebar names each spec by its `info.title`. When several specs from one source share a title, Kurlo adds the folder that tells them apart, such as **Profile API** `user-profile`. Hover over a spec to see its full path. The sidebar filter finds specs by path, name, version or source. Drag the line above **API specs** to resize the section. Kurlo remembers its height.
 
 ## Specs from a URL or a file
 
-A spec that is not in a repository you can read, such as a partner's API, can be added by URL or by file path. Choose **URL** or **File** in the same dialog. A URL may use `{{variables}}` from the active environment. A file path is relative to the workspace folder, and files the spec `$ref`s are read too. These specs have no versions to pick: Kurlo reads the latest content.
+A spec that is not in a repository you can read, such as a partner's API, can be added by URL or by file path. Choose **URL** or **File** in the same dialog. These specs have no versions to pick: Kurlo reads the latest content. Files the spec `$ref`s are read too.
+
+A URL or a file path may use `{{variables}}` from the active environment.
+
+A file path is read from the workspace folder, so the same path works for everyone who clones the workspace. When the workspace lives inside a service's repository, the path can step out of it with `../`, for example `../../profile/api/profile-specification.yaml`. Under the field Kurlo shows the file it will read. If you paste an absolute path inside the same Git repository, Kurlo saves it relative to the workspace folder.
+
+For a spec outside the repository, whose folder differs from one machine to the next, use a variable such as `{{specsDir}}/profile/api/profile-specification.yaml`. Then set `specsDir` in each person's environment. In CI, pass it to `kurlo openapi check` with `--var specsDir=...`.
 
 ## Read the API reference
 

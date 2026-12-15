@@ -384,6 +384,8 @@ export function ReopenOpenRouterConnect():Promise<model.OpenRouterConnectState>;
 
 export function ReplaceRequestStoreWithError(arg1:string):Promise<api.SaveRequestStoreResult>;
 
+export function ResolveAPISpecFilePath(arg1:string):Promise<api.APISpecFilePath>;
+
 export function RestartApp():Promise<void>;
 
 export function RestartMcpServer(arg1:model.HttpRequest):Promise<string>;

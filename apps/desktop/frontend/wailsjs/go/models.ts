@@ -7,6 +7,7 @@ export namespace api {
 	    version?: string;
 	    formatVersion?: string;
 	    operations: number;
+	    webhooks: number;
 	    refFiles: number;
 	    referencedBy: number;
 	    error?: string;
@@ -23,8 +24,27 @@ export namespace api {
 	        this.version = source["version"];
 	        this.formatVersion = source["formatVersion"];
 	        this.operations = source["operations"];
+	        this.webhooks = source["webhooks"];
 	        this.refFiles = source["refFiles"];
 	        this.referencedBy = source["referencedBy"];
+	        this.error = source["error"];
+	    }
+	}
+	export class APISpecFilePath {
+	    path: string;
+	    relative: string;
+	    exists: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecFilePath(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.relative = source["relative"];
+	        this.exists = source["exists"];
 	        this.error = source["error"];
 	    }
 	}

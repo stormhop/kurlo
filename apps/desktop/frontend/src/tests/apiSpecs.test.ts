@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  apiSpecCandidateGroup,
+  apiSpecHasOperations,
+  apiSpecNameHints,
   filterApiSpecs,
+  normalizeApiSpecSource,
+  withApiSpecIgnore,
   apiSpecId,
   apiSpecLocation,
   apiSpecNameFromPath,
@@ -146,5 +151,45 @@ describe('filterApiSpecs', () => {
 
   it('returns nothing when nothing matches', () => {
     expect(filterApiSpecs(apiSpecs, 'nope')).toEqual({ sources: [], specs: [] });
+  });
+});
+
+describe('API spec names and candidates', () => {
+  it('tells apart specs that share a title by the folders that differ', () => {
+    const specs = [
+      { id: 'a', name: 'Profile API', source: 's', path: 'user-profile/public/api/api.yaml' },
+      { id: 'b', name: 'Profile API', source: 's', path: 'orders/public/api/api.yaml' },
+      { id: 'c', name: 'Billing API', source: 's', path: 'billing/public/api/api.yaml' },
+      { id: 'd', name: 'Events', source: 's', path: 'events/api.yaml' },
+      { id: 'e', name: 'events', source: 's', path: 'events/api-v2.yaml' },
+    ];
+    expect(apiSpecNameHints(specs)).toEqual({ a: 'user-profile', b: 'orders', d: 'events/api.yaml', e: 'events/api-v2.yaml' });
+    expect(apiSpecNameHints(specs.slice(2, 3))).toEqual({});
+  });
+
+  it('puts files without operations or webhooks in their own group', () => {
+    const base = { path: 'x/api.yaml', kind: 'openapi', operations: 0, refFiles: 0, referencedBy: 0 };
+    expect(apiSpecCandidateGroup({ ...base, operations: 3 })).toBe('spec');
+    expect(apiSpecCandidateGroup({ ...base, webhooks: 2 })).toBe('spec');
+    expect(apiSpecCandidateGroup(base)).toBe('empty');
+    expect(apiSpecCandidateGroup({ ...base, kind: 'swagger' })).toBe('empty');
+    expect(apiSpecCandidateGroup({ ...base, error: 'broken $ref' })).toBe('spec');
+    expect(apiSpecCandidateGroup({ ...base, kind: 'shared', referencedBy: 1 })).toBe('other');
+    expect(apiSpecCandidateGroup({ ...base, kind: 'asyncapi' })).toBe('other');
+  });
+
+  it('counts only path operations as something to send', () => {
+    expect(apiSpecHasOperations({ paths: { '/me': { get: {} } } })).toBe(true);
+    expect(apiSpecHasOperations({ paths: { '/me': { parameters: [] } } })).toBe(false);
+    expect(apiSpecHasOperations({ paths: {}, webhooks: { created: { post: {} } } })).toBe(false);
+    expect(apiSpecHasOperations(null)).toBe(false);
+  });
+
+  it('keeps a sorted list of ignored files on git sources only', () => {
+    expect(normalizeApiSpecSource({ id: 's', git: 'ssh://git@host/repo.git', ignore: ['templates/api.yaml', './poc/api.yaml', 'templates/api.yaml', '', 3] })?.ignore).toEqual(['poc/api.yaml', 'templates/api.yaml']);
+    expect(normalizeApiSpecSource({ id: 's', url: 'https://x.test/a.yaml', ignore: ['a.yaml'] })).not.toHaveProperty('ignore');
+    const source = { id: 's', name: 's', git: 'ssh://git@host/repo.git', ignore: ['a.yaml'] };
+    expect(withApiSpecIgnore(source, [])).toEqual({ id: 's', name: 's', git: 'ssh://git@host/repo.git' });
+    expect(withApiSpecIgnore(source, ['b.yaml', 'a.yaml']).ignore).toEqual(['a.yaml', 'b.yaml']);
   });
 });

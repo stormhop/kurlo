@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/backend', () => ({
   sendHttpRequest: vi.fn(),
@@ -11,7 +11,7 @@ vi.mock('../lib/backend', () => ({
   deleteOpenApiBaseSpec: vi.fn(async () => ''),
 }));
 
-import { fetchApiSpecRepo, listApiSpecVersions, readApiSpec } from '../lib/backend';
+import { fetchApiSpecRepo, listApiSpecVersions, readApiSpec, readApiSpecFile } from '../lib/backend';
 import { apiSpecsFeature } from '../lib/stores/features/apiSpecs';
 import { openApiSyncFeature } from '../lib/stores/features/openapiSync';
 import { makeCollection } from '../lib/normalizers';
@@ -57,10 +57,16 @@ function makeHost() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
   localStorage.clear();
   vi.mocked(readApiSpec).mockReset();
+  vi.mocked(readApiSpecFile).mockReset();
   vi.mocked(listApiSpecVersions).mockReset();
   vi.mocked(fetchApiSpecRepo).mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('API spec checks', () => {
@@ -81,11 +87,25 @@ describe('API spec checks', () => {
     await host.checkApiSpec('billing');
     expect(host.apiSpecStatusOf('billing')).toMatchObject({ newer: '', silent: '' });
     vi.mocked(readApiSpec).mockResolvedValue(read('1.4.0', ' all'));
-    await new Promise(resolve => setTimeout(resolve, 2));
     await host.refreshApiSpecSource('contracts', { force: true });
     await host.checkApiSpec('billing');
     expect(fetchApiSpecRepo).toHaveBeenCalledWith('ssh://git@bitbucket.test/arch/contracts.git');
     expect(host.apiSpecStatusOf('billing')).toMatchObject({ newer: '', silent: '1.4.0' });
+  });
+
+  it('invalidates cached reads on a forced fetch even in the same millisecond', async () => {
+    const host = makeHost();
+    vi.mocked(readApiSpec).mockResolvedValue(read('1.4.0'));
+    await host.refreshApiSpecSource('contracts', { force: true });
+    const first = await host.loadApiSpec('billing');
+    await host.refreshApiSpecSource('contracts');
+    expect(await host.loadApiSpec('billing')).toBe(first);
+    expect(fetchApiSpecRepo).toHaveBeenCalledTimes(1);
+
+    vi.mocked(readApiSpec).mockResolvedValue(read('1.4.0', ' updated'));
+    await host.refreshApiSpecSource('contracts', { force: true });
+    expect((await host.loadApiSpec('billing')).hash).not.toBe(first.hash);
+    expect(readApiSpec).toHaveBeenCalledTimes(2);
   });
 
   it('shows a git error on the spec', async () => {
@@ -105,7 +125,6 @@ describe('silent changes on a pinned older version', () => {
     await host.checkApiSpec('billing');
     expect(host.apiSpecStatusOf('billing')).toMatchObject({ newer: '1.5.0', silent: '' });
     vi.mocked(readApiSpec).mockImplementation(async location => (location.version ? read('1.4.0') : read('1.5.0', ' head-two')));
-    await new Promise(resolve => setTimeout(resolve, 2));
     await host.refreshApiSpecSource('contracts', { force: true });
     await host.checkApiSpec('billing');
     expect(host.apiSpecStatusOf('billing')).toMatchObject({ version: '1.4.0', newer: '1.5.0', silent: '1.5.0' });
@@ -132,5 +151,56 @@ describe('collections linked to a workspace spec', () => {
     const collection = makeCollection('w1', 'Billing');
     collection.openapi = { source: '', spec: 'gone', intervalMinutes: 30 };
     await expect(host.fetchOpenApiSpec(collection, false)).rejects.toThrow('no longer in the workspace');
+  });
+
+  it('reads a spec file through variables from the active environment', async () => {
+    const host = makeHost();
+    let values: Record<string, string> = { specsDir: '/Users/dev/contracts' };
+    Object.assign(host, {
+      activeEnvironmentValues: () => values,
+      resolveTemplate: (value: string, vars: Record<string, string> = {}) => value.replace(/\{\{(\w+)\}\}/g, (match, key: string) => vars[key] ?? match),
+    });
+    host.workspaces[0].apiSpecs = {
+      sources: [{ id: 'profile-file', name: 'Profile', file: '{{specsDir}}/profile/api/profile-specification.yaml' }],
+      specs: [{ id: 'profile', name: 'Profile API', source: 'profile-file' }],
+    };
+    vi.mocked(readApiSpecFile).mockResolvedValue({ ...read('2.0.0'), files: ['profile-specification.yaml'] });
+    const loaded = await host.loadApiSpec('profile');
+    expect(readApiSpecFile).toHaveBeenCalledWith('/Users/dev/contracts/profile/api/profile-specification.yaml');
+    expect(loaded.result.version).toBe('2.0.0');
+
+    values = { specsDir: '/home/ci/contracts' };
+    await host.loadApiSpec('profile');
+    expect(readApiSpecFile).toHaveBeenLastCalledWith('/home/ci/contracts/profile/api/profile-specification.yaml');
+
+    values = {};
+    await expect(host.loadApiSpec('profile')).rejects.toThrow('variable that is not set');
+    expect(readApiSpecFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('creates collections only for specs that have operations', async () => {
+    const host = makeHost();
+    const imported: string[] = [];
+    Object.assign(host, {
+      saveWorkspaceApiSpecs: vi.fn(async () => true),
+      setApiSpecStatus: vi.fn(),
+      openAlertDialog: vi.fn(),
+      openApiSpecView: vi.fn(),
+      importOpenApiPayload: vi.fn(async (_spec: unknown, name: string) => { imported.push(name); return { collectionId: `col-${name}`, requestCount: 1 }; }),
+      linkCollectionToApiSpec: vi.fn(async () => true),
+    });
+    const source = { id: 'repo', name: 'repo', git: 'ssh://git@bitbucket.test/arch/repo.git', follow: 'version' as const };
+    const specs = [
+      { id: 'profile', name: 'Profile API', source: 'repo', path: 'profile/api/api.yaml', version: '1.0.0' },
+      { id: 'common', name: 'Common', source: 'repo', path: 'common/api.yaml', version: '1.0.0' },
+    ];
+    host.workspaces[0].apiSpecs = { sources: [source], specs };
+    vi.mocked(readApiSpec).mockImplementation(async location => ({
+      ...read('1.0.0'),
+      content: location.path.startsWith('profile') ? specText('1.0.0') : JSON.stringify({ openapi: '3.0.3', info: { title: 'Common', version: '1.0.0' }, paths: {}, components: { schemas: { User: { type: 'object' } } } }),
+    }));
+    expect(await host.addApiSpecSource(source, specs, { createCollections: true })).toBe(true);
+    expect(imported).toEqual(['Profile API']);
+    expect(host.openAlertDialog).not.toHaveBeenCalled();
   });
 });

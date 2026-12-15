@@ -4,8 +4,8 @@
   import BirdSpinner from './BirdSpinner.svelte';
   import Select from './Select.svelte';
   import { trapFocus } from '../a11y';
-  import { inspectApiSpecRepo, type ApiSpecCandidate, type ApiSpecRepoInfo } from '../backend';
-  import { API_SPEC_FOLLOW_LABELS, API_SPEC_FOLLOWS, apiSpecId, apiSpecNameFromPath, apiSpecSourceLabel } from '../apiSpecs';
+  import { inspectApiSpecRepo, resolveApiSpecFilePath, type ApiSpecCandidate, type ApiSpecFilePath, type ApiSpecRepoInfo } from '../backend';
+  import { API_SPEC_FOLLOW_LABELS, API_SPEC_FOLLOWS, apiSpecCandidateGroup, apiSpecId, apiSpecIgnoreList, apiSpecNameFromPath, apiSpecSourceLabel, withApiSpecIgnore, withApiSpecSource } from '../apiSpecs';
   import type { ApiSpec, ApiSpecFollow, ApiSpecSource } from '../types/models';
 
   type Mode = 'git' | 'url' | 'file';
@@ -24,9 +24,41 @@
   let loading = $state(false);
   let refreshing = $state(false);
   let selected = $state.raw<string[]>([]);
+  let ignored = $state.raw<string[]>([]);
   let createCollections = $state(true);
   let saving = $state(false);
   let requestSeq = 0;
+  let filePath = $state.raw<(ApiSpecFilePath & { unresolved?: boolean }) | null>(null);
+  let fileSeq = 0;
+
+  function resolvedFileAddress(value: string) {
+    return vm.resolveTemplate(value, vm.activeEnvironmentValues()).trim();
+  }
+
+  $effect(() => {
+    const value = address.trim();
+    const seq = ++fileSeq;
+    if (mode !== 'file' || !value) {
+      filePath = null;
+      return;
+    }
+    const resolved = resolvedFileAddress(value);
+    if (resolved.includes('{{')) {
+      filePath = { path: '', relative: '', exists: false, unresolved: true };
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const result = await resolveApiSpecFilePath(resolved);
+      if (seq === fileSeq) filePath = result && !result.error ? result : null;
+    }, 150);
+    return () => clearTimeout(timer);
+  });
+
+  async function storedFileAddress(value: string) {
+    if (value.includes('{{')) return value;
+    const result = await resolveApiSpecFilePath(value);
+    return result?.relative || value;
+  }
 
   $effect.pre(() => {
     const source = existingSource;
@@ -35,27 +67,50 @@
     repo = source.git;
     follow = source.follow ?? 'version';
     branch = source.branch ?? '';
+    ignored = apiSpecIgnoreList(source.ignore);
   });
 
   const takenPaths = $derived(new Set((apiSpecs?.specs ?? []).filter(spec => spec.source === existingSource?.id).map(spec => spec.path ?? '')));
   const candidates = $derived(info?.candidates ?? []);
+  const ignoredSet = $derived(new Set(ignored));
+  const specRows = $derived(candidates.filter(candidate => apiSpecCandidateGroup(candidate) === 'spec' && !ignoredSet.has(candidate.path)));
+  const otherRows = $derived(candidates.filter(candidate => apiSpecCandidateGroup(candidate) === 'other'));
+  const emptyRows = $derived(candidates.filter(candidate => apiSpecCandidateGroup(candidate) === 'empty' && !ignoredSet.has(candidate.path)));
+  const ignoredRows = $derived(candidates.filter(candidate => apiSpecCandidateGroup(candidate) !== 'other' && ignoredSet.has(candidate.path)));
   const selectable = $derived(candidates.filter(candidate => isSelectable(candidate)));
   const chosen = $derived(selectable.filter(candidate => selected.includes(candidate.path)));
-  const canAdd = $derived(!saving && !refreshing && (mode === 'git' ? Boolean(info && !info.error && chosen.length && (follow !== 'tag' || tag)) : Boolean(address.trim())));
+  const ignoreChanged = $derived(Boolean(existingSource) && apiSpecIgnoreList(existingSource?.ignore).join('\n') !== apiSpecIgnoreList(ignored).join('\n'));
+  const canAdd = $derived(!saving && !refreshing && (mode === 'git' ? Boolean(info && !info.error && (chosen.length ? follow !== 'tag' || tag : ignoreChanged)) : Boolean(address.trim())));
 
   function isSelectable(candidate: ApiSpecCandidate) {
-    return (candidate.kind === 'openapi' || candidate.kind === 'swagger') && !candidate.error && !takenPaths.has(candidate.path);
+    return (candidate.kind === 'openapi' || candidate.kind === 'swagger') && !candidate.error && !takenPaths.has(candidate.path) && !ignoredSet.has(candidate.path);
+  }
+
+  function canIgnore(candidate: ApiSpecCandidate) {
+    return apiSpecCandidateGroup(candidate) !== 'other' && !takenPaths.has(candidate.path) && !ignoredSet.has(candidate.path);
+  }
+
+  function ignore(path: string) {
+    ignored = apiSpecIgnoreList([...ignored, path]);
+    selected = selected.filter(item => item !== path);
+  }
+
+  function restore(path: string) {
+    ignored = ignored.filter(item => item !== path);
   }
 
   function candidateMeta(candidate: ApiSpecCandidate) {
     if (takenPaths.has(candidate.path)) return 'Already added';
     if (candidate.error) return candidate.error;
     if (candidate.kind === 'shared') return `Shared file, fetched with the ${candidate.referencedBy === 1 ? 'spec that references it' : `${candidate.referencedBy} specs that reference it`}`;
-    if (candidate.kind === 'asyncapi') return `${candidate.title || 'AsyncAPI'} · AsyncAPI ${candidate.formatVersion ?? ''} · import it from Import instead`;
+    if (candidate.kind === 'asyncapi') return `AsyncAPI ${candidate.formatVersion ?? ''} · import it from Import instead`;
+    const webhooks = candidate.webhooks ?? 0;
+    const empty = apiSpecCandidateGroup(candidate) === 'empty';
     const parts = [
-      [candidate.title, candidate.version].filter(Boolean).join(' '),
+      candidate.version ?? '',
       `${candidate.kind === 'swagger' ? 'Swagger' : 'OpenAPI'} ${candidate.formatVersion ?? ''}`.trim(),
-      `${candidate.operations} operation${candidate.operations === 1 ? '' : 's'}`,
+      empty ? 'No operations: the reference only, no collection' : candidate.operations || !webhooks ? `${candidate.operations} operation${candidate.operations === 1 ? '' : 's'}` : '',
+      webhooks ? `${webhooks} webhook${webhooks === 1 ? '' : 's'}` : '',
       candidate.refFiles ? `${candidate.refFiles} $ref file${candidate.refFiles === 1 ? '' : 's'}` : '',
     ];
     return parts.filter(Boolean).join(' · ');
@@ -76,7 +131,7 @@
     if (result.error) return;
     branch = result.branch;
     if (!tag || !result.tags.includes(tag)) tag = result.tags[0] ?? '';
-    selected = result.candidates.filter(candidate => isSelectable(candidate)).map(candidate => candidate.path);
+    selected = result.candidates.filter(candidate => isSelectable(candidate) && apiSpecCandidateGroup(candidate) === 'spec').map(candidate => candidate.path);
   }
 
   function toggle(path: string) {
@@ -94,13 +149,17 @@
     try {
       const taken: string[] = [...(apiSpecs?.sources ?? []).map(source => source.id), ...(apiSpecs?.specs ?? []).map(spec => spec.id)];
       if (mode === 'git' && info) {
-        const source: ApiSpecSource = existingSource ?? {
+        const source: ApiSpecSource = withApiSpecIgnore(existingSource ?? {
           id: apiSpecId(apiSpecSourceLabel({ id: '', name: '', git: repo.trim() }), taken),
           name: apiSpecSourceLabel({ id: '', name: '', git: repo.trim() }),
           git: repo.trim(),
           follow,
           ...(follow !== 'tag' && branch && branch !== info.defaultBranch ? { branch } : {}),
-        };
+        }, ignored);
+        if (!chosen.length) {
+          if (await vm.saveWorkspaceApiSpecs(withApiSpecSource(vm.workspaceApiSpecs(), source, []))) vm.closeAddApiSpecs();
+          return;
+        }
         taken.push(source.id);
         const specs: ApiSpec[] = chosen.map(candidate => {
           const specName = candidate.title || apiSpecNameFromPath(candidate.path);
@@ -113,7 +172,7 @@
         if (ok) vm.closeAddApiSpecs();
         return;
       }
-      const value = address.trim();
+      const value = mode === 'file' ? await storedFileAddress(address.trim()) : address.trim();
       const label = name.trim() || apiSpecNameFromPath(value.split('?')[0].replace(/^https?:\/\/[^/]+/i, '') || value);
       const source: ApiSpecSource = { id: apiSpecId(label, taken), name: label, ...(mode === 'url' ? { url: value } : { file: value }) };
       taken.push(source.id);
@@ -132,6 +191,24 @@
     }
   }
 </script>
+
+{#snippet row(candidate: ApiSpecCandidate)}
+  <div class="apispec-add-candidate" class:disabled={!isSelectable(candidate)}>
+    <label class="apispec-add-candidate-main">
+      <input type="checkbox" class="check" checked={selected.includes(candidate.path) && isSelectable(candidate)} disabled={!isSelectable(candidate)} onchange={() => toggle(candidate.path)} />
+      <span class="apispec-add-candidate-text">
+        {#if candidate.title}<span class="apispec-add-candidate-title">{candidate.title}</span>{/if}
+        <span class="apispec-add-candidate-path">{candidate.path}</span>
+        <span class="apispec-add-candidate-meta">{candidateMeta(candidate)}</span>
+      </span>
+    </label>
+    {#if canIgnore(candidate)}
+      <button class="btn-link apispec-add-ignore apispec-add-ignore-hover" type="button" aria-label={`Ignore ${candidate.path}`} onclick={() => ignore(candidate.path)}>Ignore</button>
+    {:else if ignoredSet.has(candidate.path)}
+      <button class="btn-link apispec-add-ignore" type="button" aria-label={`Stop ignoring ${candidate.path}`} onclick={() => restore(candidate.path)}>Restore</button>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="dialog-backdrop" role="presentation" onmousedown={(event) => event.target === event.currentTarget && close()}>
   <div class="modal apispec-add" role="dialog" aria-modal="true" aria-labelledby="apispec-add-title" tabindex="-1" use:trapFocus onkeydown={onKeydown}>
@@ -210,15 +287,16 @@
             {#if !candidates.length}
               <p class="apispec-add-hint">No OpenAPI or Swagger files on this branch.{#if info.truncated} Kurlo looked at the first 400 YAML and JSON files only.{/if}</p>
             {/if}
-            {#each candidates as candidate (candidate.path)}
-              <label class="apispec-add-candidate" class:disabled={!isSelectable(candidate)}>
-                <input type="checkbox" class="check" checked={selected.includes(candidate.path) && isSelectable(candidate)} disabled={!isSelectable(candidate)} onchange={() => toggle(candidate.path)} />
-                <span class="apispec-add-candidate-text">
-                  <span class="apispec-add-candidate-path">{candidate.path}</span>
-                  <span class="apispec-add-candidate-meta">{candidateMeta(candidate)}</span>
-                </span>
-              </label>
-            {/each}
+            {#each specRows as candidate (candidate.path)}{@render row(candidate)}{/each}
+            {#each otherRows as candidate (candidate.path)}{@render row(candidate)}{/each}
+            {#if emptyRows.length}
+              <p class="apispec-add-group">No operations</p>
+              {#each emptyRows as candidate (candidate.path)}{@render row(candidate)}{/each}
+            {/if}
+            {#if ignoredRows.length}
+              <p class="apispec-add-group">Ignored <span>· saved in the workspace for the whole team</span></p>
+              {#each ignoredRows as candidate (candidate.path)}{@render row(candidate)}{/each}
+            {/if}
           </div>
         {/if}
       {:else}
@@ -234,7 +312,18 @@
             spellcheck="false"
           />
         </label>
-        <p class="apispec-add-hint">{mode === 'url' ? 'May use {{variables}} from the active environment.' : 'A path relative to the workspace folder, or an absolute path. Files the spec $refs are read too.'}</p>
+        {#if mode === 'url'}
+          <p class="apispec-add-hint">May use {'{{variables}}'} from the active environment.</p>
+        {:else}
+          <p class="apispec-add-hint">A path relative to the workspace folder works on every clone; <code>../</code> may leave it within the same Git repository. May use {'{{variables}}'} from the active environment. Files the spec $refs are read too.</p>
+          {#if filePath?.unresolved}
+            <p class="apispec-add-hint apispec-add-path" data-state="missing">A variable in this path is not set in the active environment.</p>
+          {:else if filePath}
+            <p class="apispec-add-hint apispec-add-path" data-state={filePath.exists ? 'found' : 'missing'}>
+              {filePath.exists ? 'Reads ' : 'No file at '}<code>{filePath.path}</code>{#if filePath.relative}{' · saved as '}<code>{filePath.relative}</code>{/if}
+            </p>
+          {/if}
+        {/if}
         <label class="apispec-add-field">
           <span>Name</span>
           <input class="field" placeholder="Payments API" bind:value={name} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
@@ -248,7 +337,7 @@
     <div class="modal-foot">
       <button class="btn btn-ghost" type="button" onclick={close} disabled={saving}>Cancel</button>
       <button class="btn btn-primary" type="button" onclick={add} disabled={!canAdd}>
-        {saving ? 'Adding…' : mode === 'git' ? `Add ${chosen.length || ''} spec${chosen.length === 1 ? '' : 's'}`.replace('  ', ' ') : 'Add spec'}
+        {saving ? 'Adding…' : mode === 'git' ? (!chosen.length && ignoreChanged ? 'Save' : `Add ${chosen.length || ''} spec${chosen.length === 1 ? '' : 's'}`.replace('  ', ' ')) : 'Add spec'}
       </button>
     </div>
   </div>

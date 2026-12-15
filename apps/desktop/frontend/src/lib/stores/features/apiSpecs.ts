@@ -5,6 +5,7 @@ import {
   API_SPEC_CHECK_MINUTES,
   API_SPEC_NO_VERSION,
   apiSpecFollow,
+  apiSpecHasOperations,
   apiSpecLocation,
   apiSpecNewerVersion,
   apiSpecSilentChange,
@@ -39,7 +40,7 @@ type SeenRecord = { hash: string; version: string };
 
 const SEEN_KEY = 'kurlo.apiSpecs.seen.v1';
 const FETCH_THROTTLE_MS = 60_000;
-const loaded = new Map<string, Promise<LoadedApiSpec>>();
+const loadedByRepo = new Map<string, Map<string, Promise<LoadedApiSpec>>>();
 const lastFetch = new Map<string, number>();
 
 function readSeen(): Record<string, SeenRecord> {
@@ -170,7 +171,7 @@ export const apiSpecsFeature = {
         const loadedSpec = await this.loadApiSpec(spec.id, spec.version, workspaceId);
         writeSeen(seenKey(workspaceId, spec.id), { hash: loadedSpec.hash, version: loadedSpec.result.version });
         this.setApiSpecStatus(spec.id, { state: 'ok', version: loadedSpec.result.version, head: loadedSpec.result.version, commit: loadedSpec.result.commit, date: loadedSpec.result.date, checkedAt: Date.now(), message: '', newer: '', silent: '' });
-        if (!options.createCollections) continue;
+        if (!options.createCollections || !apiSpecHasOperations(loadedSpec.spec)) continue;
         const { collectionId } = await this.importOpenApiPayload(loadedSpec.spec, spec.name);
         if (await this.linkCollectionToApiSpec(collectionId, spec.id, loadedSpec.spec, loadedSpec.result.content)) created++;
         else failures.push(`${spec.name}: the collection was created, but Kurlo could not link it to the spec`);
@@ -257,7 +258,7 @@ export const apiSpecsFeature = {
     const apiSpecs = this.workspaceApiSpecs();
     if (!apiSpecs) return;
     if (!await this.saveWorkspaceApiSpecs(withApiSpecFollow(apiSpecs, sourceId, follow, branch.trim()))) return;
-    loaded.clear();
+    loadedByRepo.clear();
     await this.checkApiSpecSource(sourceId);
   },
 
@@ -284,7 +285,8 @@ export const apiSpecsFeature = {
   apiSpecCacheKey(this: ApiSpecsHost, specId: string, version: string, workspaceId = this.activeWorkspaceId) {
     const spec = this.apiSpecById(specId, workspaceId);
     const source = spec ? this.apiSpecSourceById(spec.source, workspaceId) : undefined;
-    return JSON.stringify([workspaceId, source, spec?.path, version, lastFetch.get(source?.git ?? '') ?? 0]);
+    const address = source && !source.git ? this.resolveTemplate(source.file ?? source.url ?? '', this.activeEnvironmentValues()) : '';
+    return JSON.stringify([workspaceId, source, spec?.path, version, address]);
   },
 
   loadApiSpec(this: ApiSpecsHost & { apiSpecCacheKey: (specId: string, version: string, workspaceId?: string) => string }, specId: string, version?: string, workspaceId = this.activeWorkspaceId): Promise<LoadedApiSpec> {
@@ -293,6 +295,12 @@ export const apiSpecsFeature = {
     if (!spec || !source) return Promise.reject(new Error('This API spec is no longer in the workspace.'));
     const pinned = version ?? spec.version ?? '';
     const key = this.apiSpecCacheKey(specId, pinned, workspaceId);
+    const repo = source.git ?? '';
+    let loaded = loadedByRepo.get(repo);
+    if (!loaded) {
+      loaded = new Map();
+      loadedByRepo.set(repo, loaded);
+    }
     const cached = loaded.get(key);
     if (cached) return cached;
     const task = (async () => {
@@ -300,7 +308,10 @@ export const apiSpecsFeature = {
       if (source.git) {
         result = await readApiSpec(apiSpecLocation(source, spec, pinned));
       } else if (source.file) {
-        result = await readApiSpecFile(source.file);
+        const file = this.resolveTemplate(source.file, this.activeEnvironmentValues()).trim();
+        result = file.includes('{{')
+          ? { content: '', title: '', version: '', ref: '', commit: '', date: '', files: [], fetchedAt: 0, error: `The spec file ${source.file} uses a variable that is not set in the active environment.` }
+          : await readApiSpecFile(file);
       } else {
         const values = this.activeEnvironmentValues();
         const url = this.resolveTemplate(source.url ?? '', values).trim();
@@ -334,7 +345,7 @@ export const apiSpecsFeature = {
     const source = this.apiSpecSourceById(sourceId, options.workspaceId);
     if (!source) return false;
     if (!source.git) {
-      loaded.clear();
+      loadedByRepo.clear();
       return true;
     }
     const last = lastFetch.get(source.git) ?? 0;
@@ -346,6 +357,7 @@ export const apiSpecsFeature = {
     }
     const { [sourceId]: _removed, ...rest } = this.apiSpecSourceErrors;
     this.apiSpecSourceErrors = rest;
+    loadedByRepo.delete(source.git);
     lastFetch.set(source.git, Date.now());
     return true;
   },

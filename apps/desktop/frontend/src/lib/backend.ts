@@ -476,7 +476,7 @@ export async function readOpenApiSourceFile(source: string): Promise<OpenApiSpec
 }
 
 export type ApiSpecLocation = { repo: string; follow: string; branch: string; path: string; version: string };
-export type ApiSpecCandidate = { path: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; refFiles: number; referencedBy: number; error?: string };
+export type ApiSpecCandidate = { path: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; webhooks?: number; refFiles: number; referencedBy: number; error?: string };
 export type ApiSpecRepoInfo = { repo: string; defaultBranch: string; branch: string; commit: string; branches: string[]; tags: string[]; candidates: ApiSpecCandidate[]; fetchedAt: number; truncated?: boolean; error?: string };
 export type ApiSpecVersion = { version: string; commit: string; date: string; latest?: boolean };
 export type ApiSpecVersionsResult = { follow: string; versions: ApiSpecVersion[]; head: string; fetchedAt: number; error?: string };
@@ -517,6 +517,12 @@ export async function readApiSpecFile(source: string): Promise<ApiSpecReadResult
   if (result) return { ...result, files: result.files ?? [] };
   const legacy = await readOpenApiSourceFile(source);
   return { ...emptyApiSpecRead(legacy.error ?? ''), content: legacy.content, ...(legacy.error ? {} : { error: undefined }) };
+}
+
+export type ApiSpecFilePath = { path: string; relative: string; exists: boolean; error?: string };
+
+export async function resolveApiSpecFilePath(source: string): Promise<ApiSpecFilePath | undefined> {
+  return (await window.go?.api?.App?.ResolveAPISpecFilePath?.(source)) as ApiSpecFilePath | undefined;
 }
 
 export async function readCollectionTextFiles(root: string): Promise<CollectionTextFilesResult> {

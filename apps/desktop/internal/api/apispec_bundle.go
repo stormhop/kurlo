@@ -148,6 +148,14 @@ func apiSpecOperationCount(root *yaml.Node) int {
 	return count
 }
 
+func apiSpecWebhookCount(root *yaml.Node) int {
+	webhooks := apiSpecMapGet(root, "webhooks")
+	if webhooks == nil || webhooks.Kind != yaml.MappingNode {
+		return 0
+	}
+	return len(webhooks.Content) / 2
+}
+
 func bundleAPISpec(rootFile string, read apiSpecFileReader) (apiSpecBundle, error) {
 	return bundleAPISpecWith(rootFile, read, false)
 }

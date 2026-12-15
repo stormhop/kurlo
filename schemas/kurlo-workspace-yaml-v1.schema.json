@@ -260,11 +260,12 @@
         "name": { "type": "string" },
         "git": { "type": "string", "description": "Repository address as git understands it: ssh://, git@host:path, https:// or a local path. Kurlo only fetches from it." },
         "url": { "type": "string", "description": "URL of a single spec. May use {{variables}}." },
-        "file": { "type": "string", "description": "Path of a single spec, relative to the workspace folder." },
+        "file": { "type": "string", "description": "Path of a single spec. A relative path is read from the workspace folder. May use {{variables}}." },
         "follow": { "type": "string", "enum": ["version", "tag", "branch"], "description": "version: versions come from info.version in the spec's history on the branch. tag: git tags. branch: the newest commit." },
         "branch": { "type": "string", "description": "Branch read in version and branch modes. Default: the repository's default branch." },
         "headers": { "type": "array", "items": { "$ref": "#/definitions/kvRow" } },
-        "skipTlsVerification": { "type": "boolean" }
+        "skipTlsVerification": { "type": "boolean" },
+        "ignore": { "type": "array", "items": { "type": "string" }, "description": "For git: spec files inside the repository that Add API specs lists as ignored, such as templates." }
       }
     },
     "apiSpec": {
