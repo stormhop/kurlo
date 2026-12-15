@@ -83,6 +83,12 @@ export class CollectionIcons {
       this.draft = null;
       return true;
     }
+    if (!this.writeSaved(id, value)) return false;
+    this.draft = null;
+    return true;
+  }
+
+  private writeSaved(id: string, value: CollectionAppearance) {
     const next = new SvelteMap(this.saved);
     if (isCustomAppearance(value)) next.set(id, { ...value });
     else next.delete(id);
@@ -93,7 +99,6 @@ export class CollectionIcons {
       return false;
     }
     this.saved = next;
-    this.draft = null;
     return true;
   }
 
@@ -126,6 +131,21 @@ export class CollectionIcons {
       const moved = removed.map(entry => ({ ...entry, folderPath: [...to, ...entry.folderPath.slice(from.length)] }));
       return [...kept, ...moved];
     });
+  }
+
+  copyFolders({ workspaceId, id }: CollectionRef, from: string[], targetId: string, to: string[]) {
+    this.updateFolders(workspaceId, entries => {
+      const { removed } = takeFolderIcons(entries, id, from);
+      if (!removed.length) return entries;
+      const copies = removed.map(entry => ({ id: targetId, folderPath: [...to, ...entry.folderPath.slice(from.length)], value: { ...entry.value } }));
+      return mergeFolderIcons(entries, copies);
+    });
+  }
+
+  copyCollection(source: CollectionRef, targetId: string) {
+    const value = source.workspaceId === this.workspaceId ? this.saved.get(source.id) : undefined;
+    if (value) this.writeSaved(targetId, value);
+    this.copyFolders(source, [], targetId, []);
   }
 
   detachFolders({ workspaceId, id }: CollectionRef, path: string[]) {

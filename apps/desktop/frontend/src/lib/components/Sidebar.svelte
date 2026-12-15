@@ -105,6 +105,7 @@
     buildCollectionDocs,
     exportCollection,
     deleteCollection,
+    duplicateCollection = () => {},
     moveCollection,
     moveRequests,
     requestSelection = EMPTY_SELECTION,
@@ -130,6 +131,7 @@
     renameFolder,
     openFindReplace,
     deleteFolder,
+    duplicateFolder = () => {},
     createFolderInCollection,
     runFolder,
     toggleHistoryHeaderMenu,
@@ -202,6 +204,7 @@
     buildCollectionDocs: (id: string) => void;
     exportCollection: (id: string) => void;
     deleteCollection: (id: string) => void;
+    duplicateCollection?: (id: string) => void;
     moveCollection: (sourceId: string, targetId: string, placement: DropPlacement) => void;
     moveRequests: (ids: string[], collectionId: string, folderPath: string[], target?: RequestDropTarget) => unknown;
     requestSelection?: RequestSelection;
@@ -227,6 +230,7 @@
     renameFolder: (collectionId: string, folderPath: string[], name?: string) => void | Promise<void>;
     openFindReplace: (collectionId: string, folderPath?: string[]) => void;
     deleteFolder: (collectionId: string, folderPath: string[]) => void;
+    duplicateFolder?: (collectionId: string, folderPath: string[]) => void;
     createFolderInCollection: (collectionId: string) => void;
     runFolder: (collectionId: string, folderPath: string[]) => void;
     toggleHistoryHeaderMenu: (event: MouseEvent) => void;
@@ -1253,6 +1257,7 @@
                     <button class="menu-item" type="button" onclick={() => openCollectionSettings(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="settings" />Settings</button>
                     <button class="menu-item" type="button" onclick={() => editCollectionIcon(row.group.collection)} disabled={workspaceBlocked}><MenuIcon name="palette" />Change icon and color…</button>
                     <button class="menu-item" type="button" onclick={() => renameCollection(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="rename" />Rename</button>
+                    <button class="menu-item" type="button" onclick={() => duplicateCollection(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="duplicate" />Duplicate</button>
                     <button class="menu-item" type="button" onclick={() => openFindReplace(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="replace" />Find and replace…</button>
                     <button class="menu-item" type="button" onclick={() => openOpenApiSettings(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="import" />OpenAPI sync…</button>
                     {#if row.group.collection.openapi}<button class="menu-item" type="button" onclick={() => appVm.openApiReference({ collectionId: row.group.collection.id })}><MenuIcon name="docs" />API reference</button>{/if}
@@ -1395,6 +1400,7 @@
                     <button class="menu-item" type="button" onclick={() => openFolderSettings(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="settings" />Settings</button>
                     <button class="menu-item" type="button" onclick={() => editCollectionIcon(folderRef)} disabled={workspaceBlocked}><MenuIcon name="palette" />Change icon and color…</button>
                     <button class="menu-item" type="button" onclick={() => renameFolder(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="rename" />Rename</button>
+                    <button class="menu-item" type="button" onclick={() => duplicateFolder(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="duplicate" />Duplicate</button>
                     <div class="menu-separator" role="separator"></div>
                     <button class="menu-item danger" type="button" onclick={() => deleteFolder(row.collectionId, row.folder.path)} disabled={workspaceBlocked}><MenuIcon name="trash" />Delete folder</button>
                   </div>

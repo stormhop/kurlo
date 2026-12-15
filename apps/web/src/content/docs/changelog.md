@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- **[Duplicate collections and folders](/docs/guides/workspaces/collections/#duplicate-a-collection-or-folder)** with all their requests, subfolders and settings, from the collection or folder menu.
 - **[Pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs)** stay on the left across workspaces and restarts. Closing other tabs or all tabs leaves pins open.
 - **Collection and folder icons.** Pick an [icon and color for each collection or folder](/docs/guides/workspaces/collections/#collection-menu) on this device without changing shared files.
 - **App icons.** Choose from five new icons in [Settings → Appearance](/docs/guides/settings/appearance/) or return to Classic. Your choice stays on this device.

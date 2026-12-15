@@ -821,6 +821,7 @@
     buildCollectionDocs={openDocs}
     exportCollection={vm.exportCollection}
     deleteCollection={vm.deleteCollection}
+    duplicateCollection={(id: string) => void vm.duplicateCollection(id)}
     moveCollection={vm.moveCollection}
     moveRequests={vm.moveRequests}
     requestSelection={vm.requestSelection}
@@ -860,6 +861,7 @@
     renameFolder={vm.renameFolder}
     openFindReplace={vm.openFindReplace}
     deleteFolder={vm.deleteFolder}
+    duplicateFolder={(collectionId: string, folderPath: string[]) => void vm.duplicateFolder(collectionId, folderPath)}
     createFolderInCollection={vm.createFolderInCollection}
     runFolder={vm.runFolder}
     toggleHistoryHeaderMenu={vm.toggleHistoryHeaderMenu}

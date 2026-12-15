@@ -985,16 +985,23 @@ export const requestCrudFeature = {
     }
   },
 
+  async copyRequests(this: RequestCrudHost, ids: string[], patch: (req: SavedRequest) => Partial<SavedRequest> = () => ({}), keepInvalid = false) {
+    await this.persistActiveRequestNow();
+    await this.ensureRequestExamples(ids);
+    return ids.flatMap(id => {
+      const req = id === this.activeRequestId
+        ? this.snapshotActiveRequest({ forPersistence: true })
+        : this.requestForEditing(id) ?? this.requestsById.get(id);
+      if (!req || (req.isInvalid && !keepInvalid)) return [];
+      const copyId = newRequestId();
+      return [this.normalizeSavedRequestCtx({ ...req, id: copyId, filesystemName: undefined, openapi: undefined, ...examplesForCopy(req, copyId), ...patch(req) })];
+    });
+  },
+
   async duplicateRequest(this: RequestCrudHost, id: string) {
     if (!this.guardWorkspaceWritable('Duplicating requests')) return;
-    await this.persistActiveRequestNow();
-    await this.ensureRequestExamples([id]);
-    const req = id === this.activeRequestId
-      ? this.snapshotActiveRequest({ forPersistence: true })
-      : this.requestForEditing(id) ?? this.requestsById.get(id);
-    if (!req) return;
-    const copyId = newRequestId();
-    const copy = this.normalizeSavedRequestCtx({ ...req, id: copyId, filesystemName: undefined, openapi: undefined, ...examplesForCopy(req, copyId), name: `${requestTabLabel(req)} Copy`, nameAuto: false });
+    const [copy] = await requestCrudFeature.copyRequests.call(this, [id], req => ({ name: `${requestTabLabel(req)} Copy`, nameAuto: false }), true);
+    if (!copy) return;
     if (await refuseFolderOverflow(this, [copy])) return;
     this.requests = [...this.requests, copy];
     this.openRequestIds = [...new Set([...this.openRequestIds, copy.id])];
@@ -1092,16 +1099,7 @@ export const requestCrudFeature = {
       return;
     }
     if (!this.guardWorkspaceWritable('Duplicating requests')) return;
-    await this.persistActiveRequestNow();
-    await this.ensureRequestExamples(unique);
-    const copies = unique.flatMap(id => {
-      const req = id === this.activeRequestId
-        ? this.snapshotActiveRequest({ forPersistence: true })
-        : this.requestForEditing(id) ?? this.requestsById.get(id);
-      if (!req || req.isInvalid) return [];
-      const copyId = newRequestId();
-      return [this.normalizeSavedRequestCtx({ ...req, id: copyId, filesystemName: undefined, openapi: undefined, ...examplesForCopy(req, copyId), name: `${requestTabLabel(req)} Copy`, nameAuto: false })];
-    });
+    const copies = await requestCrudFeature.copyRequests.call(this, unique, req => ({ name: `${requestTabLabel(req)} Copy`, nameAuto: false }));
     if (!copies.length || await refuseFolderOverflow(this, copies)) return;
     this.openRequestMenuId = '';
     this.requests = [...this.requests, ...copies];

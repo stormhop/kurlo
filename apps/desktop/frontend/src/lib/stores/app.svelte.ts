@@ -493,6 +493,7 @@ class AppVM {
   declare resetFolderSettings: typeof collectionFeature.resetFolderSettings;
   declare resetCollectionSettings: typeof collectionFeature.resetCollectionSettings;
   declare deleteCollection: typeof collectionFeature.deleteCollection;
+  declare duplicateCollection: typeof collectionFeature.duplicateCollection;
   declare moveCollection: typeof collectionFeature.moveCollection;
   declare setRequestSortMode: typeof collectionFeature.setRequestSortMode;
   declare moveRequest: typeof collectionFeature.moveRequest;
@@ -518,6 +519,7 @@ class AppVM {
   declare createFolderInCollection: typeof folderFeature.createFolderInCollection;
   declare renameFolder: typeof folderFeature.renameFolder;
   declare deleteFolder: typeof folderFeature.deleteFolder;
+  declare duplicateFolder: typeof folderFeature.duplicateFolder;
 
   declare openFindReplace: typeof findReplaceFeature.openFindReplace;
   declare closeFindReplace: typeof findReplaceFeature.closeFindReplace;
@@ -707,6 +709,7 @@ class AppVM {
   declare visibleSidebarRequests: typeof requestCrudFeature.visibleSidebarRequests;
   declare switchSidebarItem: typeof requestCrudFeature.switchSidebarItem;
   declare renameRequest: typeof requestCrudFeature.renameRequest;
+  declare copyRequests: typeof requestCrudFeature.copyRequests;
   declare duplicateRequest: typeof requestCrudFeature.duplicateRequest;
   declare deleteRequest: typeof requestCrudFeature.deleteRequest;
   declare deleteRequests: typeof requestCrudFeature.deleteRequests;

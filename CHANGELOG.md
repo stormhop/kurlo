@@ -9,6 +9,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **Duplicate collections and folders.** Choose **Duplicate** from a collection or folder menu to copy it with every request, example, subfolder, setting and icon. The copy is named `… Copy` and appears next to the original, ready to rename. A collection copy leaves out its OpenAPI sync source and load tests.
 - **Pinned request tabs.** Right-click a saved request tab and choose **Pin tab** to keep it on the left across workspaces and restarts. Drag pins to reorder them. Closing other tabs, closing all tabs and the usual close shortcuts leave pins open. Click a pin to unpin it, or choose **Unpin and close**. Kurlo stores pins on this device.
 - **Collection and folder icons.** Choose **Change icon and color…** from a collection or folder menu to preview 24 built-in icons in nine colors. Your choices stay on this device. Folder icons follow the whole branch when you rename or restore a folder.
 - **App icons.** Choose Luna, Sakura, Tide, Ember or Graphite in **Settings → Appearance**, or switch back to Classic. Kurlo remembers the icon on this device independently of the theme.

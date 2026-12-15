@@ -1,13 +1,15 @@
 import { MAX_FOLDER_DEPTH, MAX_FOLDER_REQUESTS, clampName } from '../../constants';
 import {
   addCollectionFolderPath,
+  copyName,
   folderCollapsedByDefault,
   removeCollectionFolderPathTree,
   renameCollectionFolderPath,
 } from '../../collections';
-import { removeFolderDefaultsTree, renameFolderDefaults } from '../../collectionDefaults';
-import type { Collection, PersistRequestStore, RequestType, SavedRequest } from '../../types/models';
 import { collectionIcons } from '../../collectionIcons.svelte';
+import { normalizeFolderDefaultsList, removeFolderDefaultsTree, renameFolderDefaults } from '../../collectionDefaults';
+import { newEntityId } from '../../utils';
+import type { Collection, FolderDefaults, PersistRequestStore, RequestType, SavedRequest } from '../../types/models';
 import type { TrashEntry } from './trash';
 import type { TopView } from '../ui';
 
@@ -49,6 +51,7 @@ type FolderHost = {
   folderPathMatches: (path?: string[], prefix?: string[]) => boolean;
   folderRequestCount: (collectionId: string, folderPath: string[]) => number;
   createRequestInFolder: (collectionId: string, folderPath: string[], requestType?: RequestType) => Promise<void>;
+  copyRequests: (ids: string[], patch?: (req: SavedRequest) => Partial<SavedRequest>) => Promise<SavedRequest[]>;
 };
 
 function renameCollapsedPaths(host: FolderHost, collectionId: string, from: string[], to: string[]) {
@@ -201,6 +204,44 @@ export const folderFeature = {
     if (this.activeCollectionSettingsId === collectionId && this.folderPathMatches(this.activeFolderSettingsPath, folderPath)) {
       this.activeFolderSettingsPath = rebase(this.activeFolderSettingsPath);
     }
+    await this.persistRequestStore();
+  },
+  async duplicateFolder(this: FolderHost, collectionId: string, folderPath: string[]) {
+    if (!this.guardWorkspaceWritable('Duplicating folders')) return;
+    this.closeFloatingMenus();
+    const source = this.collections.find(candidate => candidate.id === collectionId);
+    if (!source || source.isInvalid || !folderPath.length) return;
+    const inSource = (request: SavedRequest) => request.collectionId === collectionId && this.folderPathMatches(request.folderPath ?? [], folderPath);
+    const ids = this.requests.filter(request => !request.isDraft && !request.isInvalid && inSource(request)).map(request => request.id);
+    const parent = folderPath.slice(0, -1);
+    const name = copyName(folderPath.at(-1) ?? 'Folder', candidate => [
+      ...(source.folderPaths ?? []),
+      ...this.requests.filter(request => request.collectionId === collectionId).map(request => request.folderPath ?? []),
+    ].some(path => this.folderPathMatches(path, [...parent, candidate])));
+    const target = [...parent, name];
+    const rebase = (path: string[]) => [...target, ...path.slice(folderPath.length)];
+    const copies = await this.copyRequests(ids, request => ({ folderPath: rebase(request.folderPath ?? []) }));
+    const collection = this.collections.find(candidate => candidate.id === collectionId);
+    if (!collection) return;
+    const folderPaths = [folderPath, ...(collection.folderPaths ?? []).filter(path => this.folderPathMatches(path, folderPath))].map(rebase);
+    const folderDefaults = (collection.folderDefaults ?? [])
+      .filter(folder => this.folderPathMatches(folder.path, folderPath))
+      .map(folder => ({ ...JSON.parse(JSON.stringify(folder)) as FolderDefaults, id: newEntityId('folder'), path: rebase(folder.path) }));
+    this.collections = this.collections.map(candidate => {
+      if (candidate.id !== collectionId) return candidate;
+      const withPaths = folderPaths.reduce(addCollectionFolderPath, candidate);
+      return folderDefaults.length ? { ...withPaths, folderDefaults: normalizeFolderDefaultsList([...(withPaths.folderDefaults ?? []), ...folderDefaults]) } : withPaths;
+    });
+    this.requests = [...this.requests, ...copies];
+    const collapsed = { ...this.folderCollapseState };
+    const sourceKey = this.folderCollapseKey(collectionId, folderPath);
+    const targetKey = this.folderCollapseKey(collectionId, target);
+    for (const [key, state] of Object.entries(this.folderCollapseState)) {
+      if (key.startsWith(sourceKey + '/')) collapsed[targetKey + key.slice(sourceKey.length)] = state;
+    }
+    collapsed[targetKey] = false;
+    this.folderCollapseState = collapsed;
+    collectionIcons.copyFolders(collection, folderPath, collectionId, target);
     await this.persistRequestStore();
   },
   async deleteFolder(this: FolderHost, collectionId: string, folderPath: string[]) {

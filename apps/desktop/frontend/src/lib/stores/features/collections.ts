@@ -5,6 +5,7 @@ import {
   folderCollapsedByDefault,
   folderPathKey,
   addCollectionFolderPath,
+  copyName,
   normalizeCollectionFolderPaths,
   reorderWorkspaceCollections,
   reorderCollectionRequests,
@@ -16,7 +17,8 @@ import {
 import { normalizeCollectionEnvironmentPins } from '../../collectionEnvironments';
 import { makeCollection } from '../../normalizers';
 import type { Collection, CollectionGroup, FolderDefaults, FolderGroup, PersistRequestStore, RequestSortMode, RequestType, SavedRequest, SidebarView } from '../../types/models';
-import { requestKindFor, requestTabLabel } from '../../utils';
+import { collectionIcons } from '../../collectionIcons.svelte';
+import { newEntityId, requestKindFor, requestTabLabel } from '../../utils';
 import type { TopView } from '../ui';
 
 const FOLDER_MAP_SEPARATOR = '\u001f';
@@ -80,6 +82,7 @@ type CollectionHost = {
   persistActiveRequestNow: (forceDisk?: boolean) => Promise<void>;
   persistRequestStore: PersistRequestStore;
   normalizeSavedRequestCtx: (input: Partial<SavedRequest>) => SavedRequest;
+  copyRequests: (ids: string[], patch?: (req: SavedRequest) => Partial<SavedRequest>) => Promise<SavedRequest[]>;
   requestsForDisplay: () => SavedRequest[];
   scheduleRequestStorePersist: (delay?: number) => void;
   workspaceDiagnosticKey: (diagnostic: WorkspaceDiagnostic) => string;
@@ -346,6 +349,38 @@ export const collectionFeature = {
         this.topView = 'overview';
       }
     }
+    await this.persistRequestStore();
+  },
+  async duplicateCollection(this: CollectionHost, collectionId: string) {
+    if (!this.guardWorkspaceWritable('Duplicating collections')) return;
+    this.closeFloatingMenus();
+    const source = this.collections.find(candidate => candidate.id === collectionId);
+    if (!source || source.isInvalid) return;
+    const names = new Set(this.collections.filter(candidate => candidate.workspaceId === source.workspaceId).map(candidate => candidate.name.toLowerCase()));
+    const blank = makeCollection(source.workspaceId, copyName(source.name, candidate => names.has(candidate.toLowerCase())));
+    const ids = this.requests.filter(request => request.collectionId === collectionId && !request.isDraft && !request.isInvalid).map(request => request.id);
+    const copies = await this.copyRequests(ids, () => ({ collectionId: blank.id, collection: blank.name }));
+    const current = this.collections.find(candidate => candidate.id === collectionId);
+    if (!current) return;
+    const { loadTests: _loadTests, openapi: _openapi, workspaceDiagnostics: _diagnostics, ...settings } = JSON.parse(JSON.stringify(current)) as Collection;
+    const copy: Collection = {
+      ...settings,
+      id: blank.id,
+      name: blank.name,
+      filesystemName: blank.filesystemName,
+      collapsed: false,
+      folderDefaults: settings.folderDefaults?.map(folder => ({ ...folder, id: newEntityId('folder') })),
+    };
+    const index = this.collections.findIndex(candidate => candidate.id === collectionId);
+    this.collections = [...this.collections.slice(0, index + 1), copy, ...this.collections.slice(index + 1)];
+    this.requests = [...this.requests, ...copies];
+    const prefix = this.folderCollapseKey(collectionId, []);
+    const collapsed = { ...this.folderCollapseState };
+    for (const [key, state] of Object.entries(this.folderCollapseState)) {
+      if (key.startsWith(prefix)) collapsed[this.folderCollapseKey(blank.id, []) + key.slice(prefix.length)] = state;
+    }
+    this.folderCollapseState = collapsed;
+    collectionIcons.copyCollection(current, blank.id);
     await this.persistRequestStore();
   },
   async moveCollection(this: CollectionHost, sourceId: string, targetId: string, placement: DropPlacement) {

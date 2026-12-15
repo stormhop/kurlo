@@ -323,6 +323,42 @@ test.describe("Kurlo desktop browser E2E", () => {
     }).toEqual(['Sales']);
   });
 
+  test('duplicates a folder and a collection from the sidebar', async ({ page }, testInfo) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+
+    await page.getByLabel('New collection').click();
+    await fillPrompt(page, 'New collection', 'Shop API');
+    await collectionRow(page, 'Shop API').getByLabel('Collection menu').click();
+    await collectionRow(page, 'Shop API').locator('.collection-menu').getByRole('button', { name: 'Add folder' }).click();
+    await fillPrompt(page, 'New folder', 'Orders');
+    await addRequestFromFolder(page, 'Orders', 'HTTP Request');
+    await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders');
+    const saveButton = page.locator('.save-btn:not(.revert-btn)');
+    await saveButton.click();
+    await expect(saveButton).toBeDisabled();
+
+    await folderRow(page, 'Orders').getByLabel('Folder menu').click();
+    const duplicate = folderRow(page, 'Orders').locator('.folder-menu').getByRole('button', { name: 'Duplicate' });
+    await expect(duplicate).toBeVisible();
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-duplicate-folder-menu-${testInfo.project.name}.png`), animations: 'disabled' });
+    await duplicate.click();
+    await expect(folderRow(page, 'Orders Copy')).toBeVisible();
+    await expect.poll(async () => {
+      const store = await page.evaluate(() => window.__kurloE2E.store as { requests?: Array<{ url: string; folderPath?: string[] }> });
+      return (store.requests ?? []).map(item => [item.folderPath?.join('/'), item.url]).sort();
+    }).toEqual([['Orders Copy', 'https://api.kurlo.test/orders'], ['Orders', 'https://api.kurlo.test/orders']]);
+
+    await collectionRow(page, 'Shop API').getByLabel('Collection menu').click();
+    await collectionRow(page, 'Shop API').locator('.collection-menu').getByRole('button', { name: 'Duplicate' }).click();
+    await expect(collectionRow(page, 'Shop API Copy')).toBeVisible();
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-duplicate-collection-${testInfo.project.name}.png`), animations: 'disabled' });
+    await expect.poll(async () => {
+      const store = await page.evaluate(() => window.__kurloE2E.store as { collections?: Array<{ name: string }>; requests?: unknown[] });
+      return [store.collections?.map(item => item.name), store.requests?.length];
+    }).toEqual([['Requests', 'Shop API', 'Shop API Copy'], 4]);
+  });
+
   test('sending a saved request leaves it saved', async ({ page }) => {
     await installKurloBridge(page);
     await page.goto('/');

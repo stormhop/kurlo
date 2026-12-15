@@ -1,3 +1,4 @@
+import { NAME_MAX_LENGTH, clampName } from './constants';
 import type { Collection, SavedRequest } from './types/models';
 
 export type DropPlacement = 'before' | 'after';
@@ -32,6 +33,14 @@ export function normalizeCollectionFolderPaths(paths: string[][] | undefined): s
     out.push(normalized);
   }
   return out;
+}
+
+export function copyName(name: string, taken: (candidate: string) => boolean): string {
+  for (let index = 1; ; index += 1) {
+    const suffix = index === 1 ? ' Copy' : ` Copy ${index}`;
+    const candidate = clampName(name.trim().slice(0, NAME_MAX_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '').trim() + suffix);
+    if (!taken(candidate)) return candidate;
+  }
 }
 
 export function folderCollapsedByDefault(path: string[] | undefined): boolean {
