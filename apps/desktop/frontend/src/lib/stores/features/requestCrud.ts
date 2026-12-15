@@ -33,7 +33,7 @@ import type {
   SavedRequest,
   Workspace,
 } from '../../types/models';
-import { newRequestId, requestTabLabel } from '../../utils';
+import { newEntityId, newRequestId, requestTabLabel } from '../../utils';
 import { requestDiffersFromSavedSnapshot } from '../../manualSave';
 import type { TopView } from '../ui';
 
@@ -183,6 +183,10 @@ type RequestCrudHost = {
   socketIODisconnect: () => Promise<void>;
   workspaceIdForCollection: (collectionId: string) => string;
 };
+
+function examplesForCopy(request: SavedRequest, requestId: string) {
+  return request.examples ? { examples: request.examples.map(example => ({ ...example, id: newEntityId('example'), requestId, filesystemName: '' })) } : {};
+}
 
 async function refuseFolderOverflow(host: RequestCrudHost, additions: SavedRequest[]): Promise<boolean> {
   const incoming = new Map<string, { collectionId: string; folderPath: string[]; count: number }>();
@@ -985,7 +989,8 @@ export const requestCrudFeature = {
       ? this.snapshotActiveRequest({ forPersistence: true })
       : this.requestForEditing(id) ?? this.requestsById.get(id);
     if (!req) return;
-    const copy = this.normalizeSavedRequestCtx({ ...req, id: newRequestId(), filesystemName: undefined, openapi: undefined, name: `${requestTabLabel(req)} Copy`, nameAuto: false });
+    const copyId = newRequestId();
+    const copy = this.normalizeSavedRequestCtx({ ...req, id: copyId, filesystemName: undefined, openapi: undefined, ...examplesForCopy(req, copyId), name: `${requestTabLabel(req)} Copy`, nameAuto: false });
     if (await refuseFolderOverflow(this, [copy])) return;
     this.requests = [...this.requests, copy];
     this.openRequestIds = [...new Set([...this.openRequestIds, copy.id])];
@@ -1090,7 +1095,8 @@ export const requestCrudFeature = {
         ? this.snapshotActiveRequest({ forPersistence: true })
         : this.requestForEditing(id) ?? this.requestsById.get(id);
       if (!req || req.isInvalid) return [];
-      return [this.normalizeSavedRequestCtx({ ...req, id: newRequestId(), filesystemName: undefined, openapi: undefined, name: `${requestTabLabel(req)} Copy`, nameAuto: false })];
+      const copyId = newRequestId();
+      return [this.normalizeSavedRequestCtx({ ...req, id: copyId, filesystemName: undefined, openapi: undefined, ...examplesForCopy(req, copyId), name: `${requestTabLabel(req)} Copy`, nameAuto: false })];
     });
     if (!copies.length || await refuseFolderOverflow(this, copies)) return;
     this.openRequestMenuId = '';
@@ -1148,7 +1154,8 @@ export const requestCrudFeature = {
       }
     }
     const colId = this.activeCollectionId() || source.collectionId;
-    const copy = this.normalizeSavedRequestCtx({ ...source, id: newRequestId(), filesystemName: undefined, collectionId: colId, collection: this.collectionNameById(colId), name: `${requestTabLabel(source)} Copy`, nameAuto: false });
+    const copyId = newRequestId();
+    const copy = this.normalizeSavedRequestCtx({ ...source, id: copyId, ...examplesForCopy(source, copyId), filesystemName: undefined, collectionId: colId, collection: this.collectionNameById(colId), name: `${requestTabLabel(source)} Copy`, nameAuto: false });
     if (await refuseFolderOverflow(this, [copy])) return;
     this.requests = [...this.requests, copy];
     this.openRequestIds = [...new Set([...this.openRequestIds, copy.id])];

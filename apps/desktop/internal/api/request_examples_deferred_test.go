@@ -209,3 +209,35 @@ func TestMovingARequestToAnotherCollectionMovesItsFileAndUnloadedExamples(t *tes
 		t.Fatalf("examples after reload = %v", reloaded)
 	}
 }
+
+func TestACopiedRequestWithItsOwnExampleIDsKeepsSaving(t *testing.T) {
+	app, root := setUpDeferredExamplesWorkspace(t)
+	save := func(withCopy bool) SaveRequestStoreResult {
+		store, err := decodeJSONMap(app.LoadWorkspace().Payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if withCopy {
+			copied := map[string]any{"id": "req-b-copy", "name": "Get order", "collectionId": "col", "folderPath": []any{"Orders Copy", "Nested"}, "method": "GET", "url": "https://example.test/b", "examples": []any{
+				map[string]any{"id": "ex-b1-copy", "requestId": "req-b-copy", "name": "ex-b1", "source": "manual", "snapshot": map[string]any{"method": "GET", "url": "https://example.test/b"}, "response": map[string]any{"statusCode": 200, "status": "", "body": "{}"}},
+			}}
+			store["requests"] = append(store["requests"].([]any), copied)
+		}
+		encoded, err := json.Marshal(store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return app.SaveRequestStoreWithError(string(encoded))
+	}
+	if result := save(true); !result.Ok {
+		t.Fatalf("save copy: %s", result.Error)
+	}
+	loadedRequestExamples.forget(root)
+	reloaded := app.LoadRequestExamples([]string{"req-b", "req-b-copy"})
+	if len(reloaded["req-b"]) != 1 || len(reloaded["req-b-copy"]) != 1 {
+		t.Fatalf("examples after reload = %v", reloaded)
+	}
+	if result := save(false); !result.Ok {
+		t.Fatalf("save after reload: %s", result.Error)
+	}
+}

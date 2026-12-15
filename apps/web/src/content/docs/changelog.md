@@ -27,6 +27,7 @@ shorter.
 
 ### Fixed
 
+- **Duplicating or pasting a request with examples** no longer stops later saves of the workspace or drops the copy's examples after a reload.
 - **GraphQL subscriptions** report a normal disconnect when you stop a subscription and the server closes the socket immediately.
 - **Narrow request panes** keep the gRPC method, **Invoke** button, Kafka broker address and connection controls in view.
 - **Responses below the request** stay accessible when you zoom in or open Performance. The editor returns to your preferred height when space allows.
