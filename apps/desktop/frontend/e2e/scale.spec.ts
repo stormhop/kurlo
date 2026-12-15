@@ -69,6 +69,8 @@ test.describe('Perf fixtures', () => {
   test('stays responsive on the generated perf fixtures', async ({ page }) => {
     test.setTimeout(240_000);
     const { readFile } = await import('node:fs/promises');
+    const { generatedAt } = JSON.parse(await readFile(`${fixtures}/manifest.json`, 'utf8'));
+    await page.clock.setSystemTime(new Date(generatedAt));
     const storeBody = await readFile(`${fixtures}/request-store-large.json`, 'utf8');
     const hugeBody = await readFile(`${fixtures}/huge-response.json`, 'utf8');
     await page.route('**/__perf/store.json', route => route.fulfill({ body: storeBody, contentType: 'application/json' }));
