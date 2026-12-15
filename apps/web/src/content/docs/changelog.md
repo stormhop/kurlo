@@ -28,6 +28,7 @@ shorter.
 
 ### Changed
 
+- **Resize handles** now mark the center of each draggable panel divider and the edges of resizable table columns in the header.
 - **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman, so a request's tests can call a helper defined in the collection's Tests tab. [Precedence](/docs/guides/collection-defaults/precedence/#scripts-and-tests).
 
 ### Fixed

@@ -1,3 +1,4 @@
+import { expectResizeHandle } from './support/layout';
 import type { E2EWindow } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
 import { chooseRequestSection, chooseRequestType, clickTabClose, collectionRow, fillCodeEditor, fillPrompt } from './support/actions';
@@ -242,8 +243,9 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.setViewportSize({ width: 1024, height: 800 });
 
     const codePanelResizer = page.getByLabel('Resize code snippet panel');
-    await expect(codePanelResizer).toHaveCSS('cursor', 'col-resize');
-    expect(await codePanelResizer.evaluate((resizer) => getComputedStyle(resizer, '::after').content)).toBe('none');
+    await expectResizeHandle(codePanelResizer, 'vertical');
+    await expectResizeHandle(page.getByLabel('Resize sidebar'), 'vertical');
+    await expectResizeHandle(panelDivider, 'horizontal');
     await expect.poll(async () => page.locator('.workspace-searchbar').evaluate((header) => {
       const workspace = document.querySelector<HTMLElement>('.workspace-switcher-trigger');
       const actions = header.querySelector<HTMLElement>('.searchbar-right');
@@ -729,6 +731,7 @@ test.describe('Window title bar', () => {
     await expect(menu).toHaveCount(0);
     await page.getByRole('button', { name: 'Toggle sidebar' }).click();
     await expect(page.locator('.shell')).toHaveClass(/sidebar-hidden/);
+    await expect(page.getByLabel('Resize sidebar')).toBeHidden();
     const hidden = await measure();
     await expect(page.locator('.workspace-searchbar .workspace-switcher')).toHaveCount(1);
     await expect(page.locator('.workspace-switcher.docked')).toHaveCount(0);

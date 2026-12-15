@@ -531,63 +531,13 @@
 }
 
 .pane-resizer {
-  position: relative;
-  flex-shrink: 0;
-  width: 0.5rem;
-  margin: 0 calc(var(--space-1) * -1);
   z-index: 1;
-  cursor: col-resize;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
+  margin-inline: calc(var(--space-1) * -1);
 }
 
-.pane-resizer::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0.21875rem;
-  width: 1px;
-  background: var(--border-subtle);
-  transition: background var(--dur-fast);
-}
-
-.pane-resizer:hover::after,
-.pane-resizer:focus-visible::after,
-.pane-resizer-active::after {
-  left: 0.1875rem;
-  width: 0.125rem;
-  background: var(--accent);
-}
-
-.pane-resizer:focus-visible {
-  outline: none;
-}
-
-.pane-resizer-horizontal {
-  width: auto;
+.apispec-sidebar > .pane-resizer {
   height: 0.5rem;
   margin: 0 0 calc(var(--space-1) * -1);
-  cursor: row-resize;
-}
-
-.pane-resizer-horizontal::after {
-  top: 0.21875rem;
-  bottom: auto;
-  left: 0;
-  right: 0;
-  width: auto;
-  height: 1px;
-}
-
-.pane-resizer-horizontal:hover::after,
-.pane-resizer-horizontal:focus-visible::after,
-.pane-resizer-horizontal.pane-resizer-active::after {
-  top: 0.1875rem;
-  left: 0;
-  width: auto;
-  height: 0.125rem;
 }
 
 .apiref-resizing {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installKurloBridge } from './support/bridge';
-import { expectUnobstructed, zoomToMaximum } from './support/layout';
+import { expectResizeHandle, expectUnobstructed, zoomToMaximum } from './support/layout';
 import { connection, installAgentBridge } from './support/agent';
 import type { ProxyConfig, ProxyEntry, ProxyRule } from '../src/lib/wire';
 
@@ -68,6 +68,7 @@ test('capture, inspect a tunnel and save an HTTP request with its example', asyn
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   expect(page.context().pages()).toEqual([page]);
   await expect(page.getByText('"total": 42', { exact: false })).toBeVisible();
+  await expectResizeHandle(page.getByRole('separator', { name: 'Resize details' }), 'horizontal');
   await page.getByRole('radio', { name: 'By host' }).click();
   await page.getByRole('navigation', { name: 'Capture hosts' }).getByRole('button', { name: /cdn\.test:443/ }).click();
   await expect(page.getByText('HTTPS tunnel · metadata only')).toBeVisible();

@@ -1,4 +1,5 @@
 @import "./styles/tokens.css";
+@import "./styles/panel-divider.css";
 @import "./styles/shell-sidebar.css";
 @import "./styles/workspace.css";
 @import "./styles/request-editor.css";

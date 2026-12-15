@@ -46,20 +46,8 @@
   .performance-card strong { font-size: 0.875rem; }
 }
 
-.performance-resizer {
-  background: var(--surface);
-  touch-action: none;
-}
 .performance-resizing, .performance-resizing * {
   cursor: row-resize;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.performance-resizer:focus {
-  outline: none;
-}
-.performance-resizer:focus-visible::after {
-  outline: var(--focus-outline);
-  outline-offset: 0.125rem;
 }

@@ -1,0 +1,69 @@
+.panel-divider {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  height: 0.4375rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: row-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.panel-divider-vertical {
+  width: 0.5rem;
+  height: auto;
+  cursor: col-resize;
+}
+
+.panel-divider::before,
+.panel-divider::after,
+.kv-col-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  pointer-events: none;
+  transition: background-color var(--dur-fast);
+}
+
+.panel-divider::before {
+  height: 1px;
+  background: var(--divider-line, var(--border-subtle));
+}
+
+.panel-divider-vertical::before {
+  width: 1px;
+  height: auto;
+}
+
+.panel-divider::after,
+.kv-col-resizer::after {
+  width: 2.25rem;
+  height: 0.125rem;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--text-3) 78%, transparent);
+}
+
+.panel-divider-vertical::after,
+.kv-col-resizer::after {
+  width: 0.125rem;
+  height: 2.25rem;
+}
+
+.panel-divider:is(:hover, :focus-visible, :active, .panel-divider-active)::after,
+.kv-col-resizer:is(:hover, :focus-visible, :active)::after {
+  background: var(--accent);
+}
+
+.panel-divider:focus-visible,
+.kv-col-resizer:focus-visible {
+  outline: none;
+}
+
+.panel-divider:focus-visible::after,
+.kv-col-resizer:focus-visible::after {
+  outline: var(--focus-outline);
+}

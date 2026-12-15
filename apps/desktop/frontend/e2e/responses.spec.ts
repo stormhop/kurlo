@@ -1,6 +1,6 @@
 import type { E2EWindow } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
-import { expectUnobstructed, zoomToMaximum } from './support/layout';
+import { expectResizeHandle, expectUnobstructed, zoomToMaximum } from './support/layout';
 import { chooseRequestSection, chooseRequestType, collectionRow, fillCodeEditor, fillPrompt } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
@@ -487,7 +487,9 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.locator('.request-split')).not.toHaveClass(/split-right/);
     await page.getByRole('button', { name: 'Show the response beside the request' }).click();
     await expect(page.locator('.request-split')).toHaveClass(/split-right/);
-    const divider = await page.getByRole('button', { name: 'Resize panels' }).boundingBox();
+    const handle = page.getByRole('button', { name: 'Resize panels' });
+    await expectResizeHandle(handle, 'vertical');
+    const divider = await handle.boundingBox();
     const editor = await page.locator('.request-editor').boundingBox();
     const response = await page.locator('.request-split > :last-child').boundingBox();
     expect(divider!.width).toBeLessThanOrEqual(1.5);

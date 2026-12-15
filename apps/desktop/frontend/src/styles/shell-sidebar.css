@@ -96,34 +96,14 @@
 }
 
 .sidebar-divider {
-  position: relative;
   z-index: 46;
-  display: block;
-  width: 0.5rem;
-  margin-left: calc(var(--space-1) * -1);
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: col-resize;
   grid-row: 1;
+  margin-left: calc(var(--space-1) * -1);
+  --divider-line: transparent;
 }
-.sidebar-divider::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0.1875rem;
-  width: 0.125rem;
-  background: transparent;
-  transition: background var(--dur-fast);
-}
-.sidebar-divider:hover::after,
-.sidebar-divider:focus-visible::after,
-.resizing-sidebar .sidebar-divider::after {
-  background: var(--accent);
-}
-.sidebar-divider:focus-visible {
-  outline: none;
+
+.shell.sidebar-hidden > .sidebar-divider {
+  visibility: hidden;
 }
 
 .btn-new {

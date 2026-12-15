@@ -4,6 +4,26 @@ export function tabKey(browserName: string) {
   return browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
 }
 
+export async function expectResizeHandle(divider: Locator, kind: 'vertical' | 'horizontal' | 'column') {
+  await expect(divider).toBeVisible();
+  await expect(divider).toHaveCSS('cursor', kind === 'horizontal' ? 'row-resize' : 'col-resize');
+  const handle = await divider.evaluate((element, column) => {
+    const rect = element.getBoundingClientRect();
+    const grip = getComputedStyle(element, '::after');
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return {
+      width: parseFloat(grip.width) / rem,
+      height: parseFloat(grip.height) / rem,
+      color: grip.backgroundColor,
+      draggable: document.elementFromPoint(rect.x + rect.width / 2, rect.y + (column ? rem : rect.height / 2)) === element,
+    };
+  }, kind === 'column');
+  expect(handle.draggable).toBe(true);
+  expect(handle.color).not.toBe('rgba(0, 0, 0, 0)');
+  const length = kind === 'column' ? 0.875 : 2.25;
+  expect([handle.width, handle.height]).toEqual(kind === 'horizontal' ? [length, 0.125] : [0.125, length]);
+}
+
 export async function expectUnobstructed(target: Locator) {
   await expect(target).toBeInViewport({ ratio: 0.99 });
   await expect.poll(() => target.evaluate(element => {

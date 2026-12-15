@@ -863,7 +863,7 @@
     </div>
     {#if current}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div class="capture-split" role="separator" aria-orientation="horizontal" aria-label="Resize details" aria-valuemin={20} aria-valuemax={80} aria-valuenow={Math.round(split * 100)} tabindex="0" onpointerdown={startResize} onkeydown={onSplitKeydown}></div>
+      <div class="panel-divider capture-split" role="separator" aria-orientation="horizontal" aria-label="Resize details" aria-valuemin={20} aria-valuemax={80} aria-valuenow={Math.round(split * 100)} tabindex="0" onpointerdown={startResize} onkeydown={onSplitKeydown}></div>
       <div class="capture-detail-wrap" style:flex-basis={`${split * 100}%`}>
         <ProxyExchangeDetail entry={current} exchange={shown} {busy} decrypted={sslHosts.includes(current.host.toLowerCase().replace(/:443$/, ''))}
           onReplay={openForReplay} onCopyCurl={copyCurl} onMapLocal={() => startRule('local', current)} onRewrite={() => startRule('rewrite', current)} onSave={() => beginSave()} onDecrypt={item => setSSLHosts([...sslHosts, item])} />

@@ -1,7 +1,7 @@
 import { reviewShot } from './support/reviewShot';
 import { chooseRequestSection, chooseRequestType } from './support/actions';
 import { installKurloBridge } from './support/bridge';
-import { expectUnobstructed, zoomToMaximum } from './support/layout';
+import { expectResizeHandle, expectUnobstructed, zoomToMaximum } from './support/layout';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,7 +62,11 @@ test.describe('UI primitives', () => {
     await expect(page.getByLabel('Resize key column')).toHaveCount(1);
     await chooseRequestSection(page, 'Vars');
     await expect(page.locator('.request-vars-table').first().getByPlaceholder('Name', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Resize name column').first()).toBeAttached();
+    const nameDivider = page.getByLabel('Resize name column').first();
+    await expect(nameDivider).toBeAttached();
+    await expect(nameDivider).toBeHidden();
+    await page.getByRole('button', { name: 'Show the response below the request' }).click();
+    await expectResizeHandle(nameDivider, 'column');
     await reviewShot(page.locator('.request-editor'), { path: join(tmpdir(), 'kurlo-ui-kv-table.png'), animations: 'disabled' });
   });
 

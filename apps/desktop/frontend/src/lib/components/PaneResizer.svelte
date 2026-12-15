@@ -60,4 +60,4 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div class="pane-resizer" class:pane-resizer-horizontal={orientation === 'horizontal'} class:pane-resizer-active={resizing} role="separator" tabindex="0" aria-label={label} aria-orientation={orientation === 'vertical' ? 'vertical' : 'horizontal'} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value.toFixed(1)} rem ${orientation === 'vertical' ? 'wide' : 'high'}`} onpointerdown={start} onpointermove={move} onpointerup={finish} onpointercancel={finish} onlostpointercapture={finish} onkeydown={keydown}></div>
+<div class="panel-divider pane-resizer" class:panel-divider-vertical={orientation === 'vertical'} class:panel-divider-active={resizing} role="separator" tabindex="0" aria-label={label} aria-orientation={orientation} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value.toFixed(1)} rem ${orientation === 'vertical' ? 'wide' : 'high'}`} onpointerdown={start} onpointermove={move} onpointerup={finish} onpointercancel={finish} onlostpointercapture={finish} onkeydown={keydown}></div>

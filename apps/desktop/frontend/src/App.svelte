@@ -890,7 +890,7 @@
   />
 
   <button
-    class="sidebar-divider"
+    class="panel-divider panel-divider-vertical sidebar-divider"
     type="button"
     onmousedown={vm.startSidebarResize}
     onkeydown={vm.onSidebarDividerKeydown}

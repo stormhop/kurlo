@@ -1,3 +1,4 @@
+import { expectResizeHandle } from './support/layout';
 import { installKurloBridge } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
 import { captureDocsScreenshot } from './support/screenshots';
@@ -316,6 +317,7 @@ test('resizes the operations list and keeps coverage dots off the names', async 
 
   const before = (await nav.boundingBox())!.width;
   const handle = reference.getByRole('separator', { name: 'Resize operations list' });
+  await expectResizeHandle(handle, 'vertical');
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -338,6 +340,7 @@ test('resizes the operations list and keeps coverage dots off the names', async 
   const aside = reference.getByRole('complementary', { name: 'Use this operation' });
   const asideBefore = (await aside.boundingBox())!.width;
   const asideHandle = reference.getByRole('separator', { name: 'Resize operation details' });
+  await expectResizeHandle(asideHandle, 'vertical');
   const asideHandleBox = (await asideHandle.boundingBox())!;
   await page.mouse.move(asideHandleBox.x + asideHandleBox.width / 2, asideHandleBox.y + 40);
   await page.mouse.down();
@@ -370,6 +373,7 @@ test('splits the sidebar between collections and 150 API specs', async ({ page }
   await expect(section.getByRole('button', { name: /^Service 149 / })).toBeInViewport();
 
   const handle = section.getByRole('separator', { name: 'Resize API specs' });
+  await expectResizeHandle(handle, 'horizontal');
   const before = (await section.boundingBox())!.height;
   let box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + 100, box.y + box.height / 2);

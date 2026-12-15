@@ -20,6 +20,7 @@
 }
 
 .shell.code-open .code-snippet-panel {
+  overflow: visible;
   border-left-color: var(--border);
   pointer-events: auto;
 }
@@ -41,19 +42,11 @@
 .code-panel-resizer {
   position: absolute;
   top: 0;
-  left: -0.25rem;
+  left: calc(-0.25rem - 1px);
   z-index: 5;
-  width: 0.5625rem;
+  width: calc(0.5rem + 1px);
   height: 100%;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: col-resize;
-}
-
-.code-panel-resizer:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: -2px;
+  --divider-line: transparent;
 }
 
 .code-panel-toolbar {

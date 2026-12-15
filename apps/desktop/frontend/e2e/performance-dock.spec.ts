@@ -1,3 +1,4 @@
+import { expectResizeHandle } from './support/layout';
 import { expect, test } from '@playwright/test';
 import { installKurloBridge } from './support/bridge';
 import { agentStore, connection, installAgentBridge } from './support/agent';
@@ -99,7 +100,7 @@ test('performance dock resizes within bounds and remembers its height', async ({
   await page.getByRole('button', { name: 'Toggle performance dock' }).click();
   const dock = page.getByRole('region', { name: 'Performance dock' });
   const handle = dock.getByRole('separator', { name: 'Resize performance dock' });
-  await expect(handle).toBeVisible();
+  await expectResizeHandle(handle, 'horizontal');
   const initial = (await dock.boundingBox())!;
   const bounds = (await handle.boundingBox())!;
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);

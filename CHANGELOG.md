@@ -21,6 +21,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Changed
 
+- **Resize handles.** Every resizable panel now has a visible handle in the middle of its divider. Drag anywhere along the line to resize the panel. Resizable table columns have shorter handles in the header.
 - **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman. A helper defined in the collection's Tests tab can be called from a request's tests.
 
 ### Fixed

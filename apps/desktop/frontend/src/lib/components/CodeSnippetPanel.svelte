@@ -36,7 +36,7 @@
 <div class="code-snippet-content">
   {#if codePanelOpen}
     <button
-      class="code-panel-resizer"
+      class="panel-divider panel-divider-vertical code-panel-resizer"
       type="button"
       onmousedown={onResizeStart}
       onkeydown={onDividerKeydown}

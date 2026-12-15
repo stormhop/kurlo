@@ -1,3 +1,4 @@
+import { expectResizeHandle } from './support/layout';
 import { expect, test, type Page } from '@playwright/test';
 import { reviewShot } from './support/reviewShot';
 import { join } from 'node:path';
@@ -114,7 +115,8 @@ test('resizes the GraphQL explorer with arrow keys', async ({ page }) => {
   const below = page.getByRole('button', { name: 'Show the response below the request' });
   if (await below.isVisible()) await below.click();
   const divider = page.getByLabel('Resize GraphQL explorer');
-  await expect(divider).toBeVisible();
+  await expectResizeHandle(divider, 'vertical');
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-graphql-divider.png'), animations: 'disabled' });
   const x = () => divider.evaluate(button => button.getBoundingClientRect().left);
   const before = await x();
   await divider.press('ArrowRight');

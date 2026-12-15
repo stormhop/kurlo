@@ -484,29 +484,8 @@
 }
 
 .capture-split {
-  flex: 0 0 auto;
-  height: 0.4375rem;
-  position: relative;
   z-index: 2;
-  cursor: row-resize;
-}
-
-.capture-split::after {
-  content: '';
-  position: absolute;
-  inset: 0.1875rem 0 auto;
-  height: 1px;
-  background: var(--border);
-}
-
-.capture-split:hover::after,
-.capture-split:focus-visible::after {
-  height: 0.125rem;
-  background: var(--accent);
-}
-
-.capture-split:focus-visible {
-  outline: none;
+  --divider-line: var(--border);
 }
 
 .capture-detail-wrap {

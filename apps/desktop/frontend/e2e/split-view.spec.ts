@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { installKurloBridge } from './support/bridge';
-import { expectUnobstructed, tabKey, zoomToMaximum } from './support/layout';
+import { expectResizeHandle, expectUnobstructed, tabKey, zoomToMaximum } from './support/layout';
 import { reviewShot } from './support/reviewShot';
 
 const collection = { id: 'split-collection', workspaceId: 'workspace-e2e', name: 'Split requests' };
@@ -213,6 +213,7 @@ test('resizes the two requests within limits and keeps the sizes when switching'
   await start(page);
   await splitFromTab(page, 'Two');
   const divider = page.getByRole('button', { name: 'Resize split view' });
+  await expectResizeHandle(divider, 'vertical');
   const panes = (await page.locator('.request-panes').boundingBox())!;
   const share = async () => ((await divider.boundingBox())!.x - panes.x) / panes.width;
   const drag = async (delta: number) => {

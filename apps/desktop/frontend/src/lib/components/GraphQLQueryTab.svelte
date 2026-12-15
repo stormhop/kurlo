@@ -73,9 +73,7 @@
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      document.body.classList.remove('graphql-resizing');
     };
-    document.body.classList.add('graphql-resizing');
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up, { once: true });
   }
@@ -193,7 +191,7 @@
   </aside>
 
   <button
-    class="graphql-column-resizer"
+    class="panel-divider panel-divider-vertical graphql-column-resizer"
     type="button"
     aria-label="Resize GraphQL explorer"
     onpointerdown={startExplorerResize}
