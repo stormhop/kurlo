@@ -325,12 +325,13 @@
   padding-right: var(--space-2-5);
 }
 
-.saved-request-tab:has(> .tab-close):hover > button:first-child,
-.saved-request-tab:has(> .tab-close):has(:focus-visible) > button:first-child {
+.saved-request-tab:not(.collection-settings-tab):has(> .tab-close):hover > button:first-child,
+.saved-request-tab:not(.collection-settings-tab):has(> .tab-close):has(:focus-visible) > button:first-child {
   mask-image: linear-gradient(to right, #000 calc(100% - 2.25rem), transparent calc(100% - 1.75rem));
 }
 
-.saved-request-tab.unsaved > button:first-child {
+.saved-request-tab.unsaved > button:first-child,
+.saved-request-tab.collection-settings-tab > button:first-child {
   padding-right: var(--space-8);
 }
 
@@ -630,6 +631,11 @@
   }
 }
 
+
+.saved-request-tab.collection-settings-tab {
+  min-width: 0;
+  flex: none;
+}
 @container workspace (max-width: 30rem) {
   .workspace-searchbar-left {
     padding-right: var(--space-1);
