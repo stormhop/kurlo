@@ -909,6 +909,8 @@
       workspaces={vm.workspaces}
       activeWorkspaceId={vm.activeWorkspaceId}
       openRequests={vm.openRequestsForTabs}
+      pinnedTabIds={vm.pinnedTabIds}
+      toggleTabPin={vm.toggleTabPin}
       previewRequestId={vm.previewRequestId}
       keepRequestTab={vm.keepRequestTab}
       moveRequestTab={vm.moveRequestTab}

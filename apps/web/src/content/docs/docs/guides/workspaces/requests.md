@@ -51,9 +51,21 @@ Drag any selected request to move the whole selection. Dropping onto a folder he
 
 Right-click a selected request to **Duplicate**, **Star** or **Unstar**, **Load test selected** (requests of one collection) or **Delete** the whole selection. **Backspace** and the duplicate shortcut work on the selection too. Kurlo asks once before deleting, and **Recently deleted** keeps the requests as one entry that restores them in place.
 
+## Pin request tabs
+
+**Unreleased.** Pinned tabs will be available in a future Kurlo release.
+
+Right-click a saved request tab and choose **Pin tab**. It stays on the left while the other tabs scroll. Pinning a preview keeps it open. Save a draft before pinning it.
+
+Pins and their order are shared across workspaces in the same storage location on this device. They survive a restart and stay out of Git. When space runs out, click **+N** to see all pins. In a very narrow window, the menu after **+** lists both pinned and ordinary tabs.
+
+Click the pin to move a tab to the front of the ordinary tabs. To close it directly, right-click and choose **Unpin and close**. If you cancel the prompt to save your edits, the tab stays pinned. Middle-click, close shortcuts and bulk close actions skip pinned tabs.
+
+Deleting the request removes its pin. Restoring it with **Undo** or **Recently deleted** brings the pin back.
+
 ## Reorder tabs
 
-Drag a request tab left or right along the tab bar. The other tabs slide aside to show where it will land, and it settles there when you let go. The order is saved with your open tabs and comes back after a restart. Runner, Mock and the other tool tabs keep their place before the request tabs.
+Drag a request tab left or right along the tab bar. The other tabs slide aside to show where it will land, and it settles there when you let go. The order is saved with your open tabs and comes back after a restart. Reorder pinned and ordinary requests within their own groups. Runner, Mock and other tool tabs sit between the two groups.
 
 When the open tabs do not fit, use the arrows on both sides of the tab row to scroll it, or the menu after **+** to jump to any tab.
 

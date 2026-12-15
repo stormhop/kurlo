@@ -169,6 +169,7 @@ function httpResponse(statusCode: number, body: unknown): HttpResponse {
 class TestApp {
   previewTabs = false;
   previewRequestId = '';
+  pinnedTabIds: string[] = [];
   prompts: string[] = [];
   selects: string[] = [];
   activeWorkspaceId = '';

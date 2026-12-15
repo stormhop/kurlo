@@ -251,6 +251,7 @@ describe('closing a request tab', () => {
       autosave: true,
       activeRequestId: 'r1',
       openRequestIds: ['r1', 'r2'],
+      pinnedTabIds: [] as string[],
       lastClosedRequestIds: [] as string[],
       draftRequestIds: new Set<string>(),
       dirtyRequestIds: new Set<string>(),

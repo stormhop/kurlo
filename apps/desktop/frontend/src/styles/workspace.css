@@ -242,34 +242,34 @@
   opacity: 0;
 }
 
-.saved-request-tabs.reordering {
+:is(.saved-request-tabs, .pinned-tabs).reordering {
   cursor: grabbing;
   -webkit-user-select: none;
   user-select: none;
 }
 
-.saved-request-tabs.reordering .saved-request-tab {
+:is(.saved-request-tabs, .pinned-tabs).reordering .saved-request-tab {
   transition: transform var(--dur-fast) ease;
 }
 
-.saved-request-tabs.reordering .saved-request-tab.dragging {
+:is(.saved-request-tabs, .pinned-tabs).reordering .saved-request-tab.dragging {
   z-index: 3;
   background: var(--elevated);
   box-shadow: var(--shadow-popover);
   transition: none;
 }
 
-.saved-request-tabs.reordering .saved-request-tab.dragging.settling {
+:is(.saved-request-tabs, .pinned-tabs).reordering .saved-request-tab.dragging.settling {
   box-shadow: none;
   transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
 
-.saved-request-tabs.reordering .saved-request-tab.dragging::after,
-.saved-request-tabs.reordering .saved-request-tab:has(+ .saved-request-tab.dragging)::after {
+:is(.saved-request-tabs, .pinned-tabs).reordering .saved-request-tab.dragging::after,
+:is(.saved-request-tabs, .pinned-tabs).reordering .saved-request-tab:has(+ .saved-request-tab.dragging)::after {
   opacity: 0;
 }
 
-.saved-request-tabs.instant .saved-request-tab {
+:is(.saved-request-tabs, .pinned-tabs).instant .saved-request-tab {
   transition: none;
 }
 
@@ -548,7 +548,7 @@
   display: flex;
   flex-direction: column;
   width: 17.5rem;
-  max-height: min(26.25rem, calc(100vh - 7.5rem));
+  max-height: min(26.25rem, calc(100vh - 7.5rem)) !important;
   overflow-y: auto;
 }
 
@@ -631,11 +631,84 @@
   }
 }
 
+.compact-pins .btn.tabbar-icon {
+  min-width: 1.25rem;
+  width: 1.25rem;
+  margin-left: 0;
+  padding: 0;
+}
+
+.pinned-tabs {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-right: var(--space-1);
+  margin-right: var(--space-1);
+  position: relative;
+}
+
+.pinned-tabs::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  height: 1.25rem;
+  width: 1px;
+  background: var(--border);
+}
+
+.saved-request-tab.pinned {
+  min-width: 0;
+  max-width: var(--pin-width, 7.5rem);
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) var(--control-xs);
+  padding-right: var(--space-1);
+}
+
+.saved-request-tab.pinned::after {
+  display: none;
+}
+
+.saved-request-tab.pinned > button:first-child {
+  gap: var(--space-1-5);
+  padding: 0 var(--space-0-5) 0 var(--space-2);
+}
+
+.pinned-dirty {
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--text-2);
+}
+
+.tab-unpin {
+  color: var(--text-3);
+}
+
+.active .tab-unpin {
+  color: var(--accent-text);
+}
+
+.tab-unpin.btn:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.pinned-more {
+  padding: 0 var(--space-1-5);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.tab-overflow-menu .menu-item {
+  flex-shrink: 0;
+}
 
 .saved-request-tab.collection-settings-tab {
   min-width: 0;
   flex: none;
 }
+
 @container workspace (max-width: 30rem) {
   .workspace-searchbar-left {
     padding-right: var(--space-1);

@@ -1,5 +1,6 @@
 import { mqttActive } from '../mqtt.svelte';
 import type { SavedRequest } from '../../types/models';
+import { moveOpenTab, orderOpenTabIds, readPinnedTabIds, writePinnedTabIds } from '../../pinnedTabs';
 
 const PREVIEW_TABS_KEY = 'kurlo.previewTabs.v1';
 const PREVIEW_REQUEST_KEY = 'kurlo.previewRequest.v1';
@@ -13,6 +14,10 @@ type RequestTabsHost = {
   topView: string;
   activeRequestId: string;
   openRequestIds: string[];
+  pinnedTabIds: string[];
+  requestFiles: { root: string };
+  requestsById: Map<string, SavedRequest>;
+  collectionImportToast: string;
   dirtyRequestIds: Set<string>;
   inFlightRequestIds: Set<string>;
   webSocketSessions: Map<string, { status: string }>;
@@ -29,9 +34,53 @@ type RequestTabsHost = {
   requestTabNeedsKeeping: (id: string) => boolean;
   requestIsRunning: (id: string) => boolean;
   persistRequestStoreView: (activeId?: string, openIds?: string[]) => Promise<boolean>;
+  closeRequestTab: (id: string, force?: boolean, allowPinned?: boolean) => Promise<void>;
+  setPinnedTabIds: (ids: string[]) => void;
 };
 
 export const requestTabsFeature = {
+  loadPinnedTabs(this: RequestTabsHost) {
+    this.pinnedTabIds = readPinnedTabIds(this.requestFiles.root).filter(id => {
+      const request = this.requestsById.get(id);
+      return request && !request.isDraft && !request.isInvalid;
+    });
+    if (!this.pinnedTabIds.length) return;
+    this.openRequestIds = orderOpenTabIds(this.openRequestIds, this.pinnedTabIds);
+    if (this.pinnedTabIds.includes(this.previewRequestId)) this.setPreviewRequestId('');
+  },
+
+  setPinnedTabIds(this: RequestTabsHost, ids: string[]) {
+    this.pinnedTabIds = ids;
+    this.openRequestIds = orderOpenTabIds(this.openRequestIds, ids);
+    if (!writePinnedTabIds(this.requestFiles.root, ids)) {
+      const message = 'Could not save pinned tabs on this device.';
+      this.collectionImportToast = message;
+      setTimeout(() => { if (this.collectionImportToast === message) this.collectionImportToast = ''; }, 4000);
+    }
+  },
+
+  toggleTabPin(this: RequestTabsHost, id: string) {
+    const request = this.requestsById.get(id);
+    if (!request || request.isDraft || request.isInvalid || !this.openRequestIds.includes(id)) return;
+    this.keepRequestTab(id);
+    if (this.pinnedTabIds.includes(id)) {
+      this.openRequestIds = [id, ...this.openRequestIds.filter(openId => openId !== id)];
+      this.setPinnedTabIds(this.pinnedTabIds.filter(pin => pin !== id));
+    } else {
+      this.setPinnedTabIds([...this.pinnedTabIds, id]);
+    }
+    void this.persistRequestStoreView(this.activeRequestId, this.openRequestIds);
+  },
+
+  async unpinAndCloseTab(this: RequestTabsHost, id: string) {
+    if (this.pinnedTabIds.includes(id)) await this.closeRequestTab(id, false, true);
+  },
+
+  removePinnedTabs(this: RequestTabsHost, ids: Set<string>) {
+    const kept = this.pinnedTabIds.filter(id => !ids.has(id));
+    if (kept.length !== this.pinnedTabIds.length) this.setPinnedTabIds(kept);
+  },
+
   loadRequestTabPreferences(this: RequestTabsHost) {
     try {
       this.previewTabs = localStorage.getItem(PREVIEW_TABS_KEY) === 'true';
@@ -61,7 +110,8 @@ export const requestTabsFeature = {
 
   requestTabNeedsKeeping(this: RequestTabsHost, id: string) {
     const request = this.requestForEditing(id);
-    return Boolean(request?.isDraft)
+    return this.pinnedTabIds.includes(id)
+      || Boolean(request?.isDraft)
       || this.dirtyRequestIds.has(id)
       || Boolean(request && this.requestDiffersFromStored(request))
       || this.requestIsRunning(id);
@@ -126,14 +176,13 @@ export const requestTabsFeature = {
   },
 
   moveRequestTab(this: RequestTabsHost, id: string, targetId: string, placement: 'before' | 'after') {
-    if (id === targetId || !this.openRequestIds.includes(id)) return false;
-    const rest = this.openRequestIds.filter(openId => openId !== id);
-    const targetIndex = rest.indexOf(targetId);
-    if (targetIndex < 0) return false;
-    const next = [...rest];
-    next.splice(placement === 'after' ? targetIndex + 1 : targetIndex, 0, id);
+    const next = moveOpenTab(this.openRequestIds, this.pinnedTabIds, id, targetId, placement);
     if (next.every((openId, index) => openId === this.openRequestIds[index])) return false;
     this.openRequestIds = next;
+    if (this.pinnedTabIds.includes(id)) {
+      const pinned = new Set(this.pinnedTabIds);
+      this.setPinnedTabIds(next.filter(openId => pinned.has(openId)));
+    }
     void this.persistRequestStoreView(this.activeRequestId, next);
     return true;
   },

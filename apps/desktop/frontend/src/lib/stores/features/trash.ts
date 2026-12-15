@@ -26,6 +26,7 @@ export type TrashEntry = {
   folderPaths?: string[][];
   folderDefaults?: FolderDefaults[];
   folderIcons?: FolderIcon[];
+  pinnedTabs?: { item: string; index: number; edit?: SavedRequest }[];
   environment?: { environment: Environment; index: number; childIds: string[]; pins: { collectionId: string; isDefault: boolean }[] };
   aiConversations?: [string, AiTurn[]][];
 };
@@ -44,6 +45,15 @@ type TrashHost = {
   changeEnvironmentsEverywhere: (change: (environment: Environment) => Environment) => void;
   persistRequestStore: () => Promise<unknown>;
   openAlertDialog: (title: string, message: string) => Promise<void>;
+  pinnedTabIds: string[];
+  activeRequestId: string;
+  autosave: boolean;
+  unsavedRequestSnapshots: Map<string, SavedRequest>;
+  snapshotActiveRequest: (options?: { forPersistence?: boolean }) => SavedRequest;
+  requestDiffersFromSaved: (request: SavedRequest) => boolean;
+  updateRequestDirtyState: (id: string, request?: SavedRequest) => void;
+  removePinnedTabs: (ids: Set<string>) => void;
+  setPinnedTabIds: (ids: string[]) => void;
 };
 
 type RememberHost = TrashHost & { rememberDeleted: (entry: Omit<TrashEntry, 'id' | 'deletedAt'>) => TrashEntry };
@@ -86,7 +96,17 @@ export const trashFeature = {
       const turns = this.aiConversations?.get(request.id);
       return turns?.length ? [[request.id, turns] as [string, AiTurn[]]] : [];
     });
-    const full: TrashEntry = { ...entry, ...(conversations.length ? { aiConversations: conversations } : {}), id: `trash-${Date.now()}-${++entryCounter}`, deletedAt: Date.now() };
+    const requestIds = new Set(entry.requests.map(({ request }) => request.id));
+    const pinnedTabs = this.pinnedTabIds.flatMap((item, index) => {
+      if (!requestIds.has(item)) return [];
+      const current = !this.autosave && item === this.activeRequestId
+        ? this.snapshotActiveRequest({ forPersistence: true })
+        : this.unsavedRequestSnapshots.get(item);
+      const edit = current && this.requestDiffersFromSaved(current) ? clone(current) : undefined;
+      return [{ item, index, edit }];
+    });
+    const full: TrashEntry = { ...entry, ...(pinnedTabs.length ? { pinnedTabs } : {}), ...(conversations.length ? { aiConversations: conversations } : {}), id: `trash-${Date.now()}-${++entryCounter}`, deletedAt: Date.now() };
+    if (pinnedTabs.length) this.removePinnedTabs(requestIds);
     this.trash = [full, ...this.trash].slice(0, TRASH_LIMIT);
     this.undoEntryId = full.id;
     if (undoTimer) clearTimeout(undoTimer);
@@ -216,8 +236,16 @@ export const trashFeature = {
     }
     if (entry.folderIcons?.length) collectionIcons.restoreFolders(entry.workspaceId, entry.folderIcons);
     if (requests.length) this.requests = insertAt(this.requests, requests);
-    const restoredIds = new Set(requests.map(({ item }) => item.id));
-    const conversations = (entry.aiConversations ?? []).filter(([id]) => restoredIds.has(id) && !this.aiConversations?.get(id)?.length);
+    const restoredById = new Map(requests.map(({ item }) => [item.id, item]));
+    const pins = entry.pinnedTabs?.filter(({ item }) => restoredById.has(item));
+    if (pins?.length) {
+      for (const { item, edit } of pins) {
+        const restored = restoredById.get(item);
+        if (edit && restored) this.updateRequestDirtyState(item, { ...edit, folderPath: restored.folderPath });
+      }
+      this.setPinnedTabIds(insertAt(this.pinnedTabIds, pins));
+    }
+    const conversations = (entry.aiConversations ?? []).filter(([id]) => restoredById.has(id) && !this.aiConversations?.get(id)?.length);
     if (conversations.length && this.aiConversations) this.aiConversations = new Map([...this.aiConversations, ...conversations]);
 
     if (entry.kind === 'environment' && entry.environment) {

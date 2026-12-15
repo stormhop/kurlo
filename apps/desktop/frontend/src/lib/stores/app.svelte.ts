@@ -678,6 +678,11 @@ class AppVM {
   declare showActiveRequestInSidebar: typeof requestCrudFeature.showActiveRequestInSidebar;
   declare switchRequest: typeof requestCrudFeature.switchRequest;
   declare loadRequestTabPreferences: typeof requestTabsFeature.loadRequestTabPreferences;
+  declare loadPinnedTabs: typeof requestTabsFeature.loadPinnedTabs;
+  declare toggleTabPin: typeof requestTabsFeature.toggleTabPin;
+  declare unpinAndCloseTab: typeof requestTabsFeature.unpinAndCloseTab;
+  declare removePinnedTabs: typeof requestTabsFeature.removePinnedTabs;
+  declare setPinnedTabIds: typeof requestTabsFeature.setPinnedTabIds;
   declare setPreviewTabs: typeof requestTabsFeature.setPreviewTabs;
   declare setPreviewRequestId: typeof requestTabsFeature.setPreviewRequestId;
   declare keepRequestTab: typeof requestTabsFeature.keepRequestTab;
@@ -1444,6 +1449,7 @@ class AppVM {
   environmentScopePinnedIds: string[] = [];
   environmentOutsideScopeId: string | null = null;
   openRequestIds = $state<string[]>([]);
+  pinnedTabIds = $state<string[]>([]);
   previewTabs = $state(false);
   previewRequestId = $state('');
   sideRequestId = $state('');
@@ -2001,6 +2007,7 @@ class AppVM {
     if (!requestStoreReadFailed) this.rememberLoadedRequestStore(loaded?.revision);
     if (this.requestFiles.active?.ready) void this.requestFiles.active.open();
     if (this.previewRequestId && !this.openRequestIds.includes(this.previewRequestId)) this.setPreviewRequestId('');
+    this.loadPinnedTabs();
     const launchTopView = launching ? startupTopView(this.startupView, { workspaceBlocked: this.workspaceBlocked, hasActiveRequest: Boolean(this.activeRequestId) }) : null;
     if (launchTopView) {
       if (savedTopViewState?.sidebarView) this.sidebarView = savedTopViewState.sidebarView;

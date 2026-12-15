@@ -12,6 +12,7 @@ type WorkspaceHost = {
   collections: Collection[];
   environments: Environment[];
   openRequestIds: string[];
+  removePinnedTabs: (ids: Set<string>) => void;
   requestHistory: RequestHistoryEntry[];
   requests: SavedRequest[];
   requestsById: Map<string, SavedRequest>;
@@ -214,6 +215,7 @@ export const workspaceFeature = {
     const nextEnvironments = this.environments.filter(environment => environment.workspaceId !== workspaceId);
     const removedIds = new Set(this.requests.filter(request => collectionIds.includes(request.collectionId)).map(request => request.id));
     if (this.requestFiles && !await this.requestFiles.review([...removedIds])) return;
+    this.removePinnedTabs(removedIds);
     const nextRequests = this.requests.filter(request => !removedIds.has(request.id));
     const nextOpenIds = this.openRequestIds.filter(id => !removedIds.has(id));
     const nextHistory = this.requestHistory.filter(entry => !collectionIds.includes(entry.request.collectionId));

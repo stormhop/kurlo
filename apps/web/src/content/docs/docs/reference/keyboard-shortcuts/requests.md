@@ -5,6 +5,8 @@ description: "Keyboard shortcuts for sending requests, managing tabs and editing
 
 Default keyboard shortcuts for sending requests, switching and saving tabs, and working inside the request editor.
 
+Close shortcuts, including force close, skip [pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs) (unreleased).
+
 ## Requests
 
 | Shortcut | Action |

@@ -13,6 +13,7 @@ function tabHost() {
     previewRequestId: '',
     activeRequestId: 'one',
     openRequestIds: ['one'],
+    pinnedTabIds: [] as string[],
     dirtyRequestIds: new Set<string>(),
     inFlightRequestIds: new Set<string>(),
     webSocketSessions: new Map<string, { status: string }>(),

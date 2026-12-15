@@ -86,6 +86,8 @@ type RequestCrudHost = {
   lastClosedRequestIds: string[];
   method: Method;
   openRequestIds: string[];
+  pinnedTabIds: string[];
+  removePinnedTabs: (ids: Set<string>) => void;
   openRequestTab: (id: string) => void;
   keepRequestTab: (id: string) => void;
   openRequestMenuId: string;
@@ -753,7 +755,8 @@ export const requestCrudFeature = {
     this.revealRequestInSidebar(this.activeRequestId);
   },
 
-  async closeRequestTab(this: RequestCrudHost, id: string, force = false) {
+  async closeRequestTab(this: RequestCrudHost, id: string, force = false, allowPinned = false) {
+    if (this.pinnedTabIds.includes(id) && !allowPinned) return;
     const file = this.requestFiles?.entries.get(id);
     if (file) {
       if (file.saving) await file.save();
@@ -815,6 +818,7 @@ export const requestCrudFeature = {
       pendingPersist = this.persistActiveRequestNow();
     }
     const idx = this.openRequestIds.indexOf(id);
+    if (allowPinned) this.removePinnedTabs(new Set([id]));
     if (idx >= 0 && !isDraft) this.lastClosedRequestIds = [id, ...this.lastClosedRequestIds.filter(i => i !== id)].slice(0, 12);
     const nextOpenIds = this.openRequestIds.filter(oid => oid !== id);
     this.openRequestIds = nextOpenIds;
@@ -842,7 +846,7 @@ export const requestCrudFeature = {
 
   async closeRequestTabs(this: RequestCrudHost, ids: string[]) {
     for (const id of ids) {
-      if (!this.openRequestIds.includes(id)) continue;
+      if (!this.openRequestIds.includes(id) || this.pinnedTabIds.includes(id)) continue;
       await this.closeRequestTab(id);
       if (this.openRequestIds.includes(id)) return;
     }

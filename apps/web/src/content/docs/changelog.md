@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- **[Pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs)** stay on the left across workspaces and restarts. Closing other tabs or all tabs leaves pins open.
 - **Collection and folder icons.** Pick an [icon and color for each collection or folder](/docs/guides/workspaces/collections/#collection-menu) on this device without changing shared files.
 - **App icons.** Choose from five new icons in [Settings → Appearance](/docs/guides/settings/appearance/) or return to Classic. Your choice stays on this device.
 - **API specs and reference.** List the workspace's OpenAPI specs, read only, from a Git repository, a URL or a file; pin each to a version from `info.version`, a tag or a branch; browse it as an API reference and try any operation. [API specs and reference](/docs/guides/openapi-sync/api-specs/).

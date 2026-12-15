@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { pinnedTabLayout } from '../pinnedTabs';
+  import PinIcon from './PinIcon.svelte';
+  import { floatingMenu } from '../floatingMenu';
   import Chevron from './Chevron.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -31,6 +34,8 @@
     workspaces,
     activeWorkspaceId,
     openRequests,
+    pinnedTabIds,
+    toggleTabPin,
     previewRequestId,
     keepRequestTab,
     moveRequestTab = () => false,
@@ -100,6 +105,8 @@
     workspaces: Workspace[];
     activeWorkspaceId: string;
     openRequests: SavedRequest[];
+    pinnedTabIds: string[];
+    toggleTabPin: (id: string) => void;
     previewRequestId: string;
     keepRequestTab: (id: string) => void;
     moveRequestTab?: (id: string, targetId: string, placement: 'before' | 'after') => boolean;
@@ -165,11 +172,30 @@
   let filteredWorkspaces = $derived(workspaces.filter(workspace => !workspaceSearch.trim() || workspace.name.toLowerCase().includes(workspaceSearch.trim().toLowerCase())));
 
   let tabListEl = $state<HTMLDivElement>();
+  let collectionTabEl = $state<HTMLDivElement>();
   let tabsOverflowing = $state(false);
   let tabsHiddenBefore = $state(false);
   let tabsHiddenAfter = $state(false);
   let tabArrowsFit = $state(false);
-  let tabMenuOpen = $state(false);
+  let tabMenuOpen = $state<'all' | 'pins' | ''>('');
+  let stripWidth = $state(0);
+  const pinnedIds = $derived(new Set(pinnedTabIds));
+  const pinnedRequests = $derived(pinnedIds.size ? openRequests.filter(request => pinnedIds.has(request.id)) : []);
+  const regularRequests = $derived(pinnedIds.size ? openRequests.filter(request => !pinnedIds.has(request.id)) : openRequests);
+  const compactPins = $derived(pinnedRequests.length > 0 && stripWidth < 10);
+  const pinLayout = $derived(pinnedTabLayout(stripWidth, pinnedRequests.length));
+  const visiblePins = $derived.by(() => {
+    const capacity = pinLayout.visible;
+    if (capacity === pinnedRequests.length) return pinnedRequests;
+    const visible = pinnedRequests.slice(0, capacity);
+    if (capacity && topView === 'request' && !visible.some(request => request.id === activeRequestId)) {
+      const current = pinnedRequests.find(request => request.id === activeRequestId);
+      if (current) visible[capacity - 1] = current;
+    }
+    return visible;
+  });
+  const hiddenPinCount = $derived(pinnedRequests.length - visiblePins.length);
+  const showTabMenu = $derived(tabsOverflowing || hiddenPinCount > 0);
 
   function tabArrowSpace(list: HTMLElement) {
     const arrows = list.parentElement?.querySelectorAll<HTMLElement>('.tab-scroll-btn') ?? [];
@@ -185,17 +211,24 @@
   $effect(() => {
     const list = tabListEl;
     if (!list) return;
+    const strip = list.parentElement!;
+    const grab = strip.parentElement?.querySelector('.titlebar-grab');
     const measure = () => {
       tabsOverflowing = list.scrollWidth > list.clientWidth + 1;
       tabsHiddenBefore = list.scrollLeft > 1;
       tabsHiddenAfter = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const shown = Boolean(list.parentElement?.querySelector('.tab-scroll-btn'));
+      const free = Math.max(0, (grab?.getBoundingClientRect().width ?? 0) - rem * 1.5);
+      stripWidth = Math.floor((strip.getBoundingClientRect().width + free) / rem);
+      const shown = Boolean(strip.querySelector('.tab-scroll-btn'));
       const roomWithout = list.clientWidth + (shown ? tabArrowSpace(list) : 0);
       tabArrowsFit = roomWithout - tabArrowSpace(list) >= rem * 8.5;
     };
     const observer = new ResizeObserver(measure);
     observer.observe(list);
+    observer.observe(strip);
+    if (grab) observer.observe(grab);
+    if (collectionTabEl) observer.observe(collectionTabEl);
     const mutations = new MutationObserver(measure);
     mutations.observe(list, { childList: true });
     list.addEventListener('scroll', measure, { passive: true });
@@ -204,20 +237,49 @@
   });
 
   $effect(() => {
-    if (!tabsOverflowing) tabMenuOpen = false;
+    if (!showTabMenu || (tabMenuOpen === 'pins' && (!hiddenPinCount || compactPins))) tabMenuOpen = '';
   });
+
+  $effect(() => {
+    if (!tabMenuOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('.tab-overflow')) tabMenuOpen = '';
+    };
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  });
+
+  function toggleTabMenu(button: HTMLButtonElement, menu: 'pins' | 'all') {
+    button.focus({ preventScroll: true });
+    tabMenuOpen = tabMenuOpen === menu ? '' : menu;
+  }
 
   function closeTabMenuOnFocusOut(event: FocusEvent) {
     const current = event.currentTarget;
     const next = event.relatedTarget;
-    if (!(current instanceof HTMLElement)) return;
-    if (!(next instanceof Node) || !current.contains(next)) tabMenuOpen = false;
+    if (current instanceof HTMLElement && next instanceof Node && !current.contains(next)) tabMenuOpen = '';
   }
 
   function onTabMenuKeydown(event: KeyboardEvent) {
+    const group = event.currentTarget as HTMLElement;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.stopPropagation();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
-      tabMenuOpen = false;
+      event.stopPropagation();
+      tabMenuOpen = '';
+      group.querySelector('button')?.focus();
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      const options = [...group.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)')];
+      if (!options.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const current = options.indexOf(document.activeElement as HTMLButtonElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+        : event.key === 'ArrowDown' ? (current + 1) % options.length : (Math.max(0, current) + options.length - 1) % options.length;
+      options[next].focus();
     }
   }
 
@@ -230,12 +292,13 @@
 
   function pickTab(select: () => void) {
     select();
-    tabMenuOpen = false;
+    tabMenuOpen = '';
   }
   $effect(() => {
     topView;
     activeRequestId;
     openRequests.length;
+    pinnedTabIds;
     const list = tabListEl;
     if (!list) return;
     queueMicrotask(() => {
@@ -325,6 +388,7 @@
   function tabShift(id: string) {
     if (!tabDrag || !draggedTabId || id === draggedTabId || tabDropIndex < 0) return 0;
     const index = tabDrag.ids.indexOf(id);
+    if (index < 0) return 0;
     const { from } = tabDrag;
     const width = tabDrag.rights[from] - tabDrag.lefts[from];
     if (from < index && index <= tabDropIndex) return -width;
@@ -339,8 +403,9 @@
 
   function onRequestTabPointerDown(event: PointerEvent, id: string) {
     if (event.button !== 0 || workspaceBlocked || tabsSettling || !tabListEl) return;
-    if ((event.target as HTMLElement).closest('.tab-close')) return;
-    const nodes = [...tabListEl.querySelectorAll<HTMLElement>('.saved-request-tab[data-request-tab-id]')];
+    if ((event.target as HTMLElement).closest('.tab-close, .tab-unpin')) return;
+    const group = (event.currentTarget as HTMLElement).parentElement!;
+    const nodes = [...group.querySelectorAll<HTMLElement>(':scope > .saved-request-tab[data-request-tab-id]')];
     const ids = nodes.map(node => node.dataset.requestTabId ?? '');
     const from = ids.indexOf(id);
     if (from < 0 || ids.length < 2) return;
@@ -430,7 +495,11 @@
     event.preventDefault();
     event.stopPropagation();
     if (workspaceBlocked) return;
-    requestTabMenu = { id, x: event.clientX, y: event.clientY };
+    const trigger = event.currentTarget as HTMLElement;
+    const bounds = trigger.getBoundingClientRect();
+    requestTabMenu = trigger.classList.contains('saved-request-tab')
+      ? { id, x: bounds.left, y: bounds.bottom + 4 }
+      : { id, x: event.clientX, y: event.clientY };
   }
 
   function apiSpecTabTitle() {
@@ -441,6 +510,64 @@
     return `${name ?? 'API'} · Reference`;
   }
 </script>
+
+{#snippet overviewTab()}
+  <div class="saved-request-tab overview-request-tab" class:active={topView === 'overview'}>
+    <button class="saved-request-tab-btn" role="tab" type="button" aria-label={overviewLabel} aria-selected={topView === 'overview'} tabindex={topView === 'overview' ? 0 : -1} onclick={() => (topView = 'overview')}>
+      {@render overviewIcon()}
+      <span class="tab-title">{overviewLabel}</span>
+    </button>
+  </div>
+{/snippet}
+
+{#snippet requestTab(req: SavedRequest, pinned: boolean)}
+  {@const unsaved = req.isDraft ? (editedDraftIdSet.has(req.id) ? 'Unsaved draft' : '') : dirtyRequestIdSet.has(req.id) ? 'Unsaved changes' : ''}
+  <div
+    class="saved-request-tab"
+    class:pinned
+    class:active={req.id === activeRequestId && topView === 'request'}
+    class:preview={req.id === previewRequestId}
+    class:draft={req.isDraft}
+    class:dirty={!req.isDraft && dirtyRequestIdSet.has(req.id)}
+    class:unsaved={Boolean(unsaved)}
+    class:dragging={draggedTabId === req.id}
+    class:settling={draggedTabId === req.id && tabsSettling}
+    data-request-tab-id={req.id}
+    style:transform={tabTransform(req.id)}
+    onpointerdown={(event) => onRequestTabPointerDown(event, req.id)}
+    onpointermove={onRequestTabPointerMove}
+    onpointerup={onRequestTabPointerUp}
+    onpointercancel={onRequestTabPointerCancel}
+    onclickcapture={onRequestTabClickCapture}
+    ondragstart={(event) => event.preventDefault()}
+    use:middleClick={workspaceBlocked || pinned ? undefined : () => closeRequestTab(req.id)}
+    oncontextmenu={(event) => openRequestTabMenu(event, req.id)}
+    role="presentation"
+  >
+    <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={req.id === activeRequestId && topView === 'request'} tabindex={req.id === activeRequestId && topView === 'request' ? 0 : -1} onclick={() => switchRequest(req.id)} ondblclick={() => keepRequestTab(req.id)} disabled={workspaceBlocked}>
+      <RequestTypeBadge request={req} variant="tab" />
+      <span class="tab-title">{requestTabLabel(req)}</span>
+      {#if pinned && unsaved}<span class="pinned-dirty" aria-hidden="true"></span>{/if}
+      {#if unsaved}<span class="sr-only">({unsaved})</span>{/if}
+      {#if req.id === previewRequestId}<span class="sr-only">(Preview)</span>{/if}
+    </button>
+    {#if pinned}
+      <button class="btn btn-ghost btn-icon btn-xs tab-unpin" type="button" aria-label="Unpin tab" onclick={() => toggleTabPin(req.id)} disabled={workspaceBlocked}><PinIcon /></button>
+    {:else}
+      <button class="tab-close" type="button" onclick={() => closeRequestTab(req.id)} aria-label="Close tab" disabled={workspaceBlocked}><AddCloseIcon /></button>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet requestOptions(requests: SavedRequest[])}
+  {#each requests as req (req.id)}
+    <button class="menu-item" role="option" class:active={req.id === activeRequestId && topView === 'request'} aria-selected={req.id === activeRequestId && topView === 'request'} type="button" onclick={() => pickTab(() => switchRequest(req.id))} oncontextmenu={(event) => { tabMenuOpen = ''; openRequestTabMenu(event, req.id); }} disabled={workspaceBlocked}>
+      <RequestTypeBadge request={req} variant="tab" />
+      <span class="tab-overflow-name">{requestTabLabel(req)}</span>
+      {#if dirtyRequestIdSet.has(req.id) || editedDraftIdSet.has(req.id)}<span class="pinned-dirty" aria-label="Unsaved changes"></span>{/if}
+    </button>
+  {/each}
+{/snippet}
 
 {#snippet overviewIcon()}
   <svg width="0.9375rem" height="0.9375rem" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M2 8.2h4.5M2 4.2h11M2 12.2h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
@@ -568,17 +695,33 @@
       {/if}
     </div>
   </div>
-  <div class="request-tab-strip">
+  <div class="request-tab-strip" class:compact-pins={compactPins} role="tablist" use:tabListKeyboard>
+    {#if pinnedRequests.length && !compactPins}
+      {#if stripWidth >= 13}{@render overviewTab()}{/if}
+      <div class="pinned-tabs" style:--pin-width={`${pinLayout.width}rem`} class:reordering={Boolean(draggedTabId)} class:instant={tabsInstant}>
+        {#each visiblePins as req (req.id)}
+          {@render requestTab(req, true)}
+        {/each}
+        {#if hiddenPinCount}
+          <div class="tab-overflow" onfocusout={closeTabMenuOnFocusOut} onkeydowncapture={onTabMenuKeydown} role="presentation">
+            <button class="btn btn-ghost btn-sm pinned-more" type="button" aria-label="More pinned tabs" aria-haspopup="listbox" aria-expanded={tabMenuOpen === 'pins'} onclick={event => toggleTabMenu(event.currentTarget, 'pins')}>
+              {#if !visiblePins.length}<PinIcon />{/if}+{hiddenPinCount}
+            </button>
+            {#if tabMenuOpen === 'pins'}
+              <div class="menu tab-overflow-menu" role="listbox" aria-label="Pinned tabs" use:floatingMenu={'end'}>
+                <div class="menu-label">Pinned</div>
+                {@render requestOptions(pinnedRequests)}
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {/if}
     {#if tabsOverflowing && tabArrowsFit}
       <button class="btn btn-ghost btn-icon tabbar-icon tab-scroll-btn tab-scroll-prev" type="button" onclick={() => scrollTabs(-1)} aria-label="Scroll tabs left" aria-disabled={!tabsHiddenBefore}><Chevron direction="left" /></button>
     {/if}
-    <div class="saved-request-tabs" class:reordering={Boolean(draggedTabId)} class:instant={tabsInstant} class:fade-start={tabsHiddenBefore} class:fade-end={tabsHiddenAfter} role="tablist" use:tabListKeyboard bind:this={tabListEl}>
-      <div class="saved-request-tab overview-request-tab" class:active={topView === 'overview'}>
-        <button class="saved-request-tab-btn" role="tab" type="button" aria-label={overviewLabel} aria-selected={topView === 'overview'} tabindex={topView === 'overview' ? 0 : -1} onclick={() => (topView = 'overview')}>
-          {@render overviewIcon()}
-          <span class="tab-title">{overviewLabel}</span>
-        </button>
-      </div>
+    <div class="saved-request-tabs" class:reordering={Boolean(draggedTabId)} class:instant={tabsInstant} class:fade-start={tabsHiddenBefore} class:fade-end={tabsHiddenAfter} bind:this={tabListEl}>
+      {#if !pinnedRequests.length}{@render overviewTab()}{/if}
       {#if collectionRunnerOpen}
         <div class="saved-request-tab runner-tab" class:active={topView === 'runner'} class:dirty={collectionRunnerRunning} use:middleClick={workspaceBlocked ? undefined : closeCollectionRunner}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'runner'} tabindex={topView === 'runner' ? 0 : -1} onclick={() => (topView = 'runner')} disabled={workspaceBlocked}>
@@ -637,7 +780,7 @@
         </div>
       {/if}
       {#if activeCollectionSettings}
-        <div class="saved-request-tab runner-tab collection-settings-tab" class:active={topView === 'collection'} use:middleClick={workspaceBlocked ? undefined : closeCollectionSettings}>
+        <div class="saved-request-tab runner-tab collection-settings-tab" bind:this={collectionTabEl} class:active={topView === 'collection'} use:middleClick={workspaceBlocked ? undefined : closeCollectionSettings}>
           <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={topView === 'collection'} tabindex={topView === 'collection' ? 0 : -1} onclick={() => (topView = 'collection')} disabled={workspaceBlocked}>
             {@render collectionIcon(activeCollectionSettings)}
             <span class="tab-title">{activeFolderSettingsPath.at(-1) ?? activeCollectionSettings.name}</span>
@@ -672,50 +815,27 @@
           <button class="tab-close" type="button" onclick={closeHistoryDetail} aria-label="Close history entry"><AddCloseIcon /></button>
         </div>
       {/if}
-      {#each openRequests as req (req.id)}
-        {@const unsaved = req.isDraft ? (editedDraftIdSet.has(req.id) ? 'Unsaved draft' : '') : dirtyRequestIdSet.has(req.id) ? 'Unsaved changes' : ''}
-        <div
-          class="saved-request-tab"
-          class:active={req.id === activeRequestId && topView === 'request'}
-          class:preview={req.id === previewRequestId}
-          class:draft={req.isDraft}
-          class:dirty={!req.isDraft && dirtyRequestIdSet.has(req.id)}
-          class:unsaved={Boolean(unsaved)}
-          class:dragging={draggedTabId === req.id}
-          class:settling={draggedTabId === req.id && tabsSettling}
-          data-request-tab-id={req.id}
-          style:transform={tabTransform(req.id)}
-          onpointerdown={(event) => onRequestTabPointerDown(event, req.id)}
-          onpointermove={onRequestTabPointerMove}
-          onpointerup={onRequestTabPointerUp}
-          onpointercancel={onRequestTabPointerCancel}
-          onclickcapture={onRequestTabClickCapture}
-          ondragstart={(event) => event.preventDefault()}
-          use:middleClick={workspaceBlocked ? undefined : () => closeRequestTab(req.id)}
-          oncontextmenu={(event) => openRequestTabMenu(event, req.id)}
-          role="presentation"
-        >
-          <button class="saved-request-tab-btn" role="tab" type="button" aria-selected={req.id === activeRequestId && topView === 'request'} tabindex={req.id === activeRequestId && topView === 'request' ? 0 : -1} onclick={() => switchRequest(req.id)} ondblclick={() => keepRequestTab(req.id)} disabled={workspaceBlocked}>
-            <RequestTypeBadge request={req} variant="tab" />
-            <span class="tab-title">{requestTabLabel(req)}</span>
-            {#if unsaved}<span class="sr-only">({unsaved})</span>{/if}
-            {#if req.id === previewRequestId}<span class="sr-only">(Preview)</span>{/if}
-          </button>
-          <button class="tab-close" type="button" onclick={() => closeRequestTab(req.id)} aria-label="Close tab" disabled={workspaceBlocked}><AddCloseIcon /></button>
-        </div>
+      {#each regularRequests as req (req.id)}
+        {@render requestTab(req, false)}
       {/each}
     </div>
     {#if tabsOverflowing && tabArrowsFit}
       <button class="btn btn-ghost btn-icon tabbar-icon tab-scroll-btn tab-scroll-next" type="button" onclick={() => scrollTabs(1)} aria-label="Scroll tabs right" aria-disabled={!tabsHiddenAfter}><Chevron direction="right" /></button>
     {/if}
     <button class="btn btn-ghost btn-icon tabbar-icon new-request-tab-btn" type="button" onclick={() => createDraftRequest()} aria-label="New unsaved request" disabled={workspaceBlocked}><AddCloseIcon add /></button>
-    {#if tabsOverflowing}
-      <div class="tab-overflow" onfocusout={closeTabMenuOnFocusOut} onkeydown={onTabMenuKeydown} role="presentation">
-        <button class="btn btn-ghost btn-icon tabbar-icon tab-overflow-btn" class:active={tabMenuOpen} type="button" onclick={() => (tabMenuOpen = !tabMenuOpen)} aria-label="All open tabs" aria-haspopup="listbox" aria-expanded={tabMenuOpen}>
-          <Chevron />
+    {#if showTabMenu}
+      <div class="tab-overflow" onfocusout={closeTabMenuOnFocusOut} onkeydowncapture={onTabMenuKeydown} role="presentation">
+        <button class="btn btn-ghost btn-icon tabbar-icon tab-overflow-btn" class:active={tabMenuOpen === 'all'} type="button" onclick={event => toggleTabMenu(event.currentTarget, 'all')} aria-label="All open tabs" aria-haspopup="listbox" aria-expanded={tabMenuOpen === 'all'}>
+          {#if compactPins}<PinIcon />{:else}<Chevron />{/if}
         </button>
-        {#if tabMenuOpen}
-          <div class="menu tab-overflow-menu" role="listbox" aria-label="Open tabs">
+        {#if tabMenuOpen === 'all'}
+          <div class="menu tab-overflow-menu" role="listbox" aria-label="Open tabs" use:floatingMenu={'end'}>
+            {#if pinnedRequests.length}
+              <div class="menu-label">Pinned</div>
+              {@render requestOptions(pinnedRequests)}
+              <div class="menu-separator" role="separator"></div>
+              <div class="menu-label">Open tabs</div>
+            {/if}
             <button class="menu-item" role="option" class:active={topView === 'overview'} aria-selected={topView === 'overview'} type="button" onclick={() => pickTab(() => (topView = 'overview'))}>
               {@render overviewIcon()}
               <span class="tab-overflow-name">Overview</span>
@@ -780,12 +900,7 @@
                 <span class="tab-overflow-name">History</span>
               </button>
             {/if}
-            {#each openRequests as req (req.id)}
-              <button class="menu-item" role="option" class:active={req.id === activeRequestId && topView === 'request'} aria-selected={req.id === activeRequestId && topView === 'request'} type="button" onclick={() => pickTab(() => switchRequest(req.id))} disabled={workspaceBlocked}>
-                <RequestTypeBadge request={req} variant="tab" />
-                <span class="tab-overflow-name">{requestTabLabel(req)}</span>
-              </button>
-            {/each}
+            {@render requestOptions(regularRequests)}
           </div>
         {/if}
       </div>
