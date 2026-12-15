@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { selectName } from '../selectName';
   import type { DropPlacement } from '../collections';
   import { NAME_MAX_LENGTH } from '../constants';
   import { fileManagerLabel, requestSupportsCurl } from '../utils';
@@ -88,7 +89,7 @@
   $effect(() => {
     if (!editingRequest || !editingRequestInput) return;
     editingRequestInput.focus();
-    editingRequestInput.select();
+    selectName(editingRequestInput);
   });
 
   function startRequestInlineRename(event: MouseEvent) {

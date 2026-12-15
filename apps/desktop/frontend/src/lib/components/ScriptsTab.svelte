@@ -3,7 +3,7 @@
   import { tabListKeyboard } from '../a11y';
   import { editorVm } from '../stores/editorVm';
   import { scriptLineCount } from '../utils';
-  import { appendSnippet, preRequestSnippets, testSnippets } from '../scriptSnippets';
+  import { applySnippet, preRequestSnippets, testSnippets } from '../scriptSnippets';
   import ScriptEditor from './ScriptEditor.svelte';
   import AssertionsEditor from './AssertionsEditor.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
@@ -15,7 +15,7 @@
   const assertionsAvailable = $derived(requestTypeSupportsAssertions(vm.requestType));
   const assertionCount = $derived(assertionsForStore(vm.assertions).length);
   let messageTab = $state(false);
-  let scriptEditor: { format: () => boolean } | undefined = $state();
+  let scriptEditor: { format: () => boolean; insertSnippet: (code: string) => boolean } | undefined = $state();
   const formatFlash = new FormatFlash();
   onDestroy(formatFlash.dispose);
   const kafka = $derived(vm.requestType === 'kafka');
@@ -57,7 +57,7 @@
           type="button"
           aria-label="Insert snippet: {snippet.label}"
           data-testid="script-snippet"
-          onclick={() => (vm.preRequestScriptJs = appendSnippet(vm.preRequestScriptJs, snippet.code))}
+          onclick={() => { if (!scriptEditor?.insertSnippet(snippet.code)) vm.preRequestScriptJs = applySnippet(vm.preRequestScriptJs, null, snippet.code); }}
         >
           {snippet.label}
         </button>
@@ -86,7 +86,7 @@
           type="button"
           aria-label="Insert snippet: {snippet.label}"
           data-testid="script-snippet"
-          onclick={() => (vm.testScriptJs = appendSnippet(vm.testScriptJs, snippet.code))}
+          onclick={() => { if (!scriptEditor?.insertSnippet(snippet.code)) vm.testScriptJs = applySnippet(vm.testScriptJs, null, snippet.code); }}
         >
           {snippet.label}
         </button>

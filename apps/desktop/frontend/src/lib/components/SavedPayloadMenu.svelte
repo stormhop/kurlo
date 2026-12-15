@@ -1,4 +1,5 @@
 <script lang="ts" generics="Item extends { id: string; name: string }">
+  import { selectName } from '../selectName';
   import { NAME_MAX_LENGTH } from '../constants';
   import { tick } from 'svelte';
   import CheckIcon from './CheckIcon.svelte';
@@ -57,7 +58,7 @@
     open = true;
     await tick();
     nameInput?.focus({ preventScroll: true });
-    nameInput?.select();
+    selectName(nameInput);
   }
 
   function close(focusTrigger = false) {

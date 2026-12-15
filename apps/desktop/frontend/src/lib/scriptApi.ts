@@ -179,6 +179,109 @@ assertion.method('jsonBody', 'pathOrObject?, value?', 'Assertion', '"user.id", 1
 assertion.method('status', 'code', 'Assertion', '200', 'assertion');
 assertion.method('header', 'name', 'Assertion', '"Content-Type"', 'assertion');
 
+const consoleApi = group('console');
+consoleApi.method('log info warn error debug', '...values', 'void', '"token", pm.environment.get("token")');
+
+const json = group('JSON');
+json.method('parse', 'text, reviver?', 'any', 'pm.response.text()');
+json.method('stringify', 'value, replacer?, space?', 'string', 'pm.response.json(), null, 2');
+
+const math = group('Math');
+math.method('floor ceil round trunc abs sign sqrt cbrt log log10 log2 exp', 'x', 'number', '4.7');
+math.method('max min hypot', '...values', 'number', '1, 5, 3');
+math.method('pow', 'base, exponent', 'number', '2, 10');
+math.method('random', '', 'number', '');
+for (const name of ['PI', 'E', 'LN2', 'LN10', 'SQRT2']) math.property(name, 'number');
+
+const object = group('Object');
+object.method('keys', 'object', 'string[]', 'pm.response.json()');
+object.method('values', 'object', 'any[]', 'pm.response.json()');
+object.method('entries', 'object', '[string, any][]', 'pm.response.json()');
+object.method('fromEntries', 'entries', 'object', '[["id", 1]]');
+object.method('assign', 'target, ...sources', 'object', '{}, defaults, overrides');
+object.method('freeze', 'object', 'object', '{ id: 1 }');
+
+const array = group('Array');
+array.method('isArray', 'value', 'boolean', 'pm.response.json()');
+array.method('from', 'iterable, mapFn?', 'any[]', '{ length: 3 }, (_, i) => i');
+array.method('of', '...items', 'any[]', '1, 2, 3');
+
+const number = group('Number');
+number.method('isInteger isFinite isNaN isSafeInteger', 'value', 'boolean', 'pm.response.json().id');
+number.method('parseInt', 'text, radix?', 'number', '"42", 10');
+number.method('parseFloat', 'text', 'number', '"4.2"');
+for (const name of ['MAX_SAFE_INTEGER', 'MIN_SAFE_INTEGER', 'EPSILON']) number.property(name, 'number');
+
+const date = group('Date');
+date.method('now', '', 'number', '');
+date.method('parse', 'text', 'number', '"2026-01-01T00:00:00Z"');
+date.method('UTC', 'year, month, day?, hours?, minutes?, seconds?', 'number', '2026, 0, 1');
+
+const lodash = group('_');
+const lodashMethods: [string, string, string, string][] = [
+  ['get', 'object, path, fallback?', 'any', 'pm.response.json(), "user.roles[0]", "guest"'],
+  ['set', 'object, path, value', 'object', 'body, "user.name", "Ada"'],
+  ['has', 'object, path', 'boolean', 'pm.response.json(), "user.id"'],
+  ['isNil isEmpty isArray isObject isString isNumber isFunction', 'value', 'boolean', 'pm.response.json().items'],
+  ['keys', 'object', 'string[]', 'pm.response.json()'],
+  ['values', 'object', 'any[]', 'pm.response.json()'],
+  ['isEqual', 'value, other', 'boolean', 'pm.response.json(), expected'],
+  ['size', 'collection', 'number', 'pm.response.json().items'],
+  ['pick omit', 'object, ...paths', 'object', 'pm.response.json(), "id", "name"'],
+  ['merge assign defaults', 'object, ...sources', 'object', '{}, defaults, overrides'],
+  ['cloneDeep', 'value', 'any', 'pm.response.json()'],
+  ['map filter reject find findIndex some every forEach each', 'collection, iteratee', 'any', 'pm.response.json().items, "id"'],
+  ['reduce', 'collection, iteratee, accumulator', 'any', 'items, (sum, item) => sum + item.price, 0'],
+  ['includes contains', 'collection, value', 'boolean', '["admin", "user"], "admin"'],
+  ['uniq compact flatten flattenDeep head first last sample', 'array', 'any', 'pm.response.json().items'],
+  ['uniqBy sortBy groupBy countBy keyBy maxBy minBy sumBy', 'collection, iteratee', 'any', 'pm.response.json().items, "type"'],
+  ['chunk', 'array, size', 'any[][]', 'pm.response.json().items, 10'],
+  ['sum', 'array', 'number', '[1, 2, 3]'],
+  ['difference intersection', 'array, values', 'any[]', '[1, 2, 3], [2]'],
+  ['range', 'start, end?, step?', 'number[]', '0, 10, 2'],
+  ['times', 'n, iteratee?', 'any[]', '3, i => i * 2'],
+  ['toPairs', 'object', '[string, any][]', '{ id: 1 }'],
+  ['fromPairs', 'pairs', 'object', '[["id", 1]]'],
+  ['trim capitalize upperFirst', 'text', 'string', '" hello "'],
+  ['random', 'min?, max?', 'number', '1, 100'],
+];
+for (const [names, parameters, returns, args] of lodashMethods) lodash.method(names, parameters, returns, args);
+
+const cryptoJs = group('CryptoJS');
+cryptoJs.method('MD5 SHA1 SHA256 SHA384 SHA512', 'message', 'WordArray', 'pm.request.body.raw', 'CryptoJS.WordArray');
+cryptoJs.method('HmacMD5 HmacSHA1 HmacSHA256 HmacSHA384 HmacSHA512', 'message, key', 'WordArray', 'pm.request.body.raw, pm.environment.get("secret")', 'CryptoJS.WordArray');
+cryptoJs.property('enc', 'object', 'CryptoJS.SHA256("text").toString(CryptoJS.enc.Base64)', 'CryptoJS.enc');
+const encoders = group('CryptoJS.enc');
+for (const name of ['Hex', 'Base64', 'Utf8']) {
+  encoders.property(name, 'Encoder', `CryptoJS.SHA256("text").toString(CryptoJS.enc.${name})`, `CryptoJS.enc.${name}`);
+  const encoder = group(`CryptoJS.enc.${name}`);
+  encoder.method('stringify', 'wordArray', 'string', 'CryptoJS.SHA256("text")');
+  if (name === 'Utf8') encoder.method('parse', 'text', 'WordArray', '"text"', 'CryptoJS.WordArray');
+}
+group('CryptoJS.WordArray', 'CryptoJS.SHA256("text")').method('toString', 'encoder?', 'string', 'CryptoJS.enc.Hex');
+
+export const scriptRoots: readonly ScriptMember[] = [
+  { name: 'pm', signature: 'pm', example: 'pm.log(pm.info.requestName)', type: 'property' },
+  { name: 'console', signature: 'console', example: 'console.log(pm.info.requestName)', type: 'property' },
+  { name: 'JSON', signature: 'JSON', example: 'JSON.parse(pm.response.text())', type: 'property' },
+  { name: 'Math', signature: 'Math', example: 'Math.round(pm.response.responseTime / 1000)', type: 'property' },
+  { name: 'Object', signature: 'Object', example: 'Object.keys(pm.response.json())', type: 'property' },
+  { name: 'Array', signature: 'Array', example: 'Array.isArray(pm.response.json())', type: 'property' },
+  { name: 'Number', signature: 'Number', example: 'Number.parseInt(pm.environment.get("page"), 10)', type: 'property' },
+  { name: 'Date', signature: 'Date', example: 'pm.environment.set("now", String(Date.now()))', type: 'property' },
+  { name: '_', signature: '_ (lodash)', example: '_.get(pm.response.json(), "user.id")', type: 'property' },
+  { name: 'CryptoJS', signature: 'CryptoJS', example: 'CryptoJS.SHA256("text").toString(CryptoJS.enc.Base64)', type: 'property' },
+  { name: 'atob', signature: 'atob(encoded): string', example: 'atob("aGVsbG8=")', type: 'method' },
+  { name: 'btoa', signature: 'btoa(text): string', example: 'btoa("hello")', type: 'method' },
+  { name: 'require', signature: 'require(name): module', example: 'const _ = require("lodash")', type: 'method' },
+];
+
+const rootNames = new Set(scriptRoots.map(root => root.name));
+
+export function isScriptRoot(name: string) {
+  return rootNames.has(name) && catalog.has(name);
+}
+
 export function scriptMembers(owner: string) {
   return catalog.get(owner);
 }

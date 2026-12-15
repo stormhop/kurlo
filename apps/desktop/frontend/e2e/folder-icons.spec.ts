@@ -48,6 +48,7 @@ async function customize(page: Page, name: string, icon: string, color: string) 
 
 async function rename(page: Page, name: string, next: string) {
   await folder(page, name).locator('.folder-title').dblclick();
+  await expect(page.locator('.collection-settings-tab.active')).toBeVisible();
   const input = page.locator('.folder-name-input');
   await input.fill(next);
   await input.press('Enter');
@@ -97,6 +98,41 @@ test('folder icons align only direct siblings and stay local to the workspace', 
   await expect(glyph(page, 'Orders')).toHaveAttribute('data-icon', 'Box');
 });
 
+test('inline rename of a long name shows its beginning with the whole name selected', async ({ page }) => {
+  await setup(page);
+  const longName = 'Orders and fulfillment for every regional warehouse';
+  await action(page, 'Orders', 'Rename');
+  await fillPrompt(page, 'Rename folder', longName);
+  await folder(page, longName).locator('.folder-title').dblclick();
+  const input = page.locator('.folder-name-input');
+  await expect(input).toBeFocused();
+  const state = () => input.evaluate((node: HTMLInputElement) => ({
+    start: node.selectionStart, end: node.selectionEnd, scroll: node.scrollLeft, overflow: node.scrollWidth > node.clientWidth,
+  }));
+  await expect.poll(state).toEqual({ start: 0, end: longName.length, scroll: 0, overflow: true });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-folder-rename-long.png'), animations: 'disabled' });
+  await input.press('Escape');
+});
+
+test('request rows are highlighted across the whole row, like folders', async ({ page }) => {
+  await setup(page);
+  const request = page.locator('.collection-request-wrap').filter({ hasText: 'List orders' });
+  const drafts = folder(page, 'Drafts');
+  await drafts.getByRole('button', { name: 'Expand folder' }).click();
+  await expect(request).toHaveClass(/\bactive\b/);
+  await expect(request.locator('.collection-request')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(await request.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  const [row, folderBox] = [(await request.boundingBox())!, (await drafts.boundingBox())!];
+  expect(Math.abs(row.x - folderBox.x)).toBeLessThan(1);
+  expect(Math.abs(row.x + row.width - (folderBox.x + folderBox.width))).toBeLessThan(1);
+  await drafts.hover();
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    await reviewShot(page.locator('.sidebar'), { path: join(tmpdir(), `kurlo-sidebar-request-highlight-${colorScheme}.png`), animations: 'disabled' });
+  }
+});
+
 test('folder picker previews, cancels and resets a single level after reload', async ({ page }) => {
   await setup(page);
   await customize(page, 'Orders', 'Box', 'Blue');
@@ -133,7 +169,8 @@ test('folder rename moves the entire branch, active settings and requests withou
   await action(page, 'Drafts', 'Settings');
   const tab = page.locator('.collection-settings-tab .collection-icon');
   await expect(tab).toHaveAttribute('data-icon', 'Card');
-  await rename(page, 'Orders', '  Fulfillment  ');
+  await action(page, 'Orders', 'Rename');
+  await fillPrompt(page, 'Rename folder', '  Fulfillment  ');
   await expect(glyph(page, 'Fulfillment')).toHaveAttribute('data-icon', 'Box');
   await expect(glyph(page, 'Drafts')).toHaveAttribute('data-icon', 'Card');
   await expect(tab).toHaveAttribute('data-icon', 'Card');
@@ -234,7 +271,8 @@ test('folder rename keeps unsaved changes out of storage until manual save', asy
   await url.fill('https://example.test/unsaved');
   const tab = page.locator('.saved-request-tab.active');
   await expect(tab).toHaveClass(/unsaved/);
-  await rename(page, 'Orders', 'Sales');
+  await action(page, 'Orders', 'Rename');
+  await fillPrompt(page, 'Rename folder', 'Sales');
   const stored = () => page.evaluate(() => window.__kurloE2E.store.requests.find(r => r.id === 'list'));
   await expect.poll(stored).toMatchObject({ folderPath: ['Sales', 'Drafts'], url: 'https://example.test/orders' });
   await expect(tab).toHaveClass(/unsaved/);

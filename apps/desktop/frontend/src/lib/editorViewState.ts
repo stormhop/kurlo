@@ -6,6 +6,7 @@ export type SavedEditorView = {
   docLength: number;
   scroll: StateEffect<unknown> | null;
   focused: boolean;
+  placed?: boolean;
 };
 
 const LIMIT = 300;

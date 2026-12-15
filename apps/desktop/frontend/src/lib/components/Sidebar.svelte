@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { selectName } from '../selectName';
   import EmptyState from './EmptyState.svelte';
   import Chevron from './Chevron.svelte';
   import CollectionIcon from './CollectionIcon.svelte';
@@ -290,7 +291,7 @@
   $effect(() => {
     if (!editingLoadTestId || !editingLoadTestInput) return;
     editingLoadTestInput.focus();
-    editingLoadTestInput.select();
+    selectName(editingLoadTestInput);
   });
 
   function startLoadTestRename(collectionId: string, test: LoadTest, event: MouseEvent) {
@@ -449,7 +450,7 @@
   $effect(() => {
     if (!editingCollectionId || !editingCollectionInput) return;
     editingCollectionInput.focus();
-    editingCollectionInput.select();
+    selectName(editingCollectionInput);
   });
 
   $effect(() => {
@@ -658,7 +659,7 @@
   $effect(() => {
     if (!editingEnvironmentId || !editingEnvironmentInput) return;
     editingEnvironmentInput.focus();
-    editingEnvironmentInput.select();
+    selectName(editingEnvironmentInput);
   });
 
   $effect(() => {
@@ -944,7 +945,7 @@
   $effect(() => {
     if (!editingFolderKey || !editingFolderInput) return;
     editingFolderInput.focus();
-    editingFolderInput.select();
+    selectName(editingFolderInput);
   });
 
   function startFolderInlineRename(collectionId: string, folder: FolderGroup, event: MouseEvent) {
@@ -1376,7 +1377,7 @@
                     autocapitalize="none"
                   />
                 {:else}
-                  <button class="folder-title folder-name" type="button" ondblclick={(event) => startFolderInlineRename(row.collectionId, row.folder, event)} disabled={workspaceBlocked}>{row.folder.name}</button>
+                  <button class="folder-title folder-name" type="button" onclick={(event) => { event.stopPropagation(); void openFolderSettings(row.collectionId, row.folder.path); }} ondblclick={(event) => startFolderInlineRename(row.collectionId, row.folder, event)} disabled={workspaceBlocked}>{row.folder.name}</button>
                 {/if}
                 <span class="collection-count">{row.folder.requestCount}</span>
                 <button class="btn btn-ghost btn-icon btn-sm folder-menu-btn" type="button" onclick={(event) => toggleFolderMenu(row.folder.key, event)} aria-label="Folder menu" disabled={workspaceBlocked}>•••</button>

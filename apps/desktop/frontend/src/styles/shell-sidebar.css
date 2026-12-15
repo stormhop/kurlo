@@ -727,10 +727,6 @@
   padding-left: 0;
 }
 
-.collection-request-wrap:is(.hovered, :not(.hover-managed):hover),
-.collection-request-wrap.active {
-  background: transparent;
-}
 
 .collection-request {
   appearance: none;
@@ -1192,22 +1188,28 @@
   padding-left: var(--space-6);
 }
 
-.collection-request-wrap:is(.hovered, :not(.hover-managed):hover) .collection-request {
+.collection-request-wrap:is(.hovered, :not(.hover-managed):hover) {
   background: var(--hover);
 }
 
-.collection-request-wrap.active .collection-request {
+.collection-request-wrap.active {
   background: var(--selected);
+}
+
+.collection-request-wrap.active .collection-request {
   color: var(--text);
 }
 
-.collection-request-wrap.selected .collection-request,
-.collection-request-wrap.selected:is(.hovered, :not(.hover-managed):hover) .collection-request {
+.collection-request-wrap.selected,
+.collection-request-wrap.selected:is(.hovered, :not(.hover-managed):hover) {
   background: var(--accent-dim);
+}
+
+.collection-request-wrap.selected .collection-request {
   color: var(--text);
 }
 
-.collection-request-wrap.selected.active .collection-request {
+.collection-request-wrap.selected.active {
   box-shadow: inset 0 0 0 0.0625rem var(--accent);
 }
 

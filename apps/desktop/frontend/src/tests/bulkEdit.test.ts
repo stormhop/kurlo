@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bulkTextToRows, rowsToBulkText } from '../lib/bulkEdit';
-import { appendSnippet, preRequestSnippets, testSnippets } from '../lib/scriptSnippets';
+import { applySnippet, preRequestSnippets, testSnippets } from '../lib/scriptSnippets';
 import { mkRow } from '../lib/constants';
 import type { KVRow } from '../lib/types/models';
 
@@ -109,9 +109,17 @@ describe('script snippets', () => {
   });
 
   it('appends to an existing script instead of replacing it', () => {
-    expect(appendSnippet('', 'a()')).toBe('a()\n');
-    expect(appendSnippet('a()\n', 'b()')).toBe('a()\nb()\n');
-    expect(appendSnippet('a()\n\n\n', 'b()')).toBe('a()\nb()\n');
+    expect(applySnippet('', null, 'a()')).toBe('a()\n');
+    expect(applySnippet('a()\n', null, 'b()')).toBe('a()\nb()\n');
+    expect(applySnippet('a()\n\n\n', null, 'b()')).toBe('a()\nb()\n');
+  });
+
+  it('inserts at the cursor line when the cursor was placed', () => {
+    expect(applySnippet('a()\nb()\n', 0, 'x()')).toBe('x()\na()\nb()\n');
+    expect(applySnippet('a()\nb()\n', 2, 'x()')).toBe('a()\nx()\nb()\n');
+    expect(applySnippet('a()\n\nb()', 4, 'x()\ny()')).toBe('a()\nx()\ny()\nb()');
+    expect(applySnippet('if (a) {\n  b()\n}', 14, 'x()\ny()')).toBe('if (a) {\n  b()\n  x()\n  y()\n}');
+    expect(applySnippet('if (a) {\n  b()\n}', 11, 'x()')).toBe('if (a) {\n  x()\n  b()\n}');
   });
 });
 

@@ -3,7 +3,7 @@ import type { Completion, CompletionContext, CompletionResult } from '@codemirro
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { DYNAMIC_VARIABLES } from './dynamicVariables';
-import { scriptMembers, type ScriptMember } from './scriptApi';
+import { isScriptRoot, scriptMembers, scriptRoots, type ScriptMember } from './scriptApi';
 
 export type ScriptScope = 'environment' | 'variables' | 'globals' | 'collectionVariables' | 'requests';
 export interface ScriptContext {
@@ -32,7 +32,8 @@ function expressionPath(state: EditorState, node: SyntaxNode | null): string {
   const parts: string[] = [];
   while (node) {
     if (node.name === 'VariableName') {
-      return state.sliceDoc(node.from, node.to) === 'pm' ? 'pm' + parts.reverse().join('') : '';
+      const root = state.sliceDoc(node.from, node.to);
+      return isScriptRoot(root) ? root + parts.reverse().join('') : '';
     }
     if (node.name === 'CallExpression') parts.push('()');
     else if (node.name === 'MemberExpression' && node.lastChild?.name === 'PropertyName') {
@@ -45,8 +46,9 @@ function expressionPath(state: EditorState, node: SyntaxNode | null): string {
 
 function receiverGroup(path: string, tests: boolean): string | undefined {
   if (!path || (!tests && /^pm\.response\b/.test(path))) return;
-  let owner = 'pm';
-  for (const part of path.split('.').slice(1)) {
+  const [root, ...parts] = path.split('.');
+  let owner = root;
+  for (const part of parts) {
     const call = part.endsWith('()');
     const member = scriptMembers(owner)?.get(call ? part.slice(0, -2) : part);
     if (!member?.result || call !== (member.type === 'method')) return;
@@ -144,8 +146,12 @@ export function completeScript(context: CompletionContext, data: ScriptContext):
     return { from, options: entries.map(option), validFor: /^[\w$]*$/ };
   }
   const root = node.name === 'VariableName' && state.sliceDoc(node.from, pos);
-  if ((root && 'pm'.startsWith(root)) || (context.explicit && !context.matchBefore(/\S$/) && !/Comment|String|RegExp/.test(node.name))) {
-    return { from: root ? node.from : pos, options: [{ label: 'pm', type: 'variable', info: () => hint('pm', 'pm.log(pm.info.requestName)') }] };
+  if (root || (context.explicit && !context.matchBefore(/\S$/) && !/Comment|String|RegExp/.test(node.name))) {
+    const prefix = root ? root.toLowerCase() : '';
+    const options = scriptRoots
+      .filter(item => item.name.toLowerCase().startsWith(prefix))
+      .map(item => ({ label: item.name, type: item.type === 'method' ? 'function' : 'variable', info: () => hint(item.signature, item.example) }));
+    return options.length ? { from: root ? node.from : pos, options } : null;
   }
   return null;
 }

@@ -14,7 +14,7 @@ A collection groups the requests of one API or service, such as `Stripe` or `Int
 - Right-click anywhere in the empty sidebar area → *New collection*
 - Empty-state CTA when a workspace has no collections yet
 
-To rename a collection, double-click its title in the sidebar. Folders work the same way: double-click a folder name, type the new name and press `Enter`, or `Escape` to keep the old one. **Rename** in the folder menu opens a dialog instead.
+Click a collection or folder name in the sidebar to open its settings. To rename a collection, double-click its title in the sidebar. Folders work the same way: double-click a folder name, type the new name and press `Enter`, or `Escape` to keep the old one. **Rename** in the folder menu opens a dialog instead.
 
 ## Collection menu
 

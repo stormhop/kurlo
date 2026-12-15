@@ -7,10 +7,14 @@
   import type { Collection, KVRow } from '../types/models';
 
   const vm = editorVm();
-  let editor: { format: () => boolean } | undefined = $state();
+  let editor: { format: () => boolean; insertSnippet: (code: string) => boolean } | undefined = $state();
 
   export function format() {
     return editor?.format() ?? false;
+  }
+
+  export function insertSnippet(code: string) {
+    return editor?.insertSnippet(code) ?? false;
   }
 
   let { value = $bindable(''), tests = false, collection, requestVariables = [], placeholder, testId, ariaLabel, viewStateKey = '', onformat }: {

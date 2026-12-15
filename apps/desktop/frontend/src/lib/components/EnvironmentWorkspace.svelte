@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { selectName } from '../selectName';
   import { untrack } from 'svelte';
   import BulkEditToggle from './BulkEditToggle.svelte';
   import BulkEditPanel from './BulkEditPanel.svelte';
@@ -105,7 +106,7 @@
 
   function focusName() {
     nameInput?.focus();
-    nameInput?.select();
+    selectName(nameInput);
   }
 
   function commitName() {

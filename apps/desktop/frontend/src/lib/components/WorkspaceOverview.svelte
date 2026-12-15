@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { selectName } from '../selectName';
   import SaveActions from './SaveActions.svelte';
   import PageHeader from './PageHeader.svelte';
   import { NAME_MAX_LENGTH } from '../constants';
@@ -169,7 +170,7 @@
     nameDraft = workspaceName;
     renaming = true;
     await tick();
-    nameInput?.select();
+    selectName(nameInput);
   }
 
   function finishRename(save: boolean) {

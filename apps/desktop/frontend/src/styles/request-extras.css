@@ -100,12 +100,34 @@
   border-color: var(--danger);
 }
 
+.cm-editor .cm-panels.cm-panels-top:has(> .editor-search) {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-4);
+  left: auto;
+  width: min(28rem, calc(100% - var(--space-8)));
+  border: none;
+  background: transparent;
+}
+
 .editor-search {
   display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 94%, var(--bg));
+  box-shadow: var(--shadow-popover);
+  font-family: var(--font-ui);
+}
+
+.editor-search-rows {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-1-5) var(--space-2);
-  font-family: var(--font-ui);
+  min-width: 0;
 }
 
 .editor-search-row {
@@ -114,8 +136,26 @@
   gap: var(--space-1);
 }
 
+.editor-search-row[hidden] {
+  display: none;
+}
+
+.editor-search-expander {
+  align-self: stretch;
+  height: auto;
+  color: var(--text-3);
+}
+
+.editor-search-expander svg {
+  transition: transform 120ms ease;
+}
+
+.editor-search.replacing .editor-search-expander svg {
+  transform: rotate(90deg);
+}
+
 .editor-search-field {
-  flex: 0 1 24rem;
+  flex: 1 1 auto;
   min-width: 0;
   color: var(--text-3);
 }
@@ -152,6 +192,29 @@
   font-size: var(--text-micro);
   font-family: var(--font-mono);
   white-space: nowrap;
+}
+
+.editor-search-tip-host:is(:hover, :focus-visible) > .editor-search-tip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.editor-search-tip-keys {
+  color: var(--text-3);
+  font-family: var(--font-ui);
+  font-size: var(--text-micro);
+}
+
+.editor-search-spacer {
+  visibility: hidden;
 }
 
 .editor-search-close {

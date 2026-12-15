@@ -39,7 +39,7 @@ The `Alt` shortcuts other than the tab ones leave text fields alone, so `AltGr` 
 
 The tab shortcuts follow the digit keys, not the characters they type, so `Cmd/Ctrl 1` … `Cmd/Ctrl 9` work on AZERTY keyboards too.
 
-In the script editors and the **File** tab, `Cmd/Ctrl F` opens the editor's search bar. There and in the response search bar, `Alt C`, `Alt W` and `Alt R` turn match case, whole word and regular expression on or off, `Enter` and `Shift Enter` move between matches, and `Escape` closes the bar. These cannot be remapped.
+In the script editors and the **File** tab, `Cmd/Ctrl F` opens the editor's search box, and `Ctrl H` (`Cmd Option F` on macOS) opens it with the replace row. There and in the response search bar, `Alt C`, `Alt W` and `Alt R` turn match case, whole word and regular expression on or off, `Enter` and `Shift Enter` move between matches, and `Escape` closes the bar. These cannot be remapped.
 
 `Cmd/Ctrl B` formats JavaScript scripts, JSON, XML, HTML, GraphQL and the YAML in the **File** tab. It works on the editor that has focus; with no editor focused it formats the only code editor on screen. Undo with `Cmd/Ctrl Z` (unreleased).
 

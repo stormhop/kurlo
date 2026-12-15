@@ -74,7 +74,28 @@ export const testSnippets: readonly ScriptSnippet[] = [
   { label: 'Use lodash', code: 'const _ = require("lodash")\npm.test("Has an admin", () => pm.expect(_.some(pm.response.json(), { role: "admin" })).to.be.true)' },
 ];
 
-export function appendSnippet(source: string, code: string): string {
-  const existing = source.replace(/\s+$/, '');
-  return existing ? `${existing}\n${code}\n` : `${code}\n`;
+export type SnippetInsertion = { from: number; to: number; insert: string; cursor: number };
+
+export function snippetInsertion(source: string, pos: number | null, code: string): SnippetInsertion {
+  if (pos === null) {
+    const from = source.replace(/\s+$/, '').length;
+    const insert = `${from ? '\n' : ''}${code}\n`;
+    return { from, to: source.length, insert, cursor: from + insert.length - 1 };
+  }
+  const at = Math.min(Math.max(pos, 0), source.length);
+  const from = source.lastIndexOf('\n', at - 1) + 1;
+  const end = source.indexOf('\n', at);
+  const to = end < 0 ? source.length : end;
+  const line = source.slice(from, to);
+  const indent = /^[ \t]*/.exec(line)![0];
+  const block = code.split('\n').map((text, index) => index && text ? indent + text : text).join('\n');
+  if (!line.trim()) return { from, to, insert: indent + block, cursor: from + indent.length + block.length };
+  if (at <= from + indent.length) return { from: from + indent.length, to: from + indent.length, insert: `${block}\n${indent}`, cursor: from + indent.length + block.length };
+  const insert = `\n${indent}${block}`;
+  return { from: to, to, insert, cursor: to + insert.length };
+}
+
+export function applySnippet(source: string, pos: number | null, code: string): string {
+  const change = snippetInsertion(source, pos, code);
+  return source.slice(0, change.from) + change.insert + source.slice(change.to);
 }

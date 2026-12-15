@@ -57,7 +57,7 @@ describe('UI primitives', () => {
   });
 
   it('marks the open row of a navigation list with the selected token', () => {
-    const rules = ['.collection-request-wrap.active .collection-request', '.history-entry.active', '.environment-item.active', '.git-file-row.active', '.git-commit-row.active', '.examples-row.active', '.settings-nav-item.active', '.cookie-row.selected', '.cookie-nav-item.active', '.secret-sidebar-item.active'];
+    const rules = ['.collection-request-wrap.active', '.history-entry.active', '.environment-item.active', '.git-file-row.active', '.git-commit-row.active', '.examples-row.active', '.settings-nav-item.active', '.cookie-row.selected', '.cookie-nav-item.active', '.secret-sidebar-item.active'];
     const css = walk(SRC, /\.css$/).map(file => readFileSync(file, 'utf8')).join('\n');
     const missing = rules.filter(rule => {
       const blocks = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter(match => match[1].split(',').some(part => part.trim() === rule));

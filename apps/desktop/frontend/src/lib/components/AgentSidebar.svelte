@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { selectName } from '../selectName';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import AgentGlyph from './AgentGlyph.svelte';
   import { onMount, tick } from 'svelte';
@@ -114,7 +115,7 @@
     renameError = '';
     await tick();
     renameInput?.focus();
-    renameInput?.select();
+    selectName(renameInput);
   }
 
   async function commitRename() {

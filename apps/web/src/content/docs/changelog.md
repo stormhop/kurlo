@@ -18,6 +18,8 @@ shorter.
 
 - **Code font and Beautify for scripts.** Pick the [code font and its size](/docs/guides/settings/appearance/#code-font) for code editors, and format scripts and bodies with **Beautify** or `Cmd/Ctrl B`.
 - **Script editor navigation.** `Cmd/Ctrl` + click or `F12` jumps to a function or variable's declaration, other occurrences of the selected name are highlighted, and long scripts reopen at the same line after you switch tabs or requests. [Work in long scripts](/docs/guides/scripting/#work-in-long-scripts).
+- **Syntax errors in scripts** are [marked on their line as you type](/docs/guides/scripting/#work-in-long-scripts), not only after the request is sent.
+- **Completion for script globals.** [`console.`, `JSON.`, `Math.`, `_.`, `CryptoJS.` and other globals](/docs/guides/scripting/#autocomplete) list their members like `pm.` does.
 - **[Duplicate collections and folders](/docs/guides/workspaces/collections/#duplicate-a-collection-or-folder)** with all their requests, subfolders and settings, from the collection or folder menu.
 - **[Pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs)** stay on the left across workspaces and restarts. Closing other tabs or all tabs leaves pins open.
 - **Collection and folder icons.** Pick an [icon and color for each collection or folder](/docs/guides/workspaces/collections/#collection-menu) on this device without changing shared files.
@@ -28,11 +30,17 @@ shorter.
 
 ### Changed
 
+- **Script snippets** go in at the [cursor](/docs/guides/scripting/#work-in-long-scripts) instead of the end of the script.
+- **Folder settings** open when you [click the folder name](/docs/guides/collection-defaults/folders/) in the sidebar.
+- **[Find and replace](/docs/guides/scripting/#work-in-long-scripts)** in code editors opens as a compact box in the corner, with the replace row behind an arrow or `Ctrl+H` (`Cmd+Option+F` on macOS).
 - **Resize handles** now mark the center of each draggable panel divider and the edges of resizable table columns in the header.
 - **Test scripts** of the collection and its folders now run before the request's own test script, as pre-request scripts do and as in Postman, so a request's tests can call a helper defined in the collection's Tests tab. [Precedence](/docs/guides/collection-defaults/precedence/#scripts-and-tests).
 
 ### Fixed
 
+- **Selected request** in the sidebar is highlighted across the whole row, like folders.
+- **Renaming a long name** in place shows its beginning instead of its end.
+- **Cursor next to brackets** is visible again: the highlighted bracket pair hid it after you moved past a closing bracket.
 - **Beautify feedback.** Every **Beautify** button now shows **Beautified** after formatting, including Kafka, MQTT, GraphQL and the **File** tab.
 - **The title bar** no longer shifts on macOS and Linux shortly after the code panel opens.
 - **Duplicating or pasting a request with examples** no longer stops later saves of the workspace or drops the copy's examples after a reload.

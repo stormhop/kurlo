@@ -130,6 +130,101 @@ test('script tabs reached from the keyboard keep focus on the tab list', async (
   await expect(activeLine(pre)).toHaveText('const pre3 = 3;');
 });
 
+test('snippets go where the caret is, or to the end when the caret was never placed', async ({ page }) => {
+  await start(page, [request('one', 'One', { preRequestScriptJs: 'first();\nsecond();' })]);
+  await chooseRequestSection(page, 'Scripts');
+  const pre = page.getByTestId('pre-request-script-editor');
+  const lines = pre.locator('.cm-line');
+  const snippet = page.getByRole('button', { name: 'Insert snippet: Set global variable' });
+  const inserted = 'pm.globals.set("key", "value")';
+
+  await snippet.click();
+  await expect(lines).toHaveText(['first();', 'second();', inserted, '']);
+
+  await lines.nth(0).click();
+  await page.keyboard.press('Home');
+  await snippet.click();
+  await expect(lines).toHaveText([inserted, 'first();', 'second();', inserted, '']);
+  await expect(activeLine(pre)).toHaveText(inserted);
+  await expect(pre.locator('.cm-editor')).toHaveClass(/cm-focused/);
+
+  await lines.nth(1).click();
+  await page.keyboard.press('End');
+  await snippet.click();
+  await expect(lines).toHaveText([inserted, 'first();', inserted, 'second();', inserted, '']);
+});
+
+test('a missing bracket is marked on its line before the request is sent', async ({ page }) => {
+  await start(page, [request('one', 'One')]);
+  await chooseRequestSection(page, 'Scripts');
+  await scriptTab(page, 'Tests').click();
+  const editor = page.getByTestId('test-script-editor');
+  await fillCodeEditor(page, 'test-script-editor', [
+    'pm.test("ok", () => {',
+    '  if (pm.response.code === 200) {',
+    '    pm.expect(pm.response.json().id).to.eql({{id}});',
+    '',
+    '});',
+  ].join('\n'));
+  await expect(editor.locator('.cm-kurlo-issue-announcer')).toHaveText("Line 5: Unexpected ')': '{' from line 1 is not closed");
+  await expect(editor.locator('.cm-lineNumbers .cm-kurlo-issue-line')).toHaveText('5');
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-script-syntax-issue.png') });
+
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.insertText('  }');
+  await expect(editor.locator('.cm-kurlo-issue-announcer')).toHaveText('');
+  await expect(editor.locator('.cm-lintRange')).toHaveCount(0);
+});
+
+test('the caret stays visible next to a highlighted bracket pair', async ({ page }) => {
+  await start(page, [request('one', 'One')]);
+  await chooseRequestSection(page, 'Scripts');
+  const pre = page.getByTestId('pre-request-script-editor');
+  await fillCodeEditor(page, 'pre-request-script-editor', 'foo');
+  await page.keyboard.type('(');
+  await expect(pre.locator('.cm-line').first()).toHaveText('foo()');
+  const brackets = pre.locator('.cm-matchingBracket');
+  await expect(brackets).toHaveCount(2);
+  await expect(brackets.last()).toHaveCSS('outline-style', 'none');
+  const caretX = async () => (await pre.locator('.cm-cursor-primary').boundingBox())!.x;
+  const close = (await brackets.last().boundingBox())!;
+  expect(Math.abs(await caretX() - close.x)).toBeLessThan(2);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => Math.abs(await caretX() - (close.x + close.width))).toBeLessThan(2);
+});
+
+test('dot completion covers console, JSON, lodash and CryptoJS', async ({ page }) => {
+  await start(page, [request('one', 'One')]);
+  await chooseRequestSection(page, 'Scripts');
+  const pre = page.getByTestId('pre-request-script-editor');
+  await fillCodeEditor(page, 'pre-request-script-editor', '');
+  const options = page.getByRole('listbox').getByRole('option');
+  const hint = page.locator('.script-completion-hint');
+
+  await page.keyboard.type('const role = _.gro');
+  await expect(options).toHaveText(['groupBy']);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('(pm.request.body.json(), "type");\nconsole.');
+  await expect(options).toHaveText(['debug', 'error', 'info', 'log', 'warn']);
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('warn(JSON.str');
+  await expect(options).toHaveText(['stringify']);
+  await expect(hint).toContainText('JSON.stringify(value, replacer?, space?): string');
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-script-completion-globals.png') });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('(role));\nconst sig = CryptoJS.HmacSHA256("x", "k").');
+  await expect(options).toHaveText(['toString']);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('(CryptoJS.enc.B');
+  await expect(options).toHaveText(['Base64']);
+  await page.keyboard.press('Enter');
+  await expect(pre.locator('.cm-line')).toHaveText([
+    'const role = _.groupBy(pm.request.body.json(), "type");',
+    'console.warn(JSON.stringify(role));',
+    'const sig = CryptoJS.HmacSHA256("x", "k").toString(CryptoJS.enc.Base64)',
+  ]);
+});
+
 test('selecting a name or putting the caret on it highlights the other occurrences', async ({ page }) => {
   await start(page, [request('one', 'One')]);
   await chooseRequestSection(page, 'Scripts');

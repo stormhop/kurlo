@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { selectName } from '../selectName';
   import KvTable from './KvTable.svelte';
   import PageHeader from './PageHeader.svelte';
   import BulkEditToggle from './BulkEditToggle.svelte';
@@ -407,7 +408,7 @@
     nameDraft = name;
     renaming = true;
     await tick();
-    nameInput?.select();
+    selectName(nameInput);
   }
 
   function finishRename(commit: boolean) {

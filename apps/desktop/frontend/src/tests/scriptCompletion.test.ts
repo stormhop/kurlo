@@ -39,6 +39,35 @@ describe('script completions', () => {
       const keys = Object.getOwnPropertyNames(value).filter(key => key !== 'constructor');
       expect([...scriptMembers(group)!.keys()].sort(), group).toEqual(keys.sort());
     }
+    const globals = runInNewContext(prelude + '\n({ _, console, CryptoJS })', { __kurloHost: host });
+    const runtime = {
+      _: globals._, console: globals.console, CryptoJS: globals.CryptoJS, 'CryptoJS.enc': globals.CryptoJS.enc,
+      ...Object.fromEntries(['Hex', 'Base64', 'Utf8'].map(key => [`CryptoJS.enc.${key}`, globals.CryptoJS.enc[key]])),
+    };
+    for (const [group, value] of Object.entries(runtime)) {
+      const keys = Object.getOwnPropertyNames(value).filter(key => !key.startsWith('__'));
+      expect([...scriptMembers(group)!.keys()].sort(), group).toEqual(keys.sort());
+    }
+  });
+
+  it('completes the built-in globals the sandbox provides', () => {
+    expect(labels('console.|')).toEqual(['log', 'info', 'warn', 'error', 'debug']);
+    expect(labels('JSON.|')).toEqual(['parse', 'stringify']);
+    expect(labels('Math.fl|')).toContain('floor');
+    expect(labels('Object.|')).toContain('entries');
+    expect(labels('Array.|')).toContain('isArray');
+    expect(labels('_.|')).toContain('groupBy');
+    expect(labels('_.|')).not.toContain('debounce');
+    expect(labels('CryptoJS.SHA256(body).|')).toEqual(['toString']);
+    expect(labels('CryptoJS.enc.|')).toEqual(['Hex', 'Base64', 'Utf8']);
+    expect(labels('CryptoJS.enc.Utf8.|')).toEqual(['stringify', 'parse']);
+    expect(labels('JSON.parse(text).|')).toEqual([]);
+    expect(labels('items.|')).toEqual([]);
+    expect(labels('Cry|')).toEqual(['CryptoJS']);
+    expect(labels('co|')).toEqual(['console']);
+    expect(labels('a|')).toEqual(['Array', 'atob']);
+    expect(labels('p|')).toEqual(['pm']);
+    expect(labels('xyz|')).toEqual([]);
   });
 
   it('resolves nested members, calls, optional chains and hook-specific fields', () => {

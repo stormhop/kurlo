@@ -751,7 +751,7 @@ test('reorders requests by dragging above and below siblings and restores the sa
     for (const name of ['Bravo', 'Charlie', 'Nested one']) {
       await expect(row(name).locator('.request-drag-handle')).toHaveCSS('opacity', '0');
       await expect(row(name).locator('.request-menu-btn')).toHaveCSS('opacity', '0');
-      await expect(row(name).locator('.collection-request')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(row(name)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     }
     await row('Bravo').hover();
     await expect(row('Bravo').locator('.request-drag-handle')).toHaveCSS('opacity', '1');

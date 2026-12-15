@@ -18,7 +18,7 @@ Empty folders are kept, so you can create the structure before the requests.
 
 Open a collection workspace to configure reusable headers, variables, auth, scripts, tests, and transport settings. Requests can override headers and settings per field; auth is inherited only when the request uses **Inherit auth**. Active environment values override collection variables with the same key.
 
-To set headers, authentication, a pre-request script, or tests for a folder and its subfolders, open the folder's **⋯** menu and choose **Settings**. See [Folder defaults](/docs/guides/collection-defaults/folders/) for inheritance and storage.
+To set headers, authentication, a pre-request script, or tests for a folder and its subfolders, click the folder's name in the sidebar, or open its **⋯** menu and choose **Settings**. The arrow next to the name expands or collapses the folder. See [Folder defaults](/docs/guides/collection-defaults/folders/) for inheritance and storage.
 
 ## Folder menu
 

@@ -13,6 +13,7 @@
   import { formatJsonDocument, validateJsonDocument } from './jsonEditing';
   import { formatGraphQLQuery } from './graphql';
   import { formatJavaScript } from './scriptFormat';
+  import { snippetInsertion } from './scriptSnippets';
   import { prettyMarkup } from './utils';
   import type { VariableSuggestion } from './variables';
   import { VAULT_TEMPLATE_PREFIX, matchVariableSuggestions, templateVariableKey, variableDisplayValue } from './variables';
@@ -86,11 +87,12 @@
   let currentViewStateKey = '';
   let scrollSnapshot: SavedEditorView['scroll'] = null;
   let focusedAtPointerDown = false;
+  let cursorPlaced = false;
 
   function captureViewState(target: EditorView): SavedEditorView {
     const { anchor, head } = target.state.selection.main;
     const scroll = target.dom.isConnected && target.scrollDOM.clientHeight > 0 ? target.scrollSnapshot() : scrollSnapshot;
-    return { anchor, head, docLength: target.state.doc.length, scroll, focused: target.hasFocus || focusedAtPointerDown };
+    return { anchor, head, docLength: target.state.doc.length, scroll, focused: target.hasFocus || focusedAtPointerDown, placed: cursorPlaced };
   }
 
   function rememberViewState(target: EditorView) {
@@ -100,6 +102,7 @@
   function restoreViewState(target: EditorView, saved: SavedEditorView | null) {
     const length = target.state.doc.length;
     const selection = restorableSelection(saved, length);
+    cursorPlaced = !!saved?.placed;
     const scroll = saved?.scroll && saved.docLength === length
       ? saved.scroll
       : saved ? EditorView.scrollIntoView(selection.head, { y: 'center' }) : EditorView.scrollIntoView(0, { y: 'start' });
@@ -175,7 +178,7 @@
       backgroundColor: 'color-mix(in srgb, var(--text) 5%, transparent)',
       color: 'var(--text-2)',
     },
-    '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--accent-dim)', outline: '1px solid var(--accent)' },
+    '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--accent-dim)', outline: 'none', boxShadow: 'inset 0 -1px 0 var(--accent)' },
     '.cm-gutters': {
       backgroundColor: 'transparent',
       borderRight: 'none',
@@ -677,6 +680,10 @@
     const docLen = view.state.doc.length;
     const text = view.state.doc.toString();
     let issue = computeIssue(text);
+    if (!issue && language === 'javascript' && !readonly && text.trim()) {
+      const found = (await import('./scriptSyntax')).scriptSyntaxIssue(text);
+      if (found) issue = { ...found, source: 'JavaScript' };
+    }
     if (!issue && validate) {
       const found = await validate(text);
       if (found) {
@@ -1005,6 +1012,7 @@
       EditorState.readOnly.of(readonly),
       ...(maxLength > 0 ? [maxLengthFilter(maxLength)] : []),
       EditorView.updateListener.of(update => {
+        if ((update.focusChanged && update.view.hasFocus) || update.transactions.some(tr => tr.isUserEvent('select') || tr.isUserEvent('input') || tr.isUserEvent('delete'))) cursorPlaced = true;
         if (update.docChanged && !internalChange) {
           internalChange = true;
           value = update.state.doc.toString();
@@ -1017,6 +1025,7 @@
   onMount(() => {
     currentViewStateKey = viewStateKey;
     const saved = savedEditorView(currentViewStateKey);
+    cursorPlaced = !!saved?.placed;
     view = new EditorView({
       state: EditorState.create({
         doc: value,
@@ -1115,6 +1124,19 @@
     const formatted = await formatJavaScript(source);
     if (formatted === null || view !== target || !view || view.state.doc.toString() !== source) return false;
     return applyFormattedText(formatted);
+  }
+
+  export function insertSnippet(code: string) {
+    if (!view || readonly) return false;
+    const change = snippetInsertion(view.state.doc.toString(), cursorPlaced ? view.state.selection.main.head : null, code);
+    view.dispatch({
+      changes: { from: change.from, to: change.to, insert: change.insert },
+      selection: { anchor: change.cursor },
+      effects: EditorView.scrollIntoView(change.cursor, { y: 'center' }),
+      userEvent: 'input.snippet',
+    });
+    view.focus();
+    return true;
   }
 
   export function canFormat() {

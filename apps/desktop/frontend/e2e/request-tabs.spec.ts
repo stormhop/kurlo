@@ -523,8 +523,7 @@ test('scopes script completion to the open collection and folder and saves the s
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.collections[0].defaults?.testScriptJs)).toBe('pm.info.requestName === "One"');
 
   const folder = folderRow(page, 'Auth');
-  await folder.getByLabel('Folder menu').click();
-  await folder.locator('.folder-menu').getByRole('button', { name: 'Settings' }).click();
+  await folder.locator('.folder-title').click();
   await tabs.getByRole('tab', { name: /^Script/ }).click();
   await editor.click();
   await page.keyboard.type('pm.');
