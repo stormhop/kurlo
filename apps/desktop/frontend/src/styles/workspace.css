@@ -5,8 +5,8 @@
   grid-row: 1;
   overflow: hidden;
   background: var(--bg);
-  padding-right: var(--code-w, 0px);
-  transition: padding-right var(--panel-slide-dur) var(--panel-slide-ease);
+  margin-right: var(--code-w, 0px);
+  transition: margin-right var(--panel-slide-dur) var(--panel-slide-ease);
 }
 
 .workspace-searchbar {

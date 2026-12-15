@@ -30,6 +30,7 @@ shorter.
 
 ### Fixed
 
+- **The title bar** no longer shifts on macOS and Linux shortly after the code panel opens.
 - **Duplicating or pasting a request with examples** no longer stops later saves of the workspace or drops the copy's examples after a reload.
 - **Renaming a folder** keeps its branches expanded and updates the destination for drafts, unsaved edits and items restored from Recently deleted.
 - **Collection and folder tabs** now fit short names and keep the close button clear of the text.

@@ -273,7 +273,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       if (!codePanel) return false;
       const workspaceBox = workspace.getBoundingClientRect();
       const codePanelBox = codePanel.getBoundingClientRect();
-      const availableWidth = workspaceBox.width;
+      const availableWidth = codePanelBox.right - workspaceBox.left;
       const editorWidth = codePanelBox.left - workspaceBox.left;
       return editorWidth >= 560 && codePanelBox.width <= availableWidth / 2 + 1;
     })).toBe(true);

@@ -23,6 +23,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Title bar with the code panel open.** On macOS and Linux the title bar shifted a few pixels about half a second after the code panel finished opening. It now settles while the panel slides in.
 - **Duplicating or pasting a request with examples** gave the copy the same example ids as the original. The copy lost its examples after a reload, and later saves failed with "some example files need attention". Copies now get their own example ids.
 - **Folder renames.** Expanded branches stay open. Drafts, requests with unsaved edits and items restored from Recently deleted follow the renamed folder instead of recreating the old path.
 - **Collection tabs.** Short collection and folder names no longer leave a large gap before the close button.
