@@ -9,6 +9,8 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **Code font and Beautify for scripts.** Choose a code font installed on your computer and a code font size from 10 to 24 px in **Settings → Appearance**; they apply to scripts, bodies and the other code editors, and the rest of the interface keeps its size. Click **Beautify** above a pre-request or test script, or press `Cmd/Ctrl+B` in any code editor, to format JavaScript, JSON, XML, HTML, GraphQL or the YAML in the **File** tab. `{{variables}}` in scripts are kept, and the shortcut can be remapped.
+- **Script editor navigation.** In pre-request and test scripts, hold `Ctrl` (`Cmd` on macOS) and click a function or variable, or press `F12` on it, to jump to its declaration. Putting the cursor on a name highlights its other occurrences, and selecting text in any code editor highlights the same text elsewhere in it. Each request, folder and collection script keeps its cursor, scroll position and focus when you switch script tabs, requests or settings tabs and come back.
 - **Duplicate collections and folders.** Choose **Duplicate** from a collection or folder menu to copy it with every request, example, subfolder, setting and icon. The copy is named `… Copy` and appears next to the original, ready to rename. A collection copy leaves out its OpenAPI sync source and load tests.
 - **Pinned request tabs.** Right-click a saved request tab and choose **Pin tab** to keep it on the left across workspaces and restarts. Drag pins to reorder them. Closing other tabs, closing all tabs and the usual close shortcuts leave pins open. Click a pin to unpin it, or choose **Unpin and close**. Kurlo stores pins on this device.
 - **Collection and folder icons.** Choose **Change icon and color…** from a collection or folder menu to preview 24 built-in icons in nine colors. Your choices stay on this device. Folder icons follow the whole branch when you rename or restore a folder.
@@ -23,6 +25,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Beautify feedback.** Every **Beautify** button now shows **Beautified** for a moment after it changes the text, whether you click it or use the shortcut. Kafka and MQTT messages, the MQTT last will, GraphQL queries and the **File** tab showed nothing before.
 - **Title bar with the code panel open.** On macOS and Linux the title bar shifted a few pixels about half a second after the code panel finished opening. It now settles while the panel slides in.
 - **Duplicating or pasting a request with examples** gave the copy the same example ids as the original. The copy lost its examples after a reload, and later saves failed with "some example files need attention". Copies now get their own example ids.
 - **Folder renames.** Expanded branches stay open. Drafts, requests with unsaved edits and items restored from Recently deleted follow the renamed folder instead of recreating the old path.

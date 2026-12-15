@@ -9,3 +9,7 @@ declare module 'virtual:kurlo-changelog' {
 declare module 'virtual:kurlo-changelog-meta' {
   export const hasReleaseNotes: boolean;
 }
+
+declare module 'js-beautify/js/lib/beautify.js' {
+  export function js_beautify(source: string, options?: Record<string, unknown>): string;
+}

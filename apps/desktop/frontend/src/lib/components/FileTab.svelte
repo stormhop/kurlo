@@ -13,6 +13,8 @@
   import { onDestroy, untrack } from 'svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
+  import { FormatFlash } from '../formatFlash.svelte';
+  const formatFlash = new FormatFlash();
   import BirdLoader from './BirdLoader.svelte';
   import { Prec } from '@codemirror/state';
   import { checkWorkspaceYAML, formatRequestFileYAML } from '../backend';
@@ -131,7 +133,7 @@
       {:else if draft.ready && !draft.loading && !draft.error && !draft.conflicted}
         <span class="file-tab-saved">Saved</span>
       {/if}
-      <BeautifyButton onbeautify={formatFile} title="Beautify YAML" disabled={!draft.ready || draft.loading || draft.saving || formatting} busy={formatting} />
+      <BeautifyButton onbeautify={formatFile} beautified={formatFlash.active} title="Beautify YAML" disabled={!draft.ready || draft.loading || draft.saving || formatting} busy={formatting} />
       <button class="btn btn-secondary btn-xs" type="button" onclick={() => draft.discard()} disabled={!draft.canRevert || draft.saving || draft.loading}>Revert</button>
       <button class="btn btn-primary btn-xs" type="button" onclick={() => draft.save()} disabled={!draft.dirty || !!invalid || formatting || draft.saving || draft.loading || draft.conflicted} aria-busy={draft.saving}>
         {draft.saving ? 'Saving…' : 'Save'}
@@ -182,6 +184,8 @@
         {#key draft.documentGeneration}
           <CodeEditor
             bind:this={editor}
+            onformat={formatFlash.show}
+            formatter={formatFile}
             bind:value={() => draft.content.replace(/\r\n?/g, '\n'), value => draft.edit(lineEnding === '\n' ? value.replace(/\r\n?/g, '\n') : value.replace(/\r\n?/g, '\n').replace(/\n/g, lineEnding))}
             editorExtensions={[fileExtensions, yamlEditor, formatKey]}
             language="yaml"

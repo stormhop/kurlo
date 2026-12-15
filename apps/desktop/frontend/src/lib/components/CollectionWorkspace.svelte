@@ -20,6 +20,8 @@
   import type { VariableSuggestion } from '../variables';
   import CodeEditor from '../CodeEditor.svelte';
   import ScriptEditor from './ScriptEditor.svelte';
+  import BeautifyButton from './BeautifyButton.svelte';
+  import { FormatFlash } from '../formatFlash.svelte';
   import Select from './Select.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import SearchPicker from './SearchPicker.svelte';
@@ -115,6 +117,8 @@
     return type === 'none' ? 'the collection, which sets no auth' : `the collection (${AUTH_OPTIONS.find(option => option.value === type)?.label ?? type})`;
   });
   let folderId = $state('');
+  let settingsScriptEditor: { format: () => boolean } | undefined = $state();
+  const scriptFormatFlash = new FormatFlash();
 
   function settingsKey(target: Collection | undefined): string {
     return target ? `${target.id}\u001f${folderPath.join('\u001f')}` : '';
@@ -882,13 +886,13 @@
           </div>
         {:else if collectionSettingsTab === 'script'}
           <div class="script-section collection-script-section">
-            <div class="script-head"><span class="script-hint">JavaScript · {isFolder ? 'runs after the collection and parent folder scripts, before each request’s own pre-request script' : 'runs before each request\'s own pre-request script'}</span></div>
-            <ScriptEditor bind:value={preRequestScriptJs} {collection} ariaLabel="Pre-request script editor" placeholder={'pm.variables.set("traceId", "kurlo-001")'} />
+            <div class="script-head"><span class="script-hint">JavaScript · {isFolder ? 'runs after the collection and parent folder scripts, before each request’s own pre-request script' : 'runs before each request\'s own pre-request script'}</span><span class="script-head-actions"><BeautifyButton onbeautify={() => settingsScriptEditor?.format()} beautified={scriptFormatFlash.active} /></span></div>
+            <ScriptEditor bind:this={settingsScriptEditor} onformat={scriptFormatFlash.show} bind:value={preRequestScriptJs} {collection} viewStateKey={`settings:${settingsKey(collection)}:script`} ariaLabel="Pre-request script editor" placeholder={'pm.variables.set("traceId", "kurlo-001")'} />
           </div>
         {:else if collectionSettingsTab === 'tests'}
           <div class="script-section collection-script-section">
-            <div class="script-head"><span class="script-hint">JavaScript · {isFolder ? 'runs after each request’s own test script, before the parent folder and collection tests' : 'runs after each request\'s own test script, after the response arrives'}</span></div>
-            <ScriptEditor bind:value={testScriptJs} {collection} tests ariaLabel="Test script editor" placeholder={'pm.test("No server error", () => pm.expect(pm.response.code).to.be.below(500))'} />
+            <div class="script-head"><span class="script-hint">JavaScript · {isFolder ? 'runs after each request’s own test script, before the parent folder and collection tests' : 'runs after each request\'s own test script, after the response arrives'}</span><span class="script-head-actions"><BeautifyButton onbeautify={() => settingsScriptEditor?.format()} beautified={scriptFormatFlash.active} /></span></div>
+            <ScriptEditor bind:this={settingsScriptEditor} onformat={scriptFormatFlash.show} bind:value={testScriptJs} {collection} tests viewStateKey={`settings:${settingsKey(collection)}:tests`} ariaLabel="Test script editor" placeholder={'pm.test("No server error", () => pm.expect(pm.response.code).to.be.below(500))'} />
           </div>
         {:else if collectionSettingsTab === 'openapi'}
           <OpenApiSyncPanel {collection} {workspaceBlocked} />

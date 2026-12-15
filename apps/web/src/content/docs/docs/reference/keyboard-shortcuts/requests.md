@@ -24,6 +24,7 @@ Close shortcuts, including force close, skip [pinned request tabs](/docs/guides/
 | `Shift Cmd/Ctrl S` | Save all requests |
 | `Shift Cmd/Ctrl C` | Copy the request as cURL |
 | `Shift Cmd/Ctrl F` | Find and replace in the request's collection or folder |
+| `Cmd/Ctrl B` | Beautify the code in the focused editor (unreleased) |
 | `Cmd/Ctrl 1` … `Cmd/Ctrl 8` | Switch to tab 1–8 |
 | `Cmd/Ctrl 9` | Switch to the last tab, whichever number it is |
 | `Shift Cmd/Ctrl [` / `Shift Cmd/Ctrl ]` | Previous / next tab |
@@ -39,6 +40,10 @@ The `Alt` shortcuts other than the tab ones leave text fields alone, so `AltGr` 
 The tab shortcuts follow the digit keys, not the characters they type, so `Cmd/Ctrl 1` … `Cmd/Ctrl 9` work on AZERTY keyboards too.
 
 In the script editors and the **File** tab, `Cmd/Ctrl F` opens the editor's search bar. There and in the response search bar, `Alt C`, `Alt W` and `Alt R` turn match case, whole word and regular expression on or off, `Enter` and `Shift Enter` move between matches, and `Escape` closes the bar. These cannot be remapped.
+
+`Cmd/Ctrl B` formats JavaScript scripts, JSON, XML, HTML, GraphQL and the YAML in the **File** tab. It works on the editor that has focus; with no editor focused it formats the only code editor on screen. Undo with `Cmd/Ctrl Z` (unreleased).
+
+In the script editors, `Cmd/Ctrl` + click on a function or variable, or `F12` with the cursor on it, jumps to its [declaration](/docs/guides/scripting/#work-in-long-scripts). These cannot be remapped either (unreleased).
 
 Two more work without a binding and cannot be remapped: `Enter` in the URL field sends the request — or connects a WebSocket, Socket.IO or SSE request — and a middle click on a tab closes it.
 

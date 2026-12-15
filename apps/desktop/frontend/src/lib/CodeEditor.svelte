@@ -5,12 +5,14 @@
   import { defaultKeymap, history, isolateHistory, historyKeymap, indentWithTab } from '@codemirror/commands';
   import { syntaxHighlighting, HighlightStyle, indentOnInput, bracketMatching, foldEffect, foldGutter, foldKeymap, StreamLanguage } from '@codemirror/language';
   import { autocompletion, completionKeymap, completionStatus, closeBrackets, closeBracketsKeymap, type CompletionContext, type CompletionSource } from '@codemirror/autocomplete';
+  import { highlightSelectionMatches } from '@codemirror/search';
   import { forEachDiagnostic, linter, setDiagnosticsEffect, type Diagnostic } from '@codemirror/lint';
   import { tags } from '@lezer/highlight';
   import { textChange } from './textChange';
   import { selectedLineNumbersForComment } from './editorSelection';
   import { formatJsonDocument, validateJsonDocument } from './jsonEditing';
   import { formatGraphQLQuery } from './graphql';
+  import { formatJavaScript } from './scriptFormat';
   import { prettyMarkup } from './utils';
   import type { VariableSuggestion } from './variables';
   import { VAULT_TEMPLATE_PREFIX, matchVariableSuggestions, templateVariableKey, variableDisplayValue } from './variables';
@@ -18,6 +20,7 @@
   import { DYNAMIC_VARIABLES } from './dynamicVariables';
   import { maxLength as maxLengthFilter } from './editorLimit';
   import { registerEditorView, unregisterEditorView } from './editorViews';
+  import { editorCanTakeFocus, restorableSelection, saveEditorView, savedEditorView, trackEditorPointer, type SavedEditorView } from './editorViewState';
   import type { EditorGhost } from './ghostText';
 
   type Lang = 'json' | 'javascript' | 'html' | 'xml' | 'graphql' | 'yaml' | 'text';
@@ -42,6 +45,9 @@
     onformat,
     validate,
     ghost = undefined,
+    viewStateKey = '',
+    highlightWordAtCursor = false,
+    formatter = undefined,
   }: {
     value?: string;
     language?: Lang;
@@ -62,6 +68,9 @@
     onformat?: () => void;
     validate?: (text: string) => Promise<{ line: number; message: string; source?: string } | null>;
     ghost?: (doc: string, pos: number) => EditorGhost | null;
+    viewStateKey?: string;
+    highlightWordAtCursor?: boolean;
+    formatter?: () => unknown;
   } = $props();
 
   let container: HTMLDivElement;
@@ -74,14 +83,66 @@
   const placeholderCompartment = new Compartment();
   const languageExtensions: Partial<Record<Lang, Extension>> = {};
   const singleLinePlaceholder = $derived(placeholder.replace(/\s+/g, ' ').trim());
+  let currentViewStateKey = '';
+  let scrollSnapshot: SavedEditorView['scroll'] = null;
+  let focusedAtPointerDown = false;
+
+  function captureViewState(target: EditorView): SavedEditorView {
+    const { anchor, head } = target.state.selection.main;
+    const scroll = target.dom.isConnected && target.scrollDOM.clientHeight > 0 ? target.scrollSnapshot() : scrollSnapshot;
+    return { anchor, head, docLength: target.state.doc.length, scroll, focused: target.hasFocus || focusedAtPointerDown };
+  }
+
+  function rememberViewState(target: EditorView) {
+    if (currentViewStateKey) saveEditorView(currentViewStateKey, captureViewState(target));
+  }
+
+  function restoreViewState(target: EditorView, saved: SavedEditorView | null) {
+    const length = target.state.doc.length;
+    const selection = restorableSelection(saved, length);
+    const scroll = saved?.scroll && saved.docLength === length
+      ? saved.scroll
+      : saved ? EditorView.scrollIntoView(selection.head, { y: 'center' }) : EditorView.scrollIntoView(0, { y: 'start' });
+    target.dispatch({ selection, effects: scroll });
+    scrollSnapshot = null;
+    focusFromSavedState(target, saved);
+  }
+
+  function focusFromSavedState(target: EditorView, saved: SavedEditorView | null) {
+    focusedAtPointerDown = false;
+    if (!saved?.focused || readonly || target.hasFocus) return;
+    if (!editorCanTakeFocus(target.root.activeElement)) return;
+    target.focus();
+  }
+
+  const trackViewState = ViewPlugin.fromClass(class {
+    target: EditorView;
+    onScroll = () => { scrollSnapshot = this.target.scrollSnapshot(); };
+    onPointerDown = () => { focusedAtPointerDown = this.target.hasFocus; };
+    onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Element && !this.target.dom.contains(event.target) && event.target.closest('input, textarea, select, [contenteditable="true"]')) focusedAtPointerDown = false;
+    };
+    constructor(target: EditorView) {
+      this.target = target;
+      trackEditorPointer(document);
+      target.scrollDOM.addEventListener('scroll', this.onScroll, { passive: true });
+      document.addEventListener('pointerdown', this.onPointerDown, true);
+      document.addEventListener('focusin', this.onFocusIn, true);
+    }
+    destroy() {
+      this.target.scrollDOM.removeEventListener('scroll', this.onScroll);
+      document.removeEventListener('pointerdown', this.onPointerDown, true);
+      document.removeEventListener('focusin', this.onFocusIn, true);
+    }
+  });
 
   function kurloTheme() {
     return EditorView.theme({
     '&': {
       backgroundColor: 'transparent',
       color: 'var(--text)',
-      fontSize: prose ? 'var(--text-body)' : 'var(--text-code)',
-      fontFamily: prose ? 'var(--font-ui)' : 'var(--font-mono, ui-monospace, monospace)',
+      fontSize: prose ? 'var(--text-body)' : 'var(--code-editor-size, var(--text-code))',
+      fontFamily: prose ? 'var(--font-ui)' : 'var(--code-editor-font, var(--font-mono, ui-monospace, monospace))',
       height: fillHeight ? '100%' : 'auto',
     },
     '.cm-content': {
@@ -906,8 +967,9 @@
     return [
       ...(prose
         ? [EditorView.lineWrapping]
-        : [lineNumbers(), foldGutter({ markerDOM: foldMarker }), highlightActiveLineGutter(), highlightActiveLine(), bracketMatching(), closeBrackets()]),
+        : [lineNumbers(), foldGutter({ markerDOM: foldMarker }), highlightActiveLineGutter(), highlightActiveLine(), bracketMatching(), closeBrackets(), highlightSelectionMatches({ highlightWordAroundCursor: highlightWordAtCursor, wholeWords: highlightWordAtCursor })]),
       editorExtensions,
+      viewStateKey ? trackViewState : [],
       readonly ? [] : drawSelection(),
       history(),
       indentOnInput(),
@@ -953,14 +1015,19 @@
   }
 
   onMount(() => {
+    currentViewStateKey = viewStateKey;
+    const saved = savedEditorView(currentViewStateKey);
     view = new EditorView({
       state: EditorState.create({
         doc: value,
+        selection: restorableSelection(saved, value.length),
         extensions: buildExtensions(language),
       }),
       parent: container,
+      scrollTo: saved?.scroll && saved.docLength === value.length ? saved.scroll : saved ? EditorView.scrollIntoView(restorableSelection(saved, value.length).head, { y: 'center' }) : undefined,
     });
-    registerEditorView(view.dom, view);
+    focusFromSavedState(view, saved);
+    registerEditorView(view.dom, view, { format, canFormat });
     lastLoadedLanguage = language;
     lastPlaceholder = singleLinePlaceholder;
     void reconfigureLanguage(language);
@@ -969,19 +1036,27 @@
   $effect(() => {
     if (!view) return;
     const next = value;
+    const nextKey = viewStateKey;
     untrack(() => {
       if (internalChange) return;
+      const keyChanged = nextKey !== currentViewStateKey;
+      if (keyChanged) rememberViewState(view!);
       const current = view!.state.doc.toString();
-      if (current === next) return;
-      internalChange = true;
-      try {
-        if (language === 'yaml') {
-          view!.dispatch({ changes: textChange(current, next), annotations: isolateHistory.of('full') });
-        } else {
-          view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: next } });
+      if (current !== next) {
+        internalChange = true;
+        try {
+          if (language === 'yaml') {
+            view!.dispatch({ changes: textChange(current, next), annotations: isolateHistory.of('full') });
+          } else {
+            view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: next } });
+          }
+        } finally {
+          internalChange = false;
         }
-      } finally {
-        internalChange = false;
+      }
+      if (keyChanged) {
+        currentViewStateKey = nextKey;
+        restoreViewState(view!, savedEditorView(nextKey));
       }
     });
   });
@@ -1003,6 +1078,7 @@
 
   onDestroy(() => {
     languageLoadVersion += 1;
+    if (view) rememberViewState(view);
     if (view) unregisterEditorView(view.dom);
     view?.destroy();
     view = undefined;
@@ -1010,6 +1086,10 @@
 
   export function format() {
     if (!view) return false;
+    if (formatter) {
+      void formatter();
+      return true;
+    }
     let formatted: string | null = null;
     const current = view.state.doc.toString();
     const source = current.trim();
@@ -1023,7 +1103,22 @@
     if (language === 'graphql' && current.trim()) {
       formatted = formatGraphQLQuery(current);
     }
+    if (language === 'javascript' && !readonly && source) {
+      void formatScript(current);
+      return true;
+    }
     return formatted !== null && applyFormattedText(formatted);
+  }
+
+  async function formatScript(source: string) {
+    const target = view;
+    const formatted = await formatJavaScript(source);
+    if (formatted === null || view !== target || !view || view.state.doc.toString() !== source) return false;
+    return applyFormattedText(formatted);
+  }
+
+  export function canFormat() {
+    return !readonly && (!!formatter || language === 'json' || language === 'html' || language === 'xml' || language === 'graphql' || language === 'javascript');
   }
 
   export function applyFormattedText(formatted: string) {

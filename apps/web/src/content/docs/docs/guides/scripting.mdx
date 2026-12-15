@@ -24,4 +24,13 @@ In a request, folder or collection script, type `pm.` to see the available membe
 
 Type the opening quote in `pm.environment.get("` to choose an enabled key from the active environment or its parents. The list shows names only. The other variable scopes offer their own keys. In a shared script, type `pm.info.requestName === "` to choose a saved request from the current collection.
 
+## Work in long scripts
+
+**Unreleased.** Script editor navigation and Beautify will be available in a future Kurlo release.
+
+- **Go to a declaration.** Hold `Ctrl` (`Cmd` on macOS) and click a function or variable to jump to where it is declared: the `function`, `let`, `const`, `var` or `class` line, a parameter, a `catch` binding or a destructured name. Names under the pointer are underlined while the key is held. `F12` does the same for the name at the cursor. Kurlo looks in the script you are editing and picks the nearest declaration in scope, so a parameter wins over a variable of the same name outside the function.
+- **Beautify.** Click **Beautify** above the script or press `Cmd/Ctrl B` to indent the script and put one statement on each line. `{{variables}}` are kept as they are, and `Cmd/Ctrl Z` brings the previous text back. The font and its size are in [Settings → Appearance](/docs/guides/settings/appearance/#code-font).
+- **See every occurrence.** Select some text or put the cursor on a name, and Kurlo highlights the same name everywhere else in the script.
+- **Come back where you left off.** Each request, folder and collection script keeps its cursor, selection and scroll position while Kurlo is open. Switch between **Pre-request** and **Tests**, to another request or to another settings tab and back, and the editor reopens at the same line. If you were typing in it and come back by clicking its tab, it gets focus back too.
+
 <DocsTopicIndex />

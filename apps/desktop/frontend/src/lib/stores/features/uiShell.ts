@@ -12,6 +12,7 @@ import {
 import type { SettingsTab, TopView } from '../ui';
 import { shortcutComboLabel } from './preferences';
 import { toLogicalPx } from '../../uiScale';
+import { formatEditorAt, formatOnlyVisibleEditor } from '../../editorViews';
 import { EMPTY_SELECTION, type RequestSelection } from '../../sidebarSelection';
 
 const SIDEBAR_MIN_WIDTH = 260;
@@ -499,7 +500,7 @@ export const uiShellFeature = {
   },
 
   isShortcutAllowedInEditable(this: UiShellHost, id: ShortcutId) {
-    return ['close-tab', 'force-close-tab', 'send-request', 'save-request', 'save-all-requests', 'request-url', 'search', 'settings', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'cancel-request', 'copy-curl', 'find-replace', 'toggle-performance-dock'].includes(id);
+    return ['close-tab', 'force-close-tab', 'send-request', 'save-request', 'save-all-requests', 'request-url', 'search', 'settings', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'cancel-request', 'copy-curl', 'find-replace', 'beautify-code', 'toggle-performance-dock'].includes(id);
   },
 
   async runShortcut(this: UiShellHost, id: ShortcutId) {
@@ -560,6 +561,10 @@ export const uiShellFeature = {
     else if (id === 'zoom-reset') this.resetZoom();
     else if (id === 'cancel-request') await this.cancelActiveRequest();
     else if (id === 'copy-curl') await this.copyActiveRequestCurl();
+    else if (id === 'beautify-code') {
+      if (document.activeElement?.closest('.cm-editor')) formatEditorAt(document.activeElement);
+      else formatOnlyVisibleEditor(document);
+    }
     else if (id === 'find-replace' && this.activeRequest && !this.activeRequest.isDraft) await this.openFindReplace(this.activeRequest.collectionId, this.activeRequest.folderPath ?? []);
     else if (id === 'close-other-tabs') await this.closeOtherRequestTabs();
     else if (id === 'close-all-tabs') await this.closeAllRequestTabs();

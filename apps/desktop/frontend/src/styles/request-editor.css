@@ -1446,6 +1446,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.script-head-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .script-hint {
   min-width: 0;
   overflow: hidden;

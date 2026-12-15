@@ -2,12 +2,18 @@
   import CodeEditor from '../CodeEditor.svelte';
   import { editorSearch } from '../editorSearch';
   import { completeScript, type ScriptScope } from '../scriptCompletion';
+  import { scriptDefinitions } from '../scriptDefinitions';
   import { editorVm } from '../stores/editorVm';
   import type { Collection, KVRow } from '../types/models';
 
   const vm = editorVm();
+  let editor: { format: () => boolean } | undefined = $state();
 
-  let { value = $bindable(''), tests = false, collection, requestVariables = [], placeholder, testId, ariaLabel }: {
+  export function format() {
+    return editor?.format() ?? false;
+  }
+
+  let { value = $bindable(''), tests = false, collection, requestVariables = [], placeholder, testId, ariaLabel, viewStateKey = '', onformat }: {
     value?: string;
     tests?: boolean;
     collection?: Collection;
@@ -15,6 +21,8 @@
     placeholder: string;
     testId?: string;
     ariaLabel: string;
+    viewStateKey?: string;
+    onformat?: () => void;
   } = $props();
 
   const keys = (rows: KVRow[]) => rows.filter(row => row.enabled && row.key.trim()).map(row => row.key.trim());
@@ -34,6 +42,7 @@
   }
 </script>
 
-<CodeEditor bind:value language="javascript" fillHeight {placeholder} {testId} {ariaLabel}
-  editorExtensions={editorSearch}
+<CodeEditor bind:this={editor} bind:value language="javascript" fillHeight {placeholder} {testId} {ariaLabel} {viewStateKey} {onformat}
+  highlightWordAtCursor
+  editorExtensions={[editorSearch, scriptDefinitions]}
   completionSource={context => completeScript(context, { tests, names })} />

@@ -22,6 +22,12 @@ The **Zoom** row makes the whole interface larger or smaller: **−** and **+** 
 
 On Windows and Linux Kurlo draws its own title bar: drag the top bar to move the window, double-click it to maximize, and use the buttons on the right to minimize, maximize or close. The empty spot between the request tabs and the environment switcher always stays free to grab, however many tabs are open: the tabs scroll instead of filling it. On Linux `Ctrl Q` quits.
 
+## Code font
+
+**Unreleased.** Code font settings will be available in a future Kurlo release.
+
+**Code font** and **Code font size** change the text in scripts, request bodies, messages and the other code editors, without touching the rest of the interface. Type the name of a font installed on your computer, such as `JetBrains Mono`, or several names separated by commas; Kurlo uses the first one it finds and falls back to Geist Mono. Leave the field empty to go back to Geist Mono. **−** and **+** set the size from 10 to 24 px, and **Reset** returns to 12 px. The size adds to the zoom, so at 125% zoom a 16 px code font looks like 20 px. Both are stored on this device.
+
 ## App icon
 
 **Unreleased.** Choosing a built-in app icon will be available in a future Kurlo release.

@@ -13,6 +13,8 @@
   import AddCloseIcon from './AddCloseIcon.svelte';
   import VirtualList from './VirtualList.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
+  import { FormatFlash } from '../formatFlash.svelte';
+  const formatFlash = new FormatFlash();
   import SavedPayloadMenu from './SavedPayloadMenu.svelte';
   import { SAVED_MESSAGES_MAX, SAVED_MESSAGES_SEARCH_FROM, savedMessageProblem, uniqueSavedMessageName } from '../savedMessages';
   import type { KafkaSavedMessage } from '../kafka';
@@ -200,7 +202,7 @@
     </div>
     <div class="body-editor-toolbar message-tools">
       <Select size="sm" floating ariaLabel="Message format" bind:value={vm.kafka.format} options={[{ value: 'json', label: 'JSON' }, { value: 'text', label: 'Text' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }, { value: 'tombstone', label: 'Tombstone (null)' }]} />
-      <BeautifyButton onbeautify={() => editorRef?.format()} disabled={vm.kafka.format !== 'json'} title="Beautify message" />
+      <BeautifyButton onbeautify={() => editorRef?.format()} beautified={formatFlash.active} disabled={vm.kafka.format !== 'json'} title="Beautify message" />
       <div class="message-actions">
         <SavedPayloadMenu noun="message" items={vm.kafka.savedMessages} summary={savedSummary} {suggestName} {saveProblem}
           onSave={saveMessage} onLoad={loadMessage} onSend={id => void sendSaved(id)} onRemove={removeMessage} canSend={Boolean(vm.url.trim()) && !vm.loading}
@@ -211,7 +213,7 @@
     </div>
     <div class="message-value">
       {#if vm.kafka.format === 'tombstone'}<p class="tombstone-note">The record is sent with a null value. Compacted topics delete the key.</p>{:else}
-      <CodeEditor bind:this={editorRef} bind:value={vm.bodyContent} placeholder={messagePlaceholder(vm.kafka.format)} language={vm.kafka.format === 'json' ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
+      <CodeEditor bind:this={editorRef} onformat={formatFlash.show} bind:value={vm.bodyContent} placeholder={messagePlaceholder(vm.kafka.format)} language={vm.kafka.format === 'json' ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
       {/if}
     </div>
   </div>

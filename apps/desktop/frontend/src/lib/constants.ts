@@ -124,6 +124,7 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
   { id: 'cancel-request', group: 'Request', label: 'Cancel a running request', defaultCombo: 'Escape' },
   { id: 'copy-curl', group: 'Request', label: 'Copy as cURL', defaultCombo: 'Shift+Meta+C' },
   { id: 'find-replace', group: 'Request', label: 'Find and replace in collection', defaultCombo: 'Shift+Meta+F' },
+  { id: 'beautify-code', group: 'Request', label: 'Beautify code', defaultCombo: 'Meta+B' },
   { id: 'new-request', group: 'Window and modals', label: 'New request', defaultCombo: 'Meta+N' },
   { id: 'new-collection', group: 'Window and modals', label: 'New collection', defaultCombo: 'Shift+Meta+N' },
   { id: 'import-collection', group: 'Window and modals', label: 'Import collection', defaultCombo: 'Meta+O' },

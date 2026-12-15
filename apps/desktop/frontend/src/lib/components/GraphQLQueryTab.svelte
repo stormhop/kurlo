@@ -6,6 +6,8 @@
   import { editorVm } from '../stores/editorVm';
   import CodeEditor from '../CodeEditor.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
+  import { FormatFlash } from '../formatFlash.svelte';
+  const formatFlash = new FormatFlash();
   import { bodyPlaceholder } from '../bodyTemplates';
   import { rem, toLogicalPx } from '../uiScale';
 
@@ -79,7 +81,10 @@
   }
 
   function beautifyQuery() {
-    if (!queryEditor?.format()) vm.beautifyGraphQLQuery();
+    if (queryEditor?.format()) return;
+    const before = vm.graphqlQuery;
+    vm.beautifyGraphQLQuery();
+    if (vm.graphqlQuery !== before) formatFlash.show();
   }
 
   function useGraphQLIntrospection() {
@@ -209,7 +214,7 @@
           onclick={() => { activePanel = 'query'; }}
         >Query editor</button>
         {#if activePanel === 'query'}
-          <BeautifyButton onbeautify={beautifyQuery} />
+          <BeautifyButton onbeautify={beautifyQuery} beautified={formatFlash.active} />
         {/if}
         <button
           class="btn btn-ghost btn-icon btn-sm graphql-panel-toggle"
@@ -229,6 +234,7 @@
       <div class="graphql-editor-body">
         <CodeEditor
           bind:this={queryEditor}
+          onformat={formatFlash.show}
           bind:value={vm.graphqlQuery}
           language="graphql"
           placeholder={bodyPlaceholder('graphql')}

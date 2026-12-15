@@ -16,6 +16,8 @@ shorter.
 
 ### Added
 
+- **Code font and Beautify for scripts.** Pick the [code font and its size](/docs/guides/settings/appearance/#code-font) for code editors, and format scripts and bodies with **Beautify** or `Cmd/Ctrl B`.
+- **Script editor navigation.** `Cmd/Ctrl` + click or `F12` jumps to a function or variable's declaration, other occurrences of the selected name are highlighted, and long scripts reopen at the same line after you switch tabs or requests. [Work in long scripts](/docs/guides/scripting/#work-in-long-scripts).
 - **[Duplicate collections and folders](/docs/guides/workspaces/collections/#duplicate-a-collection-or-folder)** with all their requests, subfolders and settings, from the collection or folder menu.
 - **[Pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs)** stay on the left across workspaces and restarts. Closing other tabs or all tabs leaves pins open.
 - **Collection and folder icons.** Pick an [icon and color for each collection or folder](/docs/guides/workspaces/collections/#collection-menu) on this device without changing shared files.
@@ -30,6 +32,7 @@ shorter.
 
 ### Fixed
 
+- **Beautify feedback.** Every **Beautify** button now shows **Beautified** after formatting, including Kafka, MQTT, GraphQL and the **File** tab.
 - **The title bar** no longer shifts on macOS and Linux shortly after the code panel opens.
 - **Duplicating or pasting a request with examples** no longer stops later saves of the workspace or drops the copy's examples after a reload.
 - **Renaming a folder** keeps its branches expanded and updates the destination for drafts, unsaved edits and items restored from Recently deleted.

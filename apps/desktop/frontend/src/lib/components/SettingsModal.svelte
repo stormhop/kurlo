@@ -32,6 +32,7 @@
   import AboutNight from './AboutNight.svelte';
   import { friendlyUpdateError } from '../updateErrors';
   import { DEFAULT_UI_SCALE, UI_SCALE_STEPS, uiScale } from '../uiScale';
+  import { CODE_FONT_FAMILY_MAX, CODE_FONT_SIZE_MAX, CODE_FONT_SIZE_MIN, DEFAULT_CODE_FONT_SIZE, codeFont, setCodeFont } from '../codeFont';
 
   let diagnosticsCopied = $state(false);
   let diagnosticsError = $state('');
@@ -95,7 +96,7 @@
 
   const NAV_ITEMS: SettingsNavItem[] = [
     { id: 'general', label: 'General', keywords: 'general on launch startup start screen open request overview restore saving autosave delay interval manual save preview tabs temporary reuse double click keep default location workspace collection folder data export import backup' },
-    { id: 'theme', label: 'Appearance', keywords: 'appearance theme dark light system color scheme zoom scale size interface text font bigger smaller app icon dock taskbar launcher classic luna sakura tide ember graphite' },
+    { id: 'theme', label: 'Appearance', keywords: 'appearance theme dark light system color scheme zoom scale size interface text font bigger smaller code editor monospace typeface app icon dock taskbar launcher classic luna sakura tide ember graphite' },
     { id: 'proxy', label: 'Proxy', keywords: 'proxy http https socks5 system bypass network hostname port credentials' },
     { id: 'ai', label: 'AI', keywords: 'ai agent model llm openrouter anthropic claude openai gpt key api byok ollama lm studio local connection' },
     { id: 'shortcuts', label: 'Shortcuts', keywords: 'shortcuts keybindings keyboard hotkeys' },
@@ -551,7 +552,7 @@
 
       {#if settingsTab === 'theme'}
         <div class="settings-body settings-theme" id="settings-panel-theme" role="tabpanel">
-          {@render pageHead('Appearance', 'Choose your interface size, app icon and themes.')}
+          {@render pageHead('Appearance', 'Choose your interface size, code font, app icon and themes.')}
           <section class="settings-block">
             <div class="settings-group">
               <div class="settings-row">
@@ -599,6 +600,45 @@
                     </button>
                   </div>
                   <button class="btn btn-ghost btn-sm" type="button" disabled={$uiScale === DEFAULT_UI_SCALE} onclick={() => vm.resetZoom()}>Reset</button>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <span class="settings-row-title">Code font</span>
+                  <span class="settings-row-desc">A font installed on this computer for scripts, bodies and other code editors. Leave empty for Geist Mono.</span>
+                </div>
+                <div class="settings-row-control">
+                  <input
+                    class="field field-input code-font-input"
+                    type="text"
+                    value={$codeFont.family}
+                    maxlength={CODE_FONT_FAMILY_MAX}
+                    placeholder="Geist Mono"
+                    aria-label="Code font"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    oninput={event => setCodeFont({ ...$codeFont, family: event.currentTarget.value })}
+                  />
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <span class="settings-row-title">Code font size</span>
+                  <span class="settings-row-desc">Text size in code editors, on top of the zoom.</span>
+                </div>
+                <div class="settings-row-control">
+                  <div class="zoom-stepper" role="group" aria-label="Code font size">
+                    <button class="btn btn-secondary btn-icon btn-sm" type="button" aria-label="Smaller code font" disabled={$codeFont.size <= CODE_FONT_SIZE_MIN} onclick={() => setCodeFont({ ...$codeFont, size: $codeFont.size - 1 })}>
+                      <svg width="0.75rem" height="0.75rem" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    </button>
+                    <output class="zoom-value" aria-live="polite" data-testid="code-font-size">{$codeFont.size} px</output>
+                    <button class="btn btn-secondary btn-icon btn-sm" type="button" aria-label="Larger code font" disabled={$codeFont.size >= CODE_FONT_SIZE_MAX} onclick={() => setCodeFont({ ...$codeFont, size: $codeFont.size + 1 })}>
+                      <svg width="0.75rem" height="0.75rem" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7M6 2.5v7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    </button>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" type="button" aria-label="Reset code font size" disabled={$codeFont.size === DEFAULT_CODE_FONT_SIZE} onclick={() => setCodeFont({ ...$codeFont, size: DEFAULT_CODE_FONT_SIZE })}>Reset</button>
                 </div>
               </div>
             </div>

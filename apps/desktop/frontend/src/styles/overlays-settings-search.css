@@ -1822,6 +1822,10 @@ button.settings-row:focus-visible {
   gap: var(--space-1);
 }
 
+.code-font-input {
+  width: 13rem;
+}
+
 .zoom-value {
   min-width: 3rem;
   color: var(--text);

@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { tabListKeyboard } from '../a11y';
   import { editorVm } from '../stores/editorVm';
   import { scriptLineCount } from '../utils';
   import { appendSnippet, preRequestSnippets, testSnippets } from '../scriptSnippets';
   import ScriptEditor from './ScriptEditor.svelte';
   import AssertionsEditor from './AssertionsEditor.svelte';
+  import BeautifyButton from './BeautifyButton.svelte';
+  import { FormatFlash } from '../formatFlash.svelte';
   import { assertionsForStore, requestTypeSupportsAssertions } from '../assertions';
 
   const vm = editorVm();
@@ -12,6 +15,9 @@
   const assertionsAvailable = $derived(requestTypeSupportsAssertions(vm.requestType));
   const assertionCount = $derived(assertionsForStore(vm.assertions).length);
   let messageTab = $state(false);
+  let scriptEditor: { format: () => boolean } | undefined = $state();
+  const formatFlash = new FormatFlash();
+  onDestroy(formatFlash.dispose);
   const kafka = $derived(vm.requestType === 'kafka');
   const consuming = $derived(kafka && vm.kafka.mode === 'consume');
   const activeTab = $derived(consuming && messageTab ? 'message' : vm.scriptTab === 'assertions' && !assertionsAvailable ? 'tests' : vm.scriptTab);
@@ -38,6 +44,9 @@
       {/if}
     </div>
     <span class="script-hint">{hint}</span>
+    {#if activeTab !== 'assertions'}
+      <span class="script-head-actions"><BeautifyButton onbeautify={() => scriptEditor?.format()} beautified={formatFlash.active} /></span>
+    {/if}
   </div>
   {#if activeTab === 'pre-request'}
     <div class="script-ref">
@@ -55,15 +64,17 @@
       {/each}
     </div>
     <ScriptEditor
+      bind:this={scriptEditor} onformat={formatFlash.show}
       bind:value={vm.preRequestScriptJs}
       collection={vm.activeRequestCollection()}
       requestVariables={vm.requestVars}
       placeholder={'pm.environment.set("baseUrl", "https://api.example.com")'}
       testId="pre-request-script-editor"
+      viewStateKey={`request:${vm.activeRequestId}:pre-request`}
       ariaLabel="Pre-request script editor"
     />
   {:else if activeTab === 'message'}
-    <ScriptEditor bind:value={vm.kafka.onMessage} tests collection={vm.activeRequestCollection()} requestVariables={vm.requestVars} placeholder={'pm.test("Has a key", () => pm.expect(pm.message.key).to.exist)'} testId="kafka-message-script" ariaLabel="On message script" />
+    <ScriptEditor bind:this={scriptEditor} onformat={formatFlash.show} bind:value={vm.kafka.onMessage} tests collection={vm.activeRequestCollection()} requestVariables={vm.requestVars} placeholder={'pm.test("Has a key", () => pm.expect(pm.message.key).to.exist)'} testId="kafka-message-script" ariaLabel="On message script" viewStateKey={`request:${vm.activeRequestId}:message`} />
   {:else if activeTab === 'assertions'}
     <AssertionsEditor />
   {:else}
@@ -82,12 +93,14 @@
       {/each}
     </div>
     <ScriptEditor
+      bind:this={scriptEditor} onformat={formatFlash.show}
       bind:value={vm.testScriptJs}
       tests
       collection={vm.activeRequestCollection()}
       requestVariables={vm.requestVars}
       placeholder={'pm.test("Status is 200", () => pm.expect(pm.response.code).to.eql(200))'}
       testId="test-script-editor"
+      viewStateKey={`request:${vm.activeRequestId}:tests`}
       ariaLabel="Test script editor"
     />
   {/if}

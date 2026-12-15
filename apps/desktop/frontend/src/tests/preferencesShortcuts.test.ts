@@ -171,6 +171,7 @@ describe('default shortcut set', () => {
     expect(press('Dead', 'KeyE', { metaKey: true, altKey: true })).toBe('choose-environment');
     expect(press('C', 'KeyC', { metaKey: true, shiftKey: true })).toBe('copy-curl');
     expect(press('F', 'KeyF', { metaKey: true, shiftKey: true })).toBe('find-replace');
+    expect(press('b', 'KeyB', { metaKey: true })).toBe('beautify-code');
     expect(press('N', 'KeyN', { metaKey: true, shiftKey: true })).toBe('new-collection');
     expect(press('R', 'KeyR', { metaKey: true, shiftKey: true })).toBe('collection-runner');
     expect(press('o', 'KeyO', { metaKey: true })).toBe('import-collection');
