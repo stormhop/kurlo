@@ -507,6 +507,29 @@
     untrack(() => scrollToCollectionRow(row));
   });
 
+  $effect(() => {
+    const target = appVm.sidebarRenameTarget;
+    if (!target || !collectionListEl) return;
+    const row = collectionRows.find(candidate => target.folderPath.length
+      ? candidate.type === 'folder' && candidate.collectionId === target.collectionId && candidate.folder.path.join('\u0000') === target.folderPath.join('\u0000')
+      : candidate.type === 'collection' && candidate.group.collection.id === target.collectionId);
+    if (!row) return;
+    untrack(() => {
+      appVm.sidebarRenameTarget = null;
+      if (workspaceBlocked) return;
+      scrollToCollectionRow(row);
+      if (row.type === 'folder') {
+        editingFolderKey = row.folder.key;
+        editingFolderCollectionId = row.collectionId;
+        editingFolderPath = [...row.folder.path];
+        editingFolderName = row.folder.name;
+      } else if (row.type === 'collection') {
+        editingCollectionId = row.group.collection.id;
+        editingCollectionName = row.group.collection.name;
+      }
+    });
+  });
+
   function scrollToCollectionRow(row: CollectionSidebarRow) {
     const list = collectionListEl;
     const top = anchorOffset(collectionRows, { key: row.key, delta: 0 }, collectionRowHeights, $uiScale);

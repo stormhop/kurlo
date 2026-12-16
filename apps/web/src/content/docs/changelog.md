@@ -21,7 +21,7 @@ shorter.
 - **Script editor navigation.** `Cmd/Ctrl` + click or `F12` jumps to a function or variable's declaration, other occurrences of the selected name are highlighted, and long scripts reopen at the same line after you switch tabs or requests. [Work in long scripts](/docs/guides/scripting/#work-in-long-scripts).
 - **Syntax errors in scripts** are [marked on their line as you type](/docs/guides/scripting/#work-in-long-scripts), not only after the request is sent.
 - **Completion for script globals.** [`console.`, `JSON.`, `Math.`, `_.`, `CryptoJS.` and other globals](/docs/guides/scripting/#autocomplete) list their members like `pm.` does.
-- **[Duplicate collections and folders](/docs/guides/workspaces/collections/#duplicate-a-collection-or-folder)** with all their requests, subfolders and settings, from the collection or folder menu.
+- **[Duplicate collections and folders](/docs/guides/workspaces/collections/#duplicate-a-collection-or-folder)** with all their requests, subfolders and settings, from the collection or folder menu; the copy's name is selected for renaming and `setNextRequest` IDs follow the copied requests.
 - **[Pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs)** stay on the left across workspaces and restarts. Closing other tabs or all tabs leaves pins open.
 - **Collection and folder icons.** Pick an [icon and color for each collection or folder](/docs/guides/workspaces/collections/#collection-menu) on this device without changing shared files.
 - **App icons.** Choose from five new icons in [Settings → Appearance](/docs/guides/settings/appearance/) or return to Classic. Your choice stays on this device.

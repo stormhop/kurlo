@@ -167,6 +167,7 @@ function httpResponse(statusCode: number, body: unknown): HttpResponse {
 }
 
 class TestApp {
+  sidebarRenameTarget: { collectionId: string; folderPath: string[] } | null = null;
   previewTabs = false;
   previewRequestId = '';
   pinnedTabIds: string[] = [];

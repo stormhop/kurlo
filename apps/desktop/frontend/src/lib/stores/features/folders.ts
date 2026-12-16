@@ -9,11 +9,13 @@ import {
 import { collectionIcons } from '../../collectionIcons.svelte';
 import { normalizeFolderDefaultsList, removeFolderDefaultsTree, renameFolderDefaults } from '../../collectionDefaults';
 import { newEntityId } from '../../utils';
+import { nextRequestAmbiguityMessage, nextRequestCopyPlan, remapCopiedFolderDefaults, remapCopiedRequests, type NextRequestAmbiguity } from '../../nextRequestRemap';
 import type { Collection, FolderDefaults, PersistRequestStore, RequestType, SavedRequest } from '../../types/models';
 import type { TrashEntry } from './trash';
 import type { TopView } from '../ui';
 
 type FolderHost = {
+  sidebarRenameTarget: { collectionId: string; folderPath: string[] } | null;
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   autosave: boolean;
   openNewDraft: (request: import('../../types/models').SavedRequest, target?: { collectionId: string; folderPath: string[] }) => Promise<void>;
@@ -212,7 +214,7 @@ export const folderFeature = {
     const source = this.collections.find(candidate => candidate.id === collectionId);
     if (!source || source.isInvalid || !folderPath.length) return;
     const inSource = (request: SavedRequest) => request.collectionId === collectionId && this.folderPathMatches(request.folderPath ?? [], folderPath);
-    const ids = this.requests.filter(request => !request.isDraft && !request.isInvalid && inSource(request)).map(request => request.id);
+    const originals = this.requests.filter(request => !request.isDraft && !request.isInvalid && inSource(request));
     const parent = folderPath.slice(0, -1);
     const name = copyName(folderPath.at(-1) ?? 'Folder', candidate => [
       ...(source.folderPaths ?? []),
@@ -220,13 +222,16 @@ export const folderFeature = {
     ].some(path => this.folderPathMatches(path, [...parent, candidate])));
     const target = [...parent, name];
     const rebase = (path: string[]) => [...target, ...path.slice(folderPath.length)];
-    const copies = await this.copyRequests(ids, request => ({ folderPath: rebase(request.folderPath ?? []) }));
+    const copied = await this.copyRequests(originals.map(request => request.id), request => ({ folderPath: rebase(request.folderPath ?? []) }));
     const collection = this.collections.find(candidate => candidate.id === collectionId);
     if (!collection) return;
+    const plan = nextRequestCopyPlan(originals, copied, this.requests.filter(request => request.collectionId === collectionId && !request.isDraft && !request.isInvalid));
+    const ambiguous: NextRequestAmbiguity[] = [];
+    const copies = remapCopiedRequests(copied, plan, ambiguous);
     const folderPaths = [folderPath, ...(collection.folderPaths ?? []).filter(path => this.folderPathMatches(path, folderPath))].map(rebase);
-    const folderDefaults = (collection.folderDefaults ?? [])
+    const folderDefaults = remapCopiedFolderDefaults((collection.folderDefaults ?? [])
       .filter(folder => this.folderPathMatches(folder.path, folderPath))
-      .map(folder => ({ ...JSON.parse(JSON.stringify(folder)) as FolderDefaults, id: newEntityId('folder'), path: rebase(folder.path) }));
+      .map(folder => ({ ...JSON.parse(JSON.stringify(folder)) as FolderDefaults, id: newEntityId('folder'), path: rebase(folder.path) })), plan, ambiguous);
     this.collections = this.collections.map(candidate => {
       if (candidate.id !== collectionId) return candidate;
       const withPaths = folderPaths.reduce(addCollectionFolderPath, candidate);
@@ -242,7 +247,10 @@ export const folderFeature = {
     collapsed[targetKey] = false;
     this.folderCollapseState = collapsed;
     collectionIcons.copyFolders(collection, folderPath, collectionId, target);
-    await this.persistRequestStore();
+    const saved = await this.persistRequestStore();
+    if (saved === false) return;
+    if (ambiguous.length) await this.openAlertDialog('Check setNextRequest in the copy', nextRequestAmbiguityMessage(ambiguous));
+    this.sidebarRenameTarget = { collectionId, folderPath: target };
   },
   async deleteFolder(this: FolderHost, collectionId: string, folderPath: string[]) {
     if (!this.guardWorkspaceWritable('Deleting folders')) return;

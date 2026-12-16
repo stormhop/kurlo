@@ -343,6 +343,12 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(duplicate).toBeVisible();
     await reviewShot(page, { path: join(tmpdir(), `kurlo-duplicate-folder-menu-${testInfo.project.name}.png`), animations: 'disabled' });
     await duplicate.click();
+    const folderName = page.getByRole('textbox', { name: 'Folder name' });
+    await expect(folderName).toBeFocused();
+    await expect(folderName).toHaveValue('Orders Copy');
+    expect(await folderName.evaluate(input => [(input as HTMLInputElement).selectionStart, (input as HTMLInputElement).selectionEnd])).toEqual([0, 'Orders Copy'.length]);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-duplicate-folder-rename-${testInfo.project.name}.png`), animations: 'disabled' });
+    await page.keyboard.press('Escape');
     await expect(folderRow(page, 'Orders Copy')).toBeVisible();
     await expect.poll(async () => {
       const store = await page.evaluate(() => window.__kurloE2E.store as { requests?: Array<{ url: string; folderPath?: string[] }> });
@@ -351,12 +357,17 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await collectionRow(page, 'Shop API').getByLabel('Collection menu').click();
     await collectionRow(page, 'Shop API').locator('.collection-menu').getByRole('button', { name: 'Duplicate' }).click();
-    await expect(collectionRow(page, 'Shop API Copy')).toBeVisible();
+    const collectionName = page.getByRole('textbox', { name: 'Collection name' });
+    await expect(collectionName).toBeFocused();
+    await expect(collectionName).toHaveValue('Shop API Copy');
+    await page.keyboard.type('Shop API v2');
+    await page.keyboard.press('Enter');
+    await expect(collectionRow(page, 'Shop API v2')).toBeVisible();
     await reviewShot(page, { path: join(tmpdir(), `kurlo-duplicate-collection-${testInfo.project.name}.png`), animations: 'disabled' });
     await expect.poll(async () => {
       const store = await page.evaluate(() => window.__kurloE2E.store as { collections?: Array<{ name: string }>; requests?: unknown[] });
       return [store.collections?.map(item => item.name), store.requests?.length];
-    }).toEqual([['Requests', 'Shop API', 'Shop API Copy'], 4]);
+    }).toEqual([['Requests', 'Shop API', 'Shop API v2'], 4]);
   });
 
   test('sending a saved request leaves it saved', async ({ page }) => {

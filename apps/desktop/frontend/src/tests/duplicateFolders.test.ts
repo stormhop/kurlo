@@ -224,6 +224,49 @@ describe('duplicate a collection', () => {
   });
 });
 
+describe('setNextRequest in copies', () => {
+  const script = (target: string) => `pm.execution.setNextRequest("${target}");`;
+
+  it('points copied ids at the copies and offers the copy for renaming', async () => {
+    const { app, api } = await shop();
+    app.requests = app.requests.map((req: SavedRequest) => req.id === 'list' ? { ...req, testScriptJs: `${script('refund')}\npostman.setNextRequest('me');` } : req);
+    app.collections = app.collections.map((collection: Collection) => collection.id === api.id
+      ? { ...collection, defaults: { ...collection.defaults, testScriptJs: script('root') }, folderDefaults: [{ ...collection.folderDefaults![0], preRequestScriptJs: script('list') }] }
+      : collection);
+
+    await app.duplicateCollection(api.id);
+
+    const copy = app.collections[1];
+    const copies = app.requests.filter((req: SavedRequest) => req.collectionId === copy.id);
+    const idOf = (name: string) => copies.find((req: SavedRequest) => req.name === name)!.id;
+    expect(copies.find((req: SavedRequest) => req.name === 'list')!.testScriptJs).toBe(`${script(idOf('refund'))}\npostman.setNextRequest('${idOf('me')}');`);
+    expect(copy.defaults.testScriptJs).toBe(script(idOf('root')));
+    expect(copy.folderDefaults[0].preRequestScriptJs).toBe(script(idOf('list')));
+    expect(app.requests.find((req: SavedRequest) => req.id === 'list')!.testScriptJs).toContain(script('refund'));
+    expect(app.alerts).toEqual([]);
+    expect(app.sidebarRenameTarget).toEqual({ collectionId: copy.id, folderPath: [] });
+  });
+
+  it('remaps ids inside the copied folder, keeps the rest and warns about shared names', async () => {
+    const { app, api } = await shop();
+    app.requests = app.requests.map((req: SavedRequest) => req.id === 'list' ? { ...req, testScriptJs: `${script('refund')}\n${script('me')}\n${script('list')}\npm.execution.setNextRequest(\`\${next}\`);` } : req);
+    app.requests = app.requests.map((req: SavedRequest) => req.id === 'refund' ? { ...req, name: 'Refund order' } : req);
+    app.requests = app.requests.map((req: SavedRequest) => req.id === 'list' ? { ...req, preRequestScriptJs: script('Refund order') } : req);
+
+    await app.duplicateFolder(api.id, ['Orders']);
+
+    const copies = app.requests.filter((req: SavedRequest) => req.folderPath?.[0] === 'Orders Copy');
+    const refund = copies.find((req: SavedRequest) => req.name === 'Refund order')!;
+    const list = copies.find((req: SavedRequest) => req.name === 'list')!;
+    expect(list.testScriptJs).toBe(`${script(refund.id)}\n${script('me')}\n${script(list.id)}\npm.execution.setNextRequest(\`\${next}\`);`);
+    expect(list.preRequestScriptJs).toBe(script('Refund order'));
+    expect(app.alerts).toHaveLength(1);
+    expect(app.alerts[0].title).toBe('Check setNextRequest in the copy');
+    expect(app.alerts[0].message).toContain('Orders Copy / list: setNextRequest("Refund order")');
+    expect(app.sidebarRenameTarget).toEqual({ collectionId: api.id, folderPath: ['Orders Copy'] });
+  });
+});
+
 describe('copy names', () => {
   it('stays within the name limit', () => {
     const long = 'a'.repeat(NAME_MAX_LENGTH);

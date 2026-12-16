@@ -1609,6 +1609,7 @@ class AppVM {
   resolvedAppTheme = $state<ResolvedAppTheme>(initialThemeState.resolvedAppTheme);
   headerValueSuggestions = $state<string[]>([]);
   collectionImportToast = $state('');
+  sidebarRenameTarget = $state<{ collectionId: string; folderPath: string[] } | null>(null);
   openApiSync = $state<Record<string, OpenApiSyncStatus>>({});
   openApiReview = $state<OpenApiReviewState | null>(null);
   apiSpecStatus = $state<Record<string, ApiSpecStatus>>({});

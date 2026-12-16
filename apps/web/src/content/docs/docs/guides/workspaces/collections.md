@@ -42,11 +42,13 @@ Use it to start a variant of an existing API, such as a new version that changes
 
 1. Open the `⋯` menu of a collection or folder, or right-click it.
 2. Choose **Duplicate**.
-3. Rename the copy: double-click its name in the sidebar.
+3. Type a new name: the copy's name is already selected in the sidebar. Press `Enter` to keep it, or `Escape` to leave it as it is.
 
 The copy is named `Orders Copy`, then `Orders Copy 2` and so on. A folder copy appears next to the original, at the same level. A collection copy appears right below the original.
 
 The copy includes every request with its examples, every subfolder, the collection and folder settings (auth, headers, variables and scripts), the environments pinned to the collection and the icons you chose. Requests keep their names. Edits you have not saved yet go into the copy as they are and stay unsaved on the original.
+
+A script in the copy that calls [`setNextRequest`](/docs/guides/collection-runner/execution/#choose-the-next-request) with the ID of a copied request now points at the copy of that request. A name stays as it is. If a folder copy leaves that name on more than one request, Kurlo lists those scripts, because a run goes to the first request with the name; use the request ID there.
 
 ## Drag-and-drop reorder
 

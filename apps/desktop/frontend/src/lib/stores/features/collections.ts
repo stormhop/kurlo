@@ -19,6 +19,7 @@ import { makeCollection } from '../../normalizers';
 import type { Collection, CollectionGroup, FolderDefaults, FolderGroup, PersistRequestStore, RequestSortMode, RequestType, SavedRequest, SidebarView } from '../../types/models';
 import { collectionIcons } from '../../collectionIcons.svelte';
 import { newEntityId, requestKindFor, requestTabLabel } from '../../utils';
+import { nextRequestAmbiguityMessage, nextRequestCopyPlan, remapCopiedCollectionDefaults, remapCopiedFolderDefaults, remapCopiedRequests, type NextRequestAmbiguity } from '../../nextRequestRemap';
 import type { TopView } from '../ui';
 
 const FOLDER_MAP_SEPARATOR = '\u001f';
@@ -36,6 +37,7 @@ export function readRequestSortMode(): RequestSortMode {
 type CollectionSettingsTab = 'overview' | 'headers' | 'vars' | 'auth' | 'script' | 'tests' | 'proxy' | 'openapi';
 
 type CollectionHost = {
+  sidebarRenameTarget: { collectionId: string; folderPath: string[] } | null;
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   trashCollection: (collection: import('../../types/models').Collection, requestIds: string[]) => void;
   activeCollectionSettingsId: string;
@@ -358,19 +360,23 @@ export const collectionFeature = {
     if (!source || source.isInvalid) return;
     const names = new Set(this.collections.filter(candidate => candidate.workspaceId === source.workspaceId).map(candidate => candidate.name.toLowerCase()));
     const blank = makeCollection(source.workspaceId, copyName(source.name, candidate => names.has(candidate.toLowerCase())));
-    const ids = this.requests.filter(request => request.collectionId === collectionId && !request.isDraft && !request.isInvalid).map(request => request.id);
-    const copies = await this.copyRequests(ids, () => ({ collectionId: blank.id, collection: blank.name }));
+    const originals = this.requests.filter(request => request.collectionId === collectionId && !request.isDraft && !request.isInvalid);
+    const copied = await this.copyRequests(originals.map(request => request.id), () => ({ collectionId: blank.id, collection: blank.name }));
     const current = this.collections.find(candidate => candidate.id === collectionId);
     if (!current) return;
+    const plan = nextRequestCopyPlan(originals, copied, []);
+    const ambiguous: NextRequestAmbiguity[] = [];
+    const copies = remapCopiedRequests(copied, plan, ambiguous);
     const { loadTests: _loadTests, openapi: _openapi, workspaceDiagnostics: _diagnostics, ...settings } = JSON.parse(JSON.stringify(current)) as Collection;
-    const copy: Collection = {
+    const copy: Collection = remapCopiedCollectionDefaults({
       ...settings,
       id: blank.id,
       name: blank.name,
       filesystemName: blank.filesystemName,
       collapsed: false,
-      folderDefaults: settings.folderDefaults?.map(folder => ({ ...folder, id: newEntityId('folder') })),
-    };
+      folderDefaults: settings.folderDefaults ? remapCopiedFolderDefaults(settings.folderDefaults.map(folder => ({ ...folder, id: newEntityId('folder') })), plan, ambiguous) : undefined,
+    }, plan, ambiguous);
+    if (!copy.folderDefaults) delete copy.folderDefaults;
     const index = this.collections.findIndex(candidate => candidate.id === collectionId);
     this.collections = [...this.collections.slice(0, index + 1), copy, ...this.collections.slice(index + 1)];
     this.requests = [...this.requests, ...copies];
@@ -381,7 +387,10 @@ export const collectionFeature = {
     }
     this.folderCollapseState = collapsed;
     collectionIcons.copyCollection(current, blank.id);
-    await this.persistRequestStore();
+    const saved = await this.persistRequestStore();
+    if (saved === false) return;
+    if (ambiguous.length) await this.openAlertDialog('Check setNextRequest in the copy', nextRequestAmbiguityMessage(ambiguous));
+    this.sidebarRenameTarget = { collectionId: blank.id, folderPath: [] };
   },
   async moveCollection(this: CollectionHost, sourceId: string, targetId: string, placement: DropPlacement) {
     if (sourceId === targetId) return;
