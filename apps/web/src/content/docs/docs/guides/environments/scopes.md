@@ -25,13 +25,15 @@ Hover over a `{{variable}}` in the URL, a header, a parameter, the body (includi
 
 ![Hover card for the host variable with its value from the Staging environment](../../../../../assets/screenshots/variable-hover.png)
 
-- Change the value in the card and press **Save** or Enter. The new value is saved in that scope. When a scope has several enabled rows with the same name, the card edits the last one, which is the one a request uses. If the change cannot be written, the card says **Not saved**.
+- Change the value in the card and press **Save** or Enter. Long values wrap over several lines, and the field grows up to about ten lines before it scrolls. Shift+Enter starts a new line in the value. The new value is saved in that scope. When a scope has several enabled rows with the same name, the card edits the last one, which is the one a request uses. If the change cannot be written, the card says **Not saved**.
 - Clear the value and press **Remove** to delete the variable from that scope. If another scope has the same name, the card switches to it.
 - A variable no scope defines is underlined in red. Its card has **Add to** with the active environment, or **Globals** when no environment is selected, for any name without spaces.
+- Click the scope name, such as **Environment · Staging**, to open that environment, **Globals**, the collection's **Vars** tab or the request's **Vars** tab.
+- **Copy** puts the value on the clipboard, a secret's real value included.
 - Secret values stay masked. Values linked to a [secret manager](/docs/guides/environments/secret-managers/) are read-only in the card.
 - [Dynamic variables](/docs/guides/environments/dynamic-variables/) such as `{{$randomUUID}}` show what they generate and an example.
 
-Press Escape or move the pointer away to close the card. Clicking inside a variable opens the list of variable names instead.
+Press Escape or move the pointer away to close the card. Clicking inside a variable, or selecting its name, opens the list of variable names that match the whole name instead, with that variable highlighted; choosing another name replaces the whole variable. When the highlighted value is cut off, a panel under the list shows all of it. Move through the list with the arrow keys or the pointer.
 
 A name may contain any character except `{` and `}` — letters from any alphabet, spaces and colons included — and spaces around it are ignored, so `{{токен}}`, `{{api key}}` and `{{ token }}` all work.
 

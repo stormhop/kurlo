@@ -120,7 +120,7 @@
   const popoverPlacement = $derived.by(() => {
     if (!hover) return '';
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-    if (hover.bottom + 200 > viewportHeight && hover.top > 220) return `bottom: ${viewportHeight - hover.top + 6}px`;
+    if (hover.bottom + 300 > viewportHeight && hover.top > 320) return `bottom: ${viewportHeight - hover.top + 6}px`;
     return `top: ${hover.bottom + 6}px`;
   });
 
@@ -144,6 +144,7 @@
   }
 
   function showHover(next: VariableHover) {
+    if (open || pickerOpen) return;
     if (hover && hover.index === next.index && hover.key === next.key) {
       hover = next;
       return;
@@ -277,22 +278,69 @@
 
     const raw = before.slice(start + 2);
     if (raw.length > 80 || /[{}\r\n]/.test(raw) || !/^\s*[\p{L}\p{N}_.:-]*$/u.test(raw)) return null;
-    const prefix = raw.trimStart();
-    return { from: start + 2 + raw.length - prefix.length, to: value.slice(pos, pos + 2) === '}}' ? pos + 2 : pos, prefix };
+    const rest = /^([\p{L}\p{N}_.:-]*)\s*\}\}/u.exec(value.slice(pos));
+    const tail = rest?.[1] ?? '';
+    const prefix = (raw + tail).trimStart();
+    return { from: start + 2 + raw.length - raw.trimStart().length, to: rest ? pos + rest[0].length : pos, prefix };
   }
 
-  function filteredSuggestions() {
-    const range = triggerRange();
-    if (!range) return [];
-    return matchVariableSuggestions(suggestions, range.prefix).items;
+  const MENU_PREVIEW_MAX = 4000;
+
+  let menuHoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function pointMenuItem(index: number) {
+    clearTimeout(menuHoverTimer);
+    if (index === activeIndex) return;
+    menuHoverTimer = setTimeout(() => {
+      if (index < matches.length) activeIndex = index;
+    }, 140);
   }
+
+  $effect(() => () => clearTimeout(menuHoverTimer));
+
+  function menuValue(variable: VariableSuggestion) {
+    return variable.key === VAULT_TEMPLATE_PREFIX ? variable.description ?? '' : variableDisplayValue(variable);
+  }
+
+  let menuListEl = $state<HTMLDivElement | undefined>();
+  let activeTruncated = $state(false);
+
+  const activePreview = $derived.by(() => {
+    const variable = matches[activeIndex];
+    if (!variable) return '';
+    const text = menuValue(variable);
+    return text.length > MENU_PREVIEW_MAX ? `${text.slice(0, MENU_PREVIEW_MAX)}…` : text;
+  });
+
+  $effect(() => {
+    void activePreview;
+    void activeIndex;
+    void matches;
+    const list = menuListEl;
+    if (!list) {
+      activeTruncated = false;
+      return;
+    }
+    const cell = list.querySelector<HTMLElement>('[aria-selected="true"] .variable-menu-value');
+    activeTruncated = Boolean(cell && (cell.scrollWidth > cell.clientWidth + 1 || activePreview.includes('\n')));
+  });
+
+  let menuQuery = '';
 
   function refreshMenu() {
-    matches = filteredSuggestions();
+    const range = triggerRange();
+    const next = range ? matchVariableSuggestions(suggestions, range.prefix).items : [];
+    const query = range?.prefix ?? '';
+    if (query !== menuQuery || next.length !== matches.length || next.some((item, index) => item.key !== matches[index]?.key)) {
+      const exact = next.findIndex(item => item.key === query);
+      activeIndex = exact >= 0 ? exact : 0;
+    }
+    menuQuery = query;
+    matches = next;
     open = matches.length > 0;
     if (open) {
       pickerOpen = false;
-      if (hover) closeHover();
+      closeHover();
     }
     activeIndex = Math.min(activeIndex, Math.max(0, matches.length - 1));
   }
@@ -316,7 +364,7 @@
     }
     positionPicker();
     pickerOpen = true;
-    if (hover) closeHover();
+    closeHover();
     pickerActiveIndex = Math.min(pickerActiveIndex, Math.max(0, pickerMatches.length - 1));
   }
 
@@ -534,25 +582,31 @@
       onfocusout={onPopoverFocusOut}
     >
       {#key hover.index}
-        <VariableHoverCard variableKey={hover.key} suggestion={hoverSuggestion} ondirty={(dirty) => (hoverDirty = dirty)} />
+        <VariableHoverCard variableKey={hover.key} suggestion={hoverSuggestion} ondirty={(dirty) => (hoverDirty = dirty)} onnavigate={() => closeHover()} />
       {/key}
     </div>
   {/if}
   {#if open && matches.length}
-    <div class="menu variable-menu" role="listbox" aria-label="Environment variables">
-      {#each matches as variable, index (variable.key)}
-        <button class="menu-item"
-          class:active={index === activeIndex}
-          type="button"
-          role="option"
-          aria-selected={index === activeIndex}
-          onmousedown={(event) => event.preventDefault()}
-          onclick={() => choose(variable)}
-        >
-          <span class="variable-menu-key">{variable.key}</span>
-          <span class="variable-menu-value">{variable.key === VAULT_TEMPLATE_PREFIX ? variable.description : variableDisplayValue(variable)}</span>
-        </button>
-      {/each}
+    <div class="menu variable-menu variable-menu-panel">
+      <div class="variable-menu-list" bind:this={menuListEl} role="listbox" aria-label="Environment variables" tabindex="-1" onmouseleave={() => clearTimeout(menuHoverTimer)}>
+        {#each matches as variable, index (variable.key)}
+          <button class="menu-item"
+            class:active={index === activeIndex}
+            type="button"
+            role="option"
+            aria-selected={index === activeIndex}
+            onmousedown={(event) => event.preventDefault()}
+            onmousemove={() => pointMenuItem(index)}
+            onclick={() => choose(variable)}
+          >
+            <span class="variable-menu-key">{variable.key}</span>
+            <span class="variable-menu-value">{menuValue(variable)}</span>
+          </button>
+        {/each}
+      </div>
+      {#if activeTruncated}
+        <div class="variable-menu-preview" data-testid="variable-menu-preview">{activePreview}</div>
+      {/if}
     </div>
   {/if}
 </div>

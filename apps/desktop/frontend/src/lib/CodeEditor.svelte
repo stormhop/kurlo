@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stickyHoverTooltip } from './stickyHoverTooltip';
   import { mount, onMount, onDestroy, unmount, untrack } from 'svelte';
   import { Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, drawSelection, gutterLineClass, tooltips, hoverTooltip, keymap, placeholder as cmPlaceholder, lineNumbers, highlightActiveLine, highlightActiveLineGutter, type DecorationSet, type ViewUpdate } from '@codemirror/view';
   import { EditorSelection, EditorState, Compartment, Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, Transaction, type Extension } from '@codemirror/state';
@@ -892,36 +893,33 @@
     };
   }, { hideOnChange: true });
 
-  const variableHoverTooltip = hoverTooltip((hoverView, pos) => {
-    const line = hoverView.state.doc.lineAt(pos);
-    for (const match of line.text.matchAll(/\{\{([^{}]*)\}\}/g)) {
-      const from = line.from + (match.index ?? 0);
-      const to = from + match[0].length;
-      if (pos < from || pos > to) continue;
-      const variableKey = templateVariableKey(match[1]);
-      if (!variableKey) return null;
-      return {
-        pos: from,
-        end: to,
-        above: false,
-        create() {
-          const dom = document.createElement('div');
-          dom.className = 'var-popover cm-var-popover';
-          dom.setAttribute('role', 'dialog');
-          dom.setAttribute('aria-label', `Variable ${variableKey}`);
-          const card = mount(VariableHoverCard, {
-            target: dom,
-            props: {
-              variableKey,
-              get suggestion() { return variableSuggestions.find(candidate => candidate.key === variableKey); },
-            },
-          });
-          return { dom, destroy: () => { void unmount(card); } };
+  const variableHoverTooltip = stickyHoverTooltip({
+    find: (hoverView, pos) => {
+      const line = hoverView.state.doc.lineAt(pos);
+      for (const match of line.text.matchAll(/\{\{([^{}]*)\}\}/g)) {
+        const from = line.from + (match.index ?? 0);
+        const to = from + match[0].length;
+        if (pos < from || pos > to) continue;
+        const key = templateVariableKey(match[1]);
+        return key ? { from, to, key } : null;
+      }
+      return null;
+    },
+    render: variableKey => {
+      const dom = document.createElement('div');
+      dom.className = 'var-popover cm-var-popover';
+      dom.setAttribute('role', 'dialog');
+      dom.setAttribute('aria-label', `Variable ${variableKey}`);
+      const card = mount(VariableHoverCard, {
+        target: dom,
+        props: {
+          variableKey,
+          get suggestion() { return variableSuggestions.find(candidate => candidate.key === variableKey); },
         },
-      };
-    }
-    return null;
-  }, { hoverTime: 350 });
+      });
+      return { dom, destroy: () => { void unmount(card); } };
+    },
+  });
 
   function toggleSelectedLineComments() {
     if (!view || readonly) return false;

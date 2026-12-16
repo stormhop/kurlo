@@ -31,6 +31,7 @@ shorter.
 
 ### Changed
 
+- **Variable card.** [Click the scope name](/docs/guides/environments/scopes/#check-a-variable-from-a-field) to open the environment, Globals or **Vars** tab the value comes from, and copy the value with **Copy**.
 - **Dropping an OpenAPI file** onto the window adds it to [API specs](/docs/guides/openapi-sync/api-specs/#specs-from-a-url-or-a-file) with a linked collection; drop it on **API specs** to choose in the dialog.
 - **Script snippets** go in at the [cursor](/docs/guides/scripting/#work-in-long-scripts) instead of the end of the script.
 - **Folder settings** open when you [click the folder name](/docs/guides/collection-defaults/folders/) in the sidebar.
@@ -41,6 +42,8 @@ shorter.
 ### Fixed
 
 - **Undo across requests.** `Cmd/Ctrl Z` in a script or body no longer brings back the text of the request tab you switched from.
+- **Long variable values** wrap over several lines in the [variable card](/docs/guides/environments/scopes/#check-a-variable-from-a-field) instead of a one-line field, and a panel under the variable list shows a cut-off value in full without the card covering it. Clicking inside a variable lists names that match the whole name and replaces the whole variable.
+- **Variable card in bodies and scripts** stays open while you select or edit a value.
 - **Selected request** in the sidebar is highlighted across the whole row, like folders.
 - **Renaming a long name** in place shows its beginning instead of its end.
 - **Cursor next to brackets** is visible again: the highlighted bracket pair hid it after you moved past a closing bracket.

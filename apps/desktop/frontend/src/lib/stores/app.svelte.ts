@@ -2417,4 +2417,12 @@ registerVariableEditor({
   save: (key, value, source) => vm.setVariableValue(key, value, source),
   remove: (key, source) => vm.removeVariable(key, source),
   addTarget: () => vm.variableAddTarget(),
+  open: async source => {
+    if (source.kind === 'environment') await vm.openEnvironment(source.id);
+    else if (source.kind === 'global') vm.openGlobals();
+    else if (source.kind === 'collection') {
+      await vm.openCollectionSettings(source.id);
+      if (vm.activeCollectionSettingsId === source.id) vm.collectionSettingsTab = 'vars';
+    } else await vm.requestFiles.select('vars');
+  },
 });

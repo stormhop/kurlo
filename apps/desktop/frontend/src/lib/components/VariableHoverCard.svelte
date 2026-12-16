@@ -4,22 +4,26 @@
   import { isDynamicVariableName, resolveDynamicVariable } from '../dynamicVariables';
   import { variableEditor } from '../variableEditor';
   import { tick } from 'svelte';
+  import { clipboardCopy } from '../utils';
+  import MenuIcon from './MenuIcon.svelte';
 
   let {
     variableKey,
     suggestion = undefined,
     ondirty = undefined,
+    onnavigate = undefined,
   }: {
     variableKey: string;
     suggestion?: VariableSuggestion;
     ondirty?: (dirty: boolean) => void;
+    onnavigate?: () => void;
   } = $props();
 
   const NEW_VARIABLE_KEY = /^[^\s{}]+$/u;
   const editableValue = (candidate: VariableSuggestion | undefined) => (candidate?.source && !candidate.source.readonly && !candidate.linked ? candidate.value : '');
 
   let draft = $state('');
-  let saved = $state<'' | 'Saved' | 'Removed' | 'Not saved'>('');
+  let saved = $state<'' | 'Saved' | 'Removed' | 'Not saved' | 'Copied'>('');
   let savedTimer: ReturnType<typeof setTimeout> | undefined;
   let shownKey = '';
 
@@ -69,34 +73,97 @@
     savedTimer = setTimeout(() => (saved = ''), 1600);
     draft = editableValue(suggestion);
   }
+
+  const copyable = $derived(Boolean(suggestion && !suggestion.linked));
+
+  async function copyValue() {
+    if (!suggestion) return;
+    await clipboardCopy(editable ? draft : suggestion.value);
+    clearTimeout(savedTimer);
+    saved = 'Copied';
+    savedTimer = setTimeout(() => (saved = ''), 1600);
+  }
+
+  async function openSource() {
+    const source = suggestion?.source;
+    const open = editor?.open;
+    if (!open || !source) return;
+    onnavigate?.();
+    await open(source);
+  }
+
+  function fitHeight(node: HTMLTextAreaElement) {
+    node.style.height = 'auto';
+    node.style.height = `${node.scrollHeight + node.offsetHeight - node.clientHeight}px`;
+  }
+
+  function autosize(node: HTMLTextAreaElement, _value: string) {
+    fitHeight(node);
+    return { update: () => fitHeight(node) };
+  }
+
+  function submitOnEnter(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
+  }
 </script>
 
-<div class="var-popover-head">
-  <code class="var-popover-key">{`{{${variableKey}}}`}</code>
-  <span class="var-popover-source" class:missing={!suggestion && !isDynamic}>
-    {#if suggestion?.source}{variableSourceLabel(suggestion.source)}{:else if suggestion}{suggestion.description || 'Defined'}{:else if isDynamic}Dynamic{:else}Not defined{/if}
-  </span>
-</div>
-{#if isDynamic}
-  <p class="var-popover-note">{dynamicVariableDescription(variableKey)}</p>
-  <p class="var-popover-note">A new value is generated on every send, for example <code>{resolveDynamicVariable(variableKey)}</code>.</p>
-{:else if suggestion && editable}
-  <form class="var-popover-form" onsubmit={submit}>
+{#snippet valueField(secret: boolean, placeholder: string | undefined)}
+  {#if secret}
     <input
       class="field field-input field-mono"
-      type={suggestion.secret ? 'password' : 'text'}
+      type="password"
       bind:value={draft}
+      {placeholder}
       aria-label={`Value of ${variableKey}`}
       spellcheck="false"
       autocomplete="off"
       autocorrect="off"
       autocapitalize="none"
     />
-    {#if removes}
-      <button class="btn btn-danger btn-sm" type="submit">Remove</button>
-    {:else}
-      <button class="btn btn-primary btn-sm" type="submit" disabled={!isDirty}>Save</button>
-    {/if}
+  {:else}
+    <textarea
+      class="field field-input field-mono var-popover-textarea"
+      rows="1"
+      bind:value={draft}
+      use:autosize={draft}
+      onkeydown={submitOnEnter}
+      {placeholder}
+      aria-label={`Value of ${variableKey}`}
+      spellcheck="false"
+      autocomplete="off"
+      autocapitalize="none"
+    ></textarea>
+  {/if}
+{/snippet}
+
+<div class="var-popover-head">
+  <code class="var-popover-key">{`{{${variableKey}}}`}</code>
+  {#if suggestion?.source && editor?.open}
+    <button class="btn-link var-popover-source" type="button" aria-label={`Open ${variableSourceLabel(suggestion.source)}`} onclick={openSource}>{variableSourceLabel(suggestion.source)}</button>
+  {:else}
+    <span class="var-popover-source" class:missing={!suggestion && !isDynamic}>
+      {#if suggestion?.source}{variableSourceLabel(suggestion.source)}{:else if suggestion}{suggestion.description || 'Defined'}{:else if isDynamic}Dynamic{:else}Not defined{/if}
+    </span>
+  {/if}
+</div>
+{#if isDynamic}
+  <p class="var-popover-note">{dynamicVariableDescription(variableKey)}</p>
+  <p class="var-popover-note">A new value is generated on every send, for example <code>{resolveDynamicVariable(variableKey)}</code>.</p>
+{:else if suggestion && editable}
+  <form class="var-popover-form" onsubmit={submit}>
+    {@render valueField(Boolean(suggestion.secret), undefined)}
+    <div class="var-popover-actions">
+      {#if copyable}
+        <button class="btn btn-ghost btn-sm var-popover-copy" type="button" onclick={copyValue}><MenuIcon name="duplicate" />Copy</button>
+      {/if}
+      {#if removes}
+        <button class="btn btn-danger btn-sm" type="submit">Remove</button>
+      {:else}
+        <button class="btn btn-primary btn-sm" type="submit" disabled={!isDirty}>Save</button>
+      {/if}
+    </div>
   </form>
   {#if saved}<p class="var-popover-note var-popover-saved" class:var-popover-failed={saved === 'Not saved'} role="status">{saved === 'Not saved' ? 'Not saved: the change could not be written.' : saved}</p>{/if}
   {#if removes}
@@ -104,6 +171,12 @@
   {/if}
 {:else if suggestion}
   <p class="var-popover-value">{variableDisplayValue(suggestion) || 'Empty'}</p>
+  {#if copyable}
+    <div class="var-popover-actions">
+      <button class="btn btn-ghost btn-sm var-popover-copy" type="button" onclick={copyValue}><MenuIcon name="duplicate" />Copy</button>
+    </div>
+    {#if saved === 'Copied'}<p class="var-popover-note var-popover-saved" role="status">Copied</p>{/if}
+  {/if}
   {#if suggestion.linked || suggestion.source?.readonly}
     <p class="var-popover-note">Read from a secret provider. Change it in Environments.</p>
   {/if}
@@ -113,18 +186,10 @@
   {#if saved === 'Not saved'}<p class="var-popover-note var-popover-saved var-popover-failed" role="status">Not saved: the change could not be written.</p>{/if}
   {#if addTarget}
     <form class="var-popover-form" onsubmit={submit}>
-      <input
-        class="field field-input field-mono"
-        type="text"
-        bind:value={draft}
-        placeholder="Value"
-        aria-label={`Value of ${variableKey}`}
-        spellcheck="false"
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="none"
-      />
-      <button class="btn btn-primary btn-sm" type="submit" disabled={!isDirty}><span>Add to {addTarget.name}</span></button>
+      {@render valueField(false, 'Value')}
+      <div class="var-popover-actions">
+        <button class="btn btn-primary btn-sm" type="submit" disabled={!isDirty}><span>Add to {addTarget.name}</span></button>
+      </div>
     </form>
   {/if}
 {/if}

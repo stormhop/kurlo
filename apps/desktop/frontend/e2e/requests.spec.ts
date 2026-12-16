@@ -1088,6 +1088,61 @@ test.describe('Variable hover card', () => {
       .toBe('{"region":"ap"}');
   });
 
+  test('keeps the card of a body variable open while its value is selected or edited', async ({ page }, testInfo) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeId: 'vars', openIds: ['vars'],
+      requests: [{ id: 'vars', name: 'Templates', requestType: 'http', method: 'POST', url: 'https://api.kurlo.test/templates',
+        vars: [{ key: 'template', value: '1Ci3uFm7b4VBdPimg7jYn3', enabled: true }],
+        bodyType: 'json', rawBodyType: 'json', bodyContent: '{\n  "template": "{{template}}",\n  "area": "{{area}}"\n}', auth: { type: 'none' } }],
+    });
+    await page.goto('/');
+    await chooseRequestSection(page, 'Body');
+    const hoverToken = async () => {
+      const box = await page.locator('.cm-content').evaluate(content => {
+        const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const at = node.textContent?.indexOf('template}}') ?? -1;
+          if (at < 0) continue;
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + 3);
+          const rect = range.getBoundingClientRect();
+          return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        }
+        return null;
+      });
+      if (!box) throw new Error('no template token in the body');
+      await page.mouse.move(box.x, box.y);
+    };
+    await hoverToken();
+    const card = page.getByRole('dialog', { name: 'Variable template' });
+    await expect(card).toBeVisible();
+    const value = card.getByLabel('Value of template');
+    const field = (await value.boundingBox())!;
+    await page.mouse.move(field.x + 4, field.y + field.height / 2, { steps: 4 });
+    await page.mouse.down();
+    await page.mouse.move(field.x + field.width + 200, field.y + 160, { steps: 12 });
+    await page.waitForTimeout(500);
+    await expect(card).toBeVisible();
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(card).toBeVisible();
+    expect(await value.evaluate(input => (input as HTMLInputElement).selectionEnd! - (input as HTMLInputElement).selectionStart!)).toBe('1Ci3uFm7b4VBdPimg7jYn3'.length);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-variable-card-selection-${testInfo.project.name}.png`) });
+
+    await value.click();
+    await page.mouse.move(field.x + field.width / 2, field.y + 220, { steps: 8 });
+    await page.waitForTimeout(500);
+    await expect(card).toBeVisible();
+    await value.press('Escape');
+    await expect(card).toHaveCount(0);
+
+    await hoverToken();
+    await expect(card).toBeVisible();
+    await page.mouse.move(field.x + field.width / 2, field.y + 260, { steps: 8 });
+    await expect(card).toHaveCount(0);
+  });
+
   test('keeps the value field and a long Add to button inside the card', async ({ page }) => {
     await installKurloBridge(page, '', 'browser/e2e', false, {
       activeEnvironmentId: 'env-2',
@@ -1160,6 +1215,184 @@ test.describe('Variable hover card', () => {
     await url.press('End');
     await url.pressSequentially('/1');
     await expect(page.getByRole('dialog', { name: 'Variable host' })).toHaveCount(0);
+  });
+
+  test('shows a long value in full across several lines and edits it', async ({ page }, testInfo) => {
+    const long = `https://search.kurlo.test/find?q=${'%D0%BC%D0%B8%D1%80'.repeat(12)}&source=chrome&ie=UTF-8&session=${'a1b2c3d4'.repeat(6)}`;
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeEnvironmentId: 'env-dev',
+      environments: [{ id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: [
+        { key: 'spa', value: long, enabled: true },
+        { key: 'short', value: 'ok', enabled: true },
+      ] }],
+      activeId: 'long', openIds: ['long'],
+      requests: [{ id: 'long', name: 'Search', requestType: 'http', method: 'GET', url: '{{spa}}&x={{short}}', auth: { type: 'none' } }],
+    });
+    await page.setViewportSize({ width: 1400, height: 820 });
+    await page.goto('/');
+
+    const short = await hoverVariable(page, 'short');
+    const shortBox = (await short.getByLabel('Value of short').boundingBox())!;
+    await page.mouse.move(5, 5);
+    await expect(short).toHaveCount(0);
+
+    const card = await hoverVariable(page, 'spa');
+    const value = card.getByLabel('Value of spa');
+    await expect(value).toHaveValue(long);
+    const fit = await value.evaluate(node => ({ client: node.clientHeight, scroll: node.scrollHeight, width: node.scrollWidth - node.clientWidth }));
+    expect(fit.width).toBe(0);
+    expect(fit.scroll).toBeLessThanOrEqual(fit.client + 1);
+    const box = (await value.boundingBox())!;
+    expect(box.height).toBeGreaterThan(shortBox.height * 3);
+    const outer = (await card.boundingBox())!;
+    const save = (await card.getByRole('button', { name: 'Save' }).boundingBox())!;
+    expect(save.y).toBeGreaterThanOrEqual(box.y + box.height);
+    expect(save.x + save.width).toBeLessThanOrEqual(outer.x + outer.width);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-variable-card-long-${testInfo.project.name}.png`) });
+
+    await value.click();
+    await value.evaluate(node => { const field = node as HTMLTextAreaElement; field.setSelectionRange(field.value.length, field.value.length); });
+    await value.press('Shift+Enter');
+    await expect(value).toHaveValue(`${long}\n`);
+    await value.press('Backspace');
+    await value.pressSequentially('&edited=1');
+    await value.press('Enter');
+    await expect(card.getByRole('status')).toHaveText('Saved');
+    await expect(value).toHaveValue(`${long}&edited=1`);
+
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window.__kurloE2E.sentRequests.at(-1) as { url?: string } | undefined)?.url ?? ''))
+      .toBe(`${long}&edited=1&x=ok`);
+  });
+
+  test('opens the scope a variable comes from and copies its value', async ({ page }, testInfo) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeEnvironmentId: 'env-dev',
+      environments: [{ id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: [{ key: 'host', value: 'https://dev.kurlo.test', enabled: true }] }],
+      collections: [{ id: 'scope-col', workspaceId: 'workspace-e2e', name: 'Shop', defaults: { variables: [{ key: 'apiVersion', value: 'v1', enabled: true }] } }],
+      activeId: 'scope', openIds: ['scope'],
+      requests: [{ id: 'scope', name: 'Users', collectionId: 'scope-col', collection: 'Shop', requestType: 'http', method: 'GET',
+        url: '{{host}}/{{apiVersion}}/{{region}}', vars: [{ key: 'region', value: 'eu', enabled: true }], auth: { type: 'none' } }],
+    });
+    await page.setViewportSize({ width: 1400, height: 820 });
+    await page.goto('/');
+
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } }); });
+    const host = await hoverVariable(page, 'host');
+    await host.getByRole('button', { name: 'Copy' }).click();
+    await expect(host.getByRole('status')).toHaveText('Copied');
+    await expect.poll(() => page.evaluate(() => window.__kurloE2E.clipboard)).toBe('https://dev.kurlo.test');
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-variable-card-copy-${testInfo.project.name}.png`) });
+
+    const region = await hoverVariable(page, 'region');
+    await region.getByRole('button', { name: 'Open Request vars' }).click();
+    await expect(page.getByRole('dialog', { name: /^Variable / })).toHaveCount(0);
+    const compactSection = page.getByRole('button', { name: 'Request section', exact: true });
+    await expect(compactSection.or(page.locator('.request-editor-tabs-shell').getByRole('tab', { name: /^Vars/, selected: true }))).toContainText('Vars');
+
+    const version = await hoverVariable(page, 'apiVersion');
+    await version.getByRole('button', { name: 'Open Collection · Shop' }).click();
+    await expect(page.locator('.collection-workspace').getByRole('tab', { name: /^Vars/ })).toHaveAttribute('aria-selected', 'true');
+
+    await page.locator('.sidebar').getByText('Users', { exact: true }).click();
+    const again = await hoverVariable(page, 'host');
+    await again.getByRole('button', { name: 'Open Environment · Dev' }).click();
+    await expect(page.locator('.environment-workspace')).toBeVisible();
+  });
+
+  test('never opens the card over the variable menu after a quick click', async ({ page }, testInfo) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeEnvironmentId: 'env-dev',
+      environments: [{ id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: [{ key: 'spa', value: 'https://spa.kurlo.test', enabled: true }] }],
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'New unsaved request' }).click();
+    await page.getByLabel('Request URL').fill('{{spa}}/users');
+    await page.getByLabel('Request URL').blur();
+    const box = (await page.locator('.url-field mark[data-var-key="spa"]').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole('listbox', { name: 'Environment variables' })).toBeVisible();
+    await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2);
+    await page.waitForTimeout(700);
+    await expect(page.getByRole('dialog', { name: 'Variable spa' })).toHaveCount(0);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-variable-menu-quick-click-${testInfo.project.name}.png`) });
+  });
+
+  test('shows the full value of a cut-off variable under the menu and nothing for a short one', async ({ page }, testInfo) => {
+    const long = `[{"id":"1Ci3uFftK8ec68FBFQ","name":"${'enum-value-'.repeat(60)}"}]`;
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeEnvironmentId: 'env-dev',
+      environments: [{ id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: [
+        { key: 'enumsResp', value: long, enabled: true },
+        { key: 'enumsShort', value: 'ok', enabled: true },
+      ] }],
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'New unsaved request' }).click();
+    const url = page.getByLabel('Request URL');
+    await url.fill('{{enum');
+    const menu = page.getByRole('listbox', { name: 'Environment variables' });
+    await expect(menu.getByRole('option', { selected: true })).toContainText('enumsResp');
+    const rows = await menu.getByRole('option').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(1);
+    const preview = page.getByTestId('variable-menu-preview');
+    await expect(preview).toHaveText(long);
+    const scroll = await preview.evaluate(node => ({ overflow: getComputedStyle(node).overflowY, client: node.clientHeight, full: node.scrollHeight }));
+    expect(scroll.overflow).toBe('auto');
+    expect(scroll.full).toBeGreaterThan(scroll.client);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-variable-menu-long-${testInfo.project.name}.png`) });
+
+    await url.press('ArrowDown');
+    await expect(menu.getByRole('option', { selected: true })).toContainText('enumsShort');
+    await expect(preview).toHaveCount(0);
+    await expect(menu.getByRole('option', { name: /enumsShort/ })).toHaveClass(/active/);
+    await expect(menu.getByRole('option', { name: /enumsResp/ })).not.toHaveClass(/active/);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-variable-menu-short-${testInfo.project.name}.png`), animations: 'disabled' });
+
+    await url.press('ArrowUp');
+    await expect(preview).toHaveText(long);
+    const first = (await menu.getByRole('option').first().boundingBox())!;
+    const box = (await preview.boundingBox())!;
+    await page.mouse.move(first.x + 20, first.y + first.height / 2);
+    await page.mouse.move(box.x + 20, box.y + box.height / 2, { steps: 3 });
+    await page.waitForTimeout(400);
+    await expect(preview).toHaveText(long);
+  });
+
+  test('lists the same variables whether the name inside the braces is clicked or selected', async ({ page }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      activeEnvironmentId: 'env-dev',
+      environments: [{ id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: [
+        { key: 'fixtureRun', value: 'heavy-21', enabled: true },
+        { key: 'spa', value: 'https://spa.kurlo.test', enabled: true },
+        { key: 'specsDir', value: '/tmp/specs', enabled: true },
+      ] }],
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'New unsaved request' }).click();
+    const url = page.getByLabel('Request URL');
+    await url.fill('{{spa}}/users');
+    const menu = page.getByRole('listbox', { name: 'Environment variables' });
+    const options = () => menu.getByRole('option').allTextContents();
+
+    await url.blur();
+    const mark = (await page.locator('.url-field mark[data-var-key="spa"]').boundingBox())!;
+    const x = mark.x + mark.width / 2;
+    const y = mark.y + mark.height / 2;
+    await page.mouse.click(x, y);
+    await expect(menu.getByRole('option', { selected: true })).toContainText('spa');
+    const clicked = await options();
+    expect(clicked.some(text => text.startsWith('fixtureRun'))).toBe(false);
+
+    await page.mouse.dblclick(x, y);
+    await expect(menu.getByRole('option', { selected: true })).toContainText('spa');
+    expect(await options()).toEqual(clicked);
+
+    await page.mouse.click(x, y);
+    await url.press('Enter');
+    await expect(url).toHaveValue('{{spa}}/users');
   });
 });
 
