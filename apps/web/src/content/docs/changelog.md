@@ -43,6 +43,7 @@ shorter.
 ### Fixed
 
 - **Variable list in tables** is no longer cut off by the **Params**, **Headers** and other tables and shows long variable names in full.
+- **The wheel scrolls** the script completion list, `{{variable}}` completion in bodies and other lists whose rows cut long text short.
 - **Undo across requests.** `Cmd/Ctrl Z` in a script or body no longer brings back the text of the request tab you switched from.
 - **[Middle-button scrolling](/docs/guides/response-viewer/body/#scrolling-with-the-middle-button)** works in long responses.
 - **Folding during a response search.** A block with the current match can be folded while the query is in the search bar.

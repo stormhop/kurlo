@@ -7,8 +7,10 @@ import './app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { installFatalErrorGuard } from './lib/fatalError';
+import { installClippedWheelChain } from './lib/chainWheel';
 
 installFatalErrorGuard();
+installClippedWheelChain();
 applyUiScale();
 applyCodeFont();
 

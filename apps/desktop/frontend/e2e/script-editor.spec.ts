@@ -545,3 +545,39 @@ test('undo still reverts typing in the same script', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+z');
   await expect(content).toHaveText('console.log(1)');
 });
+
+test('the wheel scrolls script and body completion lists', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    activeEnvironmentId: 'env-dev',
+    environments: [{ id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: Array.from({ length: 30 }, (_, index) => ({ key: `var${index}`, value: `v${index}`, enabled: true })) }],
+    collections: [collection],
+    requests: [request('one', 'One', { testScriptJs: 'const a = 1;', method: 'POST', bodyType: 'json', rawBodyType: 'json', bodyContent: '{}' })],
+    activeId: 'one', openIds: ['one'],
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const list = page.locator('.cm-tooltip-autocomplete > ul');
+  const wheelOverList = async () => {
+    await expect(list).toBeVisible();
+    expect(await list.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+    const box = (await list.boundingBox())!;
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.wheel(0, 120);
+    await expect.poll(() => list.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  };
+
+  await chooseRequestSection(page, 'Scripts');
+  await scriptTab(page, 'Tests').click();
+  await page.getByTestId('test-script-editor').locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('\npm.');
+  await wheelOverList();
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-script-completion-wheel.png') });
+  await page.keyboard.press('Escape');
+
+  await chooseRequestSection(page, 'Body');
+  await page.getByTestId('request-body-editor').locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('{{var');
+  await wheelOverList();
+});
