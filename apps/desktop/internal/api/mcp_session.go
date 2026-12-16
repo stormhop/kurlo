@@ -1,8 +1,6 @@
 package api
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -65,9 +63,9 @@ func mcpEndpointKey(req model.HttpRequest) string {
 		}
 		headers = append(headers, key+": "+row.Value)
 	}
-	sum := sha256.New()
-	_ = json.NewEncoder(sum).Encode([]any{resolved.WorkspaceID, strings.TrimSpace(resolved.URL), resolved.Auth, headers})
-	return hex.EncodeToString(sum.Sum(nil))
+	var key strings.Builder
+	_ = json.NewEncoder(&key).Encode([]any{resolved.WorkspaceID, strings.TrimSpace(resolved.URL), resolved.Auth, headers})
+	return key.String()
 }
 
 func (r *mcpSessionRegistry) endpoint(key string) mcpEndpoint {

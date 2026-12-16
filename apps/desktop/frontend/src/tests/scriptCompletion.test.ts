@@ -23,7 +23,7 @@ function complete(source: string, tests = true) {
 
 function applied(source: string, label: string, detail?: string) {
   const result = complete(source)!;
-  const doc = source.replace('|', '');
+  const doc = source.replaceAll('|', '');
   const option = result.options.find(item => item.label === label && (detail === undefined || item.detail === detail))!;
   return doc.slice(0, result.from) + option.apply + doc.slice(result.to);
 }

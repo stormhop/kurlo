@@ -52,7 +52,7 @@ func environmentValue(env []string, key string) string {
 }
 
 func setEnvironmentValue(env []string, key, value string) []string {
-	out := make([]string, 0, len(env)+1)
+	out := make([]string, 0, len(env))
 	for _, pair := range env {
 		if name, _, ok := strings.Cut(pair, "="); ok && environmentKeyEqual(name, key) {
 			continue
