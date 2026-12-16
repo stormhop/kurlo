@@ -160,7 +160,7 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
   message when you are ready and end the stream yourself
 - Server-Sent Events, WebSocket, Socket.IO and [MCP requests](https://kurlo.dev/docs/guides/request-types/mcp/) — discover
   tools, resources and prompts, fill arguments from a tool's schema and inspect the raw JSON-RPC exchange.
-  [Local MCP servers over stdio](https://kurlo.dev/docs/guides/request-types/mcp/#start-a-local-server) are available in the development build.
+  [Local MCP servers](https://kurlo.dev/docs/guides/request-types/mcp/#start-a-local-server) start as a command and talk over stdio.
 - Import Postman v2 JSON or v3 Native Git folders, Insomnia v4, Bruno/OpenCollection, OpenAPI/Swagger, AsyncAPI 2 and 3,
   WSDL/SOAP, `.http`/`.rest` files (with JetBrains scripts), HAR, cURL, and all-data backups
 - AsyncAPI import — Kafka producers and consumers per channel with example messages, broker variables, SASL and schema
@@ -240,7 +240,7 @@ send.
 - [Static API documentation](https://kurlo.dev/docs/guides/cli-runner/docs/) — build a standalone HTML reference with
   `kurlo docs build` or **Build documentation** in the collection menu
 - [Collection runner](https://kurlo.dev/docs/guides/collection-runner/execution/) — sequential or parallel runs, data
-  files, iterations, an HTML report and the last run of each collection. In the development build, scripts can
+  files, iterations, an HTML report and the last run of each collection. Scripts can
   [choose the next request](https://kurlo.dev/docs/guides/collection-runner/execution/#choose-the-next-request) with `pm.execution.setNextRequest()`.
 - [Load testing with k6](https://kurlo.dev/docs/guides/load-testing/) — collection flows with extraction and checks,
   virtual users or iteration rates, thresholds, CSV/JSON data, script export, local runs and last-run reports
