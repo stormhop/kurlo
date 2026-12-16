@@ -11,8 +11,8 @@ When your team writes the spec first and builds the server after it, the spec li
 
 1. In the sidebar, under **API specs**, click **+**.
 2. Keep **Git repository** selected, enter the repository address, such as `ssh://git@bitbucket.example.com/arch/contracts.git` or `https://github.com/team/contracts.git`, and click **Find specs**.
-3. Choose how versions are read with **Follow**: **Version**, **Tag** or **Branch**, and pick the branch.
-4. Tick the specs to add. Kurlo lists every OpenAPI 3.x and Swagger 2.0 file on the branch by its `info.title`, with its path, version and number of operations or webhooks. Files that other specs `$ref`, such as `shared/components.yaml`, are fetched with them and cannot be added on their own, even when they have an `openapi` header of their own. Files with neither operations nor webhooks are listed under **No operations** and are not ticked: add one to read its schemas in the reference, and Kurlo creates no collection for it.
+3. Choose how versions are read with **Follow**: **Version**, **Tag** or **Branch**, and pick the branch or the tag. With **Tag**, Kurlo lists the specs in that tag.
+4. Tick the specs to add. Kurlo lists every OpenAPI 3.x and Swagger 2.0 file on the branch by its `info.title`, with its path, version and number of operations or webhooks. In a long list, type in **Filter by path or title**, and use **Clear all** or **Select all** for the specs shown. Files that other specs `$ref`, such as `shared/components.yaml`, are fetched with them and cannot be added on their own, even when they have an `openapi` header of their own. Files with neither operations nor webhooks are listed under **No operations** and are not ticked: add one to read its schemas in the reference. Kurlo creates no collection for a spec without operations, including one with webhooks only; its reference opens on the first webhook or on **Schemas**.
 5. Leave **Create a collection for each spec** ticked to get a request per operation, or clear it to only read the reference. Click **Add**.
 
 ![The Add API specs dialog with a Bitbucket repository, Version selected and the specs found on main](../../../../../assets/screenshots/api-specs-add.png)
@@ -42,7 +42,12 @@ The sidebar names each spec by its `info.title`. When several specs from one sou
 
 ## Specs from a URL or a file
 
-A spec that is not in a repository you can read, such as a partner's API, can be added by URL or by file path. Choose **URL** or **File** in the same dialog. These specs have no versions to pick: Kurlo reads the latest content. Files the spec `$ref`s are read too.
+A spec that is not in a repository you can read, such as a partner's API, can be added by URL or by file path. Choose **URL** or **File** in the same dialog. For a file, click **Choose file…**, drop the file onto the dialog or type its path; **Name** suggests the spec's `info.title`.
+
+You can also drop an OpenAPI or Swagger file from your file manager:
+
+- **Onto API specs** in the sidebar: the dialog opens with the file filled in, so you decide whether to create a collection.
+- **Anywhere else** in the window: Kurlo adds the spec and creates a collection linked to it at once. A file that is already in API specs opens its reference instead. These specs have no versions to pick: Kurlo reads the latest content. Files the spec `$ref`s are read too.
 
 A URL or a file path may use `{{variables}}` from the active environment.
 

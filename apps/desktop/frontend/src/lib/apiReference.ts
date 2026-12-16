@@ -1,7 +1,7 @@
 import { deref, openApiOperationKey, schemaExample } from './openapi';
 import type { SavedRequest } from './types/models';
+import { API_SPEC_OPERATION_METHODS } from './apiSpecs';
 
-export const API_REFERENCE_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
 export const MAX_SCHEMA_ROWS = 400;
 export const MAX_ENUM_VALUES = 40;
 const MAX_EXAMPLE_CHARS = 20000;
@@ -388,7 +388,7 @@ export function buildApiReference(specValue: unknown): ApiReferenceModel {
   const add = (list: RefOperation[], path: string, rawItem: unknown, webhook: boolean) => {
     const pathItem = deref(spec, rawItem);
     if (!isRecord(pathItem)) return;
-    for (const method of API_REFERENCE_METHODS) {
+    for (const method of API_SPEC_OPERATION_METHODS) {
       const operation = deref(spec, pathItem[method]);
       if (!isRecord(operation)) continue;
       const key = webhook ? `WEBHOOK ${path}` : openApiOperationKey(method, path);

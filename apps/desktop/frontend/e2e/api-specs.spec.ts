@@ -492,7 +492,7 @@ test('saves a spec file inside the repository as a relative path and shows where
   await expect(dialog.locator('.apispec-add-path')).toHaveText('A variable in this path is not set in the active environment.');
   await field.fill('/Users/dev/services/profile/api/profile-specification.yaml');
   await expect(dialog.locator('.apispec-add-path')).toHaveText('Reads /Users/dev/services/profile/api/profile-specification.yaml · saved as ../../profile/api/profile-specification.yaml');
-  await dialog.getByPlaceholder('Payments API').fill('Profile API');
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Profile API');
   await reviewShot(dialog, { path: test.info().outputPath('api-specs-add-file.png') });
   await dialog.getByRole('button', { name: /^Add/ }).click();
   await expect(dialog).toBeHidden();
@@ -572,4 +572,195 @@ test('names specs by info.title, groups files without operations and ignores tem
   await again.getByRole('button', { name: 'Save' }).click();
   await expect(again).toBeHidden();
   await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.sources?.[0]).not.toHaveProperty('ignore');
+});
+
+test('filters a long list of specs, warns about the file limit, rescans a tag and waits for a changed repository', async ({ page }) => {
+  await installApiSpecBridge(page);
+  await page.addInitScript(() => {
+    type Call = (...args: unknown[]) => Promise<unknown>;
+    const win = window as unknown as { go: { api: { App: Record<string, Call> } }; __inspectCalls: string[][] };
+    win.__inspectCalls = [];
+    const candidate = (path: string, title: string) => ({ path, kind: 'openapi', title, version: '1.0.0', formatVersion: '3.0.3', operations: 1, webhooks: 0, refFiles: 0, referencedBy: 0 });
+    win.go.api.App.InspectAPISpecRepo = async (address, branch, tag) => {
+      win.__inspectCalls.push([address as string, branch as string, tag as string]);
+      const base = { repo: address, defaultBranch: 'main', branch: (branch as string) || 'main', commit: 'a1b2c3d4e5f6', branches: ['main'], tags: ['v2.0.0', 'v1.0.0'], fetchedAt: Date.now() };
+      if (tag) return { ...base, tag, candidates: [candidate('legacy/openapi.yaml', `Legacy API ${tag}`)] };
+      return {
+        ...base, truncated: true,
+        candidates: ['billing', 'orders', 'users', 'payments', 'refunds', 'billing-admin', 'search'].map(name => candidate(`${name}/openapi.yaml`, `${name[0].toUpperCase()}${name.slice(1)} API`)),
+      };
+    };
+  });
+  const dialog = await addContracts(page);
+  const list = dialog.getByRole('group', { name: 'Specs found' });
+  await expect(list.getByRole('status')).toHaveText('Kurlo looked at the first 400 YAML and JSON files only. Specs in the other files are not listed.');
+  await expect(list).toContainText('7 of 7 selected');
+  await dialog.getByRole('textbox', { name: 'Filter specs' }).fill('BILLING');
+  await expect(list.locator('.apispec-add-candidate-path')).toHaveText(['billing/openapi.yaml', 'billing-admin/openapi.yaml']);
+  await list.getByRole('button', { name: 'Clear all' }).click();
+  await expect(list).toContainText('5 of 7 selected');
+  await expect(dialog.getByRole('button', { name: 'Add 5 specs' })).toBeEnabled();
+  await dialog.getByRole('textbox', { name: 'Filter specs' }).fill('nothing');
+  await expect(list).toContainText('No specs match “nothing”.');
+  await dialog.getByRole('textbox', { name: 'Filter specs' }).fill('');
+  await list.getByRole('button', { name: 'Clear all' }).click();
+  await expect(list).toContainText('0 of 7 selected');
+  await expect(dialog.getByRole('button', { name: /^Add/ })).toBeDisabled();
+  await list.getByRole('button', { name: 'Select all' }).click();
+  await expect(list).toContainText('7 of 7 selected');
+  await reviewShot(dialog, { path: test.info().outputPath('api-specs-add-filter.png') });
+
+  const address = dialog.getByPlaceholder('ssh://git@bitbucket.example.com/team/contracts.git');
+  await address.fill(`${repo}x`);
+  await expect(dialog.getByRole('status').filter({ hasText: 'The repository address changed.' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Add/ })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Find specs' })).toBeEnabled();
+  await address.fill(repo);
+  await expect(dialog.getByRole('button', { name: 'Add 7 specs' })).toBeEnabled();
+
+  await dialog.getByRole('radio', { name: 'Tag' }).click();
+  await expect(list).toContainText('Specs found on tag v2.0.0');
+  await expect(list.locator('.apispec-add-candidate-title')).toHaveText(['Legacy API v2.0.0']);
+  await dialog.getByRole('button', { name: 'Tag' }).click();
+  await page.getByRole('option', { name: 'v1.0.0' }).click();
+  await expect(list.locator('.apispec-add-candidate-title')).toHaveText(['Legacy API v1.0.0']);
+  await expect(dialog.getByRole('button', { name: 'Add 1 spec' })).toBeEnabled();
+  await dialog.getByRole('radio', { name: 'Branch' }).click();
+  await expect(list).toContainText('Specs found on main');
+  expect(await page.evaluate(() => (window as unknown as { __inspectCalls: string[][] }).__inspectCalls.map(call => call[2] ?? ''))).toEqual(['', 'v2.0.0', 'v1.0.0', '']);
+});
+
+test('opens the webhooks or schemas of a spec without operations and offers no collection for it', async ({ page }) => {
+  await installApiSpecBridge(page);
+  await page.addInitScript(({ repo }) => {
+    type Call = (...args: unknown[]) => Promise<unknown>;
+    const app = (window as unknown as { go: { api: { App: Record<string, Call> } } }).go.api.App;
+    app.InspectAPISpecRepo = async () => ({
+      repo, defaultBranch: 'main', branch: 'main', commit: 'a1b2c3d4e5f6', branches: ['main'], tags: [], fetchedAt: Date.now(),
+      candidates: [
+        { path: 'events/api.yaml', kind: 'openapi', title: 'Events', version: '1.0.0', formatVersion: '3.1.0', operations: 0, webhooks: 1, refFiles: 0, referencedBy: 0 },
+        { path: 'models/api.yaml', kind: 'openapi', title: 'Models', version: '1.0.0', formatVersion: '3.0.3', operations: 0, webhooks: 0, refFiles: 0, referencedBy: 0 },
+      ],
+    });
+    app.ListAPISpecVersions = async () => ({ follow: 'version', versions: [{ version: '1.0.0', commit: 'c1', date: '2026-12-14T09:00:00Z', latest: true }], head: '1.0.0', fetchedAt: 1 });
+    app.ReadAPISpec = async (location) => {
+      const path = (location as { path: string }).path;
+      const doc = path.startsWith('events')
+        ? { openapi: '3.1.0', info: { title: 'Events', version: '1.0.0' }, webhooks: { orderCreated: { post: { summary: 'Order created', responses: { 200: { description: 'ok' } } } } } }
+        : { openapi: '3.0.3', info: { title: 'Models', version: '1.0.0' }, paths: {}, components: { schemas: { Order: { type: 'object', properties: { id: { type: 'string' } } } } } };
+      return { content: JSON.stringify(doc), title: doc.info.title, version: '1.0.0', ref: 'main', commit: 'c1', date: '2026-12-14T09:00:00Z', files: [path], fetchedAt: Date.now() };
+    };
+  }, { repo });
+  const dialog = await addContracts(page);
+  await dialog.getByRole('checkbox', { name: /Models/ }).check();
+  await dialog.getByRole('button', { name: 'Add 2 specs' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+  const source = page.locator('.apispec-source');
+  await expect(source.getByRole('table', { name: 'Specs' }).getByRole('row')).toHaveCount(3);
+  await expect(source.getByRole('row', { name: /Events/ })).toContainText('Reference only');
+  await expect(source.getByRole('row', { name: /Models/ })).toContainText('Reference only');
+  await expect(source.getByRole('button', { name: 'Create collection' })).toHaveCount(0);
+  await reviewShot(source, { path: test.info().outputPath('api-specs-reference-only.png') });
+
+  const sidebar = page.getByRole('region', { name: 'API specs' });
+  await sidebar.getByRole('button', { name: /^Events/ }).click();
+  const reference = page.getByLabel('API reference');
+  await expect(reference.getByRole('button', { name: /orderCreated/ })).toHaveAttribute('aria-current', 'true');
+  await expect(reference.getByText('This spec has no operations, so it gets no collection.')).toBeVisible();
+  await expect(reference.getByRole('button', { name: 'Create collection from spec' })).toHaveCount(0);
+
+  await sidebar.getByRole('button', { name: /^Models/ }).click();
+  await expect(reference.getByRole('tab', { name: 'Schemas' })).toHaveAttribute('aria-selected', 'true');
+  await expect(reference.getByRole('heading', { name: 'Order' })).toBeVisible();
+  const store = await page.evaluate(() => window.__kurloE2E.store);
+  expect(store.collections.filter(collection => collection.openapi?.spec)).toEqual([]);
+});
+
+async function installFileSpecBridge(page: Page) {
+  await installApiSpecBridge(page);
+  await page.addInitScript(({ orders }) => {
+    type Call = (...args: unknown[]) => Promise<unknown>;
+    const win = window as unknown as { go: { api: { App: Record<string, Call> } }; runtime: { OnFileDrop?: unknown }; __drop: (x: number, y: number, paths: string[]) => void };
+    const app = win.go.api.App;
+    const root = '/Users/dev/services/kurlo';
+    win.runtime.OnFileDrop = (callback: (x: number, y: number, paths: string[]) => void) => { win.__drop = callback; };
+    app.OpenFileDialog = async () => `${root}/contracts/orders.yaml`;
+    app.ResolveAPISpecFilePath = async (source) => {
+      const value = source as string;
+      const path = value.startsWith('/') ? value : `${root}/${value}`;
+      return { path, relative: value.startsWith(root) ? value.slice(root.length + 1) : '', exists: path.endsWith('.yaml') };
+    };
+    app.ReadAPISpecFile = async () => ({ content: JSON.stringify(orders), title: 'Orders API', version: '2.4.0', ref: '', commit: '', date: '', files: ['orders.yaml'], fetchedAt: 1 });
+    app.ReadImportFile = async (path) => {
+      const value = path as string;
+      const content = value.endsWith('.yaml') ? JSON.stringify(orders) : JSON.stringify({ info: { name: 'Shop', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json', _postman_id: 'p1' }, item: [] });
+      return { path: value, name: value.split('/').pop(), content };
+    };
+  }, { orders });
+}
+
+async function dropFiles(page: Page, target: { boundingBox: () => Promise<{ x: number; y: number; width: number; height: number } | null> }, paths: string[]) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('The drop target is not rendered');
+  await page.evaluate(({ x, y, paths }) => (window as unknown as { __drop: (x: number, y: number, paths: string[]) => void }).__drop(x, y, paths), { x: box.x + box.width / 2, y: box.y + box.height / 2, paths });
+}
+
+test('chooses a spec file in the dialog and fills the dialog with a spec dropped on API specs', async ({ page }) => {
+  await installFileSpecBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await page.getByRole('button', { name: 'Add API specs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add API specs' });
+  await dialog.getByRole('radio', { name: 'File' }).click();
+  await dialog.getByRole('button', { name: 'Choose file…' }).click();
+  await expect(dialog.getByPlaceholder('contracts/payments.yaml')).toHaveValue('/Users/dev/services/kurlo/contracts/orders.yaml');
+  await expect(dialog.locator('.apispec-add-path')).toHaveText('Reads /Users/dev/services/kurlo/contracts/orders.yaml · saved as contracts/orders.yaml');
+  await reviewShot(dialog, { path: test.info().outputPath('api-specs-choose-file.png') });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+
+  const section = page.getByRole('region', { name: 'API specs' });
+  await section.evaluate(element => element.classList.add('wails-drop-target-active'));
+  await reviewShot(page, { path: test.info().outputPath('api-specs-drop-target.png') });
+  await section.evaluate(element => element.classList.remove('wails-drop-target-active'));
+  await dropFiles(page, section, ['/Users/dev/services/kurlo/contracts/orders.yaml']);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'File' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByPlaceholder('contracts/payments.yaml')).toHaveValue('/Users/dev/services/kurlo/contracts/orders.yaml');
+  await expect(dialog.getByRole('checkbox', { name: 'Create a collection for each spec' })).toBeChecked();
+  await expect(dialog.locator('.apispec-add-path')).toHaveText('Reads /Users/dev/services/kurlo/contracts/orders.yaml · saved as contracts/orders.yaml');
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveAttribute('placeholder', 'Orders API');
+  await reviewShot(page, { path: test.info().outputPath('api-specs-drop-dialog.png') });
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add spec' }).click();
+  await expect(dialog).toBeHidden();
+
+  const store = () => page.evaluate(() => window.__kurloE2E.store);
+  await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.sources).toEqual([{ id: 'orders-api', name: 'Orders API', file: 'contracts/orders.yaml' }]);
+  expect((await store()).collections.filter(collection => collection.openapi?.spec)).toEqual([]);
+  await expect(page.getByLabel('API reference').getByRole('heading', { name: 'Orders API' })).toBeVisible();
+});
+
+test('adds a spec dropped elsewhere to API specs with a linked collection, and still imports other files', async ({ page }) => {
+  await installFileSpecBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  const workspace = page.locator('.main-panel, main').first();
+  await dropFiles(page, workspace, ['/Users/dev/services/kurlo/contracts/orders.yaml']);
+  const store = () => page.evaluate(() => window.__kurloE2E.store);
+  await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.sources).toEqual([{ id: 'orders-api', name: 'Orders API', file: 'contracts/orders.yaml' }]);
+  await expect.poll(async () => (await store()).collections.map(collection => collection.name)).toContain('Orders API');
+  await expect(page.getByRole('region', { name: 'API specs' }).getByRole('button', { name: 'Orders API 2.4.0' })).toBeVisible();
+  await expect(page.getByLabel('API reference').getByText('1 of 1 operations have a request')).toBeVisible();
+  await reviewShot(page, { path: test.info().outputPath('api-specs-dropped-elsewhere.png') });
+
+  await dropFiles(page, workspace, ['/Users/dev/services/kurlo/contracts/orders.yaml']);
+  await expect(page.getByText('Orders API is already in API specs')).toBeVisible();
+  expect((await store()).workspaces?.[0]?.apiSpecs?.sources).toHaveLength(1);
+
+  await dropFiles(page, page.getByRole('region', { name: 'API specs' }), ['/Users/dev/shop.postman_collection.json']);
+  await expect.poll(async () => (await store()).collections.map(collection => collection.name)).toContain('Shop');
+  await expect(page.getByRole('dialog', { name: 'Add API specs' })).toHaveCount(0);
 });

@@ -1,11 +1,15 @@
-import { fetchApiSpecRepo, listApiSpecVersions, readApiSpec, readApiSpecFile, sendHttpRequest, type ApiSpecReadResult, type ApiSpecVersion } from '../../backend';
+import { fetchApiSpecRepo, listApiSpecVersions, readApiSpec, readApiSpecFile, readImportFile, resolveApiSpecFilePath, sendHttpRequest, type ApiSpecReadResult, type ApiSpecVersion } from '../../backend';
 import { emptyAuthConfig, emptyHttpRequest } from '../../wire';
+import { detectImportSource } from '../../importSource';
 import type { ApiSpec, ApiSpecFollow, ApiSpecSource, Collection, OpenApiSource, PersistRequestStore, SavedRequest, Workspace, WorkspaceApiSpecs } from '../../types/models';
 import {
   API_SPEC_CHECK_MINUTES,
   API_SPEC_NO_VERSION,
   apiSpecFollow,
   apiSpecHasOperations,
+  apiSpecId,
+  apiSpecNameFromPath,
+  apiSpecOperationCount,
   apiSpecLocation,
   apiSpecNewerVersion,
   apiSpecSilentChange,
@@ -27,6 +31,7 @@ export type ApiSpecStatus = {
   date: string;
   newer: string;
   silent: string;
+  operations: number;
   checkedAt: number;
 };
 
@@ -37,6 +42,8 @@ export type ApiSpecView =
 export type LoadedApiSpec = { result: ApiSpecReadResult; spec: unknown; hash: string };
 
 type SeenRecord = { hash: string; version: string };
+
+export type ApiSpecDialogState = { open: boolean; sourceId: string; file?: string };
 
 const SEEN_KEY = 'kurlo.apiSpecs.seen.v1';
 const FETCH_THROTTLE_MS = 60_000;
@@ -74,7 +81,7 @@ async function contentHash(text: string) {
 }
 
 function emptyStatus(): ApiSpecStatus {
-  return { state: 'idle', message: '', head: '', version: '', commit: '', date: '', newer: '', silent: '', checkedAt: 0 };
+  return { state: 'idle', message: '', head: '', version: '', commit: '', date: '', newer: '', silent: '', operations: -1, checkedAt: 0 };
 }
 
 type ApiSpecsHost = {
@@ -88,7 +95,7 @@ type ApiSpecsHost = {
   apiSpecSourceChecking: Record<string, boolean>;
   apiSpecSourceErrors: Record<string, string>;
   apiSpecView: ApiSpecView | null;
-  apiSpecDialog: { open: boolean; sourceId: string };
+  apiSpecDialog: ApiSpecDialogState;
   apiSpecReturnView: TopView;
   guardWorkspaceWritable: (action?: string) => boolean;
   persistRequestStore: PersistRequestStore;
@@ -170,7 +177,7 @@ export const apiSpecsFeature = {
       try {
         const loadedSpec = await this.loadApiSpec(spec.id, spec.version, workspaceId);
         writeSeen(seenKey(workspaceId, spec.id), { hash: loadedSpec.hash, version: loadedSpec.result.version });
-        this.setApiSpecStatus(spec.id, { state: 'ok', version: loadedSpec.result.version, head: loadedSpec.result.version, commit: loadedSpec.result.commit, date: loadedSpec.result.date, checkedAt: Date.now(), message: '', newer: '', silent: '' });
+        this.setApiSpecStatus(spec.id, { state: 'ok', version: loadedSpec.result.version, head: loadedSpec.result.version, commit: loadedSpec.result.commit, date: loadedSpec.result.date, operations: apiSpecOperationCount(loadedSpec.spec), checkedAt: Date.now(), message: '', newer: '', silent: '' });
         if (!options.createCollections || !apiSpecHasOperations(loadedSpec.spec)) continue;
         const { collectionId } = await this.importOpenApiPayload(loadedSpec.spec, spec.name);
         if (await this.linkCollectionToApiSpec(collectionId, spec.id, loadedSpec.spec, loadedSpec.result.content)) created++;
@@ -203,6 +210,7 @@ export const apiSpecsFeature = {
     if (!spec || !this.guardWorkspaceWritable('Creating a collection')) return;
     try {
       const loadedSpec = await this.loadApiSpec(specId);
+      if (!apiSpecHasOperations(loadedSpec.spec)) throw new Error(`${spec.name} has no operations, so there are no requests to create. Its reference still shows the schemas and webhooks.`);
       const { collectionId, requestCount } = await this.importOpenApiPayload(loadedSpec.spec, spec.name);
       if (!await this.linkCollectionToApiSpec(collectionId, specId, loadedSpec.spec, loadedSpec.result.content)) {
         throw new Error('The collection was created, but Kurlo could not link it to the spec.');
@@ -395,7 +403,7 @@ export const apiSpecsFeature = {
       const silent = apiSpecSilentChange(readSeen()[key], { hash: headSpec.hash, version: headSpec.result.version });
       if (!silent.changed) writeSeen(key, silent.seen);
       const newer = source.git ? apiSpecNewerVersion(mode, spec.version || loadedSpec.result.version, head) : '';
-      this.setApiSpecStatus(specId, { state: 'ok', message: '', head, version: loadedSpec.result.version, commit: loadedSpec.result.commit, date: loadedSpec.result.date, newer, silent: silent.changed ? headSpec.result.version || API_SPEC_NO_VERSION : '', checkedAt: Date.now() });
+      this.setApiSpecStatus(specId, { state: 'ok', message: '', head, version: loadedSpec.result.version, commit: loadedSpec.result.commit, date: loadedSpec.result.date, operations: apiSpecOperationCount(loadedSpec.spec), newer, silent: silent.changed ? headSpec.result.version || API_SPEC_NO_VERSION : '', checkedAt: Date.now() });
     } catch (err) {
       this.setApiSpecStatus(specId, { state: 'error', message: err instanceof Error ? err.message : String(err), checkedAt: Date.now() });
     }
@@ -450,10 +458,47 @@ export const apiSpecsFeature = {
     if (this.topView === 'apispec') this.topView = this.apiSpecReturnView && this.apiSpecReturnView !== 'apispec' ? this.apiSpecReturnView : 'overview';
   },
 
-  openAddApiSpecs(this: ApiSpecsHost, sourceId = '') {
+  openAddApiSpecs(this: ApiSpecsHost, sourceId = '', file = '') {
     this.closeFloatingMenus();
     if (!this.guardWorkspaceWritable('Adding API specs')) return;
-    this.apiSpecDialog = { open: true, sourceId };
+    this.apiSpecDialog = file ? { open: true, sourceId: '', file } : { open: true, sourceId };
+  },
+
+  async addApiSpecFile(this: ApiSpecsHost & { addApiSpecSource: (source: ApiSpecSource, specs: ApiSpec[], options?: { createCollections?: boolean }) => Promise<boolean> }, path: string, options: { name?: string; createCollections?: boolean } = {}) {
+    const entered = path.trim();
+    if (!entered || !this.guardWorkspaceWritable('Adding API specs')) return false;
+    const resolved = entered.includes('{{') ? undefined : await resolveApiSpecFilePath(entered);
+    const stored = resolved?.relative || entered;
+    const apiSpecs = this.workspaceApiSpecs();
+    const existing = apiSpecs?.sources.find(source => source.file === stored || (resolved?.path && source.file === resolved.path));
+    const existingSpec = existing ? apiSpecs?.specs.find(spec => spec.source === existing.id) : undefined;
+    if (existingSpec) {
+      const toast = `${existingSpec.name} is already in API specs`;
+      this.collectionImportToast = toast;
+      setTimeout(() => { if (this.collectionImportToast === toast) this.collectionImportToast = ''; }, 3200);
+      this.openApiSpecView({ kind: 'reference', specId: existingSpec.id, collectionId: '', version: '', operation: '', tab: 'operations', schema: '' });
+      return true;
+    }
+    let label = options.name?.trim() ?? '';
+    if (!label && resolved?.exists) label = (await readApiSpecFile(resolved.path)).title?.trim() ?? '';
+    if (!label) label = apiSpecNameFromPath(stored);
+    const taken = [...(apiSpecs?.sources ?? []).map(source => source.id), ...(apiSpecs?.specs ?? []).map(spec => spec.id)];
+    const source: ApiSpecSource = { id: apiSpecId(label, taken), name: label, file: stored };
+    taken.push(source.id);
+    const spec: ApiSpec = { id: apiSpecId(label, taken), name: label, source: source.id };
+    return this.addApiSpecSource(source, [spec], { createCollections: options.createCollections });
+  },
+
+  async dropFilesOnApiSpecs(this: ApiSpecsHost & { importDroppedFiles: (paths: string[]) => Promise<void>; openAddApiSpecs: (sourceId?: string, file?: string) => void }, paths: string[]) {
+    const [path, ...rest] = paths;
+    if (!path) return;
+    const file = await readImportFile(path);
+    if (file.error || detectImportSource(file.name || path, file.content) !== 'openapi') {
+      await this.importDroppedFiles(paths);
+      return;
+    }
+    this.openAddApiSpecs('', file.path || path);
+    if (rest.length) await this.importDroppedFiles(rest);
   },
 
   closeAddApiSpecs(this: ApiSpecsHost) {

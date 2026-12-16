@@ -30,7 +30,7 @@
     if (checked) return;
     if (!repo) return;
     void (async () => {
-      const info = await inspectApiSpecRepo(repo, source?.branch ?? '', false);
+      const info = await inspectApiSpecRepo(repo, source?.branch ?? '', '', false);
       if (!info.error) {
         branches = info.branches;
         defaultBranch = info.defaultBranch;
@@ -178,8 +178,10 @@
                   <span role="cell">
                     {#if linked.length}
                       {#each linked as collection (collection.id)}<button class="btn-link" type="button" onclick={() => vm.openOpenApiSettings(collection.id)}>{collection.name}</button>{/each}
-                    {:else}
+                    {:else if status.operations > 0}
                       <button class="btn-link" type="button" onclick={() => vm.createCollectionFromApiSpec(spec.id)} disabled={vm.workspaceBlocked}>Create collection</button>
+                    {:else if status.operations === 0}
+                      <span class="apiref-muted">Reference only</span>
                     {/if}
                   </span>
                   <span role="cell" class="apispec-status" data-kind={statusKind(spec)}>{statusText(spec)}</span>

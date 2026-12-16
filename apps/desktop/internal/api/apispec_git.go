@@ -58,6 +58,7 @@ type APISpecRepoInfo struct {
 	Repo          string             `json:"repo"`
 	DefaultBranch string             `json:"defaultBranch"`
 	Branch        string             `json:"branch"`
+	Tag           string             `json:"tag,omitempty"`
 	Commit        string             `json:"commit"`
 	Branches      []string           `json:"branches"`
 	Tags          []string           `json:"tags"`
@@ -492,7 +493,7 @@ func apiSpecScanCandidate(name string) bool {
 	return base != "package.json" && base != "package-lock.json" && base != "tsconfig.json" && base != "composer.json"
 }
 
-func (r *apiSpecRepos) inspect(repo, branch string, fetch bool) APISpecRepoInfo {
+func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepoInfo {
 	repo, err := normalizeAPISpecRepo(repo)
 	if err != nil {
 		return APISpecRepoInfo{Error: err.Error()}
@@ -526,10 +527,24 @@ func (r *apiSpecRepos) inspect(repo, branch string, fetch bool) APISpecRepoInfo 
 		info.Error = fmt.Sprintf("%q is not a branch name", info.Branch)
 		return info
 	}
-	commit, err := apiSpecCommit(dir, "refs/heads/"+info.Branch)
-	if err != nil {
-		info.Error = fmt.Sprintf("The branch %s was not found in the repository.", info.Branch)
-		return info
+	info.Tag = strings.TrimSpace(tag)
+	var commit string
+	if info.Tag != "" {
+		if !validAPISpecRefName(info.Tag) {
+			info.Error = fmt.Sprintf("%q is not a tag name", info.Tag)
+			return info
+		}
+		commit, err = apiSpecCommit(dir, "refs/tags/"+info.Tag)
+		if err != nil {
+			info.Error = fmt.Sprintf("The tag %s was not found in the repository.", info.Tag)
+			return info
+		}
+	} else {
+		commit, err = apiSpecCommit(dir, "refs/heads/"+info.Branch)
+		if err != nil {
+			info.Error = fmt.Sprintf("The branch %s was not found in the repository.", info.Branch)
+			return info
+		}
 	}
 	info.Commit = commit
 	tree, err := apiSpecTree(dir, commit)

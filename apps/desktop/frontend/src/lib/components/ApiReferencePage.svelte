@@ -91,7 +91,11 @@
       }
       rawSpec = parsed;
       model = buildApiReference(parsed);
-      if (!view.operation && model.operations[0] && view.tab === 'operations') vm.setApiReferenceView({ operation: model.operations[0].key });
+      if (!view.operation && view.tab === 'operations') {
+        const first = model.operations[0] ?? model.webhooks[0];
+        if (first) vm.setApiReferenceView({ operation: first.key });
+        else if (model.schemaNames.length) vm.setApiReferenceView({ tab: 'schemas' });
+      }
     } catch (err) {
       if (seq !== loadSeq) return;
       model = null;
@@ -411,9 +415,11 @@
                 {#each linkedCollections as linked (linked.id)}
                   <button class="btn btn-ghost apiref-request" type="button" onclick={() => vm.openOpenApiSettings(linked.id)}><MenuIcon name="collection" />{linked.name}</button>
                 {/each}
-              {:else}
+              {:else if model.operations.length}
                 <p class="apiref-muted">No collection uses this spec yet.</p>
                 <button class="btn btn-secondary" type="button" onclick={() => spec && vm.createCollectionFromApiSpec(spec.id)} disabled={vm.workspaceBlocked}>Create collection from spec</button>
+              {:else}
+                <p class="apiref-muted">This spec has no operations, so it gets no collection.</p>
               {/if}
               {#if readCommit}<p class="apiref-muted apiref-mono">{readVersion ? `${readVersion} · ` : ''}{readCommit.slice(0, 8)}</p>{/if}
             </div>

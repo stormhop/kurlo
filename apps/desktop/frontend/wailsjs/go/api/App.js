@@ -478,8 +478,8 @@ export function GrpcStreamSend(arg1, arg2) {
   return window['go']['api']['App']['GrpcStreamSend'](arg1, arg2);
 }
 
-export function InspectAPISpecRepo(arg1, arg2, arg3) {
-  return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3);
+export function InspectAPISpecRepo(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3, arg4);
 }
 
 export function InspectRequestFile(arg1) {

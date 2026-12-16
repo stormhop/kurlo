@@ -379,6 +379,8 @@ class AppVM {
   declare setApiReferenceView: typeof apiSpecsFeature.setApiReferenceView;
   declare closeApiSpecView: typeof apiSpecsFeature.closeApiSpecView;
   declare openAddApiSpecs: typeof apiSpecsFeature.openAddApiSpecs;
+  declare addApiSpecFile: typeof apiSpecsFeature.addApiSpecFile;
+  declare dropFilesOnApiSpecs: typeof apiSpecsFeature.dropFilesOnApiSpecs;
   declare closeAddApiSpecs: typeof apiSpecsFeature.closeAddApiSpecs;
   declare tryApiOperation: typeof apiSpecsFeature.tryApiOperation;
   declare mockServerTargetCollectionId: typeof mockServerFeature.mockServerTargetCollectionId;
@@ -1613,7 +1615,7 @@ class AppVM {
   apiSpecSourceChecking = $state<Record<string, boolean>>({});
   apiSpecSourceErrors = $state<Record<string, string>>({});
   apiSpecView = $state<ApiSpecView | null>(null);
-  apiSpecDialog = $state<{ open: boolean; sourceId: string }>({ open: false, sourceId: '' });
+  apiSpecDialog = $state<{ open: boolean; sourceId: string; file?: string }>({ open: false, sourceId: '' });
   apiSpecReturnView: TopView = 'overview';
   trash = $state<TrashEntry[]>([]);
   undoEntryId = $state('');

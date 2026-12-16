@@ -70,7 +70,7 @@ func TestAPISpecRepoInspectFindsSpecsAndSharedFiles(t *testing.T) {
 		".github/openapi.yaml":   "openapi: 3.0.0\n",
 	})
 	repos := newAPISpecTestRepos(t)
-	info := repos.inspect(repo, "", false)
+	info := repos.inspect(repo, "", "", false)
 	if info.Error != "" {
 		t.Fatal(info.Error)
 	}
@@ -108,7 +108,7 @@ func TestAPISpecRepoInspectSortsFilesWithoutOperations(t *testing.T) {
 		"templates/api.yaml":          "openapi: 3.0.3\ninfo: {title: Template, version: 0.0.0}\npaths: {}\n",
 		"events/api.yaml":             "openapi: 3.1.0\ninfo: {title: Events, version: 1.0.0}\nwebhooks:\n  userCreated:\n    post: {responses: {\"200\": {description: ok}}}\n  userDeleted:\n    post: {responses: {\"200\": {description: ok}}}\n",
 	})
-	info := newAPISpecTestRepos(t).inspect(repo, "", false)
+	info := newAPISpecTestRepos(t).inspect(repo, "", "", false)
 	if info.Error != "" {
 		t.Fatal(info.Error)
 	}
@@ -224,17 +224,17 @@ func TestAPISpecRepoErrorsAreFriendly(t *testing.T) {
 	t.Parallel()
 	requireGitForTest(t)
 	repos := newAPISpecTestRepos(t)
-	if info := repos.inspect("", "", false); info.Error == "" {
+	if info := repos.inspect("", "", "", false); info.Error == "" {
 		t.Fatal("an empty address must fail")
 	}
-	if info := repos.inspect("--upload-pack=touch /tmp/x", "", false); !strings.Contains(info.Error, "not a repository address") {
+	if info := repos.inspect("--upload-pack=touch /tmp/x", "", "", false); !strings.Contains(info.Error, "not a repository address") {
 		t.Fatalf("an option must be refused: %+v", info)
 	}
-	if info := repos.inspect("ext::sh -c touch% /tmp/pwned", "", false); !strings.Contains(info.Error, "Kurlo can fetch") {
+	if info := repos.inspect("ext::sh -c touch% /tmp/pwned", "", "", false); !strings.Contains(info.Error, "Kurlo can fetch") {
 		t.Fatalf("ext transport must be refused: %+v", info)
 	}
 	missing := filepath.Join(t.TempDir(), "nope")
-	info := repos.inspect(missing, "", false)
+	info := repos.inspect(missing, "", "", false)
 	if info.Error == "" || strings.Contains(info.Error, "fatal:") {
 		t.Fatalf("missing repo error = %q", info.Error)
 	}
@@ -294,5 +294,60 @@ func TestOpenAPICheckReadsTheWorkspaceAPISpecFromGit(t *testing.T) {
 	stderr.Reset()
 	if code := RunOpenAPICLI([]string{"check", "Billing", "--workspace", root}, &stdout, &stderr); code != 1 || !strings.Contains(stdout.String(), "+ POST /refunds") {
 		t.Fatalf("moving the pin to 1.4.0 must report the new operation: code %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestAPISpecRepoInspectCountsLocalPathItemRefsAndSkipsTrace(t *testing.T) {
+	t.Parallel()
+	repo := apiSpecTestRepo(t)
+	apiSpecTestCommit(t, repo, "specs", map[string]string{
+		"refs/openapi.yaml":  "openapi: 3.1.0\ninfo: {title: Refs, version: 1.0.0}\npaths:\n  /me: {$ref: '#/components/pathItems/Me'}\n  /ping:\n    get: {$ref: '#/components/x-operations/Ping'}\n    trace: {responses: {}}\ncomponents:\n  pathItems:\n    Me:\n      get: {responses: {}}\n      post: {responses: {}}\n  x-operations:\n    Ping: {responses: {}}\n",
+		"trace/openapi.yaml": "openapi: 3.0.3\ninfo: {title: Trace, version: 1.0.0}\npaths:\n  /debug:\n    trace: {responses: {}}\n",
+	})
+	info := newAPISpecTestRepos(t).inspect(repo, "", "", false)
+	if info.Error != "" {
+		t.Fatal(info.Error)
+	}
+	byPath := map[string]APISpecCandidate{}
+	for _, candidate := range info.Candidates {
+		byPath[candidate.Path] = candidate
+	}
+	if byPath["refs/openapi.yaml"].Operations != 3 {
+		t.Fatalf("refs = %+v", byPath["refs/openapi.yaml"])
+	}
+	if byPath["trace/openapi.yaml"].Operations != 0 {
+		t.Fatalf("trace = %+v", byPath["trace/openapi.yaml"])
+	}
+}
+
+func TestAPISpecRepoInspectScansTheChosenTag(t *testing.T) {
+	t.Parallel()
+	repo := apiSpecTestRepo(t)
+	apiSpecTestCommit(t, repo, "v1", map[string]string{
+		"old/openapi.yaml": "openapi: 3.0.3\ninfo: {title: Old API, version: 1.0.0}\npaths:\n  /old:\n    get: {responses: {}}\n",
+	})
+	apiSpecTestGit(t, repo, "tag", "v1.0.0")
+	apiSpecTestGit(t, repo, "rm", "--quiet", "old/openapi.yaml")
+	apiSpecTestCommit(t, repo, "v2", map[string]string{
+		"new/openapi.yaml": "openapi: 3.0.3\ninfo: {title: New API, version: 2.0.0}\npaths:\n  /new:\n    get: {responses: {}}\n",
+	})
+	repos := newAPISpecTestRepos(t)
+	paths := func(info APISpecRepoInfo) []string {
+		var out []string
+		for _, candidate := range info.Candidates {
+			out = append(out, candidate.Path)
+		}
+		return out
+	}
+	branch := repos.inspect(repo, "", "", false)
+	if branch.Error != "" || branch.Tag != "" || strings.Join(paths(branch), ",") != "new/openapi.yaml" {
+		t.Fatalf("branch = %+v", branch)
+	}
+	tagged := repos.inspect(repo, "", "v1.0.0", false)
+	if tagged.Error != "" || tagged.Tag != "v1.0.0" || tagged.Branch != "main" || strings.Join(paths(tagged), ",") != "old/openapi.yaml" {
+		t.Fatalf("tagged = %+v", tagged)
+	}
+	if missing := repos.inspect(repo, "", "v9", false); !strings.Contains(missing.Error, "tag v9 was not found") {
+		t.Fatalf("missing = %+v", missing)
 	}
 }

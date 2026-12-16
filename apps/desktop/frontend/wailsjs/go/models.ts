@@ -102,6 +102,7 @@ export namespace api {
 	    repo: string;
 	    defaultBranch: string;
 	    branch: string;
+	    tag?: string;
 	    commit: string;
 	    branches: string[];
 	    tags: string[];
@@ -119,6 +120,7 @@ export namespace api {
 	        this.repo = source["repo"];
 	        this.defaultBranch = source["defaultBranch"];
 	        this.branch = source["branch"];
+	        this.tag = source["tag"];
 	        this.commit = source["commit"];
 	        this.branches = source["branches"];
 	        this.tags = source["tags"];

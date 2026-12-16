@@ -242,7 +242,7 @@ export function GrpcStreamEnd(arg1:string):Promise<model.GrpcStreamSendResult>;
 
 export function GrpcStreamSend(arg1:string,arg2:string):Promise<model.GrpcStreamSendResult>;
 
-export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:boolean):Promise<api.APISpecRepoInfo>;
+export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.APISpecRepoInfo>;
 
 export function InspectRequestFile(arg1:string):Promise<api.RequestFileInfo>;
 

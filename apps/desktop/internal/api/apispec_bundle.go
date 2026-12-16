@@ -127,6 +127,29 @@ func apiSpecInfo(root *yaml.Node) (title, version string) {
 	return apiSpecScalar(info, "title"), apiSpecScalar(info, "version")
 }
 
+var apiSpecOperationMethods = []string{"get", "put", "post", "delete", "options", "head", "patch"}
+
+func apiSpecLocalTarget(root, node *yaml.Node) *yaml.Node {
+	seen := map[string]bool{}
+	node = apiSpecDeref(node)
+	for node != nil && node.Kind == yaml.MappingNode {
+		ref := apiSpecScalar(node, "$ref")
+		if !strings.HasPrefix(ref, "#/") || seen[ref] {
+			return node
+		}
+		seen[ref] = true
+		target := apiSpecDeref(root)
+		for _, part := range strings.Split(ref[2:], "/") {
+			target = apiSpecMapGet(target, strings.ReplaceAll(strings.ReplaceAll(part, "~1", "/"), "~0", "~"))
+			if target == nil {
+				return node
+			}
+		}
+		node = target
+	}
+	return node
+}
+
 func apiSpecOperationCount(root *yaml.Node) int {
 	paths := apiSpecMapGet(root, "paths")
 	if paths == nil || paths.Kind != yaml.MappingNode {
@@ -134,13 +157,13 @@ func apiSpecOperationCount(root *yaml.Node) int {
 	}
 	count := 0
 	for i := 1; i < len(paths.Content); i += 2 {
-		item := apiSpecDeref(paths.Content[i])
+		item := apiSpecLocalTarget(root, paths.Content[i])
 		if item == nil || item.Kind != yaml.MappingNode {
 			continue
 		}
-		for j := 0; j+1 < len(item.Content); j += 2 {
-			switch strings.ToLower(item.Content[j].Value) {
-			case "get", "put", "post", "delete", "options", "head", "patch", "trace":
+		for _, method := range apiSpecOperationMethods {
+			operation := apiSpecLocalTarget(root, apiSpecMapGet(item, method))
+			if operation != nil && operation.Kind == yaml.MappingNode {
 				count++
 			}
 		}

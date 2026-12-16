@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   apiSpecCandidateGroup,
   apiSpecHasOperations,
+  apiSpecOperationCount,
   apiSpecNameHints,
   filterApiSpecs,
   normalizeApiSpecSource,
@@ -183,6 +184,30 @@ describe('API spec names and candidates', () => {
     expect(apiSpecHasOperations({ paths: { '/me': { parameters: [] } } })).toBe(false);
     expect(apiSpecHasOperations({ paths: {}, webhooks: { created: { post: {} } } })).toBe(false);
     expect(apiSpecHasOperations(null)).toBe(false);
+  });
+
+  it('counts operations the way the reference and the import read them', async () => {
+    const { buildApiReference } = await import('../lib/apiReference');
+    const { openApiImportFromSpec } = await import('../lib/openapi');
+    const spec = {
+      openapi: '3.1.0',
+      info: { title: 'Refs', version: '1' },
+      paths: {
+        '/me': { $ref: '#/components/pathItems/Me' },
+        '/ping': { get: { $ref: '#/components/x-operations/Ping' }, trace: { responses: {} } },
+        '/debug': { trace: { responses: {} } },
+      },
+      components: {
+        pathItems: { Me: { get: { summary: 'Me', responses: {} }, post: { summary: 'Update me', responses: {} } } },
+        'x-operations': { Ping: { summary: 'Ping', responses: {} } },
+      },
+    };
+    const imported = openApiImportFromSpec(spec, 'c', 'Refs').requests.map(request => request.openapi).sort();
+    const reference = buildApiReference(spec).operations.map(operation => operation.key).sort();
+    expect(imported).toEqual(['GET /me', 'GET /ping', 'POST /me']);
+    expect(reference).toEqual(imported);
+    expect(apiSpecOperationCount(spec)).toBe(3);
+    expect(apiSpecHasOperations({ paths: { '/debug': { trace: {} } } })).toBe(false);
   });
 
   it('keeps a sorted list of ignored files on git sources only', () => {

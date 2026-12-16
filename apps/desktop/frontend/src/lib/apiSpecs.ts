@@ -59,11 +59,38 @@ export function apiSpecCandidateGroup(candidate: ApiSpecCandidate): ApiSpecCandi
   return candidate.operations > 0 || (candidate.webhooks ?? 0) > 0 ? 'spec' : 'empty';
 }
 
+export const API_SPEC_OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'] as const;
+
+function specRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function localRefTarget(root: unknown, value: unknown): unknown {
+  const seen = new Set<string>();
+  let current = value;
+  while (specRecord(current) && typeof current.$ref === 'string' && current.$ref.startsWith('#/') && !seen.has(current.$ref)) {
+    seen.add(current.$ref);
+    const next = current.$ref.slice(2).split('/').reduce((node: unknown, part) => specRecord(node) ? node[part.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined, root);
+    if (next === undefined) return current;
+    current = next;
+  }
+  return current;
+}
+
+export function apiSpecOperationCount(spec: unknown): number {
+  const paths = specRecord(spec) ? spec.paths : undefined;
+  if (!specRecord(paths)) return 0;
+  let count = 0;
+  for (const raw of Object.values(paths)) {
+    const item = localRefTarget(spec, raw);
+    if (!specRecord(item)) continue;
+    for (const method of API_SPEC_OPERATION_METHODS) if (specRecord(localRefTarget(spec, item[method]))) count++;
+  }
+  return count;
+}
+
 export function apiSpecHasOperations(spec: unknown): boolean {
-  const paths = spec && typeof spec === 'object' ? (spec as { paths?: unknown }).paths : undefined;
-  if (!paths || typeof paths !== 'object') return false;
-  const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
-  return Object.values(paths as Record<string, unknown>).some(item => item && typeof item === 'object' && Object.keys(item).some(key => methods.includes(key.toLowerCase())));
+  return apiSpecOperationCount(spec) > 0;
 }
 
 export function apiSpecNameHints(specs: ApiSpec[]): Record<string, string> {

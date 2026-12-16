@@ -3,6 +3,7 @@
   import AddCloseIcon from './AddCloseIcon.svelte';
   import Chevron from './Chevron.svelte';
   import { fixedPopover } from '../fixedPopover';
+  import { addFileDropZone } from '../fileDrop';
   import PaneResizer from './PaneResizer.svelte';
   import GitIcon from './GitIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -123,6 +124,12 @@
   }
 
   $effect(() => {
+    const element = sectionEl;
+    if (!element || workspaceBlocked) return;
+    return addFileDropZone(element, paths => { void vm.dropFilesOnApiSpecs(paths); });
+  });
+
+  $effect(() => {
     const parent = sectionEl?.parentElement;
     if (!parent) return;
     const update = () => { available = parent.clientHeight / rem(); };
@@ -134,7 +141,7 @@
 
 </script>
 
-<section class="apispec-sidebar" class:collapsed={!sectionOpen} class:sized={showResizer && height > 0} class:resizing bind:this={sectionEl} style:--apispec-sidebar-height={height > 0 ? `${Math.max(MIN_HEIGHT, Math.min(maxHeight, height))}rem` : undefined} aria-label="API specs">
+<section class="apispec-sidebar" class:collapsed={!sectionOpen} class:sized={showResizer && height > 0} class:resizing bind:this={sectionEl} style="--wails-drop-target: drop" style:--apispec-sidebar-height={height > 0 ? `${Math.max(MIN_HEIGHT, Math.min(maxHeight, height))}rem` : undefined} aria-label="API specs">
   {#if showResizer}
     <PaneResizer bind:value={height} bind:resizing min={MIN_HEIGHT} max={maxHeight} side="end" orientation="horizontal" label="Resize API specs" storageKey={HEIGHT_KEY} onstart={syncHeight} />
   {/if}

@@ -7,7 +7,7 @@ Import an OpenAPI or Swagger spec to get a collection you can send straight away
 
 ## From OpenAPI / Swagger
 
-Select **OpenAPI / Swagger** in **Import collection**, click **Import**, and choose a JSON or YAML spec. Kurlo builds one request per operation, grouped into folders by the operation's first tag, with the summary as the request name and the description as its Docs tab. The YAML that spec generators such as Jackson and springdoc write is read as is, including lists at the same indent as their key, quoted strings that continue over several lines and `[...]` or `{...}` collections split over several lines. A YAML file with several documents separated by `---` is rejected with a message rather than merged.
+Select **OpenAPI / Swagger** in **Import collection**, click **Import**, and choose a JSON or YAML spec. A spec file dropped onto the window goes to [API specs](/docs/guides/openapi-sync/api-specs/#specs-from-a-url-or-a-file) instead, with a collection linked to it. Kurlo builds one request per operation, grouped into folders by the operation's first tag, with the summary as the request name and the description as its Docs tab. The YAML that spec generators such as Jackson and springdoc write is read as is, including lists at the same indent as their key, quoted strings that continue over several lines and `[...]` or `{...}` collections split over several lines. A YAML file with several documents separated by `---` is rejected with a message rather than merged.
 
 The point is a collection you can send straight away, so three things land on the collection rather than being baked into each request:
 

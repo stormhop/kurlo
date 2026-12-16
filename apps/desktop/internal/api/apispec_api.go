@@ -66,8 +66,8 @@ func bundleLocalAPISpec(absPath, content string) APISpecReadResult {
 	return APISpecReadResult{Content: string(data), Title: title, Version: version, Files: files, Warnings: bundle.warnings}
 }
 
-func (a *App) InspectAPISpecRepo(repo, branch string, fetch bool) APISpecRepoInfo {
-	return defaultAPISpecRepos.inspect(repo, branch, fetch)
+func (a *App) InspectAPISpecRepo(repo, branch, tag string, fetch bool) APISpecRepoInfo {
+	return defaultAPISpecRepos.inspect(repo, branch, tag, fetch)
 }
 
 func (a *App) FetchAPISpecRepo(repo string) APISpecVersionsResult {

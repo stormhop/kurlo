@@ -31,6 +31,7 @@ shorter.
 
 ### Changed
 
+- **Dropping an OpenAPI file** onto the window adds it to [API specs](/docs/guides/openapi-sync/api-specs/#specs-from-a-url-or-a-file) with a linked collection; drop it on **API specs** to choose in the dialog.
 - **Script snippets** go in at the [cursor](/docs/guides/scripting/#work-in-long-scripts) instead of the end of the script.
 - **Folder settings** open when you [click the folder name](/docs/guides/collection-defaults/folders/) in the sidebar.
 - **[Find and replace](/docs/guides/scripting/#work-in-long-scripts)** in code editors opens as a compact box in the corner, with the replace row behind an arrow or `Ctrl+H` (`Cmd+Option+F` on macOS).

@@ -118,6 +118,7 @@ function fileSegmentForExport(name: string) {
 }
 
 type ImportExportHost = {
+  addApiSpecFile: (path: string, options?: { name?: string; createCollections?: boolean }) => Promise<boolean>;
   requestsForStore: (requests: SavedRequest[]) => SavedRequest[];
   environmentsForStore: (environments: Environment[]) => Environment[];
   globalsForStore: () => KVRow[];
@@ -287,6 +288,10 @@ export const importExportFeature = {
         continue;
       }
       const source = file.error ? null : detectImportSource(name, file.content);
+      if (source === 'openapi') {
+        await this.addApiSpecFile(file.path || path, { createCollections: true });
+        continue;
+      }
       if (!source) {
         this.collectionImportToast = file.error ? `Import failed: ${file.error}` : `Kurlo can't import ${name}`;
         setTimeout(() => (this.collectionImportToast = ''), 3200);

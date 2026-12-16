@@ -282,10 +282,30 @@
 
 .apispec-add-candidates-head {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
   padding-bottom: var(--space-1-5);
   color: var(--text-3);
   font-size: var(--text-label);
+}
+
+.apispec-add-candidates-head .apispec-add-candidates-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.apispec-add-toggle {
+  font-size: var(--text-label);
+}
+
+.apispec-add-filter {
+  width: 100%;
+  margin-bottom: var(--space-1-5);
+}
+
+.apispec-add-truncated {
+  margin: 0 0 var(--space-1-5);
+  color: var(--warning);
 }
 
 .apispec-add-candidates-title {
@@ -1082,4 +1102,14 @@
 
 .apispec-add-path[data-state='missing'] {
   color: var(--warning);
+}
+
+.apispec-sidebar.wails-drop-target-active {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  background: var(--accent-dim);
+}
+
+.dialog-backdrop.wails-drop-target-active .apispec-add {
+  outline: 2px solid var(--accent);
 }

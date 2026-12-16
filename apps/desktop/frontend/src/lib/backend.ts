@@ -477,7 +477,7 @@ export async function readOpenApiSourceFile(source: string): Promise<OpenApiSpec
 
 export type ApiSpecLocation = { repo: string; follow: string; branch: string; path: string; version: string };
 export type ApiSpecCandidate = { path: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; webhooks?: number; refFiles: number; referencedBy: number; error?: string };
-export type ApiSpecRepoInfo = { repo: string; defaultBranch: string; branch: string; commit: string; branches: string[]; tags: string[]; candidates: ApiSpecCandidate[]; fetchedAt: number; truncated?: boolean; error?: string };
+export type ApiSpecRepoInfo = { repo: string; defaultBranch: string; branch: string; tag?: string; commit: string; branches: string[]; tags: string[]; candidates: ApiSpecCandidate[]; fetchedAt: number; truncated?: boolean; error?: string };
 export type ApiSpecVersion = { version: string; commit: string; date: string; latest?: boolean };
 export type ApiSpecVersionsResult = { follow: string; versions: ApiSpecVersion[]; head: string; fetchedAt: number; error?: string };
 export type ApiSpecReadResult = { content: string; title: string; version: string; ref: string; commit: string; date: string; files: string[]; warnings?: string[]; fetchedAt: number; error?: string };
@@ -488,8 +488,8 @@ function emptyApiSpecRead(error: string): ApiSpecReadResult {
   return { content: '', title: '', version: '', ref: '', commit: '', date: '', files: [], fetchedAt: 0, error };
 }
 
-export async function inspectApiSpecRepo(repo: string, branch: string, fetch: boolean): Promise<ApiSpecRepoInfo> {
-  const result = await window.go?.api?.App?.InspectAPISpecRepo?.(repo, branch, fetch) as ApiSpecRepoInfo | undefined;
+export async function inspectApiSpecRepo(repo: string, branch: string, tag: string, fetch: boolean): Promise<ApiSpecRepoInfo> {
+  const result = await window.go?.api?.App?.InspectAPISpecRepo?.(repo, branch, tag, fetch) as ApiSpecRepoInfo | undefined;
   if (!result) return { repo, defaultBranch: '', branch: '', commit: '', branches: [], tags: [], candidates: [], fetchedAt: 0, error: NO_BRIDGE_API_SPECS };
   return { ...result, branches: result.branches ?? [], tags: result.tags ?? [], candidates: result.candidates ?? [] };
 }
