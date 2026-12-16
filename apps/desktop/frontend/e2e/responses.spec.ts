@@ -767,6 +767,32 @@ async function sendBody(page: Page, body: string) {
   return page.getByRole('textbox', { name: 'Response body', exact: true });
 }
 
+test('folds a block that holds a search match while the search has text', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  const viewer = await sendBody(page, JSON.stringify({ id: 7, customer: { name: 'Ada', address: { city: 'London' } }, items: [{ sku: 'A1' }] }));
+  await expect(viewer.locator('.response-line')).toHaveCount(14);
+
+  await page.getByRole('button', { name: 'Search response', exact: true }).click();
+  await page.getByLabel('Search response body').fill('London');
+  await expect(viewer.locator('.rsp-search-current')).toHaveText('London');
+
+  await viewer.getByRole('button', { name: 'Fold lines 3–8' }).click();
+  await expect(viewer.getByRole('button', { name: 'Unfold lines 3–8' })).toBeVisible();
+  await expect(viewer.locator('.response-line')).toHaveCount(9);
+
+  await page.getByLabel('Search response body').press('Enter');
+  await expect(viewer.locator('.rsp-search-current')).toHaveText('London');
+  await expect(viewer.locator('.response-line')).toHaveCount(14);
+
+  await page.getByRole('button', { name: 'Search response', exact: true }).click();
+  await expect(page.getByLabel('Search response body')).toHaveCount(0);
+  await viewer.getByRole('button', { name: 'Fold lines 3–8' }).click();
+  await expect(viewer.locator('.response-line')).toHaveCount(9);
+  await viewer.getByRole('button', { name: 'Fold lines 1–14' }).click();
+  await expect(viewer.locator('.response-line')).toHaveCount(1);
+});
+
 test('opens the response search with Ctrl+F when the response has focus', async ({ page }) => {
   await installKurloBridge(page);
   await page.goto('/');

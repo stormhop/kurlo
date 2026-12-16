@@ -1329,6 +1329,7 @@ class AppVM {
   responseFilter = $state('');
   responseFilterQuery = $state('');
   responseSearchIndex = $state(0);
+  responseSearchReveal = $state(0);
   responseSearchTotal = $state(0);
   responseSearchCounting = $state(false);
   response = $state<HttpResponse | null>(null);

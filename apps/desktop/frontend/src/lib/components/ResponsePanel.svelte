@@ -597,6 +597,7 @@
           search={responseSearch}
           searchIndex={responseSearchIndex}
           searchOptions={vm.responseSearchOptions}
+          revealSignal={vm.responseSearchReveal}
           virtualized={responseBodyVirtualized}
           page={responseBodyPage}
           bind:folded={foldedLines}

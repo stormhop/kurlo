@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { flushSync } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import { uiScale } from '../uiScale';
   import {
     buildResponseMatchOffsets,
@@ -24,6 +24,7 @@
     search,
     searchIndex,
     searchOptions = {},
+    revealSignal = 0,
     virtualized,
     page,
     folded = $bindable(new Set<number>()),
@@ -37,6 +38,7 @@
     search: string;
     searchIndex: number;
     searchOptions?: ResponseSearchOptions;
+    revealSignal?: number;
     virtualized: boolean;
     page: number;
     folded?: Set<number>;
@@ -329,26 +331,36 @@
 
   $effect(() => {
     const line = currentMatchLine;
-    if (line < 0 || !folded.size) return;
-    const next = unfoldAround(line, foldRegions, folded);
-    if (next !== folded) folded = next;
+    const regions = foldRegions;
+    void revealSignal;
+    if (line < 0) return;
+    untrack(() => {
+      if (!folded.size) return;
+      const next = unfoldAround(line, regions, folded);
+      if (next !== folded) folded = next;
+    });
   });
 
   $effect(() => {
     const line = currentMatchLine;
-    if (line < 0 || !viewer) return;
-    if (virtualized) {
-      const position = displayLines.indexOf(line);
-      if (position < 0) return;
-      const targetTop = position * lineHeight;
-      const targetBottom = targetTop + lineHeight;
-      if (targetTop < viewer.scrollTop || targetBottom > viewer.scrollTop + viewer.clientHeight) {
-        const nextTop = Math.max(0, targetTop - Math.floor(viewer.clientHeight / 2));
-        viewer.scrollTop = nextTop;
-        scrollTop = nextTop;
+    const node = viewer;
+    void searchIndex;
+    void revealSignal;
+    if (line < 0 || !node) return;
+    untrack(() => {
+      if (virtualized) {
+        const position = displayLines.indexOf(line);
+        if (position < 0) return;
+        const targetTop = position * lineHeight;
+        const targetBottom = targetTop + lineHeight;
+        if (targetTop < node.scrollTop || targetBottom > node.scrollTop + node.clientHeight) {
+          const nextTop = Math.max(0, targetTop - Math.floor(node.clientHeight / 2));
+          node.scrollTop = nextTop;
+          scrollTop = nextTop;
+        }
       }
-    }
-    queueMicrotask(revealCurrentMatch);
+      queueMicrotask(revealCurrentMatch);
+    });
   });
 </script>
 

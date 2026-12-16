@@ -30,7 +30,7 @@ Hover over the body to see an arrow next to the line number of each JSON object 
 
 **Fold all** next to the response actions folds every block below the top level, so you can open the structure one level at a time. When anything is folded, the same button shows **Unfold all**. Line numbers keep their original values, so you can see how many lines a folded block hides.
 
-Search also looks inside folded blocks and unfolds the block that holds the current match.
+Search also looks inside folded blocks and unfolds the block that holds the current match when you move to it. You can fold that block again while the query is still in the search bar.
 
 ## Scrolling with the middle button
 

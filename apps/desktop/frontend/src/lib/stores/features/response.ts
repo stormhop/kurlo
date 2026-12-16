@@ -74,6 +74,7 @@ type ResponseHost = {
   responseSearchOptions: ResponseSearchOptions;
   responseSearchCounting: boolean;
   responseSearchIndex: number;
+  responseSearchReveal: number;
   responseSearchOpen: boolean;
   responseSearchTotal: number;
   responseTab: ResponseTab;
@@ -450,12 +451,14 @@ export const responseFeature = {
   nextResponseMatch(this: ResponseHost) {
     if (!this.responseSearchTotal) return;
     this.responseSearchIndex = (this.safeResponseSearchIndex + 1) % this.responseSearchTotal;
+    this.responseSearchReveal += 1;
     this.scrollCurrentSearchMatch();
   },
 
   prevResponseMatch(this: ResponseHost) {
     if (!this.responseSearchTotal) return;
     this.responseSearchIndex = (this.safeResponseSearchIndex - 1 + this.responseSearchTotal) % this.responseSearchTotal;
+    this.responseSearchReveal += 1;
     this.scrollCurrentSearchMatch();
   },
 
