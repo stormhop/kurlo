@@ -604,12 +604,10 @@
   visibility: visible;
 }
 .variable-menu {
-  position: absolute;
-  z-index: 140;
-  top: calc(100% + 0.25rem);
-  left: 0;
-  width: min(22.5rem, max(100%, 13.75rem));
-  max-height: 13.75rem;
+  position: fixed;
+  z-index: 170;
+  width: var(--popup-width, 16.25rem);
+  max-height: var(--popup-max-height, 13.75rem);
   overflow: auto;
 }
 .variable-menu button {
@@ -637,13 +635,23 @@
 .variable-menu-panel {
   display: flex;
   flex-direction: column;
-  width: min(26.25rem, max(100%, 16.25rem));
-  max-height: none;
-  overflow: hidden;
+  width: max-content;
+  min-width: var(--popup-width, 16.25rem);
+  max-width: min(26.25rem, calc(100vw - 1rem));
+  overflow: clip;
 }
 .variable-menu-list {
+  display: grid;
+  grid-template-columns: minmax(5rem, max-content) minmax(5rem, 1fr);
+  align-content: start;
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: 13.75rem;
   overflow-y: auto;
+}
+.variable-menu-list > .menu-item {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 .variable-menu-preview {
   max-height: 8.5rem;
@@ -777,14 +785,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.input-picker-menu {
-  position: fixed;
-  z-index: 170;
-  top: var(--picker-top, calc(100% + 0.25rem));
-  left: var(--picker-left, 0);
-  width: var(--picker-width, min(26.25rem, max(100%, 16.25rem)));
-  max-height: var(--picker-max-height, 13.75rem);
 }
 .input-picker-menu .input-picker-option {
   grid-template-columns: minmax(0, 1fr);

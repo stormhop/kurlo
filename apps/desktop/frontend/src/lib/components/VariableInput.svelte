@@ -61,10 +61,8 @@
   const validationId = `input-validation-${Math.random().toString(36).slice(2)}`;
   let pickerOpen = $state(false);
   let pickerActiveIndex = $state(0);
-  let pickerTop = $state(0);
-  let pickerLeft = $state(0);
-  let pickerWidth = $state(260);
-  let pickerMaxHeight = $state(220);
+  let popupStyle = $state('');
+  let menuPanelEl = $state<HTMLDivElement | undefined>();
   let focused = $state(false);
   let caretAtEnd = $state(true);
   let ghostDismissedFor = $state<string | null>(null);
@@ -341,28 +339,44 @@
     if (open) {
       pickerOpen = false;
       closeHover();
+      positionPopup();
     }
     activeIndex = Math.min(activeIndex, Math.max(0, matches.length - 1));
   }
 
-  function positionPicker() {
+  function positionPopup() {
     if (!inputRef) return;
     const rect = inputRef.getBoundingClientRect();
     const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-    const desiredWidth = Math.min(420, Math.max(260, rect.width));
-    pickerTop = rect.bottom + 4;
-    pickerLeft = Math.max(8, Math.min(rect.left, viewportWidth - desiredWidth - 8));
-    pickerWidth = desiredWidth;
-    pickerMaxHeight = Math.max(120, Math.min(260, viewportHeight - pickerTop - 12));
+    const preferred = open ? 360 : 260;
+    const width = Math.min(420, Math.max(260, rect.width));
+    const left = Math.max(8, Math.min(rect.left, viewportWidth - (open ? 420 : width) - 8));
+    const below = viewportHeight - rect.bottom - 16;
+    const above = rect.top - 16;
+    const flip = below < Math.min(preferred, 160) && above > below;
+    const room = Math.max(120, Math.min(preferred, flip ? above : below));
+    const vertical = flip ? `top: auto; bottom: ${viewportHeight - rect.top + 4}px` : `top: ${rect.bottom + 4}px; bottom: auto`;
+    popupStyle = `${vertical}; left: ${left}px; --popup-width: ${width}px; --popup-max-height: ${room}px`;
   }
+
+  $effect(() => {
+    if (!open && !pickerOpen) return;
+    const reposition = () => positionPopup();
+    window.addEventListener('scroll', reposition, { capture: true, passive: true });
+    window.addEventListener('resize', reposition);
+    return () => {
+      window.removeEventListener('scroll', reposition, { capture: true });
+      window.removeEventListener('resize', reposition);
+    };
+  });
 
   function refreshPicker() {
     if (suppressPickerRefresh || open || triggerRange() || !pickerMatches.length) {
       pickerOpen = false;
       return;
     }
-    positionPicker();
+    positionPopup();
     pickerOpen = true;
     closeHover();
     pickerActiveIndex = Math.min(pickerActiveIndex, Math.max(0, pickerMatches.length - 1));
@@ -481,7 +495,7 @@
 
   function onFocusOut(event: FocusEvent) {
     const next = event.relatedTarget;
-    if (!(next instanceof Node) || !wrap?.contains(next)) {
+    if (!(next instanceof Node) || !(wrap?.contains(next) || menuPanelEl?.contains(next))) {
       focused = false;
       open = false;
       pickerOpen = false;
@@ -550,7 +564,7 @@
       class="menu variable-menu input-picker-menu"
       role="listbox"
       aria-label={pickerLabel}
-      style="--picker-top: {pickerTop}px; --picker-left: {pickerLeft}px; --picker-width: {pickerWidth}px; --picker-max-height: {pickerMaxHeight}px"
+      style={popupStyle}
     >
       {#each pickerMatches as option, index (option)}
         <button
@@ -587,7 +601,7 @@
     </div>
   {/if}
   {#if open && matches.length}
-    <div class="menu variable-menu variable-menu-panel">
+    <div use:portal bind:this={menuPanelEl} class="menu variable-menu variable-menu-panel" style={popupStyle} role="presentation" onmousedown={(event) => event.preventDefault()}>
       <div class="variable-menu-list" bind:this={menuListEl} role="listbox" aria-label="Environment variables" tabindex="-1" onmouseleave={() => clearTimeout(menuHoverTimer)}>
         {#each matches as variable, index (variable.key)}
           <button class="menu-item"

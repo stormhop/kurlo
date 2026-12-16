@@ -148,3 +148,41 @@ test('imports an HTTP file query into the editor and preserves every occurrence 
   await expect(page.getByLabel('Request URL')).toHaveValue('http://127.0.0.1:9000/items?tag=green&tag=blue&limit=2');
   await page.screenshot({ path: screenshotPath('query-editor-http-edited.png'), animations: 'disabled' });
 });
+
+test('the variable menu in a params cell is never cut off by the table and shows long names in full', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false, {
+    activeEnvironmentId: 'env-dev',
+    environments: [{ id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: [
+      { key: 'project_id', value: '1844', enabled: true },
+      { key: 'very_long_project_identifier_key', value: '{"user":"0.4.4","build":17}', enabled: true },
+    ] }],
+    collections: [{ id: 'menu-col', workspaceId: 'workspace-e2e', name: 'Menu' }],
+    requests: [{ id: 'menu', name: 'Menu', collectionId: 'menu-col', collection: 'Menu', requestType: 'http', method: 'GET', url: 'https://example.test/items', auth: { type: 'none' } }],
+    activeId: 'menu', openIds: ['menu'],
+  });
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto('/');
+  await chooseRequestSection(page, 'Params');
+  await page.locator('[data-testid="params-row"]').first().getByPlaceholder('Value').click();
+  await page.keyboard.type('{{');
+  const menu = page.getByRole('listbox', { name: 'Environment variables' });
+  const options = menu.getByRole('option');
+  await expect(options).toHaveCount(2);
+  for (const option of await options.all()) {
+    const visible = await option.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const corner = document.elementFromPoint(box.right - 4, box.bottom - 4);
+      return Boolean(corner && node.contains(corner));
+    });
+    expect(visible).toBe(true);
+  }
+  const key = options.nth(1).locator('.variable-menu-key');
+  await expect(key).toHaveText('very_long_project_identifier_key');
+  expect(await key.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.screenshot({ path: screenshotPath('params-variable-menu.png'), animations: 'disabled' });
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-testid="params-row"]').first().getByPlaceholder('Value')).toHaveValue('{{very_long_project_identifier_key}}');
+  await expect(menu).toHaveCount(0);
+});
