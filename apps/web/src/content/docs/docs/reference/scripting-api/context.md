@@ -41,8 +41,6 @@ if (pm.environment.get("mode") !== "live") pm.execution.skipRequest()
 
 ## `pm.execution.setNextRequest(nameOrId)`
 
-**Unreleased.** `setNextRequest` will be available in a future Kurlo release.
-
 In a collection run, chooses the request that runs after this one. Pass a request's name or ID; `null` ends the current iteration. The last call wins, and a call in the test script wins over one in the pre-request script. `postman.setNextRequest` is the same function.
 
 ```js

@@ -27,8 +27,6 @@ See [Authentication](/docs/guides/authentication/) for each supported scheme.
 
 ## Scripts and tests
 
-**Unreleased.** The new test script order will be available in a future Kurlo release. In 3.3.2, tests run from the request through its folders, innermost first, to the collection.
-
 Pre-request scripts and tests each run from the collection down to the request.
 
 1. Collection pre-request script.

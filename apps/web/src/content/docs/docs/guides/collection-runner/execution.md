@@ -21,8 +21,6 @@ Iterations are ignored when a data file is loaded; the number of rows in the fil
 
 ## Choose the next request
 
-**Unreleased.** `setNextRequest` will be available in a future Kurlo release.
-
 A pre-request script or test script can repeat a request or jump ahead in a sequential run. For example, put this in the **Tests** tab of **Poll job** to repeat it until the job finishes, then run **Report**.
 
 ```js

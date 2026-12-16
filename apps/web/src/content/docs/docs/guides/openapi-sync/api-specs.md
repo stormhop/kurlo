@@ -3,8 +3,6 @@ title: "API specs and reference"
 description: "List the OpenAPI specs a workspace depends on, read them from a Git repository by version, and browse each one as an API reference."
 ---
 
-**Unreleased.** API specs from Git and the API reference will be available in a future Kurlo release.
-
 When your team writes the spec first and builds the server after it, the spec lives in its own repository and is the source of truth. List those specs in the workspace, read each one as an API reference next to your requests, and keep collections on the version you choose.
 
 ## Add specs from a Git repository

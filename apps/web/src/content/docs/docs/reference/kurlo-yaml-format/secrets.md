@@ -17,7 +17,7 @@ Kurlo replaces these fields with placeholders when writing YAML:
 
 - **Request, collection, and folder auth:** `bearerToken`, `basicPass`, `apiKeyValue`, `oauth2Secret`, `oauth2Token`, `oauth2RefreshToken`, `oauth2Password`, `oauth2AssertionPrivateKey`, `awsAccessKey`, `awsSecretKey`, `awsSessionToken`, `oauth1ConsumerSecret`, `oauth1Token`, `oauth1TokenSecret`, `oauth1PrivateKey`, `jwtSecret`, and `jwtPrivateKey`.
 - **Request settings:** `clientKeyPassword`.
-- **Rows with `secret: true`:** request `params`, `pathParams`, `vars`, `postResponseVars`, `headers`, `formRows`, `sioEvents`, `grpcMetadata`, and `mcpEnv` (unreleased); collection `headers` and `variables`; and environment `values`.
+- **Rows with `secret: true`:** request `params`, `pathParams`, `vars`, `postResponseVars`, `headers`, `formRows`, `sioEvents`, `grpcMetadata`, and `mcpEnv`; collection `headers` and `variables`; and environment `values`.
 
 Kurlo stores the actual values in its encrypted local `requests.json` profile. They are not part of the workspace directory or this shared public contract.
 

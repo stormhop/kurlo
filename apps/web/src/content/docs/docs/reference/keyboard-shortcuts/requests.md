@@ -5,7 +5,7 @@ description: "Keyboard shortcuts for sending requests, managing tabs and editing
 
 Default keyboard shortcuts for sending requests, switching and saving tabs, and working inside the request editor.
 
-Close shortcuts, including force close, skip [pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs) (unreleased).
+Close shortcuts, including force close, skip [pinned request tabs](/docs/guides/workspaces/requests/#pin-request-tabs).
 
 ## Requests
 
@@ -24,7 +24,7 @@ Close shortcuts, including force close, skip [pinned request tabs](/docs/guides/
 | `Shift Cmd/Ctrl S` | Save all requests |
 | `Shift Cmd/Ctrl C` | Copy the request as cURL |
 | `Shift Cmd/Ctrl F` | Find and replace in the request's collection or folder |
-| `Cmd/Ctrl B` | Beautify the code in the focused editor (unreleased) |
+| `Cmd/Ctrl B` | Beautify the code in the focused editor |
 | `Cmd/Ctrl 1` … `Cmd/Ctrl 8` | Switch to tab 1–8 |
 | `Cmd/Ctrl 9` | Switch to the last tab, whichever number it is |
 | `Shift Cmd/Ctrl [` / `Shift Cmd/Ctrl ]` | Previous / next tab |
@@ -41,9 +41,9 @@ The tab shortcuts follow the digit keys, not the characters they type, so `Cmd/C
 
 In the script editors and the **File** tab, `Cmd/Ctrl F` opens the editor's search box, and `Ctrl H` (`Cmd Option F` on macOS) opens it with the replace row. There and in the response search bar, `Alt C`, `Alt W` and `Alt R` turn match case, whole word and regular expression on or off, `Enter` and `Shift Enter` move between matches, as do `F3` and `Shift F3` or `Cmd/Ctrl G` and `Cmd/Ctrl Shift G`, also from the response body, and `Escape` closes the bar. These cannot be remapped.
 
-`Cmd/Ctrl B` formats JavaScript scripts, JSON, XML, HTML, GraphQL and the YAML in the **File** tab. It works on the editor that has focus; with no editor focused it formats the only code editor on screen. Undo with `Cmd/Ctrl Z` (unreleased).
+`Cmd/Ctrl B` formats JavaScript scripts, JSON, XML, HTML, GraphQL and the YAML in the **File** tab. It works on the editor that has focus; with no editor focused it formats the only code editor on screen. Undo with `Cmd/Ctrl Z`.
 
-In the script editors, `Cmd/Ctrl` + click on a function or variable, or `F12` with the cursor on it, jumps to its [declaration](/docs/guides/scripting/#work-in-long-scripts), and `Ctrl -` on macOS or `Alt ←` on Windows and Linux goes back to where you jumped from. These cannot be remapped either (unreleased).
+In the script editors, `Cmd/Ctrl` + click on a function or variable, or `F12` with the cursor on it, jumps to its [declaration](/docs/guides/scripting/#work-in-long-scripts), and `Ctrl -` on macOS or `Alt ←` on Windows and Linux goes back to where you jumped from. These cannot be remapped either.
 
 Two more work without a binding and cannot be remapped: `Enter` in the URL field sends the request — or connects a WebSocket, Socket.IO or SSE request — and a middle click on a tab closes it.
 

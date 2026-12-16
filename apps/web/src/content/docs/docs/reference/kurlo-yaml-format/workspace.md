@@ -86,7 +86,7 @@ Top-level `cookies` is optional and may hold saved workspace cookies; sensitive 
 
 ## API specs
 
-`apiSpecs` lists the [API specs](/docs/guides/openapi-sync/api-specs/) of the workspace (unreleased). Sources say where specs come from; specs name one file each and its pinned version. Specs are read only: Kurlo never writes to a source.
+`apiSpecs` lists the [API specs](/docs/guides/openapi-sync/api-specs/) of the workspace. Sources say where specs come from; specs name one file each and its pinned version. Specs are read only: Kurlo never writes to a source.
 
 ```yaml
 workspace:

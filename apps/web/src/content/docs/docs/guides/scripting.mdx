@@ -22,13 +22,11 @@ In a request, folder or collection script, type `pm.` to see the available membe
 
 ![Script completion menu showing an environment method, its signature and an example](../../../../assets/screenshots/script-completion-api.png)
 
-Kurlo also completes the other globals the sandbox provides (unreleased): `console.`, `JSON.`, `Math.`, `Object.`, `Array.`, `Number.`, `Date.`, `_.` for the built-in lodash subset and `CryptoJS.`, including `CryptoJS.enc.` and the `.toString()` of a hash. The lodash list shows only the functions Kurlo supports. Members of your own variables and of arrays are not completed.
+Kurlo also completes the other globals the sandbox provides: `console.`, `JSON.`, `Math.`, `Object.`, `Array.`, `Number.`, `Date.`, `_.` for the built-in lodash subset and `CryptoJS.`, including `CryptoJS.enc.` and the `.toString()` of a hash. The lodash list shows only the functions Kurlo supports. Members of your own variables and of arrays are not completed.
 
 Type the opening quote in `pm.environment.get("` to choose an enabled key from the active environment or its parents. The list shows names only. The other variable scopes offer their own keys. In a shared script, type `pm.info.requestName === "` to choose a saved request from the current collection.
 
 ## Work in long scripts
-
-**Unreleased.** Script editor navigation and Beautify will be available in a future Kurlo release.
 
 - **Go to a declaration.** Hold `Ctrl` (`Cmd` on macOS) and click a function or variable to jump to where it is declared: the `function`, `let`, `const`, `var` or `class` line, a parameter, a `catch` binding or a destructured name. Names under the pointer are underlined while the key is held. `F12` does the same for the name at the cursor. Press `Ctrl -` on macOS or `Alt ←` on Windows and Linux, or the back button of your mouse, to return to where you jumped from. Kurlo looks in the script you are editing and picks the nearest declaration in scope, so a parameter wins over a variable of the same name outside the function.
 - **Beautify.** Click **Beautify** above the script or press `Cmd/Ctrl B` to indent the script and put one statement on each line. `{{variables}}` are kept as they are, and `Cmd/Ctrl Z` brings the previous text back. The font and its size are in [Settings → Appearance](/docs/guides/settings/appearance/#code-font).

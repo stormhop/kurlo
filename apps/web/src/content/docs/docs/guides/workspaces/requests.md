@@ -53,8 +53,6 @@ Right-click a selected request to **Duplicate**, **Star** or **Unstar**, **Load 
 
 ## Pin request tabs
 
-**Unreleased.** Pinned tabs will be available in a future Kurlo release.
-
 Right-click a saved request tab and choose **Pin tab**. It stays on the left while the other tabs scroll. Pinning a preview keeps it open. Save a draft before pinning it.
 
 Pins and their order are shared across workspaces in the same storage location on this device. They survive a restart and stay out of Git. When space runs out, click **+N** to see all pins. In a very narrow window, the menu after **+** lists both pinned and ordinary tabs.

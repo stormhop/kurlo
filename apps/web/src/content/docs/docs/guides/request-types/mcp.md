@@ -9,7 +9,7 @@ An MCP request calls a [Model Context Protocol](https://modelcontextprotocol.io)
 
 ## Call a tool
 
-1. Choose **MCP** in the method menu and enter the server's HTTP endpoint in the URL bar. To run a command on this computer, see [Start a local server](#start-a-local-server) (unreleased).
+1. Choose **MCP** in the method menu and enter the server's HTTP endpoint in the URL bar. To run a command on this computer, see [Start a local server](#start-a-local-server).
 2. Press **Discover**. The panel names the server, its version and what it holds: tools, resources and prompts.
 3. Choose a method. For `tools/call`, `resources/read` or `prompts/get`, also choose the tool, resource or prompt.
 4. Fill in **Arguments**. Picking a tool seeds the editor from the tool's own input schema.
@@ -20,8 +20,6 @@ An MCP request calls a [Model Context Protocol](https://modelcontextprotocol.io)
 For servers reached over HTTP, Kurlo uses the usual HTTP settings for authentication, proxies, client certificates, redirects and response size.
 
 ## Start a local server
-
-**Unreleased.** MCP requests over stdio will be available in a future Kurlo release.
 
 Kurlo can start a local MCP server and exchange messages over its standard input and output. Check the command before running a request from a shared workspace. The program runs on your computer with your permissions.
 
@@ -43,7 +41,7 @@ The response panel shows the result and the raw exchange. Additional tabs appear
 - **Result** shows the content blocks, `structuredContent` and any `inputRequests` returned by the tool.
 - **Raw exchange** shows the JSON-RPC response, including individual frames for streamed HTTP responses.
 - **Notifications** lists progress and log messages received during the call.
-- **Server log** shows what a [local server](#start-a-local-server) wrote to stderr during the call. The first call includes the startup log (unreleased).
+- **Server log** shows what a [local server](#start-a-local-server) wrote to stderr during the call. The first call includes the startup log.
 
 ## What Kurlo checks for you
 
@@ -60,15 +58,15 @@ Most servers in use today were built for the earlier revisions **2025-11-25**, *
 
 To pin a revision, set `mcpProtocolVersion` on the request in its YAML file.
 
-Local servers start with an `initialize` handshake offering **2025-11-25** by default. Pin **2026-07-28** to skip the handshake for a stateless stdio server (unreleased).
+Local servers start with an `initialize` handshake offering **2025-11-25** by default. Pin **2026-07-28** to skip the handshake for a stateless stdio server.
 
 ## Limits and details
 
 - **Discovery.** **Discover** uses the server's declared capabilities to decide which of `tools/list`, `resources/list` and `prompts/list` to call.
 - **HTTP session handshake.** Kurlo uses the request's URL, headers and auth. The scripts run once around the call itself.
-- **Local commands** (unreleased). The program starts in your home folder, so use full paths for scripts. Kurlo passes arguments directly to the program. Shell operators and expressions such as pipes, `&&` and `$VAR` have no special meaning. On macOS and Linux, Kurlo also looks up programs in your login shell's `PATH`. The process inherits your environment plus the variables on the **Env** tab.
-- **Timeouts and cancellation** (unreleased). A local server has 30 seconds to answer `initialize`. Later calls use the request timeout. **Stop** cancels the call and leaves the process running. Quitting Kurlo stops all local servers.
-- **Local servers outside the app** (unreleased). `kurlo run` skips MCP requests, and the [MCP server](/docs/guides/mcp-server/) refuses to run one that starts a command, so an assistant cannot start programs through it.
+- **Local commands**. The program starts in your home folder, so use full paths for scripts. Kurlo passes arguments directly to the program. Shell operators and expressions such as pipes, `&&` and `$VAR` have no special meaning. On macOS and Linux, Kurlo also looks up programs in your login shell's `PATH`. The process inherits your environment plus the variables on the **Env** tab.
+- **Timeouts and cancellation**. A local server has 30 seconds to answer `initialize`. Later calls use the request timeout. **Stop** cancels the call and leaves the process running. Quitting Kurlo stops all local servers.
+- **Local servers outside the app**. `kurlo run` skips MCP requests, and the [MCP server](/docs/guides/mcp-server/) refuses to run one that starts a command, so an assistant cannot start programs through it.
 - **Not supported yet:** the old HTTP+SSE transport of revision `2024-11-05`, and `subscriptions/listen`.
 - **Sampling** is declined: Kurlo has no model of its own to answer with.
 

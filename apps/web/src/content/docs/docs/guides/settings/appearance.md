@@ -3,7 +3,7 @@ title: "Appearance"
 description: "Choose an app icon, set light and dark themes, and zoom the whole interface."
 ---
 
-Open **Settings → Appearance** to change the theme, interface size, and app icon (unreleased).
+Open **Settings → Appearance** to change the theme, interface size, and app icon.
 
 The **Mode** row chooses **Light**, **Dark**, or **System**, then select separate light and dark variants. Each variant is shown as a miniature of Kurlo in its own colours — sidebar, request bar, a table and a highlighted response — so you can compare them before switching. System mode follows the operating-system appearance and uses the matching selected variant.
 
@@ -24,13 +24,9 @@ On Windows and Linux Kurlo draws its own title bar: drag the top bar to move the
 
 ## Code font
 
-**Unreleased.** Code font settings will be available in a future Kurlo release.
-
 **Code font** and **Code font size** change the text in scripts, request bodies, messages and the other code editors, and in response bodies, raw responses, response diffs and message logs, without touching the rest of the interface. Type the name of a font installed on your computer, such as `JetBrains Mono`, or several names separated by commas; Kurlo uses the first one it finds and falls back to Geist Mono. Leave the field empty to go back to Geist Mono. **−** and **+** set the size from 10 to 24 px, and **Reset** returns to 12 px. The size adds to the zoom, so at 125% zoom a 16 px code font looks like 20 px. Both are stored on this device.
 
 ## App icon
-
-**Unreleased.** Choosing a built-in app icon will be available in a future Kurlo release.
 
 Select a bird in the **App icon** row. A check mark shows your choice. The first icon, **Classic**, restores the original. The icon stays the same when you switch themes or workspaces. Kurlo saves it on this device and reapplies it at launch.
 

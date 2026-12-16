@@ -3,8 +3,6 @@ title: "Track an OpenAPI repo and catch drift in CI"
 description: "Add an OpenAPI Git repository as an API spec, browse the API reference, sync collection changes, and check for drift with kurlo openapi check."
 ---
 
-**Unreleased.** Adding API specs from a Git repository and browsing the built-in API reference will be available in a future Kurlo release; syncing a collection from a URL or file and running `kurlo openapi check` already work in the current release.
-
 By the end of this tutorial, your workspace tracks an OpenAPI repository by version, shows a live API reference next to your requests, updates collections through three-way merge review, and fails CI when the contract drifts. It takes about fifteen minutes.
 
 ## 1. Add a Git repository of specs
