@@ -4,22 +4,25 @@
   let {
     mode = 'perched',
     envelope = false,
+    branch = false,
     size = '3rem',
     tone = 'brand',
   }: {
     mode?: 'perched' | 'flying' | 'still';
     envelope?: boolean;
+    branch?: boolean;
     size?: string;
     tone?: 'brand' | 'current';
   } = $props();
 
-  let height = $derived(envelope ? 560 : 460);
+  const width = $derived(branch ? 860 : 580);
+  const height = $derived(envelope ? 560 : branch ? 500 : 460);
 </script>
 
 <svg
   class="kurlo-bird kurlo-bird-bob kurlo-bird-{mode} kurlo-bird-tone-{tone}"
-  viewBox="220 290 580 {height}"
-  style={`width: ${size}; aspect-ratio: 580 / ${height}`}
+  viewBox="{branch ? 80 : 220} 290 {width} {height}"
+  style={`width: ${size}; aspect-ratio: ${width} / ${height}`}
   aria-hidden="true"
   focusable="false"
 >
@@ -33,6 +36,10 @@
     {#each BIRD_LEGS as leg (leg.x)}
       <rect class="kurlo-bird-body" x={leg.x} y={leg.y} width={leg.width} height={leg.height} rx="12" />
     {/each}
+    {#if branch}
+      <path class="kurlo-bird-branch" d="M 115 758 Q 242 719 390 729 T 803 683 M 257 732 Q 208 718 174 675" />
+      <path class="kurlo-bird-leaves" d="M 786 687 Q 786 589 893 572 Q 884 663 786 687 M 789 687 Q 850 645 924 695 Q 856 747 789 687" />
+    {/if}
     <path class="kurlo-bird-body" d={BIRD_BODY} />
     <path class="kurlo-bird-stripe" d={BIRD_STRIPE} />
     <circle class="kurlo-bird-eye" cx={BIRD_EYE.cx} cy={BIRD_EYE.cy} r={BIRD_EYE.r} />
@@ -88,6 +95,15 @@
   }
   .kurlo-bird-still .kurlo-bird-eye {
     animation: none;
+  }
+  .kurlo-bird-branch {
+    fill: none;
+    stroke: var(--text-3);
+    stroke-width: 32;
+    stroke-linecap: round;
+  }
+  .kurlo-bird-leaves {
+    fill: var(--success);
   }
   .kurlo-bird-perched.kurlo-bird-bob {
     animation: kurlo-bird-bob 2.6s ease-in-out 3;

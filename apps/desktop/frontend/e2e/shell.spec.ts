@@ -641,6 +641,12 @@ test.describe('Window title bar', () => {
       await page.goto('/');
       await expect(page.getByPlaceholder('Enter request URL or paste cURL…')).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.platform)).toBe(runtime.split('/')[0]);
+      const bird = page.locator('.workspace-mark .kurlo-bird-still');
+      await expect(bird).toBeVisible();
+      expect(await bird.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.classList.contains('sidebar-titlebar');
+      })).toBe(true);
       const minimise = page.getByRole('button', { name: 'Minimize' });
       if (ownControls) {
         await expect(minimise).toBeVisible();
@@ -652,6 +658,37 @@ test.describe('Window title bar', () => {
       }
     });
   }
+
+  test('keeps the bird on its branch in place and hides it when the workspace name needs the space', async ({ page }) => {
+    const name = 'Customer integrations and reporting';
+    await installKurloBridge(page, '', 'darwin/e2e', false, {
+      workspaces: [{ id: 'workspace-e2e', name }, { id: 'workspace-dev', name: 'Dev' }],
+    });
+    await page.goto('/');
+    const switcher = page.getByRole('button', { name: 'Workspace switcher' });
+    await expect(switcher).toHaveText(name);
+    const bird = page.locator('.workspace-mark .kurlo-bird');
+    await expect(bird).toBeAttached();
+    await expect(bird).toBeHidden();
+    const divider = page.getByLabel('Resize sidebar');
+    const box = (await divider.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 180, box.y + box.height / 2);
+    await page.mouse.up();
+    await expect(bird).toBeVisible();
+    await expect(bird.locator('.kurlo-bird-branch')).toBeVisible();
+    const birdBox = (await bird.boundingBox())!;
+    const switcherBox = (await switcher.boundingBox())!;
+    expect(birdBox.x).toBeGreaterThanOrEqual(80);
+    expect(birdBox.x + birdBox.width).toBeLessThan(switcherBox.x);
+    expect(birdBox.y + birdBox.height / 2).toBeCloseTo(switcherBox.y + switcherBox.height / 2, 0);
+    await switcher.click();
+    await page.getByRole('button', { name: /^Dev\b/ }).click();
+    await expect(switcher).toHaveText('Dev');
+    await expect(bird).toBeVisible();
+    expect(await bird.boundingBox()).toEqual(birdBox);
+  });
 
   test('keeps an empty spot to drag the window by however many tabs are open', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1100, height: 760 });
@@ -735,6 +772,7 @@ test.describe('Window title bar', () => {
     const hidden = await measure();
     await expect(page.locator('.workspace-searchbar .workspace-switcher')).toHaveCount(1);
     await expect(page.locator('.workspace-switcher.docked')).toHaveCount(0);
+    await expect(page.locator('.workspace-mark')).toHaveCount(0);
     expect(hidden.railLineTop).toBeCloseTo(hidden.barLineTop, 1);
     expect(hidden.buttonTop).toBe(open.buttonTop);
     await page.getByRole('button', { name: 'Collections' }).hover();

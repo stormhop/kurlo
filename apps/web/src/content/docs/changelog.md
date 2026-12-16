@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- **Title bar.** The Kurlo bird sits on a branch above the sidebar when there's room beside the workspace name.
 - **Code font and Beautify for scripts.** Pick the [code font and its size](/docs/guides/settings/appearance/#code-font) for code editors, and format scripts and bodies with **Beautify** or `Cmd/Ctrl B`.
 - **Script editor navigation.** `Cmd/Ctrl` + click or `F12` jumps to a function or variable's declaration, other occurrences of the selected name are highlighted, and long scripts reopen at the same line after you switch tabs or requests. [Work in long scripts](/docs/guides/scripting/#work-in-long-scripts).
 - **Syntax errors in scripts** are [marked on their line as you type](/docs/guides/scripting/#work-in-long-scripts), not only after the request is sent.

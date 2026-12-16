@@ -46,16 +46,35 @@
 }
 
 .shell > .workspace-switcher.docked {
+  --switcher-right: calc(var(--rail-w) + var(--sidebar-slide-w, 17.5rem) - var(--space-2));
   position: absolute;
   z-index: 46;
   top: calc((2.8125rem - var(--control-md)) / 2);
-  right: calc(100% - var(--rail-w) - var(--sidebar-slide-w, 17.5rem) + var(--space-2));
-  max-width: calc(var(--rail-w) + var(--sidebar-slide-w, 17.5rem) - var(--mac-traffic-w, 80px) - var(--space-3));
+  right: calc(100% - var(--switcher-right));
+  max-width: calc(var(--switcher-right) - var(--mac-traffic-w, 80px) - var(--space-1));
   clip-path: inset(-1rem calc(0px - var(--space-2)) -100vh -100vw);
   will-change: transform;
   transition: clip-path var(--sidebar-slide-dur, 0s) var(--sidebar-slide-ease, ease);
   -webkit-app-region: no-drag;
   --wails-draggable: no-drag;
+}
+
+.workspace-mark {
+  position: absolute;
+  right: 100%;
+  inset-block: 0;
+  width: calc(var(--switcher-right) - var(--mac-traffic-w, var(--rail-w)) - 100%);
+  display: grid;
+  grid-template-columns: 5.25rem;
+  place-items: center;
+  container: workspace-mark / inline-size;
+  pointer-events: none;
+}
+
+@container workspace-mark (max-width: 4.5rem) {
+  .workspace-mark .kurlo-bird {
+    visibility: hidden;
+  }
 }
 
 .shell.sidebar-hidden > .workspace-switcher.docked {
