@@ -193,6 +193,23 @@ test('the caret stays visible next to a highlighted bracket pair', async ({ page
   await expect.poll(async () => Math.abs(await caretX() - (close.x + close.width))).toBeLessThan(2);
 });
 
+async function settleCompletions(page: Page) {
+  await page.evaluate(() => new Promise<void>(resolve => {
+    const tooltip = document.querySelector('.cm-tooltip-autocomplete');
+    if (!tooltip) return resolve();
+    let timer = setTimeout(done, 150);
+    const observer = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(done, 150);
+    });
+    observer.observe(tooltip, { subtree: true, childList: true, attributes: true, characterData: true });
+    function done() {
+      observer.disconnect();
+      resolve();
+    }
+  }));
+}
+
 test('setNextRequest completes request names and inserts the ID of a repeated name', async ({ page }) => {
   await start(page, [
     request('one', 'One'),
@@ -211,13 +228,16 @@ test('setNextRequest completes request names and inserts the ID of a repeated na
   await reviewShot(page, { path: join(tmpdir(), 'kurlo-script-completion-next-request.png') });
   await page.keyboard.type('Log');
   await expect(options.locator('.cm-completionLabel')).toHaveText(['Login']);
+  await settleCompletions(page);
   await page.keyboard.press('Enter');
   await expect(pre.locator('.cm-line').first()).toHaveText('pm.execution.setNextRequest("Login")');
 
   await page.keyboard.press('End');
   await page.keyboard.type(';\npostman.setNextRequest("orders');
   await expect(options.locator('.cm-completionDetail')).toHaveText(['Shop · ID', 'Shop Copy · ID']);
+  await settleCompletions(page);
   await page.keyboard.press('ArrowDown');
+  await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(pre.locator('.cm-line').nth(1)).toHaveText('postman.setNextRequest("orders-b")');
 });
@@ -232,6 +252,7 @@ test('dot completion covers console, JSON, lodash and CryptoJS', async ({ page }
 
   await page.keyboard.type('const role = _.gro');
   await expect(options).toHaveText(['groupBy']);
+  await settleCompletions(page);
   await page.keyboard.press('Enter');
   await page.keyboard.type('(pm.request.body.json(), "type");\nconsole.');
   await expect(options).toHaveText(['debug', 'error', 'info', 'log', 'warn']);
@@ -240,12 +261,15 @@ test('dot completion covers console, JSON, lodash and CryptoJS', async ({ page }
   await expect(options).toHaveText(['stringify']);
   await expect(hint).toContainText('JSON.stringify(value, replacer?, space?): string');
   await reviewShot(page, { path: join(tmpdir(), 'kurlo-script-completion-globals.png') });
+  await settleCompletions(page);
   await page.keyboard.press('Enter');
   await page.keyboard.type('(role));\nconst sig = CryptoJS.HmacSHA256("x", "k").');
   await expect(options).toHaveText(['toString']);
+  await settleCompletions(page);
   await page.keyboard.press('Enter');
   await page.keyboard.type('(CryptoJS.enc.B');
   await expect(options).toHaveText(['Base64']);
+  await settleCompletions(page);
   await page.keyboard.press('Enter');
   await expect(pre.locator('.cm-line')).toHaveText([
     'const role = _.groupBy(pm.request.body.json(), "type");',
