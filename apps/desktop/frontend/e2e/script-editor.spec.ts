@@ -581,3 +581,22 @@ test('the wheel scrolls script and body completion lists', async ({ page }) => {
   await page.keyboard.type('{{var');
   await wheelOverList();
 });
+
+test('line numbers cover the code when a long script is scrolled sideways', async ({ page }) => {
+  const long = `pm.test("long", () => { const value = ${'"abcdefghij" + '.repeat(30)}"end"; });`;
+  await start(page, [request('one', 'One', { testScriptJs: `${long}\n${long}\n${long}` })]);
+  await chooseRequestSection(page, 'Scripts');
+  await scriptTab(page, 'Tests').click();
+  const editor = page.getByTestId('test-script-editor').locator('.cm-editor');
+  await scroller(editor).evaluate(node => { node.scrollLeft = 300; });
+  const gutters = editor.locator('.cm-gutters');
+  await expect.poll(() => gutters.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  const colors = await gutters.evaluate(node => {
+    let surface = node.closest('.cm-editor')!.parentElement;
+    while (surface && getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)') surface = surface.parentElement;
+    return { gutter: getComputedStyle(node).backgroundColor, surface: surface ? getComputedStyle(surface).backgroundColor : '' };
+  });
+  expect(colors.gutter).toBe(colors.surface);
+  expect(colors.gutter).toMatch(/^rgb\(/);
+  await page.screenshot({ path: join(tmpdir(), 'kurlo-script-gutter-scrolled.png'), animations: 'disabled' });
+});

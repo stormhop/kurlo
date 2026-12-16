@@ -22,6 +22,7 @@
   import { DYNAMIC_VARIABLES } from './dynamicVariables';
   import { maxLength as maxLengthFilter } from './editorLimit';
   import { registerEditorView, unregisterEditorView } from './editorViews';
+  import { syncGutterBackground } from './effectiveBackground';
   import { editorCanTakeFocus, restorableSelection, saveEditorView, savedEditorView, trackEditorPointer, type SavedEditorView } from './editorViewState';
   import type { EditorGhost } from './ghostText';
 
@@ -182,7 +183,7 @@
     },
     '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--accent-dim)', outline: 'none', boxShadow: 'inset 0 -1px 0 var(--accent)' },
     '.cm-gutters': {
-      backgroundColor: 'transparent',
+      backgroundColor: 'var(--cm-gutter-bg, transparent)',
       borderRight: 'none',
       color: 'var(--text-3)',
       userSelect: 'none',
@@ -1021,6 +1022,8 @@
     ];
   }
 
+  let stopGutterBackground: (() => void) | undefined;
+
   onMount(() => {
     currentViewStateKey = viewStateKey;
     const saved = savedEditorView(currentViewStateKey);
@@ -1036,6 +1039,7 @@
     });
     focusFromSavedState(view, saved);
     registerEditorView(view.dom, view, { format, canFormat });
+    if (!prose) stopGutterBackground = syncGutterBackground(view.dom, view.scrollDOM);
     lastLoadedLanguage = language;
     lastPlaceholder = singleLinePlaceholder;
     void reconfigureLanguage(language);
@@ -1090,6 +1094,7 @@
   });
 
   onDestroy(() => {
+    stopGutterBackground?.();
     languageLoadVersion += 1;
     if (view) rememberViewState(view);
     if (view) unregisterEditorView(view.dom);
