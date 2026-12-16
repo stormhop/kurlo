@@ -1178,3 +1178,36 @@ test('filters, copies, selects and wheel-scrolls script output', async ({ page }
   await filter.press('Escape');
   await expect(panel.locator('.test-row')).toHaveCount(60);
 });
+
+test('F3 and Ctrl+G step through response matches from the search field and the body', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  const viewer = await sendBody(page, JSON.stringify({ items: [{ city: 'London' }, { city: 'Paris' }, { city: 'London' }, { city: 'London' }] }));
+  const search = page.getByLabel('Search response body');
+  const count = page.locator('.response-search-count');
+
+  await viewer.click();
+  await page.keyboard.press('F3');
+  await expect(search).toBeFocused();
+  await search.fill('London');
+  await expect(count).toHaveText('1/3');
+  await search.press('F3');
+  await expect(count).toHaveText('2/3');
+  await search.press('Shift+F3');
+  await expect(count).toHaveText('1/3');
+  await search.press('Control+g');
+  await expect(count).toHaveText('2/3');
+  await search.press('Control+Shift+g');
+  await expect(count).toHaveText('1/3');
+
+  await viewer.click();
+  await page.keyboard.press('F3');
+  await expect(count).toHaveText('2/3');
+  await page.keyboard.press('F3');
+  await expect(count).toHaveText('3/3');
+  await page.keyboard.press('F3');
+  await expect(count).toHaveText('1/3');
+  await page.keyboard.press('Shift+F3');
+  await expect(count).toHaveText('3/3');
+  await expect(viewer.locator('.rsp-search-current')).toHaveText('London');
+});

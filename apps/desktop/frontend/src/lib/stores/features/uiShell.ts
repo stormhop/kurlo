@@ -13,6 +13,7 @@ import type { SettingsTab, TopView } from '../ui';
 import { shortcutComboLabel } from './preferences';
 import { toLogicalPx } from '../../uiScale';
 import { formatEditorAt, formatOnlyVisibleEditor } from '../../editorViews';
+import { findNextDirection } from './response';
 import { EMPTY_SELECTION, type RequestSelection } from '../../sidebarSelection';
 
 const SIDEBAR_MIN_WIDTH = 260;
@@ -190,6 +191,9 @@ type UiShellHost = {
   focusRequestUrl: () => void;
   focusSidebarSearch: () => void;
   openFocusedResponseSearch: (target: EventTarget | null) => boolean;
+  findInFocusedResponse: (e: KeyboardEvent) => boolean;
+  findInResponse: (direction: 'next' | 'previous') => void;
+  responseSearch: string;
   responseSearchOpen: boolean;
   isEditableTarget: (target: EventTarget | null) => boolean;
   isKeyboardWidgetTarget: (target: EventTarget | null) => boolean;
@@ -641,6 +645,7 @@ export const uiShellFeature = {
       this.closeSettings();
       return;
     }
+    if (!e.defaultPrevented && this.findInFocusedResponse(e)) return;
     const shortcutId = this.shortcutForEvent(e);
     if (shortcutId === 'send-request' && document.querySelector('[aria-modal="true"]')) return;
     if (shortcutId && this.topView === 'agent' && REQUEST_SCOPED_SHORTCUTS.has(shortcutId)) {
@@ -675,6 +680,17 @@ export const uiShellFeature = {
       return;
     }
     if (e.key === 'Escape') dismissOnEscape(this);
+  },
+  findInFocusedResponse(this: UiShellHost, e: KeyboardEvent) {
+    const direction = findNextDirection(e);
+    if (!direction) return false;
+    const area = e.target instanceof Element ? e.target.closest('.response-area') : null;
+    if (!area?.querySelector('[aria-label="Search response"]') || this.isEditableTarget(e.target)) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    if (this.responseSearchOpen && this.responseSearch) this.findInResponse(direction);
+    else this.openFocusedResponseSearch(e.target);
+    return true;
   },
   openFocusedResponseSearch(this: UiShellHost, target: EventTarget | null) {
     const area = target instanceof Element ? target.closest('.response-area') : null;

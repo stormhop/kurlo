@@ -11,6 +11,7 @@ Click the magnifying glass at the right end of the status row, or press `Cmd/Ctr
 
 - `↓` / `↑` — jump to next / previous match
 - `Enter` / `Shift+Enter` — same as next / previous
+- `F3` / `Shift+F3`, or `Cmd/Ctrl G` / `Cmd/Ctrl Shift G` — same as next / previous, from the search bar or from the body. With the bar closed, `F3` in the body opens it
 - `Esc` — close the search bar without clearing the response
 
 Search ignores letter case by default. The three buttons in the search bar narrow it down, as in VS Code:

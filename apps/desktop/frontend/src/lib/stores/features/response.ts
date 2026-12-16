@@ -11,6 +11,14 @@ import { scrollIntoViewWithin } from '../../scrollWithin';
 import { fileExtensionForFormat, formatResponseText, renderModeForFormat, resolveResponseFormat, type ResolvedResponseFormat, type ResponseFormatChoice } from '../../responseFormat';
 
 const RESPONSE_SEARCH_OPTION_KEYS: Record<string, keyof ResponseSearchOptions> = { KeyC: 'caseSensitive', KeyW: 'wholeWord', KeyR: 'regex' };
+
+export function findNextDirection(e: KeyboardEvent): 'next' | 'previous' | null {
+  if (e.altKey) return null;
+  const mod = e.metaKey || e.ctrlKey;
+  if (e.key === 'F3' && !mod) return e.shiftKey ? 'previous' : 'next';
+  if (mod && e.code === 'KeyG') return e.shiftKey ? 'previous' : 'next';
+  return null;
+}
 const RESPONSE_PAGE_CHARS = 512 * 1024;
 const LARGE_RESPONSE_BYTES = 10 * 1024 * 1024;
 const responseDisplayCache = new WeakMap<HttpResponse, {
@@ -92,6 +100,7 @@ type ResponseHost = {
   isJsonResponse: (resp?: HttpResponse | null) => boolean;
   nextResponseMatch: () => void;
   prevResponseMatch: () => void;
+  findInResponse: (direction: 'next' | 'previous') => void;
   responseFullBody: (resp?: HttpResponse | null) => string;
   responseRawBody: (resp?: HttpResponse | null) => string;
   scrollCurrentSearchMatch: () => void;
@@ -475,7 +484,19 @@ export const responseFeature = {
     this.setResponseBodyPage(this.responseBodyPage + 1);
   },
 
+  findInResponse(this: ResponseHost, direction: 'next' | 'previous') {
+    if (direction === 'previous') this.prevResponseMatch();
+    else this.nextResponseMatch();
+  },
+
   onResponseSearchKeydown(this: ResponseHost, e: KeyboardEvent) {
+    const direction = findNextDirection(e);
+    if (direction) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.findInResponse(direction);
+      return;
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       if (e.shiftKey) this.prevResponseMatch();

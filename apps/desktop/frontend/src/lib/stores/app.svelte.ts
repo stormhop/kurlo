@@ -848,6 +848,7 @@ class AppVM {
   declare previousResponseBodyPage: typeof responseFeature.previousResponseBodyPage;
   declare nextResponseBodyPage: typeof responseFeature.nextResponseBodyPage;
   declare onResponseSearchKeydown: typeof responseFeature.onResponseSearchKeydown;
+  declare findInResponse: typeof responseFeature.findInResponse;
   declare clampResponseSearchIndex: typeof responseFeature.clampResponseSearchIndex;
   declare copyResponseBody: typeof responseFeature.copyResponseBody;
   declare copyGrpcResponseBody: typeof responseFeature.copyGrpcResponseBody;
@@ -1147,6 +1148,7 @@ class AppVM {
   declare onSidebarDividerKeydown: typeof uiShellFeature.onSidebarDividerKeydown;
   declare focusSidebarSearch: typeof uiShellFeature.focusSidebarSearch;
   declare openFocusedResponseSearch: typeof uiShellFeature.openFocusedResponseSearch;
+  declare findInFocusedResponse: typeof uiShellFeature.findInFocusedResponse;
   declare focusRequestUrl: typeof uiShellFeature.focusRequestUrl;
   declare isEditableTarget: typeof uiShellFeature.isEditableTarget;
   declare isKeyboardWidgetTarget: typeof uiShellFeature.isKeyboardWidgetTarget;
