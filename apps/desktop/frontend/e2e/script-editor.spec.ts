@@ -487,3 +487,61 @@ test('every message editor flashes Beautified after formatting', async ({ page }
   await expect(graph.locator('.cm-line').first()).toHaveText('query {');
   await expect(page.locator('.request-editor').getByRole('button', { name: 'Beautified', exact: true })).toBeVisible();
 });
+
+test('undo in one request never brings back the script or body of another', async ({ page }) => {
+  await start(page, [
+    request('one', 'One', { preRequestScriptJs: 'console.log(1)', testScriptJs: 'pm.test("one", () => {})', bodyType: 'json', rawBodyType: 'json', bodyContent: '{"from":"one"}' }),
+    request('two', 'Two', { preRequestScriptJs: 'console.log(2)', testScriptJs: 'pm.test("two", () => {})', bodyType: 'json', rawBodyType: 'json', bodyContent: '{"from":"two"}' }),
+  ]);
+  const openTab = async (name: string) => {
+    await page.locator('.saved-request-tab', { hasText: name }).getByRole('tab').click();
+    await expect(page.getByLabel('Request URL')).toHaveValue(`https://example.test/${name.toLowerCase()}`);
+  };
+  const editAndUndoElsewhere = async (editor: Locator, oneText: string, twoText: string) => {
+    const content = editor.locator('.cm-content');
+    await content.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' // edited');
+    await expect(content).toHaveText(`${oneText} // edited`);
+    await openTab('Two');
+    await expect(content).toHaveText(twoText);
+    await content.click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(content).toHaveText(twoText);
+    await openTab('One');
+    await expect(content).toHaveText(`${oneText} // edited`);
+    await content.click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(content).toHaveText(`${oneText} // edited`);
+  };
+
+  const showInBoth = async (section: string, scriptName?: string) => {
+    for (const name of ['Two', 'One']) {
+      await openTab(name);
+      await chooseRequestSection(page, section);
+      if (scriptName) await scriptTab(page, scriptName).click();
+    }
+  };
+
+  await showInBoth('Scripts', 'Pre-request');
+  await editAndUndoElsewhere(page.getByTestId('pre-request-script-editor'), 'console.log(1)', 'console.log(2)');
+  await showInBoth('Scripts', 'Tests');
+  await editAndUndoElsewhere(page.getByTestId('test-script-editor'), 'pm.test("one", () => {})', 'pm.test("two", () => {})');
+  await showInBoth('Body');
+  await editAndUndoElsewhere(page.getByTestId('request-body-editor'), '{"from":"one"}', '{"from":"two"}');
+
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.requests.find(item => item.id === 'two')?.preRequestScriptJs ?? 'console.log(2)')).toBe('console.log(2)');
+});
+
+test('undo still reverts typing in the same script', async ({ page }) => {
+  await start(page, [request('one', 'One', { preRequestScriptJs: 'console.log(1)' })]);
+  await chooseRequestSection(page, 'Scripts');
+  const content = page.getByTestId('pre-request-script-editor').locator('.cm-content');
+  await content.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' // edited');
+  await expect(content).toHaveText('console.log(1) // edited');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(content).toHaveText('console.log(1)');
+});

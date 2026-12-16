@@ -33,6 +33,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Undo across requests.** Pressing `Ctrl+Z` (`Cmd+Z` on macOS) in a script or body right after switching to another request tab brought back the text from the request you had just left, and that text was then saved into the current request. Undo now stays within the request you are editing; switching requests starts a fresh undo history for the editor.
 - **Selected request in the sidebar.** The highlight of the open, hovered or selected request now spans the whole row, star and menu included, like folders and collections. It used to stop short of both edges.
 - **Renaming a long name.** Renaming a collection, folder, request, environment, load test, workspace or agent chat in place now shows the beginning of a long name instead of scrolling to its end. The whole name is still selected.
 - **Cursor next to brackets.** With the cursor between a pair of brackets, pressing the right arrow moved it past the closing bracket, but it seemed to stay inside: the outline of the highlighted pair hid it. The pair is now highlighted with a background and an underline, so the cursor is always visible.

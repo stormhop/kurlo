@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mount, onMount, onDestroy, unmount, untrack } from 'svelte';
   import { Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, drawSelection, gutterLineClass, tooltips, hoverTooltip, keymap, placeholder as cmPlaceholder, lineNumbers, highlightActiveLine, highlightActiveLineGutter, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-  import { EditorSelection, EditorState, Compartment, Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
+  import { EditorSelection, EditorState, Compartment, Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, Transaction, type Extension } from '@codemirror/state';
   import { defaultKeymap, history, isolateHistory, historyKeymap, indentWithTab } from '@codemirror/commands';
   import { syntaxHighlighting, HighlightStyle, indentOnInput, bracketMatching, foldEffect, foldGutter, foldKeymap, StreamLanguage } from '@codemirror/language';
   import { autocompletion, completionKeymap, completionStatus, closeBrackets, closeBracketsKeymap, type CompletionContext, type CompletionSource } from '@codemirror/autocomplete';
@@ -82,6 +82,7 @@
   let lastPlaceholder = '';
   const languageCompartment = new Compartment();
   const placeholderCompartment = new Compartment();
+  const historyCompartment = new Compartment();
   const languageExtensions: Partial<Record<Lang, Extension>> = {};
   const singleLinePlaceholder = $derived(placeholder.replace(/\s+/g, ' ').trim());
   let currentViewStateKey = '';
@@ -978,7 +979,7 @@
       editorExtensions,
       viewStateKey ? trackViewState : [],
       readonly ? [] : drawSelection(),
-      history(),
+      historyCompartment.of(history()),
       indentOnInput(),
       ...(completionSource ? [tooltips({ parent: document.body })] : []),
       autocompletion({
@@ -1057,7 +1058,12 @@
           if (language === 'yaml') {
             view!.dispatch({ changes: textChange(current, next), annotations: isolateHistory.of('full') });
           } else {
-            view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: next } });
+            view!.dispatch({
+              changes: { from: 0, to: view!.state.doc.length, insert: next },
+              annotations: Transaction.addToHistory.of(false),
+              effects: historyCompartment.reconfigure([]),
+            });
+            view!.dispatch({ effects: historyCompartment.reconfigure(history()) });
           }
         } finally {
           internalChange = false;

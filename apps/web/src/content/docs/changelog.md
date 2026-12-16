@@ -40,6 +40,7 @@ shorter.
 
 ### Fixed
 
+- **Undo across requests.** `Cmd/Ctrl Z` in a script or body no longer brings back the text of the request tab you switched from.
 - **Selected request** in the sidebar is highlighted across the whole row, like folders.
 - **Renaming a long name** in place shows its beginning instead of its end.
 - **Cursor next to brackets** is visible again: the highlighted bracket pair hid it after you moved past a closing bracket.
