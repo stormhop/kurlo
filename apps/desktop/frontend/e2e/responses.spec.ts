@@ -1211,3 +1211,36 @@ test('F3 and Ctrl+G step through response matches from the search field and the 
   await expect(count).toHaveText('3/3');
   await expect(viewer.locator('.rsp-search-current')).toHaveText('London');
 });
+
+test('the code font and its size apply to the response body, plain and virtualized', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.addInitScript(() => localStorage.setItem('kurlo.codeFont.v1', JSON.stringify({ family: 'Courier New', size: 16 })));
+  await page.goto('/');
+  const viewer = await sendBody(page, JSON.stringify({ id: 7, name: 'Ada' }));
+  const font = await viewer.evaluate(node => ({ family: getComputedStyle(node).fontFamily.replace(/"/g, ''), size: getComputedStyle(node).fontSize }));
+  expect(font.family.startsWith('Courier New,')).toBe(true);
+  expect(font.size).toBe('16px');
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-response-code-font.png') });
+
+  const large = JSON.stringify({ rows: Array.from({ length: 6000 }, (_, index) => ({ id: index, name: `row-${index}` })) });
+  await page.evaluate(text => {
+    (window as E2EWindow).go.api.App.SendRequest = async () => ({
+      statusCode: 200, status: '200 OK', headers: [{ key: 'Content-Type', value: 'application/json' }], body: text, duration: 4, size: text.length,
+      preRequestResult: { tests: [], logs: [] }, testResult: { tests: [], logs: [] },
+    });
+  }, large);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(viewer).toHaveAttribute('data-virtualized', 'true');
+  const lines = viewer.locator('.response-virtual-code .response-line');
+  const heights = await lines.evaluateAll(nodes => nodes.slice(0, 20).map(node => node.getBoundingClientRect().height));
+  for (const height of heights) expect(height).toBeCloseTo(16 * 5 / 3, 1);
+  const numbers = viewer.locator('.response-gutter .response-line-no');
+  const offsets = await viewer.evaluate(node => {
+    const code = node.querySelectorAll('.response-virtual-code .response-line');
+    const gutter = node.querySelectorAll('.response-gutter .response-line-no');
+    return [10, 19].map(index => Math.abs(code[index].getBoundingClientRect().top - gutter[index].getBoundingClientRect().top));
+  });
+  expect(Math.max(...offsets)).toBeLessThan(1);
+  await expect(numbers.first()).toBeVisible();
+  await page.screenshot({ path: join(tmpdir(), 'kurlo-response-code-font-virtualized.png'), animations: 'disabled' });
+});

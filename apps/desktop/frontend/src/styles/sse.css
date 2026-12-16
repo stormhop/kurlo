@@ -244,8 +244,8 @@
   margin: 0;
   background: color-mix(in srgb, var(--surface) 92%, var(--bg));
   border-radius: var(--radius-md);
-  font-family: var(--font-mono, monospace);
-  font-size: var(--text-code);
+  font-family: var(--code-editor-font, var(--font-mono, monospace));
+  font-size: var(--code-editor-size, var(--text-code));
   color: var(--text);
   overflow-x: hidden;
   border: 1px solid var(--border-subtle);

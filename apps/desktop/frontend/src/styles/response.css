@@ -243,6 +243,8 @@
 
 .response-body,
 .response-body-viewer {
+  --response-line-height: calc(var(--code-editor-size, var(--text-code)) * 5 / 3);
+  --response-gutter-width: calc(var(--code-editor-size, var(--text-code)) * 13 / 3);
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -250,8 +252,8 @@
   scrollbar-gutter: stable both-edges;
   margin: 0;
   background: var(--bg);
-  font-family: var(--font-mono);
-  font-size: var(--text-code);
+  font-family: var(--code-editor-font, var(--font-mono));
+  font-size: var(--code-editor-size, var(--text-code));
   line-height: var(--leading-relaxed);
   color: var(--text);
 }
@@ -287,7 +289,7 @@
 
 .response-body-viewer.virtualized {
   padding: 0 0 var(--space-4);
-  line-height: 1.25rem;
+  line-height: var(--response-line-height);
   scrollbar-width: auto;
   scrollbar-color: auto;
 }
@@ -384,9 +386,9 @@
 
 .response-line {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
+  grid-template-columns: var(--response-gutter-width) minmax(0, 1fr);
   align-items: stretch;
-  min-height: 1.25rem;
+  min-height: var(--response-line-height);
   min-width: 0;
 }
 
@@ -401,14 +403,14 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  flex: 0 0 3.25rem;
+  flex: 0 0 var(--response-gutter-width);
   align-self: stretch;
   background: var(--bg);
   border-right: 1px solid var(--border-subtle);
 }
 
 .response-gutter .response-line-no {
-  height: 1.25rem;
+  height: var(--response-line-height);
   border-right: none;
   background: transparent;
 }
@@ -420,8 +422,8 @@
 
 .response-body-viewer.virtualized .response-line {
   display: block;
-  height: 1.25rem;
-  min-height: 1.25rem;
+  height: var(--response-line-height);
+  min-height: var(--response-line-height);
 }
 
 .response-line:hover {
@@ -447,7 +449,7 @@
   align-items: center;
   justify-content: center;
   width: var(--space-3);
-  height: 1.25rem;
+  height: var(--response-line-height);
   padding: 0;
   border: 0;
   background: transparent;
@@ -970,8 +972,8 @@
   border-radius: var(--radius-lg);
   background: var(--elevated);
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: var(--text-code);
+  font-family: var(--code-editor-font, var(--font-mono));
+  font-size: var(--code-editor-size, var(--text-code));
   line-height: var(--leading-relaxed);
   overflow-x: auto;
   white-space: pre;
@@ -1056,8 +1058,8 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   overflow: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-code);
+  font-family: var(--code-editor-font, var(--font-mono));
+  font-size: var(--code-editor-size, var(--text-code));
   line-height: var(--leading-relaxed);
 }
 

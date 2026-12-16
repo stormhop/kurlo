@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flushSync, untrack } from 'svelte';
   import { uiScale } from '../uiScale';
+  import { codeFont, DEFAULT_CODE_FONT_SIZE } from '../codeFont';
   import {
     buildResponseMatchOffsets,
     renderResponseBodyLine,
@@ -48,7 +49,7 @@
     onassert?: (field: ResponseField) => void;
   } = $props();
 
-  let lineHeight = $derived(BASE_LINE_HEIGHT * $uiScale);
+  let lineHeight = $derived(BASE_LINE_HEIGHT * ($codeFont.size / DEFAULT_CODE_FONT_SIZE) * $uiScale);
   let scrollQuantum = $derived(lineHeight * 4);
   let keyboardLineStep = $derived(lineHeight * 2);
   let viewer: HTMLDivElement | undefined;
