@@ -193,6 +193,35 @@ test('the caret stays visible next to a highlighted bracket pair', async ({ page
   await expect.poll(async () => Math.abs(await caretX() - (close.x + close.width))).toBeLessThan(2);
 });
 
+test('setNextRequest completes request names and inserts the ID of a repeated name', async ({ page }) => {
+  await start(page, [
+    request('one', 'One'),
+    request('login', 'Login', { folderPath: ['Auth'] }),
+    request('orders-a', 'List orders', { folderPath: ['Shop'] }),
+    request('orders-b', 'List orders', { folderPath: ['Shop Copy'] }),
+  ]);
+  await chooseRequestSection(page, 'Scripts');
+  const pre = page.getByTestId('pre-request-script-editor');
+  await fillCodeEditor(page, 'pre-request-script-editor', '');
+  const options = page.getByRole('listbox').getByRole('option');
+
+  await page.keyboard.type('pm.execution.setNextRequest("');
+  await expect(options.locator('.cm-completionLabel')).toHaveText(['One', 'Login', 'List orders', 'List orders']);
+  await expect(options.locator('.cm-completionDetail')).toHaveText(['request', 'Auth', 'Shop · ID', 'Shop Copy · ID']);
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-script-completion-next-request.png') });
+  await page.keyboard.type('Log');
+  await expect(options.locator('.cm-completionLabel')).toHaveText(['Login']);
+  await page.keyboard.press('Enter');
+  await expect(pre.locator('.cm-line').first()).toHaveText('pm.execution.setNextRequest("Login")');
+
+  await page.keyboard.press('End');
+  await page.keyboard.type(';\npostman.setNextRequest("orders');
+  await expect(options.locator('.cm-completionDetail')).toHaveText(['Shop · ID', 'Shop Copy · ID']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(pre.locator('.cm-line').nth(1)).toHaveText('postman.setNextRequest("orders-b")');
+});
+
 test('dot completion covers console, JSON, lodash and CryptoJS', async ({ page }) => {
   await start(page, [request('one', 'One')]);
   await chooseRequestSection(page, 'Scripts');

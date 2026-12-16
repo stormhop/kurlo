@@ -7,11 +7,25 @@ import { describe, expect, it } from 'vitest';
 import { scriptMembers } from '../lib/scriptApi';
 import { completeScript, type ScriptScope } from '../lib/scriptCompletion';
 
+const requestTargets = () => [
+  { id: 'req-login', name: 'Login', folderPath: ['Auth'] },
+  { id: 'req-orders-a', name: 'List orders', folderPath: ['Shop'] },
+  { id: 'req-orders-b', name: 'List orders', folderPath: ['Shop Copy'] },
+  { id: 'req-root', name: "Bob's cart", folderPath: [] },
+];
+
 function complete(source: string, tests = true) {
   const pos = source.indexOf('|');
   const state = EditorState.create({ doc: source.slice(0, pos) + source.slice(pos + 1), extensions: [javascript()] });
   const names = (scope: ScriptScope) => scope === 'requests' ? ["Login user's account"] : ['baseUrl', 'baseUrl'];
-  return completeScript(new CompletionContext(state, pos, true), { tests, names });
+  return completeScript(new CompletionContext(state, pos, true), { tests, names, requestTargets });
+}
+
+function applied(source: string, label: string, detail?: string) {
+  const result = complete(source)!;
+  const doc = source.replace('|', '');
+  const option = result.options.find(item => item.label === label && (detail === undefined || item.detail === detail))!;
+  return doc.slice(0, result.from) + option.apply + doc.slice(result.to);
 }
 
 function labels(source: string, tests = true) {
@@ -81,6 +95,19 @@ describe('script completions', () => {
     expect(labels('// pm.|')).toEqual([]);
     expect(labels('other.pm.|')).toEqual([]);
     expect(labels('pm.request.body.json().|')).toEqual([]);
+  });
+
+  it('completes request names in setNextRequest and inserts the ID when a name repeats', () => {
+    expect(complete('pm.execution.setNextRequest("|")')!.options.map(item => [item.label, item.detail])).toEqual([
+      ['Login', 'Auth'], ['List orders', 'Shop · ID'], ['List orders', 'Shop Copy · ID'], ["Bob's cart", 'request'],
+    ]);
+    expect(labels('postman.setNextRequest("or|")')).toEqual(['List orders', 'List orders']);
+    expect(complete('pm.execution.setNextRequest("orders-b|")')!.options.map(item => item.detail)).toEqual(['Shop Copy · ID']);
+    expect(applied('pm.execution.setNextRequest("Lo|")', 'Login')).toBe('pm.execution.setNextRequest("Login")');
+    expect(applied('pm.execution.setNextRequest("|', 'List orders', 'Shop Copy · ID')).toBe('pm.execution.setNextRequest("req-orders-b"');
+    expect(applied("postman.setNextRequest('|')", "Bob's cart")).toBe("postman.setNextRequest('Bob\\'s cart')");
+    expect(labels('pm.execution.setNextRequest(`${x}|`)')).toEqual([]);
+    expect(labels('pm.environment.setNextRequest("|")')).toEqual([]);
   });
 
   it('completes only relevant string arguments and replaces their contents safely', () => {

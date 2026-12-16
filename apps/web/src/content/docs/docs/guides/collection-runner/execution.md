@@ -31,6 +31,7 @@ pm.execution.setNextRequest(status === "done" ? "Report" : "Poll job")
 ```
 
 - Pass the name or ID of a request in the run. Kurlo looks for an exact ID first, then the first matching name in run order.
+- Type `setNextRequest("` in a script to pick a request of the collection from a list. When several requests share a name, the list shows their folders and inserts the ID of the one you pick.
 - `pm.execution.setNextRequest(null)` ends the current iteration. The next iteration starts from the first request again.
 - The last call wins. Tests run after pre-request scripts, so they can override the next request. A pre-request script can also choose the next request when it calls `pm.execution.skipRequest()`.
 - Imported scripts can use the equivalent `postman.setNextRequest(...)`.

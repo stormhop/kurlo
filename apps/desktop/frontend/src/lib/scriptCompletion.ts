@@ -6,9 +6,11 @@ import { DYNAMIC_VARIABLES } from './dynamicVariables';
 import { isScriptRoot, scriptMembers, scriptRoots, type ScriptMember } from './scriptApi';
 
 export type ScriptScope = 'environment' | 'variables' | 'globals' | 'collectionVariables' | 'requests';
+export type ScriptRequestTarget = { id: string; name: string; folderPath: readonly string[] };
 export interface ScriptContext {
   tests: boolean;
   names(scope: ScriptScope): readonly string[];
+  requestTargets?(): readonly ScriptRequestTarget[];
 }
 
 function hint(signature: string, example: string) {
@@ -86,6 +88,37 @@ function escaped(value: string, quote: string) {
   return text.replaceAll('`', '\\`').replaceAll('${', '\\${');
 }
 
+function isNextRequestArgument(state: EditorState, literal: SyntaxNode) {
+  const parent = literal.parent;
+  if (parent?.name !== 'ArgList' || literal.prevSibling?.name !== '(') return false;
+  const callee = parent.parent?.firstChild ?? null;
+  if (!callee) return false;
+  if (expressionPath(state, callee) === 'pm.execution.setNextRequest') return true;
+  return /^postman\s*\.\s*setNextRequest$/.test(state.sliceDoc(callee.from, callee.to));
+}
+
+function nextRequestOptions(literal: SyntaxNode, from: number, to: number, needle: string, quote: string, closed: boolean, data: ScriptContext): CompletionResult | null {
+  if (literal.name === 'TemplateString' && literal.getChild('Interpolation')) return null;
+  const targets = data.requestTargets?.() ?? [];
+  const counts = new Map<string, number>();
+  for (const target of targets) counts.set(target.name, (counts.get(target.name) ?? 0) + 1);
+  const options: Completion[] = [];
+  for (const target of targets) {
+    const duplicate = (counts.get(target.name) ?? 0) > 1;
+    if (!target.name.toLowerCase().includes(needle) && !(duplicate && target.id.toLowerCase().includes(needle))) continue;
+    const folder = target.folderPath.join(' / ');
+    const inserted = duplicate ? target.id : target.name;
+    options.push({
+      label: target.name,
+      type: 'text',
+      detail: duplicate ? `${folder || 'collection root'} · ID` : folder || 'request',
+      info: () => hint('pm.execution.setNextRequest(nameOrId): void', `pm.execution.setNextRequest(${JSON.stringify(inserted)})`),
+      apply: escaped(inserted, quote) + (closed ? '' : quote),
+    });
+  }
+  return options.length ? { from, to, options, filter: false } : null;
+}
+
 function literalOptions(context: CompletionContext, literal: SyntaxNode, data: ScriptContext): CompletionResult | null {
   const { state, pos } = context;
   const text = state.sliceDoc(literal.from, literal.to);
@@ -95,6 +128,7 @@ function literalOptions(context: CompletionContext, literal: SyntaxNode, data: S
   if (pos > end) return null;
   const before = state.sliceDoc(literal.from + 1, pos);
   const template = /\{\{\s*([$\p{L}\p{N}_.:-]*)$/u.exec(before);
+  if (!template && isNextRequestArgument(state, literal)) return nextRequestOptions(literal, literal.from + 1, end, before.toLowerCase(), quote, closed, data);
   const scope = template ? 'variables' : keyScope(state, literal);
   if (!scope || (literal.name === 'TemplateString' && literal.getChild('Interpolation') && !template)) return null;
   const from = template ? pos - template[1].length : literal.from + 1;

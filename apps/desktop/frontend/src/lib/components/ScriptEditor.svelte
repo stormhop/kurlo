@@ -34,7 +34,9 @@
   const globals = $derived(keys(vm.globalVariables));
   const collectionVariables = $derived(keys(collection?.defaults.variables ?? []));
   const variables = $derived([...keys(requestVariables), ...environment, ...collectionVariables, ...globals]);
-  const requests = $derived(vm.requests.filter(request => collection && request.collectionId === collection.id && !request.isDraft).map(request => request.name));
+  const collectionRequests = $derived(vm.requests.filter(request => collection && request.collectionId === collection.id && !request.isDraft));
+  const requests = $derived(collectionRequests.map(request => request.name));
+  const requestTargets = () => collectionRequests.map(request => ({ id: request.id, name: request.name, folderPath: request.folderPath ?? [] }));
   function names(scope: ScriptScope) {
     switch (scope) {
       case 'environment': return environment;
@@ -49,4 +51,4 @@
 <CodeEditor bind:this={editor} bind:value language="javascript" fillHeight {placeholder} {testId} {ariaLabel} {viewStateKey} {onformat}
   highlightWordAtCursor
   editorExtensions={[editorSearch, scriptDefinitions]}
-  completionSource={context => completeScript(context, { tests, names })} />
+  completionSource={context => completeScript(context, { tests, names, requestTargets })} />
