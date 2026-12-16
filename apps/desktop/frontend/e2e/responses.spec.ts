@@ -827,7 +827,7 @@ test('scrolls a long response with the middle mouse button', async ({ page }, te
   await page.mouse.down({ button: 'middle' });
   await expect(page.locator('.middle-autoscroll-anchor')).toBeVisible();
   await page.mouse.move(x, y + 140, { steps: 4 });
-  await expect.poll(top).toBeGreaterThan(400);
+  await expect.poll(top).toBeGreaterThan(1200);
   await reviewShot(page, { path: join(tmpdir(), `kurlo-middle-autoscroll-${testInfo.project.name}.png`) });
   await page.mouse.up({ button: 'middle' });
   await expect(page.locator('.middle-autoscroll-anchor')).toHaveCount(0);
