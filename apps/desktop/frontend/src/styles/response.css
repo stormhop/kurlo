@@ -1201,3 +1201,49 @@
 .response-status-bar:has(> .http-status-left) {
   grid-template-columns: minmax(0.75rem, 1fr) minmax(0, auto);
 }
+
+html.middle-autoscrolling,
+html.middle-autoscrolling * {
+  cursor: all-scroll !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.middle-autoscroll-anchor {
+  position: fixed;
+  z-index: 400;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--modal-bg);
+  box-shadow: var(--shadow-popover);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.middle-autoscroll-anchor::before,
+.middle-autoscroll-anchor::after {
+  position: absolute;
+  left: 50%;
+  border-right: 0.25rem solid transparent;
+  border-left: 0.25rem solid transparent;
+  content: '';
+  transform: translateX(-50%);
+}
+
+.middle-autoscroll-anchor::before {
+  top: 0.3125rem;
+  border-bottom: 0.3125rem solid var(--text-3);
+}
+
+.middle-autoscroll-anchor::after {
+  bottom: 0.3125rem;
+  border-top: 0.3125rem solid var(--text-3);
+}
+
+.middle-autoscroll-anchor[data-direction^='up']::before,
+.middle-autoscroll-anchor[data-direction^='down']::after {
+  border-bottom-color: var(--accent-hover);
+  border-top-color: var(--accent-hover);
+}

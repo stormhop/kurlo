@@ -43,6 +43,7 @@ shorter.
 ### Fixed
 
 - **Undo across requests.** `Cmd/Ctrl Z` in a script or body no longer brings back the text of the request tab you switched from.
+- **[Middle-button scrolling](/docs/guides/response-viewer/body/#scrolling-with-the-middle-button)** works in long responses.
 - **Long variable values** wrap over several lines in the [variable card](/docs/guides/environments/scopes/#check-a-variable-from-a-field) instead of a one-line field, and a panel under the variable list shows a cut-off value in full without the card covering it. Clicking inside a variable lists names that match the whole name and replaces the whole variable.
 - **Variable card in bodies and scripts** stays open while you select or edit a value.
 - **Selected request** in the sidebar is highlighted across the whole row, like folders.

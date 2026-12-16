@@ -788,6 +788,41 @@ test('opens the response search with Ctrl+F when the response has focus', async 
   await expect(input).not.toBeFocused();
 });
 
+test('scrolls a long response with the middle mouse button', async ({ page }, testInfo) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  const viewer = await sendBody(page, JSON.stringify({ items: Array.from({ length: 3000 }, (_, index) => ({ id: index, title: `row-${index}` })) }));
+  const box = (await viewer.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 3;
+  const top = () => viewer.evaluate(node => node.scrollTop);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: 'middle' });
+  await expect(page.locator('.middle-autoscroll-anchor')).toBeVisible();
+  await page.mouse.move(x, y + 140, { steps: 4 });
+  await expect.poll(top).toBeGreaterThan(400);
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-middle-autoscroll-${testInfo.project.name}.png`) });
+  await page.mouse.up({ button: 'middle' });
+  await expect(page.locator('.middle-autoscroll-anchor')).toHaveCount(0);
+  const stopped = await top();
+  await page.waitForTimeout(200);
+  expect(await top()).toBe(stopped);
+  await expect.poll(async () => Number(await viewer.locator('.response-line').first().getAttribute('data-line-number'))).toBeGreaterThan(10);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.up({ button: 'middle' });
+  await expect(page.locator('.middle-autoscroll-anchor')).toBeVisible();
+  await page.mouse.move(x, y - 140, { steps: 4 });
+  await expect.poll(top).toBeLessThan(stopped - 200);
+  await page.mouse.click(x, y - 140);
+  await expect(page.locator('.middle-autoscroll-anchor')).toHaveCount(0);
+  const after = await top();
+  await page.waitForTimeout(200);
+  expect(await top()).toBe(after);
+});
+
 test('folds JSON and XML response blocks', async ({ page }) => {
   await installKurloBridge(page);
   await page.goto('/');

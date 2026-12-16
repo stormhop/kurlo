@@ -12,6 +12,7 @@
   import ResponseFieldMenu from './ResponseFieldMenu.svelte';
   import { responseFoldRegions, unfoldAround, visibleResponseLines } from '../responseFolding';
   import { scrollIntoViewWithin } from '../scrollWithin';
+  import { middleAutoscroll } from '../middleAutoscroll';
 
   const BASE_LINE_HEIGHT = 20;
   const VIRTUAL_OVERSCAN = 600;
@@ -381,6 +382,7 @@
     aria-multiline="true"
     tabindex="0"
     use:trackViewport
+    use:middleAutoscroll
     onscroll={onScroll}
     onkeydown={onKeydown}
     onclick={onViewerClick}

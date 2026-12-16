@@ -32,6 +32,10 @@ Hover over the body to see an arrow next to the line number of each JSON object 
 
 Search also looks inside folded blocks and unfolds the block that holds the current match.
 
+## Scrolling with the middle button
+
+Press the middle mouse button over a long body and move the pointer up or down: the body scrolls faster the further the pointer gets from where you pressed. Release the button to stop, or click it once without moving to keep scrolling hands-free until the next click, `Esc` or a turn of the wheel. Sideways movement scrolls a body with unwrapped long lines.
+
 ## Wrapping long lines
 
 Long lines wrap to the width of the panel by default. Click **Wrap lines** next to the response actions to keep each line on one row and scroll sideways instead, which helps with long tokens or minified fields. Kurlo remembers the choice.
