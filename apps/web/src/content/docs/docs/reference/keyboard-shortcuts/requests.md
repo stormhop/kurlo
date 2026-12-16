@@ -43,7 +43,7 @@ In the script editors and the **File** tab, `Cmd/Ctrl F` opens the editor's sear
 
 `Cmd/Ctrl B` formats JavaScript scripts, JSON, XML, HTML, GraphQL and the YAML in the **File** tab. It works on the editor that has focus; with no editor focused it formats the only code editor on screen. Undo with `Cmd/Ctrl Z` (unreleased).
 
-In the script editors, `Cmd/Ctrl` + click on a function or variable, or `F12` with the cursor on it, jumps to its [declaration](/docs/guides/scripting/#work-in-long-scripts). These cannot be remapped either (unreleased).
+In the script editors, `Cmd/Ctrl` + click on a function or variable, or `F12` with the cursor on it, jumps to its [declaration](/docs/guides/scripting/#work-in-long-scripts), and `Ctrl -` on macOS or `Alt ←` on Windows and Linux goes back to where you jumped from. These cannot be remapped either (unreleased).
 
 Two more work without a binding and cannot be remapped: `Enter` in the URL field sends the request — or connects a WebSocket, Socket.IO or SSE request — and a middle click on a tab closes it.
 

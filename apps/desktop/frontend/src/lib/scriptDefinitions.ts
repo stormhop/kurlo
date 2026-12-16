@@ -73,13 +73,44 @@ export function findDefinition(state: EditorState, pos: number): DefinitionRange
   return null;
 }
 
-function revealDefinition(view: EditorView, target: DefinitionRange) {
+const DEFINITION_HISTORY_LIMIT = 50;
+
+const pushDefinitionReturn = StateEffect.define<number>();
+const popDefinitionReturn = StateEffect.define<null>();
+
+const definitionHistory = StateField.define<readonly number[]>({
+  create: () => [],
+  update(stack, tr) {
+    let next = tr.docChanged ? stack.map(pos => tr.changes.mapPos(pos)) : stack;
+    for (const effect of tr.effects) {
+      if (effect.is(pushDefinitionReturn)) next = [...next, effect.value].slice(-DEFINITION_HISTORY_LIMIT);
+      else if (effect.is(popDefinitionReturn)) next = next.slice(0, -1);
+    }
+    return next;
+  },
+});
+
+function revealDefinition(view: EditorView, target: DefinitionRange, from = view.state.selection.main.head) {
   view.dispatch({
     selection: { anchor: target.from },
-    effects: EditorView.scrollIntoView(target.from, { y: 'center' }),
+    effects: [EditorView.scrollIntoView(target.from, { y: 'center' }), ...(from === target.from ? [] : [pushDefinitionReturn.of(from)])],
     userEvent: 'select.definition',
   });
   view.focus();
+}
+
+export function goBackFromDefinition(view: EditorView) {
+  const stack = view.state.field(definitionHistory, false) ?? [];
+  const pos = stack.at(-1);
+  if (pos === undefined) return false;
+  const anchor = Math.min(pos, view.state.doc.length);
+  view.dispatch({
+    selection: { anchor },
+    effects: [EditorView.scrollIntoView(anchor, { y: 'center' }), popDefinitionReturn.of(null)],
+    userEvent: 'select.definition',
+  });
+  view.focus();
+  return true;
 }
 
 export function goToDefinition(view: EditorView, pos = view.state.selection.main.head) {
@@ -173,13 +204,18 @@ const definitionHover = ViewPlugin.fromClass(class {
 
 const definitionClick = EditorView.domEventHandlers({
   mousedown(event, view) {
+    if (event.button === 3) {
+      if (!goBackFromDefinition(view)) return false;
+      event.preventDefault();
+      return true;
+    }
     if (event.button !== 0 || !isDefinitionModifier(event)) return false;
     const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
     if (pos === null) return false;
     const target = findDefinition(view.state, pos);
     if (!target) return false;
     event.preventDefault();
-    revealDefinition(view, target);
+    revealDefinition(view, target, pos);
     return true;
   },
 });
@@ -193,9 +229,13 @@ const definitionTheme = EditorView.baseTheme({
 });
 
 export const scriptDefinitions: Extension = [
+  definitionHistory,
   definitionLink,
   definitionHover,
   definitionClick,
   definitionTheme,
-  keymap.of([{ key: 'F12', run: view => goToDefinition(view) }]),
+  keymap.of([
+    { key: 'F12', run: view => goToDefinition(view) },
+    { key: 'Alt-ArrowLeft', mac: 'Ctrl--', run: goBackFromDefinition },
+  ]),
 ];

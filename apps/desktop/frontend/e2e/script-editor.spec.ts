@@ -328,11 +328,20 @@ test('Ctrl or Cmd click and F12 jump to where a name is declared', async ({ page
   await page.keyboard.press('F12');
   await expect(activeLine(pre)).toHaveText('let a = 5;');
   await expect.poll(() => scrollTopOf(pre)).toBeLessThan(200);
+  const goBack = process.platform === 'darwin' ? 'Control+Minus' : 'Alt+ArrowLeft';
+  await page.keyboard.press(goBack);
+  await expect(activeLine(pre)).toHaveText('console.log(a);');
+  await expect.poll(() => scrollTopOf(pre)).toBeGreaterThan(1000);
 
   const r = pre.locator('.cm-line', { hasText: 'return r;' });
   await r.scrollIntoViewIfNeeded();
   await r.getByText('r', { exact: true }).click({ modifiers: ['ControlOrMeta'] });
   await expect(activeLine(pre)).toHaveText('  const r = t1 + t2;');
+  await page.keyboard.press(goBack);
+  await expect(activeLine(pre)).toHaveText('  return r;');
+  await page.keyboard.press(goBack);
+  await expect(activeLine(pre)).toHaveText('test(1, 2);');
+  await placeCaretOnLine(page, pre, '  return r;');
 
   const log = pre.locator('.cm-line', { hasText: 'console.log(a);' });
   await log.scrollIntoViewIfNeeded();
