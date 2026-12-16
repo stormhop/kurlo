@@ -794,7 +794,7 @@ test('folds a block that holds a search match while the search has text', async 
 });
 
 test('opens the response search with Ctrl+F when the response has focus', async ({ page }) => {
-  await installKurloBridge(page);
+  await installKurloBridge(page, '', 'browser/e2e', false);
   await page.goto('/');
   const viewer = await sendBody(page, JSON.stringify({ id: 7, name: 'Ada' }));
   await viewer.click();

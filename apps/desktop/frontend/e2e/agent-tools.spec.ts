@@ -961,6 +961,7 @@ test('connects project context and drops files onto an agent message', async ({ 
   await page.locator('.agent-sidebar').getByRole('button', { name: /Review the pet routes/ }).click();
   await expect(preview).toBeVisible();
   await expect(bubble).toHaveText('Review the pet routes');
+  await expect(page.getByText(/^Import failed:/)).toHaveCount(0);
   await captureDocsScreenshot(page, 'agent-context');
   await page.emulateMedia({ colorScheme: 'dark' });
   await reviewShot(page, { path: join(tmpdir(), `kurlo-agent-attachments-${testInfo.project.name}.png`), animations: 'disabled' });
