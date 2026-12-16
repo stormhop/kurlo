@@ -189,6 +189,8 @@ type UiShellHost = {
   expandAllCollections: () => Promise<unknown>;
   focusRequestUrl: () => void;
   focusSidebarSearch: () => void;
+  openFocusedResponseSearch: (target: EventTarget | null) => boolean;
+  responseSearchOpen: boolean;
   isEditableTarget: (target: EventTarget | null) => boolean;
   isKeyboardWidgetTarget: (target: EventTarget | null) => boolean;
   isShortcutAllowedInEditable: (id: ShortcutId) => boolean;
@@ -662,11 +664,27 @@ export const uiShellFeature = {
           return;
         }
       }
+      if (shortcutId === 'search-sidebar' && this.openFocusedResponseSearch(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       await this.runShortcut(shortcutId);
       return;
     }
     if (e.key === 'Escape') dismissOnEscape(this);
+  },
+  openFocusedResponseSearch(this: UiShellHost, target: EventTarget | null) {
+    const area = target instanceof Element ? target.closest('.response-area') : null;
+    if (!area?.querySelector('[aria-label="Search response"]')) return false;
+    this.responseSearchOpen = true;
+    setTimeout(() => {
+      const input = area.querySelector<HTMLInputElement>('input[aria-label="Search response body"]');
+      input?.focus();
+      input?.select();
+    }, 0);
+    return true;
   },
 };

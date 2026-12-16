@@ -752,6 +752,42 @@ test('formats structured plain-text responses and lets the user choose the forma
   await expect(viewer).toContainText('OK: 3 jobs queued');
 });
 
+async function sendBody(page: Page, body: string) {
+  await page.evaluate(text => {
+    (window as E2EWindow).go.api.App.SendRequest = async () => ({
+      statusCode: 200, status: '200 OK', headers: [{ key: 'Content-Type', value: 'application/json' }], body: text, duration: 4, size: text.length,
+      preRequestResult: { tests: [], logs: [] }, testResult: { tests: [], logs: [] },
+    });
+  }, body);
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'HTTP Request');
+  await page.getByLabel('Request URL').fill('https://api.kurlo.test/body');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('200 OK')).toBeVisible();
+  return page.getByRole('textbox', { name: 'Response body', exact: true });
+}
+
+test('opens the response search with Ctrl+F when the response has focus', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  const viewer = await sendBody(page, JSON.stringify({ id: 7, name: 'Ada' }));
+  await viewer.click();
+  await page.keyboard.press('Control+f');
+  const input = page.getByLabel('Search response body');
+  await expect(input).toBeFocused();
+  await input.fill('Ada');
+  await viewer.click();
+  await page.keyboard.press('Control+f');
+  await expect(input).toBeFocused();
+  expect(await input.evaluate(node => [(node as HTMLInputElement).selectionStart, (node as HTMLInputElement).selectionEnd])).toEqual([0, 3]);
+
+  await page.getByLabel('Request URL').click();
+  await page.keyboard.press('Escape');
+  await page.locator('.request-editor').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+f');
+  await expect(input).not.toBeFocused();
+});
+
 test('folds JSON and XML response blocks', async ({ page }) => {
   await installKurloBridge(page);
   await page.goto('/');

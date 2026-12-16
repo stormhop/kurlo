@@ -9,7 +9,7 @@ Default keyboard shortcuts for selecting, renaming, duplicating, and organizing 
 
 | Shortcut | Action |
 |----------|--------|
-| `Cmd/Ctrl F` | Search sidebar |
+| `Cmd/Ctrl F` | Search sidebar, or the response body when it has focus |
 | `↑` / `↓` | Previous / next sidebar item |
 | `→` / `←` | Expand / collapse selected item |
 | `Alt →` / `Alt ←` | Expand all / collapse all |

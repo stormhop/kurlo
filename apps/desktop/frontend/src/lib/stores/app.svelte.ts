@@ -1146,6 +1146,7 @@ class AppVM {
   declare onCodePanelDividerKeydown: typeof uiShellFeature.onCodePanelDividerKeydown;
   declare onSidebarDividerKeydown: typeof uiShellFeature.onSidebarDividerKeydown;
   declare focusSidebarSearch: typeof uiShellFeature.focusSidebarSearch;
+  declare openFocusedResponseSearch: typeof uiShellFeature.openFocusedResponseSearch;
   declare focusRequestUrl: typeof uiShellFeature.focusRequestUrl;
   declare isEditableTarget: typeof uiShellFeature.isEditableTarget;
   declare isKeyboardWidgetTarget: typeof uiShellFeature.isKeyboardWidgetTarget;

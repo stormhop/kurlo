@@ -24,6 +24,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Changed
 
+- **`Cmd/Ctrl+F` in a response** opens the search in the response body instead of the sidebar search when the response has focus, and selects the query when the search bar is already open. Elsewhere it still searches the sidebar.
 - **Variable card.** Click the scope name in the card that opens over a `{{variable}}`, such as **Environment · Staging** or **Globals**, to open that scope; a collection or request variable opens its **Vars** tab. **Copy** puts the value on the clipboard.
 - **Dropping an OpenAPI or Swagger file** onto the window adds it under **API specs** with a collection linked to it, instead of importing a collection alone. A file that is already listed opens its reference. **Import collection** still imports only a collection.
 - **Script snippets** are inserted at the cursor, on a line of their own with its indentation, instead of always at the end of the script. A script you have not clicked into yet still gets the snippet at the end.

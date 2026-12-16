@@ -7,7 +7,7 @@ Find text in a response body, or cut a large JSON response down to the values yo
 
 ## Searching the body
 
-Click the magnifying glass at the right end of the status row (or press the search shortcut configured in *Settings → Shortcuts*) to open the inline search bar. As you type, matches highlight in place and the counter shows `current/total`:
+Click the magnifying glass at the right end of the status row, or press `Cmd/Ctrl F` while the response has focus, to open the inline search bar. Pressing it again with the bar open selects the query. Outside the response the same shortcut searches the sidebar. As you type, matches highlight in place and the counter shows `current/total`:
 
 - `↓` / `↑` — jump to next / previous match
 - `Enter` / `Shift+Enter` — same as next / previous

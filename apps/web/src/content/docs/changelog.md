@@ -31,6 +31,7 @@ shorter.
 
 ### Changed
 
+- **`Cmd/Ctrl F` in a response** [opens the response search](/docs/guides/response-viewer/search-and-filter/#searching-the-body) instead of the sidebar search.
 - **Variable card.** [Click the scope name](/docs/guides/environments/scopes/#check-a-variable-from-a-field) to open the environment, Globals or **Vars** tab the value comes from, and copy the value with **Copy**.
 - **Dropping an OpenAPI file** onto the window adds it to [API specs](/docs/guides/openapi-sync/api-specs/#specs-from-a-url-or-a-file) with a linked collection; drop it on **API specs** to choose in the dialog.
 - **Script snippets** go in at the [cursor](/docs/guides/scripting/#work-in-long-scripts) instead of the end of the script.
