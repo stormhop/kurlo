@@ -33,6 +33,7 @@
   let listEl = $state<HTMLElement | undefined>();
   let loadedRequestId = '';
   let listScrollTop = 0;
+  let following = true;
 
   function saveMqttState(id: string) {
     if (!id) return;
@@ -105,7 +106,6 @@
     });
   });
   let rows = $derived(filtered.map(m => ({ key: m.id, height: ROW_HEIGHT, m })).reverse());
-  let following = true;
   let userScrolling = false;
   let userScrollTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {

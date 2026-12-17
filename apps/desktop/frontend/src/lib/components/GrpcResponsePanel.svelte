@@ -225,6 +225,20 @@
   });
   let visibleGrpcRows = $derived(filteredGrpcRows.slice(0, visibleCount));
 
+  let lastPagingFilterKey = '';
+  $effect(() => {
+    const key = `${vm.activeRequestId}|${searchQuery}|${messageFilter}|${streamFresh ? 1 : 0}`;
+    if (!lastPagingFilterKey) {
+      lastPagingFilterKey = key;
+      return;
+    }
+    const prevReq = lastPagingFilterKey.split('|')[0];
+    if (key !== lastPagingFilterKey) {
+      lastPagingFilterKey = key;
+      if (prevReq === vm.activeRequestId) visibleCount = PAGE_SIZE;
+    }
+  });
+
   $effect(() => {
     if (streamFresh && cleared && cleared.requestId === vm.activeRequestId) cleared = null;
   });

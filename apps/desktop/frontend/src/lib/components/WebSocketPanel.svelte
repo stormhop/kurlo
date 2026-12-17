@@ -91,7 +91,7 @@
       visibleMessageCount = saved?.visibleCount ?? REALTIME_PAGE_SIZE;
       listScrollTop = saved?.listScrollTop ?? 0;
       newMessagesBadge = 0;
-      lastSeenCount = filteredMessages.length;
+      lastSeenCount = messages.length;
     });
   });
 

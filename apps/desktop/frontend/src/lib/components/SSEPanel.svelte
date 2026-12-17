@@ -99,7 +99,8 @@
       visibleEventCount = saved?.visibleCount ?? REALTIME_PAGE_SIZE;
       listScrollTop = saved?.listScrollTop ?? 0;
       newMessagesBadge = 0;
-      lastSeenEntryId = latestEntryId;
+      const lastEvent = events[events.length - 1] as (SSEEventEntry & { entryId?: number }) | undefined;
+      lastSeenEntryId = lastEvent?.entryId ?? events.length;
     });
   });
 
