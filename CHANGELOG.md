@@ -15,6 +15,7 @@ All notable changes to Kurlo are documented here. This project follows
 ### Fixed
 
 - **View state isolation and persistence.** Switching response tabs, editor sub-tabs, requests, or workspaces now preserves per-request filters, search queries, scroll positions, folds, and unsaved drafts (including HTTP Body/Headers/Cookies/Diff/Timeline/Tests, gRPC/Kafka/MCP/WebSocket/Socket.IO/SSE/MQTT/AI response panels, CodeEditor cursor/scroll positions, Sidebar lists, Collection/Git/API Reference/Runner/Mock/Environment Matrix/Load Test workspaces) and stops state such as revealed bearer tokens, inherited secrets, open popovers, gRPC/MCP discovery results, or AI reply drafts from leaking across items.
+- **GraphQL requests in manual-save mode.** A GraphQL request imported from Postman, saved by an AI agent or stored as compact JSON no longer shows the unsaved dot, asks to save when you open its **File** tab, or asks to save on close after you only switched to another tab and back.
 - **Secret providers.** Refuse HTTP redirects and oversized responses across REST secret providers, validate Vault OIDC sign-in URLs, GCP `token_uri` values and CLI arguments, serialize concurrent AWS/cloud token logins (fixing parallel reads with one-time AWS MFA codes), show LDAP and Userpass in Vault provider summaries, and avoid duplicate keys when listing multiple imported secret sources.
 
 ## [3.3.3] - 2026-12-16

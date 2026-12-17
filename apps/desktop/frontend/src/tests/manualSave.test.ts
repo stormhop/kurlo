@@ -172,6 +172,21 @@ describe('manual save request snapshots', () => {
 });
 
 describe('requestDiffersFromSavedSnapshot', () => {
+  it('keeps GraphQL bodies stored in another JSON layout clean and still detects edits', () => {
+    const graphql = (bodyContent: string) => request({ requestType: 'graphql', method: 'POST', bodyType: 'graphql', bodyContent });
+    const query = 'query Q($id: ID!) { country(code: $id) { name } }';
+    const editor = graphql(JSON.stringify({ query, variables: { id: 'DE', url: 'https://x.test/?a=1&b=2' } }, null, 2));
+    const postman = graphql(JSON.stringify({ query, variables: JSON.stringify({ id: 'DE', url: 'https://x.test/?a=1&b=2' }, null, 2) }, null, 2));
+    const goEscaped = graphql(JSON.stringify({ query, variables: { id: 'DE', url: 'https://x.test/?a=1&b=2' } }, null, 2).replace(/&/g, '\\u0026'));
+    const compact = graphql(JSON.stringify({ query, variables: { id: 'DE', url: 'https://x.test/?a=1&b=2' } }));
+    for (const saved of [postman, goEscaped, compact]) {
+      expect(requestDiffersFromSavedSnapshot(editor, saved)).toBe(false);
+    }
+    expect(requestDiffersFromSavedSnapshot(graphql(JSON.stringify({ query, variables: { id: 'FR', url: 'https://x.test/?a=1&b=2' } }, null, 2)), compact)).toBe(true);
+    expect(requestDiffersFromSavedSnapshot(graphql(JSON.stringify({ query: `${query} `, variables: { id: 'DE', url: 'https://x.test/?a=1&b=2' } }, null, 2)), compact)).toBe(true);
+    expect(requestDiffersFromSavedSnapshot(request({ bodyType: 'json', bodyContent: '{"a":1}' }), request({ bodyType: 'json', bodyContent: '{\n  "a": 1\n}' }))).toBe(true);
+  });
+
   it('ignores collection names but detects moving to another collection', () => {
     const saved = request();
     expect(requestDiffersFromSavedSnapshot(request({ collection: 'Renamed' }), saved)).toBe(false);

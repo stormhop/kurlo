@@ -2,6 +2,7 @@ import type { SavedRequest } from './types/models';
 import { assertionsWithoutUiIds } from './assertions';
 import { queryForEditor } from './queryParams';
 import { cloneRowsForStore } from './utils';
+import { parseGraphQLPayload, serializeGraphQLPayload } from './graphql';
 
 export type ManualRequestSnapshotState = {
   dirtyRequestIds: Set<string>;
@@ -14,6 +15,12 @@ function rowsWithoutUiIds(rows: SavedRequest['params'] | undefined) {
 
 function socketIoArgsWithoutUiIds(args: SavedRequest['sioArgs'] | undefined) {
   return (args ?? []).map(({ id, ...arg }) => arg);
+}
+
+function comparableBodyContent(req: SavedRequest) {
+  const body = req.bodyContent ?? '';
+  if (req.requestType !== 'graphql') return body;
+  return serializeGraphQLPayload(parseGraphQLPayload(body));
 }
 
 export function stableStringify(value: unknown): string {
@@ -53,6 +60,7 @@ export function requestDirtyFingerprint(req: SavedRequest) {
     : queryForEditor(req.url ?? '', req.params ?? []);
   return stableStringify({
     ...stable,
+    bodyContent: comparableBodyContent(req),
     url: editorQuery.url,
     examples: examples?.length ? examples : undefined,
     isDraft: Boolean(isDraft),
@@ -82,7 +90,7 @@ export function requestDiffersFromSavedSnapshot(req: SavedRequest, saved: SavedR
   if (req === saved) return false;
   if (req.method !== saved.method) return true;
   if (req.bodyType !== saved.bodyType) return true;
-  if (req.bodyContent !== saved.bodyContent) return true;
+  if (req.bodyContent !== saved.bodyContent && (req.requestType !== saved.requestType || comparableBodyContent(req) !== comparableBodyContent(saved))) return true;
   if (req.bodyFilePath !== saved.bodyFilePath) return true;
   if (req.name !== saved.name) return true;
   if ((req.headers?.length ?? 0) !== (saved.headers?.length ?? 0)) return true;
