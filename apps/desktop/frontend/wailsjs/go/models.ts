@@ -3970,6 +3970,8 @@ export namespace model {
 	    runtime: string;
 	    goVersion: string;
 	    packaged: boolean;
+	    updatesDisabled?: boolean;
+	    updatesDisabledSource?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppInfo(source);
@@ -3982,6 +3984,8 @@ export namespace model {
 	        this.runtime = source["runtime"];
 	        this.goVersion = source["goVersion"];
 	        this.packaged = source["packaged"];
+	        this.updatesDisabled = source["updatesDisabled"];
+	        this.updatesDisabledSource = source["updatesDisabledSource"];
 	    }
 	}
 	

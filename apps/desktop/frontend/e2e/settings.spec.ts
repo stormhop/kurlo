@@ -516,6 +516,75 @@ test.describe('Update mode', () => {
   });
 });
 
+test.describe('Update policy', () => {
+  async function openAbout(page: Page) {
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'About', exact: true }).click();
+  }
+
+  test('skips startup checks and locks update controls when disabled by policy', async ({ page }) => {
+    await installKurloBridge(page, '', 'darwin/e2e', false);
+    await page.addInitScript(() => {
+      const app = (window as any).go.api.App;
+      app.AppInfo = async () => ({
+        name: 'Kurlo',
+        version: '3.3.3',
+        runtime: 'darwin/e2e',
+        goVersion: 'e2e',
+        packaged: false,
+        updatesDisabled: true,
+        updatesDisabledSource: 'policy',
+      });
+      app.CheckForUpdate = async () => {
+        window.__kurloE2E.calls.push('CheckForUpdate');
+        return { info: { version: '3.4.0' }, error: '' };
+      };
+    });
+
+    await page.clock.install();
+    await page.goto('/');
+    await openAbout(page);
+    await page.clock.fastForward(5000);
+
+    const about = page.locator('#settings-panel-about');
+    await expect(about).toContainText('Updates disabled');
+    await expect(about).toContainText('Managed by system policy.');
+    await expect(about).toContainText('Locked while updates are disabled.');
+    await expect(about.getByRole('button', { name: 'Check for updates' })).toHaveCount(0);
+    await expect(about.getByRole('button', { name: 'Update mode: Off' })).toBeDisabled();
+    if (aboutScreenshotDir) {
+      await page.locator('#boot-screen').waitFor({ state: 'hidden' });
+      await page.locator('.settings-modal').screenshot({ path: join(aboutScreenshotDir, 'update-policy-disabled.png'), animations: 'disabled' });
+    }
+    expect(await page.evaluate(() => window.__kurloE2E.calls)).not.toContain('CheckForUpdate');
+  });
+
+  test('shows the environment variable source when disabled by KURLO_DISABLE_UPDATES', async ({ page }) => {
+    await installKurloBridge(page, '', 'linux/e2e', false);
+    await page.addInitScript(() => {
+      const app = (window as any).go.api.App;
+      app.AppInfo = async () => ({
+        name: 'Kurlo',
+        version: '3.3.3',
+        runtime: 'linux/e2e',
+        goVersion: 'e2e',
+        packaged: false,
+        updatesDisabled: true,
+        updatesDisabledSource: 'env',
+      });
+    });
+
+    await page.goto('/');
+    await openAbout(page);
+
+    const about = page.locator('#settings-panel-about');
+    await expect(about).toContainText('Updates disabled');
+    await expect(about).toContainText('Turned off by an environment variable.');
+    await expect(about).toContainText('Locked while updates are disabled.');
+    await expect(about.getByRole('button', { name: 'Update mode: Off' })).toBeDisabled();
+  });
+});
+
 test.describe('Windows app package updates', () => {
   test('offers the MSIX download instead of replacing a packaged install', async ({ page }) => {
     const msixUrl = 'https://github.com/stormhop/kurlo/releases/download/v2.1.0/kurlo-2.1.0-windows-amd64.msix';

@@ -5,6 +5,7 @@ export const DOCS_TOPICS = {
     ['linux', 'Linux'],
     ['verify', 'Verify the download'],
     ['updates', 'Auto-updates'],
+    ['air-gapped', 'Air-gapped & restricted networks'],
   ],
   '/docs/getting-started/migrating/': [
     ['postman', 'From Postman'],

@@ -17,6 +17,7 @@ shorter.
 ### Added
 
 - Link environment variables to [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by ID and field in the app and CI.
+- Disable update checks centrally with `KURLO_DISABLE_UPDATES=1` or `policy.json` (`{"disableUpdates": true}`) for [air-gapped and restricted networks](/docs/getting-started/installation/air-gapped/).
 
 ### Fixed
 

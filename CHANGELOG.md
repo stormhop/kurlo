@@ -10,6 +10,7 @@ All notable changes to Kurlo are documented here. This project follows
 ### Added
 
 - **Passwork.** Link environment variables to a password, login or custom field by item ID in the app and use the same links in CI.
+- **Centralized update policy.** Disable update checks and installation across managed machines with `KURLO_DISABLE_UPDATES=1` or a `policy.json` file (`{"disableUpdates": true}`), with a new guide for air-gapped and restricted networks.
 
 ### Fixed
 

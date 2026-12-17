@@ -655,7 +655,7 @@
         void checkWhatsNew(info.version);
       }
 
-      if (info.version && info.version !== 'dev' && !updatePendingRestart) {
+      if (info.version && info.version !== 'dev' && !info.updatesDisabled && !updatePendingRestart) {
         updateCheckTimer = setTimeout(async () => {
           updateCheckTimer = null;
           if (destroyed || !checkOnLaunch) return;

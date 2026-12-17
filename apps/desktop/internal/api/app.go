@@ -177,12 +177,15 @@ func (a *App) BeforeClose(ctx context.Context) bool {
 }
 
 func (a *App) AppInfo() model.AppInfo {
+	policy := currentUpdatePolicy()
 	return model.AppInfo{
-		Name:      "Kurlo",
-		Version:   appVersion,
-		Runtime:   goruntime.GOOS + "/" + goruntime.GOARCH,
-		GoVersion: goruntime.Version(),
-		Packaged:  runningAsPackagedApp(),
+		Name:                  "Kurlo",
+		Version:               appVersion,
+		Runtime:               goruntime.GOOS + "/" + goruntime.GOARCH,
+		GoVersion:             goruntime.Version(),
+		Packaged:              runningAsPackagedApp(),
+		UpdatesDisabled:       policy.Disabled,
+		UpdatesDisabledSource: policy.Source,
 	}
 }
 
@@ -634,7 +637,7 @@ func isDevBuild() bool {
 }
 
 func (a *App) CheckForUpdate() model.UpdateCheckResult {
-	if isDevBuild() {
+	if isDevBuild() || currentUpdatePolicy().Disabled {
 		return model.UpdateCheckResult{}
 	}
 	ctx, cancel := context.WithTimeout(updateBaseContext(a.ctx), updateMetadataTimeout)
@@ -653,6 +656,9 @@ func (a *App) CheckForUpdate() model.UpdateCheckResult {
 }
 
 func (a *App) ApplyUpdate(info model.UpdateInfo) string {
+	if policy := currentUpdatePolicy(); policy.Disabled {
+		return updateDisabledMessage(policy.Source)
+	}
 	if isDevBuild() {
 		return "Updates are disabled in development builds. Install a release build to receive updates."
 	}

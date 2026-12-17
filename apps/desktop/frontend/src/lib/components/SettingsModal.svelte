@@ -200,6 +200,8 @@
   let manualUpdateInstalling = $state(false);
   let currentVersion = $state('');
   let packagedInstall = $state(false);
+  let updatesDisabled = $state(false);
+  let updatesDisabledSource = $state('');
   let isDevBuild = $derived(currentVersion === 'dev');
   const updateModes = [
     { value: 'manual', label: 'Manual', detail: 'Check only when you ask.' },
@@ -248,9 +250,11 @@
     return 'userAgentData' in nav;
   }
 
-  function rememberCurrentVersion(version: string, packaged = false) {
+  function rememberCurrentVersion(version: string, packaged = false, disabled = false, disabledSource = '') {
     currentVersion = version;
     packagedInstall = packaged;
+    updatesDisabled = disabled;
+    updatesDisabledSource = disabledSource;
     const pendingReadyVersion = localStorage.getItem(UPDATE_READY_KEY);
     if (pendingReadyVersion && pendingReadyVersion === version) {
       localStorage.removeItem(UPDATE_READY_KEY);
@@ -260,12 +264,12 @@
 
   $effect(() => {
     if (settingsTab === 'about' && !currentVersion) {
-      void getAppInfo().then(info => { rememberCurrentVersion(info.version, info.packaged); });
+      void getAppInfo().then(info => { rememberCurrentVersion(info.version, info.packaged, !!info.updatesDisabled, info.updatesDisabledSource ?? ''); });
     }
     if (settingsTab === 'about' && !aboutInfo) {
       void (async () => {
         const info = await getAppInfo();
-        rememberCurrentVersion(info.version, info.packaged);
+        rememberCurrentVersion(info.version, info.packaged, !!info.updatesDisabled, info.updatesDisabledSource ?? '');
         const platformKey = document.documentElement.dataset.platform ?? '';
         const platformLabel: Record<string, string> = { darwin: 'macOS', windows: 'Windows', linux: 'Linux' };
         let arch = 'unknown';
@@ -313,7 +317,7 @@
   });
 
   async function handleCheck() {
-    if (isDevBuild) return;
+    if (isDevBuild || updatesDisabled) return;
     updateState = 'checking';
     updateError = '';
     try {
@@ -339,7 +343,7 @@
   }
 
   async function handleInstall() {
-    if (isDevBuild) return;
+    if (isDevBuild || updatesDisabled) return;
     if (!updateInfo || updateInfo.manualInstallUrl) return;
     manualUpdateInstalling = true;
     updateState = 'installing';
@@ -1082,7 +1086,10 @@
           <div class="settings-group about-list">
             <div class="settings-row about-item about-update-row" aria-live="polite">
               <span class="about-item-copy">
-                {#if isDevBuild}
+                {#if updatesDisabled}
+                  <strong>Updates disabled</strong>
+                  <span>{updatesDisabledSource === 'env' ? 'Turned off by an environment variable.' : 'Managed by system policy.'}</span>
+                {:else if isDevBuild}
                   <strong>Development build</strong>
                   <span>Updates come with release builds.</span>
                 {:else if updateState === 'checking'}
@@ -1119,7 +1126,7 @@
                   <span>Check for a new version of Kurlo.</span>
                 {/if}
               </span>
-              {#if !isDevBuild}
+              {#if !isDevBuild && !updatesDisabled}
                 {#if updateState === 'idle'}
                   <button class="btn btn-secondary" type="button" onclick={handleCheck}>Check for updates</button>
                 {:else if updateState === 'up-to-date'}
@@ -1140,15 +1147,15 @@
             <div class="settings-row about-item">
               <span class="about-item-copy">
                 <strong>Update mode</strong>
-                <span>{availableUpdateModes.find(mode => mode.value === selectedUpdateMode)?.detail}</span>
+                <span>{updatesDisabled ? 'Locked while updates are disabled.' : availableUpdateModes.find(mode => mode.value === selectedUpdateMode)?.detail}</span>
               </span>
               <Select
-                value={selectedUpdateMode}
-                options={availableUpdateModes}
+                value={updatesDisabled ? 'off' : selectedUpdateMode}
+                options={updatesDisabled ? [{ value: 'off', label: 'Off' }] : availableUpdateModes}
                 ariaLabel="Update mode"
                 size="md"
                 floating
-                disabled={!currentVersion || isDevBuild || updateState === 'installing'}
+                disabled={!currentVersion || isDevBuild || updatesDisabled || updateState === 'installing'}
                 onChange={(value) => handleUpdateMode(value as UpdateMode)}
               />
             </div>
@@ -1164,7 +1171,7 @@
               </button>
             {/if}
           </div>
-          {#if isDevBuild}
+          {#if !updatesDisabled && isDevBuild}
             <p class="about-update-note">
               Local <code>make dev</code> or <code>go run</code> builds don't update. Install a release from the <a class="btn-link" href="https://github.com/stormhop/kurlo/releases/latest" onclick={(e) => { e.preventDefault(); openExternalURL('https://github.com/stormhop/kurlo/releases/latest'); }}>releases page</a>.
             </p>
