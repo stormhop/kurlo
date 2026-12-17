@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"path/filepath"
+	"path"
 	goruntime "runtime"
 	"strings"
 )
@@ -96,7 +96,7 @@ func policyCandidatePaths(goos string, getenv func(string) string, exePath, appI
 	case "darwin":
 		add("/Library/Application Support/Kurlo/" + policyFileName)
 		if exePath != "" && !strings.Contains(exePath, ".app/Contents/MacOS/") {
-			add(filepath.Join(filepath.Dir(exePath), policyFileName))
+			add(path.Join(path.Dir(exePath), policyFileName))
 		}
 	case "windows":
 		programData := ""
@@ -115,9 +115,9 @@ func policyCandidatePaths(goos string, getenv func(string) string, exePath, appI
 	default:
 		add("/etc/kurlo/" + policyFileName)
 		if appImagePath != "" {
-			add(filepath.Join(filepath.Dir(appImagePath), policyFileName))
+			add(path.Join(path.Dir(appImagePath), policyFileName))
 		} else if exePath != "" {
-			add(filepath.Join(filepath.Dir(exePath), policyFileName))
+			add(path.Join(path.Dir(exePath), policyFileName))
 		}
 	}
 

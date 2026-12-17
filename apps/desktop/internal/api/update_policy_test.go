@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	goruntime "runtime"
 	"testing"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
@@ -121,7 +122,7 @@ func TestReadPolicyFileFromDisk(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"disableUpdates": true}`), 0644); err != nil {
 		t.Fatal(err)
 	}
-	got := resolveUpdatePolicy("linux", nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
+	got := resolveUpdatePolicy(goruntime.GOOS, nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
 	if !got.Disabled || got.Source != updateDisabledByPolicy {
 		t.Fatalf("got %+v, want disabled by policy", got)
 	}
@@ -133,7 +134,7 @@ func TestReadPolicyFileFromDisk(t *testing.T) {
 	if err := os.WriteFile(path, oversized, 0644); err != nil {
 		t.Fatal(err)
 	}
-	got = resolveUpdatePolicy("linux", nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
+	got = resolveUpdatePolicy(goruntime.GOOS, nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
 	if got.Disabled {
 		t.Fatalf("oversized policy file should be ignored, got %+v", got)
 	}
