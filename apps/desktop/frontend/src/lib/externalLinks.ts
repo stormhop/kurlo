@@ -10,6 +10,8 @@ export const KURLO_DOCS_URL = 'https://kurlo.dev/docs/';
 
 export const KURLO_BOOSTY_URL = 'https://boosty.to/kurlo';
 
+export const KURLO_TIP_URL = 'https://www.donationalerts.com/r/evgeny_storm';
+
 export function kurloDocsURL(query = '') {
   const text = query.trim();
   return text ? `${KURLO_DOCS_URL}?q=${encodeURIComponent(text)}` : KURLO_DOCS_URL;

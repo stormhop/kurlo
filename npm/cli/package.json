@@ -15,7 +15,10 @@
   ],
   "homepage": "https://kurlo.dev",
   "bugs": "https://github.com/stormhop/kurlo/issues",
-  "funding": "https://boosty.to/kurlo",
+  "funding": [
+    "https://www.donationalerts.com/r/evgeny_storm",
+    "https://boosty.to/kurlo"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/stormhop/kurlo.git",

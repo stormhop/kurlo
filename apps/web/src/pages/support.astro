@@ -1,0 +1,155 @@
+---
+import SiteLayout from '../components/SiteLayout.astro';
+import Scene from '../components/Scene.astro';
+import { BOOSTY_URL, DONATIONALERTS_URL, GITHUB_SOURCE } from '../../site.constants.mjs';
+
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const site = Astro.site ? new URL(base, Astro.site).toString() : base;
+const pageUrl = new URL('support/', site).href;
+
+const title = 'Support Kurlo — a free, open-source API client';
+const description = 'Kurlo has no paid plan and never will. Leave a one-time tip with any card and no account, or support it monthly on Boosty.';
+
+const tests = ['no account required', 'any card, any currency', 'Kurlo stays free'];
+
+const options = [
+  {
+    id: 'tip',
+    label: 'One-time',
+    name: 'Leave a tip',
+    via: 'on DonationAlerts',
+    text: 'Pick an amount and pay. Nothing to sign up for and nothing renews.',
+    points: ['No account', 'Visa, Mastercard, Mir and more', 'Rubles, dollars, euros and other currencies'],
+    cta: 'Leave a tip',
+    url: DONATIONALERTS_URL,
+    primary: true,
+  },
+  {
+    id: 'boosty',
+    label: 'Monthly',
+    name: 'Subscribe',
+    via: 'on Boosty',
+    text: 'Steady support that lets the work be planned. Boosty asks you to sign in.',
+    points: ['Posts on what is being built next', 'Release candidates before each release', 'A vote on upcoming features'],
+    cta: 'Open Boosty',
+    url: BOOSTY_URL,
+    primary: false,
+  },
+];
+
+const costs = [
+  { title: 'The server', text: 'kurlo.dev, the docs, the update feed and the downloads.' },
+  { title: 'Code signing', text: 'The Apple developer account that lets macOS open Kurlo without a warning.' },
+  { title: 'Time', text: 'New protocols, fixes and the agent. Every feature lands in the free app.' },
+];
+
+const help = [
+  { title: 'Star it', text: 'A star on GitHub helps other people find Kurlo.', url: GITHUB_SOURCE, cta: 'Star on GitHub' },
+  { title: 'Report a bug', text: 'Settings → Support → Copy diagnostics collects what helps fix it.', url: `${GITHUB_SOURCE}/issues`, cta: 'Open issues' },
+  { title: 'Contribute', text: 'Code and docs are MIT licensed. Pull requests are welcome.', url: `${GITHUB_SOURCE}/blob/main/CONTRIBUTING.md`, cta: 'Read the guide' },
+];
+---
+
+<SiteLayout title={title} description={description} canonical={pageUrl}>
+  <section class="k-hero" data-hero data-bird-home="0.5 0.14" data-replies="200 OK · thank you|200 OK · 24 ms|still free · 200 OK" aria-labelledby="hero-title">
+    <Scene variant="dusk" bird />
+    <div class="k-hero-copy k-miss">
+      <div>
+        <p class="k-label k-label-hero">POST /support → 200 OK</p>
+        <h1 id="hero-title" class="k-h1-long"><span>Keep it</span><span>free.</span></h1>
+        <p class="k-lead">Kurlo has no paid plan and never will. If it saves you time, you can chip in for the server, code signing and the hours that go into it.</p>
+        <div class="k-cta">
+          <a class="k-btn k-btn-solid" href={DONATIONALERTS_URL}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.6 2.8 4.5 6.6 4.5c2.3 0 3.9 1.3 5.4 3.2 1.5-1.9 3.1-3.2 5.4-3.2 3.8 0 5.7 4.1 4.2 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>
+            <b>Leave a tip</b>
+            <span class="k-tag">No account</span>
+          </a>
+          <a class="k-btn k-btn-glass" href={BOOSTY_URL}>
+            <b>Monthly on Boosty</b>
+          </a>
+        </div>
+      </div>
+      <div class="k-app" data-tabs aria-label="Kurlo showing POST https://kurlo.dev/support answered with 200 OK">
+        <div class="k-app-bar"><i></i><i></i><i></i><span>Kurlo</span></div>
+        <div class="k-app-body">
+          <div class="k-app-main">
+            <div class="k-app-url">
+              <span class="k-method m-post">POST</span>
+              <span class="k-url">https://kurlo.dev/support</span>
+              <span class="k-send" aria-hidden="true"><span>Send</span></span>
+            </div>
+            <div class="k-app-res">
+              <div class="k-app-res-head">
+                <div class="k-app-tabs" role="tablist" aria-label="Response">
+                  <button type="button" role="tab" class="on" aria-selected="true" tabindex="0" data-tab="body">Body</button>
+                  <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="tests">Tests <span class="ok">{tests.length}/{tests.length}</span></button>
+                </div>
+                <div class="k-app-stat"><b class="ok">200 OK</b><span>24 ms</span></div>
+              </div>
+              <div class="k-app-res-body">
+                <pre class="k-code" role="tabpanel" data-panel="body">&#123;
+  <span class="k">"message"</span>: <span class="s">"Thank you."</span>,
+  <span class="k">"plan"</span>: <span class="s">"free"</span>,
+  <span class="k">"forever"</span>: <span class="n">true</span>
+&#125;</pre>
+                <ul class="k-tests" role="tabpanel" data-panel="tests" hidden>
+                  {tests.map(test => <li class="ok"><b>✓</b>pm.test("{test}")</li>)}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="k-wrap" id="ways" aria-labelledby="ways-title">
+    <p class="k-label">Two ways</p>
+    <h2 class="k-display" id="ways-title">Pick one.</h2>
+    <p class="k-sub">Both go to the same place: Kurlo’s development. Nothing in the app is held back for supporters.</p>
+    <div class="k-support-options">
+      {options.map(option => (
+        <article class:list={['k-support-option', { 'k-support-primary': option.primary }]} aria-labelledby={`option-${option.id}`}>
+          <p class="k-label">{option.label}</p>
+          <h3 id={`option-${option.id}`}>{option.name} <span>{option.via}</span></h3>
+          <p class="k-support-text">{option.text}</p>
+          <ul>
+            {option.points.map(point => <li>{point}</li>)}
+          </ul>
+          <a class:list={['k-btn', option.primary ? 'k-btn-solid' : 'k-btn-line']} href={option.url}>
+            <b>{option.cta}</b>
+            <span class="k-tag">↗</span>
+          </a>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="k-wrap" aria-labelledby="costs-title">
+    <p class="k-label">Where it goes</p>
+    <h2 class="k-display" id="costs-title">No ads. No upsell.</h2>
+    <div class="k-reasons">
+      {costs.map((item, i) => (
+        <div>
+          <p class="k-no"><span class="k-dot" aria-hidden="true"></span>No. {String(i + 1).padStart(2, '0')}</p>
+          <h3>{item.title}</h3>
+          <p>{item.text}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="k-wrap" aria-labelledby="help-title">
+    <p class="k-label">Free ways to help</p>
+    <h2 class="k-display" id="help-title">Money is optional.</h2>
+    <div class="k-tool-groups">
+      {help.map(item => (
+        <div>
+          <h3>{item.title}</h3>
+          <p>{item.text}</p>
+          <p class="k-fine"><a href={item.url}>{item.cta}</a></p>
+        </div>
+      ))}
+    </div>
+  </section>
+</SiteLayout>

@@ -1566,6 +1566,94 @@ code {
   color: var(--ink-2);
 }
 
+.k-support-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+
+.k-support-option {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.k-support-primary {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 24px 60px -36px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.k-support-option h3 {
+  margin: 0;
+  font-size: clamp(1.6rem, 1.2rem + 1.2vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.k-support-option h3 span {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--ink-3);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.k-support-text {
+  margin: 1.1rem 0 0;
+  color: var(--ink-2);
+}
+
+.k-support-option ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1.4rem 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.k-support-option li {
+  position: relative;
+  padding-left: 1.6rem;
+}
+
+.k-support-option li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.k-support-option .k-btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.k-support-primary .k-btn-solid {
+  background: var(--accent);
+  color: #fff;
+}
+
+.k-support-primary .k-btn-solid:hover {
+  background: color-mix(in srgb, var(--accent) 86%, #000);
+}
+
+.k-btn-line {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.k-btn-line:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
 .k-chips {
   display: flex;
   flex-wrap: wrap;

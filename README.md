@@ -476,9 +476,13 @@ loop: `setTimeout`, `async` and `await` are not available, and `pm.sendRequest`'
 
 ## Support Kurlo
 
-Kurlo is free for teams of any size and will stay that way. If it saves you time, you can support development
-on [Boosty](https://boosty.to/kurlo): it pays for the server, macOS code signing and the hours that go into new
-features. Supporters get dev updates and early release candidates.
+Kurlo is free for teams of any size and will stay that way. If it saves you time, you can support development:
+the money pays for the server, macOS code signing and the hours that go into new features. Both options are on
+the [support page](https://kurlo.dev/support/).
+
+- [Leave a one-time tip on DonationAlerts](https://www.donationalerts.com/r/evgeny_storm): any card, any currency, no
+  account.
+- [Subscribe on Boosty](https://boosty.to/kurlo): supporters get dev updates and early release candidates.
 
 ---
 

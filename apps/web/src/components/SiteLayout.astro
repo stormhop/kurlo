@@ -5,7 +5,7 @@ import '@fontsource/anton';
 import '../styles/site.css';
 import DownloadLink from './DownloadLink.astro';
 import logo from '../assets/logo.png';
-import { BOOSTY_URL, GITHUB_SOURCE } from '../../site.constants.mjs';
+import { GITHUB_SOURCE } from '../../site.constants.mjs';
 
 interface Props {
   title: string;
@@ -71,7 +71,7 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
       {links.map(link => <a href={link.href}>{link.label}</a>)}
       <a href={href('docs/')}>Docs</a>
     </nav>
-    <a class="k-star k-support" href={BOOSTY_URL} aria-label="Support Kurlo on Boosty">
+    <a class="k-star k-support" href={href('support/')} aria-label="Support Kurlo">
       <svg class="k-support-icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.6 2.8 4.5 6.6 4.5c2.3 0 3.9 1.3 5.4 3.2 1.5-1.9 3.1-3.2 5.4-3.2 3.8 0 5.7 4.1 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg>
       <span class="k-star-word">Support</span>
     </a>
@@ -96,6 +96,7 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
         <a href={href('agent/')}>Agent mode</a>
         <a href={href('mcp/')}>MCP</a>
         <a href={href('changelog/')}>Changelog</a>
+        <a href={href('support/')}>Support</a>
         <a href={href('privacy/')}>Privacy</a>
       </nav>
       <nav aria-label="Compare">

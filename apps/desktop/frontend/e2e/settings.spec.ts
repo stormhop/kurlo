@@ -623,6 +623,17 @@ test.describe('GitHub star prompt', () => {
     await card.click();
     expect(await page.evaluate(() => window.__kurloE2E.calls.filter(call => call === 'open:https://boosty.to/kurlo'))).toHaveLength(1);
   });
+
+  test('opens the one-time tip page from Support', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.locator('.version-pill').click();
+    await page.getByRole('tab', { name: 'Support' }).click();
+    const card = page.getByRole('button', { name: /Leave a one-time tip/ });
+    await expect(card).toBeVisible();
+    await card.click();
+    expect(await page.evaluate(() => window.__kurloE2E.calls.filter(call => call === 'open:https://www.donationalerts.com/r/evgeny_storm'))).toHaveLength(1);
+  });
 });
 
 test.describe('UI locale', () => {

@@ -7,7 +7,7 @@
   import AiConnectionsSettings from './AiConnectionsSettings.svelte';
   import Keycaps from './Keycaps.svelte';
   import Select from './Select.svelte';
-  import { KURLO_BOOSTY_URL, openExternalURL } from '../externalLinks';
+  import { KURLO_BOOSTY_URL, KURLO_TIP_URL, openExternalURL } from '../externalLinks';
   import { KURLO_REPO_URL } from '../starPrompt';
   import { vm } from '../stores/app.svelte';
   import { untrack } from 'svelte';
@@ -958,6 +958,22 @@
               <span class="support-link-copy">
                 <span class="support-link-title">Star Kurlo on GitHub</span>
                 <span class="support-link-meta">Free and open source; a star helps other people find it</span>
+              </span>
+              <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
+                <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+
+            <button class="settings-row support-link-card" type="button" onclick={() => openExternalURL(KURLO_TIP_URL)}>
+              <span class="support-link-icon" aria-hidden="true">
+                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 16 16" fill="none">
+                  <rect x="2.5" y="6" width="11" height="7.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/>
+                  <path d="M2 6h12v-1.5H2V6zM8 4.5v9M8 4.5C7 2.6 4.6 2.4 4.6 3.6 4.6 4.5 8 4.5 8 4.5zM8 4.5c1-1.9 3.4-2.1 3.4-.9 0 .9-3.4.9-3.4.9z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <span class="support-link-copy">
+                <span class="support-link-title">Leave a one-time tip</span>
+                <span class="support-link-meta">Any card, no account, on DonationAlerts</span>
               </span>
               <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
                 <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
