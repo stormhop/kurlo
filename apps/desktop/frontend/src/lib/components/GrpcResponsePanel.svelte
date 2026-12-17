@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { chainWheel } from '../chainWheel';
   import { droppedSummary } from '../streamRetention';
   import { canonicalGrpcCode } from '../grpcStatus';
@@ -43,8 +44,104 @@
   let response = $derived(vm.grpcResponse);
   let expandedIds = $state<Set<string>>(new Set());
   let messageFilter = $state<StreamFilter>('all');
+  let searchQuery = $state('');
+  let searchOpen = $state(false);
   let cleared = $state.raw<{ requestId: string; through: number } | null>(null);
   let visibleCount = $state(PAGE_SIZE);
+  let testResultsPanel = $state<HTMLDivElement | null>(null);
+  let messagesListEl = $state<HTMLDivElement | null>(null);
+  let metadataPanelEl = $state<HTMLDivElement | null>(null);
+  let trailersPanelEl = $state<HTMLDivElement | null>(null);
+  let loadedRequestId = '';
+  let messagesScrollTop = 0;
+  let metadataScrollTop = 0;
+  let trailersScrollTop = 0;
+
+  function saveGrpcState(id: string) {
+    if (!id) return;
+    vm.grpcPanelStates.set(id, {
+      messageFilter,
+      expandedIds: [...expandedIds],
+      clearedThrough: cleared && cleared.requestId === id ? cleared.through : null,
+      visibleCount,
+      messagesScrollTop,
+      metadataScrollTop,
+      trailersScrollTop,
+      search: searchQuery,
+      searchOpen,
+    });
+  }
+
+  $effect.pre(() => {
+    const nextId = vm.activeRequestId;
+    if (nextId === loadedRequestId) return;
+    untrack(() => {
+      if (loadedRequestId) saveGrpcState(loadedRequestId);
+      loadedRequestId = nextId;
+      const saved = nextId ? vm.grpcPanelStates.get(nextId) : undefined;
+      messageFilter = saved?.messageFilter ?? 'all';
+      expandedIds = new Set(saved?.expandedIds ?? []);
+      cleared = saved && saved.clearedThrough !== null ? { requestId: nextId, through: saved.clearedThrough } : null;
+      visibleCount = saved?.visibleCount ?? PAGE_SIZE;
+      searchQuery = saved?.search ?? '';
+      searchOpen = saved?.searchOpen ?? false;
+      messagesScrollTop = saved?.messagesScrollTop ?? 0;
+      metadataScrollTop = saved?.metadataScrollTop ?? 0;
+      trailersScrollTop = saved?.trailersScrollTop ?? 0;
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    void messageFilter;
+    void expandedIds;
+    void cleared;
+    void visibleCount;
+    void searchQuery;
+    void searchOpen;
+    untrack(() => {
+      if (id && id === loadedRequestId) saveGrpcState(id);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = messagesListEl;
+    if (!id || !el) return;
+    el.scrollTop = messagesScrollTop;
+    const onScroll = () => {
+      messagesScrollTop = el.scrollTop;
+      saveGrpcState(id);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = metadataPanelEl;
+    if (!id || !el) return;
+    el.scrollTop = metadataScrollTop;
+    const onScroll = () => {
+      metadataScrollTop = el.scrollTop;
+      saveGrpcState(id);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = trailersPanelEl;
+    if (!id || !el) return;
+    el.scrollTop = trailersScrollTop;
+    const onScroll = () => {
+      trailersScrollTop = el.scrollTop;
+      saveGrpcState(id);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
   let streamFresh = $derived(!response?.messages?.length);
   let clearActive = $derived(Boolean(cleared && response && cleared.requestId === vm.activeRequestId));
   let shownMessages = $derived(clearActive ? (response?.messages ?? []).filter(message => message.index > cleared!.through) : (response?.messages ?? []));
@@ -118,7 +215,7 @@
     return rows.sort((a, b) => (b.timestamp - a.timestamp) || (b.sortIndex - a.sortIndex));
   });
   let filteredGrpcRows = $derived.by(() => {
-    const query = vm.responseSearch.trim().toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
     if (!query && messageFilter === 'all') return grpcRows;
     return grpcRows.filter((row) => {
       const direction = row.kind === 'message' ? grpcMessageDirection(row.message) : 'system';
@@ -129,15 +226,7 @@
   let visibleGrpcRows = $derived(filteredGrpcRows.slice(0, visibleCount));
 
   $effect(() => {
-    vm.responseSearch;
-    messageFilter;
-    vm.activeRequestId;
-    streamFresh;
-    visibleCount = PAGE_SIZE;
-  });
-
-  $effect(() => {
-    if (streamFresh) cleared = null;
+    if (streamFresh && cleared && cleared.requestId === vm.activeRequestId) cleared = null;
   });
 
   function clearMessages() {
@@ -150,8 +239,8 @@
   }
 
   function clearFilters() {
-    vm.responseSearch = '';
-    vm.responseSearchOpen = false;
+    searchQuery = '';
+    searchOpen = false;
     messageFilter = 'all';
   }
 
@@ -314,8 +403,8 @@
       ontab={(id) => vm.setActiveGrpcResponseTab(id)}
       bind:filter={messageFilter}
       {filterOptions}
-      bind:query={vm.responseSearch}
-      bind:searchOpen={vm.responseSearchOpen}
+      bind:query={searchQuery}
+      bind:searchOpen={searchOpen}
       matched={filteredGrpcRows.length}
       searchLabel="Search gRPC messages"
       canRestore={clearActive}
@@ -337,11 +426,11 @@
         {#if grpcRows.length === 0}
           <EmptyState title={response.skipped ? 'Request skipped before sending' : 'No response messages'} className="response-placeholder response-empty-state" />
         {:else if filteredGrpcRows.length === 0}
-          <EmptyState title={streamEmptyLabel('message', messageFilter, vm.responseSearch)} className="response-placeholder response-empty-state">
+          <EmptyState title={streamEmptyLabel('message', messageFilter, searchQuery)} className="response-placeholder response-empty-state">
             <button class="btn btn-ghost btn-sm" type="button" onclick={clearFilters}>Clear filter</button>
           </EmptyState>
         {:else}
-          <div class="sse-event-list ws-message-list grpc-message-list" role="log" aria-live="polite">
+          <div class="sse-event-list ws-message-list grpc-message-list" role="log" aria-live="polite" bind:this={messagesListEl}>
             {#each visibleGrpcRows as row (row.key)}
               {@const expanded = rowExpanded(row.key)}
               {@const direction = row.kind === 'message' ? grpcMessageDirection(row.message) : 'system'}
@@ -423,7 +512,7 @@
       </div>
 
     {:else if vm.grpcResponseTab === 'metadata'}
-      <div class="response-headers-table" id="grpc-response-metadata" role="tabpanel">
+      <div class="response-headers-table" id="grpc-response-metadata" role="tabpanel" bind:this={metadataPanelEl}>
         {#if response.headers?.length}
           {#each response.headers as h, eachIndex (eachIndex)}
             <div class="resp-header-row">
@@ -437,7 +526,7 @@
       </div>
 
     {:else if vm.grpcResponseTab === 'trailers'}
-      <div class="response-headers-table" id="grpc-response-trailers" role="tabpanel">
+      <div class="response-headers-table" id="grpc-response-trailers" role="tabpanel" bind:this={trailersPanelEl}>
         {#if response.trailers?.length}
           {#each response.trailers as h, eachIndex (eachIndex)}
             <div class="resp-header-row">
@@ -451,8 +540,8 @@
       </div>
 
     {:else if vm.grpcResponseTab === 'scripts'}
-      <div class="test-results-panel" id="grpc-response-scripts" role="tabpanel">
-        <ScriptResults preRequestResult={response.preRequestResult} testResult={response.testResult} />
+      <div class="test-results-panel" id="grpc-response-scripts" role="tabpanel" bind:this={testResultsPanel}>
+        <ScriptResults preRequestResult={response.preRequestResult} testResult={response.testResult} stateKey={vm.activeRequestId} scrollEl={testResultsPanel} />
       </div>
     {/if}
 

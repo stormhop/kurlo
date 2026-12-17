@@ -31,6 +31,9 @@
     folded = $bindable(new Set<number>()),
     wrap = true,
     basePath = [],
+    stateKey = '',
+    initialScrollTop = 0,
+    onScrollTopChange,
     onextract,
     onassert,
   }: {
@@ -45,6 +48,9 @@
     folded?: Set<number>;
     wrap?: boolean;
     basePath?: JsonPath | null;
+    stateKey?: string;
+    initialScrollTop?: number;
+    onScrollTopChange?: (top: number) => void;
     onextract?: (name: string, field: ResponseField) => void;
     onassert?: (field: ResponseField) => void;
   } = $props();
@@ -57,6 +63,7 @@
   let viewportHeight = $state(300);
   let lastPage = $state<number | null>(null);
   let lastSource = $state<string | null>(null);
+  let lastStateKey = $state<string | null>(null);
   let metrics = $state({ top: 0, scrollHeight: 0, clientHeight: 0 });
   let drag: { pointerId: number; startY: number; startTop: number } | null = null;
   let dragging = $state(false);
@@ -286,6 +293,7 @@
 
   function onScroll(event: Event) {
     const node = event.currentTarget as HTMLDivElement;
+    onScrollTopChange?.(node.scrollTop);
     if (!virtualized) return;
     measure(node);
     const next = quantizedScrollTop(node.scrollTop);
@@ -313,9 +321,28 @@
   }
 
   $effect(() => {
-    if (lastPage === null && lastSource === null) {
+    const key = stateKey;
+    const targetTop = initialScrollTop;
+    if (lastPage === null && lastSource === null && lastStateKey === null) {
       lastPage = page;
       lastSource = source;
+      lastStateKey = key;
+      if (viewer && targetTop > 0) {
+        viewer.scrollTop = targetTop;
+        scrollTop = quantizedScrollTop(viewer.scrollTop);
+        if (virtualized) measure(viewer);
+      }
+      return;
+    }
+    if (key !== lastStateKey) {
+      lastStateKey = key;
+      lastPage = page;
+      lastSource = source;
+      if (viewer) {
+        viewer.scrollTop = targetTop;
+        scrollTop = quantizedScrollTop(viewer.scrollTop);
+        if (virtualized) measure(viewer);
+      }
       return;
     }
     if (page === lastPage && source === lastSource) return;
@@ -324,6 +351,7 @@
     if (folded.size) folded = new Set();
     scrollTop = 0;
     if (viewer) viewer.scrollTop = 0;
+    onScrollTopChange?.(0);
   });
 
   $effect(() => {

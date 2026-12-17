@@ -198,6 +198,7 @@
       <CodeEditor
         bind:this={bodyEditorRef}
         bind:value={vm.bodyContent}
+        viewStateKey={vm.activeRequestId ? `body:${vm.activeRequestId}` : ''}
         language={vm.bodyLang}
         placeholder={vm.requestBodyPlaceholder()}
         fillHeight={true}

@@ -101,6 +101,15 @@ type RequestCrudHost = {
   requests: SavedRequest[];
   requestsById: Map<string, SavedRequest>;
   responseTabs: Map<string, ResponseTab>;
+  scriptResultsFilters: Map<string, string>;
+  scriptResultsScrollTops: Map<string, number>;
+  httpResponseViewStates?: Map<string, unknown>;
+  aiPanelStates?: Map<string, unknown>;
+  grpcPanelStates?: Map<string, unknown>;
+  kafkaPanelStates?: Map<string, unknown>;
+  mcpPanelStates?: Map<string, unknown>;
+  streamPanelStates?: Map<string, unknown>;
+  requestTabScrollTops?: Map<string, number>;
   responseFormats: Map<string, ResponseFormatChoice>;
   savedRequestSnapshots: Map<string, SavedRequest>;
   sidebarSearch: string;
@@ -1020,6 +1029,20 @@ export const requestCrudFeature = {
     this.responses = keep(this.responses);
     this.previousResponses = keep(this.previousResponses);
     this.responseTabs = keep(this.responseTabs);
+    if (this.scriptResultsFilters) this.scriptResultsFilters = keep(this.scriptResultsFilters);
+    if (this.scriptResultsScrollTops) for (const id of gone) this.scriptResultsScrollTops.delete(id);
+    if (this.httpResponseViewStates) for (const id of gone) this.httpResponseViewStates.delete(id);
+    if (this.aiPanelStates) for (const id of gone) this.aiPanelStates.delete(id);
+    if (this.grpcPanelStates) for (const id of gone) this.grpcPanelStates.delete(id);
+    if (this.kafkaPanelStates) for (const id of gone) this.kafkaPanelStates.delete(id);
+    if (this.mcpPanelStates) for (const id of gone) this.mcpPanelStates.delete(id);
+    if (this.streamPanelStates) for (const id of gone) this.streamPanelStates.delete(id);
+    if (this.requestTabScrollTops) {
+      for (const key of [...this.requestTabScrollTops.keys()]) {
+        const reqId = key.split(':')[0];
+        if (gone.has(reqId)) this.requestTabScrollTops.delete(key);
+      }
+    }
     this.responseFormats = keep(this.responseFormats);
     this.grpcResponses = keep(this.grpcResponses);
     this.mcpResponses = keep(this.mcpResponses);

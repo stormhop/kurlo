@@ -42,6 +42,22 @@
   let onRight = $derived(vm.responseLayout === 'right' && requestSplitWidth / $uiScale >= responseRightMinWidth(vm.responseLayoutChosen));
   let tooNarrow = $derived(!onRight && requestSplitWidth > 0 && requestSplitWidth / $uiScale < responseRightMinWidth(true));
   const requestSection = $derived(vm.requestFiles.active ? 'file' : vm.requestTab);
+  let tabContentEl = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    const el = tabContentEl;
+    const reqId = vm.activeRequestId;
+    const section = requestSection;
+    if (!el || !reqId) return;
+    const key = `${reqId}:${section}`;
+    el.scrollTop = vm.requestTabScrollTops.get(key) ?? 0;
+    const onScroll = () => {
+      if (el.scrollTop > 0) vm.requestTabScrollTops.set(key, el.scrollTop);
+      else vm.requestTabScrollTops.delete(key);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
   const fileDraft = $derived(vm.activeRequest?.isDraft ? undefined : vm.requestFiles.active);
   const barType = $derived(fileDraft?.barType ?? vm.requestType);
   const barMethod = $derived(fileDraft?.barValue('method', vm.method,
@@ -182,7 +198,7 @@
       />
     {/if}
 
-    <div class="tab-content" class:file-editor-mode={requestSection === 'file'} class:script-editor-mode={requestSection === 'scripts' && (vm.scriptTab !== 'assertions' || !requestTypeSupportsAssertions(vm.requestType))} class:body-editor-mode={(requestSection === 'body' && (vm.requestType === 'ws' || vm.requestType === 'socketio' || vm.requestType === 'grpc' || vm.requestType === 'mcp' || vm.requestType === 'ai' || !['none', 'form', 'urlencoded', 'binary'].includes(vm.bodyType))) || (vm.requestType === 'graphql' && (requestSection === 'query' || requestSection === 'schema'))}>
+    <div class="tab-content" bind:this={tabContentEl} class:file-editor-mode={requestSection === 'file'} class:script-editor-mode={requestSection === 'scripts' && (vm.scriptTab !== 'assertions' || !requestTypeSupportsAssertions(vm.requestType))} class:body-editor-mode={(requestSection === 'body' && (vm.requestType === 'ws' || vm.requestType === 'socketio' || vm.requestType === 'grpc' || vm.requestType === 'mcp' || vm.requestType === 'ai' || !['none', 'form', 'urlencoded', 'binary'].includes(vm.bodyType))) || (vm.requestType === 'graphql' && (requestSection === 'query' || requestSection === 'schema'))}>
       {#if vm.requestFiles.active}
         {#if vm.activeRequest?.isDraft}
           <div class="file-tab-empty">

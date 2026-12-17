@@ -4,6 +4,7 @@
   import { buildEnvironmentMatrix, matrixRowWindow, type MatrixRow } from '../environmentMatrix';
   import { effectiveEnvironmentRows, parentEnvironment } from '../environmentInheritance';
   import { readMatrixColumns, toggleMatrixColumn, visibleMatrixEnvironments, writeMatrixColumns } from '../environmentMatrixColumns';
+  import { environmentMatrixViews } from '../workspaceViewState';
   import type { Environment } from '../types/models';
   import { environmentColorVar } from '../environmentColors';
 
@@ -29,6 +30,7 @@
 
   let filter = $state('');
   let revealed = $state<Set<string>>(new Set());
+  let loadedWorkspaceId = '';
   let renameError = $state<{ key: string; message: string } | null>(null);
   let gridEl = $state<HTMLDivElement>();
   let columnsOpen = $state(false);
@@ -111,6 +113,41 @@
   let scrollEl = $state<HTMLDivElement>();
   let scrollTop = $state(0);
   let scrollLeft = $state(0);
+
+  $effect.pre(() => {
+    const wsId = workspaceId || '__default__';
+    if (wsId === loadedWorkspaceId) return;
+    untrack(() => {
+      loadedWorkspaceId = wsId;
+      const saved = environmentMatrixViews.get(wsId);
+      filter = saved?.filter ?? '';
+      revealed = new Set();
+      scrollTop = saved?.scrollTop ?? 0;
+      scrollLeft = saved?.scrollLeft ?? 0;
+    });
+  });
+
+  $effect(() => {
+    const wsId = workspaceId || '__default__';
+    const f = filter;
+    const st = scrollTop;
+    const sl = scrollLeft;
+    untrack(() => {
+      if (wsId !== loadedWorkspaceId) return;
+      environmentMatrixViews.set(wsId, { workspaceId: wsId, filter: f, scrollTop: st, scrollLeft: sl });
+    });
+  });
+
+  $effect(() => {
+    const el = scrollEl;
+    const wsId = workspaceId || '__default__';
+    if (!el) return;
+    const saved = environmentMatrixViews.get(wsId);
+    if (saved) {
+      if (saved.scrollTop > 0 && el.scrollTop === 0) el.scrollTop = saved.scrollTop;
+      if (saved.scrollLeft > 0 && el.scrollLeft === 0) el.scrollLeft = saved.scrollLeft;
+    }
+  });
   let viewportHeight = $state(0);
   let viewportWidth = $state(0);
   let rowHeight = $state(38);

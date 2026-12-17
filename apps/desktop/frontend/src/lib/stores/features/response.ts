@@ -87,6 +87,8 @@ type ResponseHost = {
   responseSearchTotal: number;
   responseTab: ResponseTab;
   responseTabs: Map<string, ResponseTab>;
+  scriptResultsFilters: Map<string, string>;
+  scriptResultsScrollTops: Map<string, number>;
   responses: Map<string, HttpResponse>;
   previousResponses: Map<string, HttpResponse>;
   savedResponse: boolean;
@@ -106,6 +108,10 @@ type ResponseHost = {
   scrollCurrentSearchMatch: () => void;
   setActiveResponse: (response: HttpResponse | null, requestId?: string) => void;
   setActiveResponseTab: (tab: ResponseTab, requestId?: string) => void;
+  scriptResultsFilter: (requestId?: string) => string;
+  setScriptResultsFilter: (value: string, requestId?: string) => void;
+  scriptResultsScrollTop: (requestId?: string) => number;
+  setScriptResultsScrollTop: (scrollTop: number, requestId?: string) => void;
   previousResponse: (requestId?: string) => HttpResponse | null;
   requestExamples: RequestExample[];
   diffBaselineExampleIds: Map<string, string>;
@@ -365,6 +371,31 @@ export const responseFeature = {
     const next = new Map(this.responseTabs);
     next.set(requestId, tab);
     this.responseTabs = next;
+  },
+
+  scriptResultsFilter(this: ResponseHost, requestId = this.activeRequestId) {
+    return (requestId && this.scriptResultsFilters.get(requestId)) || '';
+  },
+
+  setScriptResultsFilter(this: ResponseHost, value: string, requestId = this.activeRequestId) {
+    if (!requestId) return;
+    const current = this.scriptResultsFilters.get(requestId) ?? '';
+    if (current === value) return;
+    const next = new Map(this.scriptResultsFilters);
+    if (value) next.set(requestId, value);
+    else next.delete(requestId);
+    this.scriptResultsFilters = next;
+  },
+
+  scriptResultsScrollTop(this: ResponseHost, requestId = this.activeRequestId) {
+    return (requestId && this.scriptResultsScrollTops.get(requestId)) || 0;
+  },
+
+  setScriptResultsScrollTop(this: ResponseHost, scrollTop: number, requestId = this.activeRequestId) {
+    if (!requestId) return;
+    const nextTop = Math.max(0, scrollTop);
+    if (nextTop > 0) this.scriptResultsScrollTops.set(requestId, nextTop);
+    else this.scriptResultsScrollTops.delete(requestId);
   },
 
   toggleResponseSearch(this: ResponseHost) {

@@ -16,6 +16,8 @@ import { extraRequestFileFields, filesystemNameFromName, normalizeMcpTransport, 
 import { pathParamsFromUrl } from '../../pathParams';
 import { cloneSavedMessages, normalizeSavedMessages, requestTypeSupportsSavedMessages } from '../../savedMessages';
 import { assertionsForStore, normalizeAssertions, requestTypeSupportsAssertions, type AssertionRow } from '../../assertions';
+import { defaultHttpResponseViewState, type HttpResponseViewState } from '../../requestViewState';
+import type { ResponseSearchOptions } from '../../response-render';
 import {
   defaultBodyContentFor,
   defaultSocketIOArgs,
@@ -29,6 +31,7 @@ import type {
   Collection,
   GrpcResponse,
   GrpcResponseTab,
+  GrpcServiceDefinition,
   KVRow,
   Method,
   OAuth2GrantType,
@@ -142,9 +145,16 @@ type RequestStateHost = {
   grpcResponseTab: GrpcResponseTab;
   grpcResponseTabs: Map<string, GrpcResponseTab>;
   grpcResponses: Map<string, GrpcResponse>;
+  grpcServiceDefinition: GrpcServiceDefinition;
   grpcServiceLoading: boolean;
   grpcServiceOperationToken: number;
+  grpcServiceStatus: string;
+  grpcServiceError: string;
   grpcUseReflection: boolean;
+  mcpCatalog: McpResponse | null;
+  mcpCatalogLoading: boolean;
+  mcpCatalogError: string;
+  mcpCatalogOperationToken: number;
   inFlightRequestIds: Set<string>;
   method: Method;
   oauth2ClientID: string;
@@ -189,6 +199,13 @@ type RequestStateHost = {
   requestsById: Map<string, SavedRequest>;
   response: HttpResponse | null;
   responseBodyPage: number;
+  responseSearchOpen?: boolean;
+  responseSearch?: string;
+  responseSearchOptions?: ResponseSearchOptions;
+  responseFilterOpen?: boolean;
+  responseFilter?: string;
+  responseFilterQuery?: string;
+  httpResponseViewStates?: Map<string, HttpResponseViewState>;
   responseSearchIndex: number;
   responseTab: ResponseTab;
   responseTabs: Map<string, ResponseTab>;
@@ -452,9 +469,26 @@ export const requestStateFeature = {
   },
 
   fillRequestEditor(this: RequestStateHost, req: SavedRequest) {
+    const previousRequestId = this.activeRequestId;
+    if (this.httpResponseViewStates && previousRequestId && previousRequestId !== req.id) {
+      const prev = this.httpResponseViewStates.get(previousRequestId) ?? defaultHttpResponseViewState();
+      prev.searchOpen = Boolean(this.responseSearchOpen);
+      prev.search = this.responseSearch ?? '';
+      if (this.responseSearchOptions) prev.searchOptions = { ...this.responseSearchOptions };
+      prev.filterOpen = Boolean(this.responseFilterOpen);
+      prev.filter = this.responseFilter ?? '';
+      prev.bodyPage = this.responseBodyPage;
+      this.httpResponseViewStates.set(previousRequestId, prev);
+    }
     this.applyingSavedRequest = true; this.activeRequestId = req.id;
     this.graphqlSchemaOperationToken += 1; this.graphqlSchemaLoading = false;
     this.grpcServiceOperationToken += 1; this.grpcServiceLoading = false;
+    this.grpcServiceDefinition = { source: '', services: [], methods: [] };
+    this.grpcServiceStatus = '';
+    this.grpcServiceError = '';
+    this.mcpCatalogOperationToken += 1; this.mcpCatalogLoading = false;
+    this.mcpCatalog = null;
+    this.mcpCatalogError = '';
     this.requestType = this.normalizeRequestTypeValue(req.requestType, req.url);
     this.requestNameAuto = req.nameAuto ?? (!req.name || req.name === 'New Request');
     this.requestName = this.requestNameAuto ? '' : req.name;
@@ -552,7 +586,22 @@ export const requestStateFeature = {
     this.requestSettingsOverrides = normalizeRequestSettingsOverrides(req.settingsOverrides, req.settings, this.collections.find(collection => collection.id === req.collectionId)?.defaults?.settings);
     this.response = this.requestType !== 'grpc' ? (this.responses.get(req.id) ?? null) : null;
     this.responseTab = this.requestType !== 'grpc' ? (this.responseTabs.get(req.id) ?? 'body') : 'body';
-    this.responseBodyPage = 0;
+    if (this.httpResponseViewStates) {
+      const savedView = this.httpResponseViewStates.get(req.id);
+      this.responseSearchOpen = savedView?.searchOpen ?? false;
+      this.responseSearch = savedView?.search ?? '';
+      if (this.responseSearchOptions) {
+        this.responseSearchOptions = savedView?.searchOptions
+          ? { ...savedView.searchOptions }
+          : { caseSensitive: false, wholeWord: false, regex: false };
+      }
+      this.responseFilterOpen = savedView?.filterOpen ?? false;
+      this.responseFilter = savedView?.filter ?? '';
+      this.responseFilterQuery = savedView?.filter ?? '';
+      this.responseBodyPage = savedView?.bodyPage ?? 0;
+    } else {
+      this.responseBodyPage = 0;
+    }
     this.responseSearchIndex = 0;
     this.grpcResponse = this.requestType === 'grpc' ? (this.grpcResponses.get(req.id) ?? null) : null;
     this.grpcResponseTab = this.requestType === 'grpc' ? (this.grpcResponseTabs.get(req.id) ?? 'messages') : 'messages';

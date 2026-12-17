@@ -454,6 +454,21 @@
   });
 
   $effect(() => {
+    const el = collectionListEl;
+    if (el && collectionScrollTop > 0 && el.scrollTop === 0) el.scrollTop = collectionScrollTop;
+  });
+
+  $effect(() => {
+    const el = historyListEl;
+    if (el && historyScrollTop > 0 && el.scrollTop === 0) el.scrollTop = historyScrollTop;
+  });
+
+  $effect(() => {
+    const el = starredListEl;
+    if (el && starredScrollTop > 0 && el.scrollTop === 0) el.scrollTop = starredScrollTop;
+  });
+
+  $effect(() => {
     sidebarView;
     collectionRows.length;
     historyRows.length;

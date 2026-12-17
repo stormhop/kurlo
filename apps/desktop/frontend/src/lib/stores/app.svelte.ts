@@ -15,6 +15,7 @@ import type { CookieJarEntry, CookieSyncStatus, GitBranchListResult, GitConflict
 import { EMPTY_COOKIE_SYNC_STATUS, EMPTY_MOCK_SERVER_STATUS } from '../wire';
 import { DEFAULT_MOCK_PORT } from '../mockRoutes';
 import type { AssertionRow } from '../assertions';
+import type { AiPanelViewState, GrpcPanelViewState, HttpResponseViewState, KafkaPanelViewState, McpPanelViewState, StreamPanelViewState } from '../requestViewState';
 import type { SSEEventEntry, SSESession, WebSocketMessageEntry, WebSocketSession, SocketIOMessageEntry, SocketIOSession, SocketIOClientVersion } from '../types/models';
 import { initialThemeState, type AppTheme, type ResolvedAppTheme } from '../theme';
 import {
@@ -831,6 +832,10 @@ class AppVM {
   declare testSummary: typeof responseFeature.testSummary;
   declare setActiveResponse: typeof responseFeature.setActiveResponse;
   declare setActiveResponseTab: typeof responseFeature.setActiveResponseTab;
+  declare scriptResultsFilter: typeof responseFeature.scriptResultsFilter;
+  declare setScriptResultsFilter: typeof responseFeature.setScriptResultsFilter;
+  declare scriptResultsScrollTop: typeof responseFeature.scriptResultsScrollTop;
+  declare setScriptResultsScrollTop: typeof responseFeature.setScriptResultsScrollTop;
   declare previousResponse: typeof responseFeature.previousResponse;
   declare diffBaselineExampleId: typeof responseFeature.diffBaselineExampleId;
   declare setDiffBaselineExample: typeof responseFeature.setDiffBaselineExample;
@@ -1291,6 +1296,7 @@ class AppVM {
   oauth2AssertionKeyID = $state('');
   oauth2AssertionAudience = $state('');
   oauth2DevicePrompt = $state<OAuth2DevicePrompt | null>(null);
+  oauth2RequestId = $state('');
   awsAccessKey = $state('');
   awsSecretKey = $state('');
   awsSessionToken = $state('');
@@ -1339,6 +1345,15 @@ class AppVM {
   previousResponses = $state<Map<string, HttpResponse>>(new Map());
   diffBaselineExampleIds = $state<Map<string, string>>(new Map());
   responseTabs = $state<Map<string, ResponseTab>>(new Map());
+  scriptResultsFilters = $state<Map<string, string>>(new Map());
+  scriptResultsScrollTops = new Map<string, number>();
+  httpResponseViewStates = new Map<string, HttpResponseViewState>();
+  aiPanelStates = new Map<string, AiPanelViewState>();
+  grpcPanelStates = new Map<string, GrpcPanelViewState>();
+  kafkaPanelStates = new Map<string, KafkaPanelViewState>();
+  mcpPanelStates = new Map<string, McpPanelViewState>();
+  streamPanelStates = new Map<string, StreamPanelViewState>();
+  requestTabScrollTops = new Map<string, number>();
   responseFormats = $state<Map<string, ResponseFormatChoice>>(new Map());
   grpcResponse = $state<GrpcResponse | null>(null);
   grpcResponseTab = $state<GrpcResponseTab>('messages');

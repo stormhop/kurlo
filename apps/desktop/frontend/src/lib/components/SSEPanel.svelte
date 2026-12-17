@@ -8,6 +8,7 @@
   import ResponseIdleState from './ResponseIdleState.svelte';
   import StreamHeader from './StreamHeader.svelte';
   import { tick, untrack } from 'svelte';
+  import { editorVm } from '../stores/editorVm';
   import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
   import { byteLength } from '../utils';
@@ -50,6 +51,8 @@
     onRestore: () => void;
   } = $props();
 
+  const vm = editorVm();
+
   let sseTab = $state<SSETab>('messages');
   let searchQuery = $state('');
   let searchOpen = $state(false);
@@ -60,6 +63,66 @@
   let expandedIds = $state<Set<number>>(new Set());
   let lastSeenEntryId = $state(0);
   let visibleEventCount = $state(REALTIME_PAGE_SIZE);
+  let loadedRequestId = '';
+  let listScrollTop = 0;
+
+  function saveSseState(id: string) {
+    if (!id) return;
+    vm.streamPanelStates.set(id, {
+      searchQuery,
+      searchOpen,
+      filter: eventFilter,
+      responseTab: sseTab === 'headers' ? 'headers' : 'messages',
+      topicFilter: '',
+      atTop,
+      following: atTop,
+      expandedIds: [...expandedIds].map(String),
+      visibleCount: visibleEventCount,
+      listScrollTop,
+      secondaryScrollTop: 0,
+    });
+  }
+
+  $effect.pre(() => {
+    const id = vm.activeRequestId;
+    if (id === loadedRequestId) return;
+    untrack(() => {
+      if (loadedRequestId) saveSseState(loadedRequestId);
+      loadedRequestId = id;
+      const saved = id ? vm.streamPanelStates.get(id) : undefined;
+      searchQuery = saved?.searchQuery ?? '';
+      searchOpen = saved?.searchOpen ?? false;
+      eventFilter = saved?.filter ?? 'all';
+      sseTab = saved?.responseTab === 'headers' ? 'headers' : 'messages';
+      atTop = saved?.atTop ?? true;
+      expandedIds = new Set((saved?.expandedIds ?? []).map(Number).filter(Number.isFinite));
+      visibleEventCount = saved?.visibleCount ?? REALTIME_PAGE_SIZE;
+      listScrollTop = saved?.listScrollTop ?? 0;
+      newMessagesBadge = 0;
+      lastSeenEntryId = latestEntryId;
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    void searchQuery;
+    void searchOpen;
+    void eventFilter;
+    void sseTab;
+    void atTop;
+    void expandedIds;
+    void visibleEventCount;
+    untrack(() => {
+      if (id && id === loadedRequestId) saveSseState(id);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = listEl;
+    if (!id || !el || sseTab !== 'messages') return;
+    if (!atTop && listScrollTop > 0) el.scrollTop = listScrollTop;
+  });
 
   function entryKey(ev: SSEEventEntry, idx: number): number {
     return ev.entryId ?? idx;
@@ -132,11 +195,13 @@
 
   function onScroll() {
     if (!listEl) return;
+    listScrollTop = listEl.scrollTop;
     atTop = listEl.scrollTop < 96;
     if (atTop) {
       newMessagesBadge = 0;
       lastSeenEntryId = latestEntryId;
     }
+    saveSseState(vm.activeRequestId);
   }
 
   function jumpToTop() {

@@ -25,6 +25,7 @@
   import { mkRow } from '../constants';
   import { assertionCheck, assertionTarget, filterBasePath, responseExpression, type ResponseField } from '../responseFields';
   import { cookieExpiry, responseCookies } from '../setCookie';
+  import { defaultHttpResponseViewState } from '../requestViewState';
 
   const vm = editorVm();
 
@@ -121,6 +122,42 @@
     responseSearchIndex = 0;
   }
   let responseFilterInput = $state<HTMLInputElement | undefined>();
+  let testResultsPanel = $state<HTMLDivElement | null>(null);
+  let headersPanel = $state<HTMLDivElement | null>(null);
+  let cookiesPanel = $state<HTMLDivElement | null>(null);
+
+  function httpViewState(requestId: string) {
+    let entry = vm.httpResponseViewStates.get(requestId);
+    if (!entry) {
+      entry = defaultHttpResponseViewState();
+      vm.httpResponseViewStates.set(requestId, entry);
+    }
+    return entry;
+  }
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = headersPanel;
+    if (!id || !el) return;
+    el.scrollTop = vm.httpResponseViewStates.get(id)?.headersScrollTop ?? 0;
+    const onScroll = () => {
+      httpViewState(id).headersScrollTop = el.scrollTop;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = cookiesPanel;
+    if (!id || !el) return;
+    el.scrollTop = vm.httpResponseViewStates.get(id)?.cookiesScrollTop ?? 0;
+    const onScroll = () => {
+      httpViewState(id).cookiesScrollTop = el.scrollTop;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
   let canFilter = $derived(Boolean(response?.body && !response.bodyIsBinary && !response.error && vm.isJsonResponse(response)));
   let filterResult = $derived(vm.responseFilterResult);
   let filterStatus = $derived.by(() => {
@@ -208,6 +245,25 @@
   }
 
   let foldedLines = $state(new Set<number>());
+  let foldedRequestId = '';
+
+  $effect.pre(() => {
+    const id = vm.activeRequestId;
+    if (id === foldedRequestId) return;
+    untrack(() => {
+      foldedRequestId = id;
+      const saved = id ? vm.httpResponseViewStates.get(id)?.foldedLines : undefined;
+      foldedLines = saved?.length ? new Set(saved) : new Set();
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const lines = [...foldedLines];
+    untrack(() => {
+      if (id && id === foldedRequestId) httpViewState(id).foldedLines = lines;
+    });
+  });
   let foldRegions = $derived(showFormatSelect ? responseFoldRegions(responseDisplayBody, responseRenderMode) : new Map());
   let canFold = $derived(foldRegions.size > 0);
   let anyFolded = $derived(foldedLines.size > 0);
@@ -331,7 +387,7 @@
         </div>
         {#if hasScriptOutput}
           <div class="request-error-scripts" aria-label="Script output">
-            <ScriptResults preRequestResult={response?.preRequestResult} testResult={response?.testResult} />
+            <ScriptResults preRequestResult={response?.preRequestResult} testResult={response?.testResult} stateKey={vm.activeRequestId} />
           </div>
         {/if}
       </div>
@@ -603,6 +659,9 @@
           bind:folded={foldedLines}
           wrap={wrapLines}
           basePath={fieldBasePath}
+          stateKey={vm.activeRequestId}
+          initialScrollTop={vm.activeRequestId ? (vm.httpResponseViewStates.get(vm.activeRequestId)?.bodyScrollTop ?? 0) : 0}
+          onScrollTopChange={top => { if (vm.activeRequestId) httpViewState(vm.activeRequestId).bodyScrollTop = top; }}
           onextract={fieldActions ? extractField : undefined}
           onassert={fieldActions ? assertField : undefined}
         />
@@ -611,7 +670,7 @@
         </div>
 
     {:else if responseTab === 'headers'}
-      <div class="response-headers-table" id="response-panel-headers" role="tabpanel">
+      <div class="response-headers-table" id="response-panel-headers" role="tabpanel" bind:this={headersPanel}>
         {#if browserHiddenHeaders.size}
           <p class="resp-headers-note">Headers marked <em>hidden from page</em> are not readable by the page's JavaScript. A browser exposes a cross-origin response header to script only when the server lists it in <code>Access-Control-Expose-Headers</code>, and never exposes <code>Set-Cookie</code>.</p>
         {/if}
@@ -625,7 +684,7 @@
       </div>
 
     {:else if responseTab === 'cookies'}
-      <div class="response-cookies" id="response-panel-cookies" role="tabpanel">
+      <div class="response-cookies" id="response-panel-cookies" role="tabpanel" bind:this={cookiesPanel}>
         <table class="response-cookies-table">
           <thead>
             <tr><th>Name</th><th>Value</th><th>Domain</th><th>Path</th><th>Expires</th><th>Attributes</th></tr>
@@ -664,6 +723,7 @@
         baselineLabel={diffBaselineLabel}
         options={diffBaselineOptions}
         selectedId={diffBaselineExampleId}
+        stateKey={vm.activeRequestId}
         onSelect={onSelectDiffBaseline}
         onDismiss={clearResponseDiffBaseline}
       />
@@ -673,11 +733,12 @@
         sentRequests={response.sentRequests ?? []}
         connection={response.connection}
         timeline={response.timeline ?? []}
+        stateKey={vm.activeRequestId}
       />
 
     {:else if responseTab === 'test-results'}
-      <div class="test-results-panel" id="response-panel-scripts" role="tabpanel">
-        <ScriptResults preRequestResult={response.preRequestResult} testResult={response.testResult} />
+      <div class="test-results-panel" id="response-panel-scripts" role="tabpanel" bind:this={testResultsPanel}>
+        <ScriptResults preRequestResult={response.preRequestResult} testResult={response.testResult} stateKey={vm.activeRequestId} scrollEl={testResultsPanel} />
       </div>
     {/if}
 

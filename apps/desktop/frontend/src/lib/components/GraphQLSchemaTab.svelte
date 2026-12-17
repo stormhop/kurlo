@@ -10,6 +10,13 @@
   let showImportPanel = $state(false);
   let importPanelUrl = $state('');
 
+  $effect(() => {
+    vm.activeRequestId;
+    schemaUrl = '';
+    showImportPanel = false;
+    importPanelUrl = '';
+  });
+
   let schemaLanguage = $derived(
     (vm.graphqlSchema.trim().startsWith('{') || vm.graphqlSchema.trim().startsWith('[')
       ? 'json'
@@ -96,6 +103,7 @@
     {/if}
     <CodeEditor
       bind:value={vm.graphqlSchema}
+      viewStateKey={vm.activeRequestId ? `gql-schema:${vm.activeRequestId}` : ''}
       language={schemaLanguage}
       placeholder={'type Query { viewer: User }'}
       fillHeight={true}

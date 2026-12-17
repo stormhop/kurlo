@@ -1,7 +1,12 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Select from './Select.svelte';
   import type { HttpResponse } from '../backend';
   import { collapseUnchanged, type DiffChunk, type ResponseDiff } from '../responseDiff';
+  import { editorVm } from '../stores/editorVm';
+  import { defaultHttpResponseViewState } from '../requestViewState';
+
+  const vm = editorVm();
 
   let {
     diff,
@@ -10,6 +15,7 @@
     baselineLabel = 'previous',
     options = [],
     selectedId = '',
+    stateKey = '',
     onSelect = () => {},
     onDismiss,
   }: {
@@ -19,11 +25,52 @@
     baselineLabel?: string;
     options?: Array<{ id: string; label: string }>;
     selectedId?: string;
+    stateKey?: string;
     onSelect?: (exampleId: string) => void;
     onDismiss: () => void;
   } = $props();
 
   let collapsed = $state(true);
+  let loadedKey = '';
+  let diffLinesEl = $state<HTMLDivElement | null>(null);
+
+  function viewState(id: string) {
+    let entry = vm.httpResponseViewStates.get(id);
+    if (!entry) {
+      entry = defaultHttpResponseViewState();
+      vm.httpResponseViewStates.set(id, entry);
+    }
+    return entry;
+  }
+
+  $effect.pre(() => {
+    const key = stateKey;
+    if (key === loadedKey) return;
+    untrack(() => {
+      loadedKey = key;
+      collapsed = key ? (vm.httpResponseViewStates.get(key)?.diffCollapsed ?? true) : true;
+    });
+  });
+
+  $effect(() => {
+    const key = stateKey;
+    const value = collapsed;
+    untrack(() => {
+      if (key && key === loadedKey) viewState(key).diffCollapsed = value;
+    });
+  });
+
+  $effect(() => {
+    const key = stateKey;
+    const el = diffLinesEl;
+    if (!key || !el) return;
+    el.scrollTop = vm.httpResponseViewStates.get(key)?.diffScrollTop ?? 0;
+    const onScroll = () => {
+      viewState(key).diffScrollTop = el.scrollTop;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
   let chunks = $derived<DiffChunk[]>(diff ? (collapsed ? collapseUnchanged(diff.lines, 3) : [{ kind: 'lines', lines: diff.lines }]) : []);
 
   function sign(kind: 'equal' | 'added' | 'removed') {
@@ -82,7 +129,7 @@
     {#if diff.identical}
       <div class="diff-empty">Both responses have identical bodies.</div>
     {:else}
-      <div class="diff-lines">
+      <div class="diff-lines" bind:this={diffLinesEl}>
         {#each chunks as chunk, eachIndex (eachIndex)}
           {#if chunk.kind === 'gap'}
             <div class="diff-gap">{chunk.count} unchanged line{chunk.count === 1 ? '' : 's'}</div>

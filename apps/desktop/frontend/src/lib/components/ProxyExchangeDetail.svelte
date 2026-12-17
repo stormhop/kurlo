@@ -32,6 +32,12 @@
 
   type Pane = 'response' | 'request' | 'frames';
   let pane = $state<Pane>('response');
+  let detailBodyEl = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    void entry.id;
+    if (detailBodyEl) detailBodyEl.scrollTop = 0;
+  });
   const tunnel = $derived(entry.method === 'CONNECT');
   const tunnelHost = $derived(entry.host.toLowerCase().replace(/:443$/, ''));
   const panes = $derived<Array<{ id: Pane; label: string }>>([
@@ -113,7 +119,7 @@
         </button>
       {/each}
     </div>
-    <div class="capture-detail-body">
+    <div class="capture-detail-body" bind:this={detailBodyEl}>
       {#if !exchange || !message}
         <div class="capture-detail-pending" aria-busy="true"></div>
       {:else if activePane === 'frames'}

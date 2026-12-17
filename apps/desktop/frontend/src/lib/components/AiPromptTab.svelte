@@ -24,6 +24,7 @@
     <div class="ai-editor">
       <CodeEditor
         bind:value={vm.aiSystem}
+        viewStateKey={vm.activeRequestId ? `ai-system:${vm.activeRequestId}` : ''}
         language="text"
         prose
         minHeight="3.25rem"
@@ -44,6 +45,7 @@
     <div class="ai-editor ai-editor-prompt">
       <CodeEditor
         bind:value={vm.aiPrompt}
+        viewStateKey={vm.activeRequestId ? `ai-prompt:${vm.activeRequestId}` : ''}
         language="text"
         prose
         minHeight="100%"

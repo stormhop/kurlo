@@ -184,6 +184,7 @@
         {#key draft.documentGeneration}
           <CodeEditor
             bind:this={editor}
+            viewStateKey={draft.path ? `file:${draft.path}` : ''}
             onformat={formatFlash.show}
             formatter={formatFile}
             bind:value={() => draft.content.replace(/\r\n?/g, '\n'), value => draft.edit(lineEnding === '\n' ? value.replace(/\r\n?/g, '\n') : value.replace(/\r\n?/g, '\n').replace(/\n/g, lineEnding))}

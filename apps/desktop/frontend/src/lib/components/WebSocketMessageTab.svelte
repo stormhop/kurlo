@@ -55,6 +55,7 @@
     <CodeEditor
       bind:this={editorRef}
       bind:value={vm.bodyContent}
+      viewStateKey={vm.activeRequestId ? `ws-msg:${vm.activeRequestId}` : ''}
       language={vm.bodyLang}
       placeholder={vm.webSocketMessagePlaceholder()}
       fillHeight={true}

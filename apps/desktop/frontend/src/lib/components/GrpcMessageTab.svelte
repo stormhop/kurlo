@@ -53,6 +53,7 @@
     <CodeEditor
       bind:this={editorRef}
       bind:value={vm.bodyContent}
+      viewStateKey={vm.activeRequestId ? `grpc-msg:${vm.activeRequestId}` : ''}
       language="json"
       placeholder={placeholder}
       fillHeight={true}

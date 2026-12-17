@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import KurloBird from './KurloBird.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import { tabListKeyboard } from '../a11y';
@@ -10,6 +11,47 @@
   type McpTab = 'result' | 'raw' | 'notifications' | 'stderr';
 
   let tab = $state<McpTab>('result');
+  let loadedRequestId = '';
+  let panelEl = $state<HTMLDivElement | null>(null);
+
+  function mcpState(id: string) {
+    let entry = vm.mcpPanelStates.get(id);
+    if (!entry) {
+      entry = { tab: 'result', scrollTops: { result: 0, raw: 0, stderr: 0, notifications: 0 } };
+      vm.mcpPanelStates.set(id, entry);
+    }
+    return entry;
+  }
+
+  $effect.pre(() => {
+    const id = vm.activeRequestId;
+    if (id === loadedRequestId) return;
+    untrack(() => {
+      loadedRequestId = id;
+      tab = (id ? vm.mcpPanelStates.get(id)?.tab : undefined) ?? 'result';
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const current = tab;
+    untrack(() => {
+      if (id && id === loadedRequestId) mcpState(id).tab = current;
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const current = tab;
+    const el = panelEl;
+    if (!id || !el) return;
+    el.scrollTop = vm.mcpPanelStates.get(id)?.scrollTops[current] ?? 0;
+    const onScroll = () => {
+      mcpState(id).scrollTops[current] = el.scrollTop;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
 
   const response = $derived(vm.mcpResponse);
   const http = $derived(response?.http ?? null);
@@ -148,7 +190,7 @@
     {/if}
 
     {#if tab === 'result'}
-      <div class="response-tab-panel mcp-result-panel" id="mcp-response-result" role="tabpanel">
+      <div class="response-tab-panel mcp-result-panel" id="mcp-response-result" role="tabpanel" bind:this={panelEl}>
         {#if response.error}
           <div class="mcp-block">
             <div class="mcp-block-head mcp-block-head-bad">Could not complete the call</div>
@@ -209,7 +251,7 @@
       </div>
 
     {:else if tab === 'raw'}
-      <div class="response-tab-panel mcp-result-panel" id="mcp-response-raw" role="tabpanel">
+      <div class="response-tab-panel mcp-result-panel" id="mcp-response-raw" role="tabpanel" bind:this={panelEl}>
         {#if http?.body}
           <pre class="mcp-code mcp-code-raw">{http.body}</pre>
         {:else}
@@ -220,13 +262,13 @@
       </div>
 
     {:else if tab === 'stderr'}
-      <div class="response-tab-panel mcp-result-panel" id="mcp-response-stderr" role="tabpanel">
+      <div class="response-tab-panel mcp-result-panel" id="mcp-response-stderr" role="tabpanel" bind:this={panelEl}>
         <p class="mcp-block-message">What the server wrote to stderr during this call.</p>
         <pre class="mcp-code mcp-code-raw">{stderr}</pre>
       </div>
 
     {:else}
-      <div class="response-tab-panel mcp-result-panel" id="mcp-response-notifications" role="tabpanel">
+      <div class="response-tab-panel mcp-result-panel" id="mcp-response-notifications" role="tabpanel" bind:this={panelEl}>
         {#each response.notifications as notification, index (index)}
           <div class="mcp-block">
             <div class="mcp-block-head"><span>{notification.method}</span></div>

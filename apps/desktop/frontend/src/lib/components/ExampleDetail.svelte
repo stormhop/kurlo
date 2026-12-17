@@ -107,6 +107,7 @@
   <div class="examples-body">
     <CodeEditor
       bind:value={bodyDraft}
+      viewStateKey={example.id ? `example-body:${example.id}` : ''}
       language={bodyLanguage}
       placeholder="The response body this example returns."
       ariaLabel="Example response body"

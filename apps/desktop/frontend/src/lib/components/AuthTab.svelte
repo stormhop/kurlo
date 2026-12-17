@@ -53,6 +53,7 @@
   let jwtUsesSecret = $derived(jwtAlgorithmUsesSecret(vm.jwt.algorithm));
   let jwtPreview = $state<{ token: string; error?: string } | null>(null);
   let jwtPreviewLoading = $state(false);
+  let jwtPreviewToken = 0;
   let jwtPreviewDecoded = $derived(jwtPreview?.token ? decodeJwt(jwtPreview.token) : null);
   let jwtPreviewState = $derived(jwtPreviewDecoded?.ok && ('exp' in jwtPreviewDecoded.payload || 'nbf' in jwtPreviewDecoded.payload) ? jwtTokenState(jwtPreviewDecoded.payload) : null);
   let jwtCopied = $state(false);
@@ -66,24 +67,39 @@
   }
 
   $effect(() => {
+    vm.activeRequestId;
+    bearerTokenVisible = false;
+    jwtInspectorOpen = false;
+  });
+
+  $effect(() => {
     JSON.stringify(vm.jwt);
     vm.activeRequestId;
+    jwtPreviewToken += 1;
+    jwtPreviewLoading = false;
     jwtPreview = null;
   });
 
   async function previewJwt() {
+    const requestId = vm.activeRequestId;
+    const token = ++jwtPreviewToken;
     jwtPreviewLoading = true;
     try {
-      jwtPreview = await vm.previewJwtBearer();
+      const result = await vm.previewJwtBearer();
+      if (token === jwtPreviewToken && vm.activeRequestId === requestId) jwtPreview = result;
     } finally {
-      jwtPreviewLoading = false;
+      if (token === jwtPreviewToken) jwtPreviewLoading = false;
     }
   }
+
+  let oauth2ForActiveRequest = $derived(!vm.oauth2RequestId || vm.oauth2RequestId === vm.activeRequestId);
+  let oauth2Busy = $derived(vm.oauth2Loading && oauth2ForActiveRequest);
+  let oauth2Prompt = $derived(oauth2ForActiveRequest ? vm.oauth2DevicePrompt : null);
 
   let oauth2ActionLabel = $derived.by(() => {
     switch (vm.oauth2GrantType) {
       case 'authorization_code': return 'Authorize in browser';
-      case 'device_code': return vm.oauth2Loading ? 'Waiting for approval…' : 'Start device sign-in';
+      case 'device_code': return oauth2Busy ? 'Waiting for approval…' : 'Start device sign-in';
       default: return 'Get access token';
     }
   });
@@ -294,20 +310,20 @@
       {#if vm.oauth2GrantType === 'authorization_code'}
         <label class="check-label oauth2-pkce-row"><input class="check" type="checkbox" bind:checked={vm.oauth2UsePKCE} /> Use PKCE (recommended)</label>
       {/if}
-      {#if vm.oauth2DevicePrompt}
+      {#if oauth2Prompt}
         <div class="oauth2-device-prompt">
           <p class="oauth2-device-lead">Sign in on another device, then enter this code:</p>
-          <output class="oauth2-device-code">{vm.oauth2DevicePrompt.userCode}</output>
-          <p class="oauth2-device-uri">{vm.oauth2DevicePrompt.verificationUri}</p>
+          <output class="oauth2-device-code">{oauth2Prompt.userCode}</output>
+          <p class="oauth2-device-uri">{oauth2Prompt.verificationUri}</p>
         </div>
       {/if}
       <div class="oauth2-token-row">
-        <button class="btn btn-secondary" type="button" disabled={vm.oauth2Loading} onclick={vm.fetchOAuth2Token}>
-          {#if vm.oauth2Loading}<BirdSpinner />{/if}
+        <button class="btn btn-secondary" type="button" disabled={oauth2Busy} onclick={vm.fetchOAuth2Token}>
+          {#if oauth2Busy}<BirdSpinner />{/if}
           {oauth2ActionLabel}
         </button>
         {#if vm.oauth2RefreshToken && !isWorkspaceSecretReference(vm.oauth2RefreshToken)}
-          <button class="btn btn-secondary" type="button" disabled={vm.oauth2Loading} onclick={vm.refreshOAuth2Token}>Refresh token</button>
+          <button class="btn btn-secondary" type="button" disabled={oauth2Busy} onclick={vm.refreshOAuth2Token}>Refresh token</button>
         {/if}
         {#if vm.oauth2Token && !isWorkspaceSecretReference(vm.oauth2Token)}<span class="oauth2-token-badge">Token acquired <CheckIcon /></span>{/if}
       </div>
@@ -368,6 +384,7 @@
       <div class="jwt-editor">
         <CodeEditor
           bind:value={vm.jwt.payload}
+          viewStateKey={vm.activeRequestId ? `jwt-payload:${vm.activeRequestId}` : ''}
           language="json"
           minHeight="5rem"
           maxHeight="14rem"
@@ -382,6 +399,7 @@
         <div class="jwt-editor">
           <CodeEditor
             bind:value={vm.jwt.headers}
+            viewStateKey={vm.activeRequestId ? `jwt-headers:${vm.activeRequestId}` : ''}
             language="json"
             minHeight="3.25rem"
             maxHeight="8rem"

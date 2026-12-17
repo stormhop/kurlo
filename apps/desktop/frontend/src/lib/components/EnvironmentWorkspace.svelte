@@ -208,6 +208,9 @@
     activeEnvironmentKey;
     environmentView;
     moreMenuOpen = false;
+    linkTarget = null;
+    revealedInherited = new Set();
+    bulkValues = false;
   });
 
   $effect.pre(() => {

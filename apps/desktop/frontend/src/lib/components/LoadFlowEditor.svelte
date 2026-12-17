@@ -9,7 +9,8 @@
   import Select from './Select.svelte';
   import LoadValidationMessages from './LoadValidationMessages.svelte';
   import MenuIcon from './MenuIcon.svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
+  import { loadTestViews } from '../workspaceViewState';
 
   let {
     draft = $bindable(),
@@ -43,6 +44,33 @@
   let requestMenuStepId = $state('');
   let drag = $state<{ id: string; from: number; to: number } | null>(null);
   let stepList = $state<HTMLDivElement>();
+  let loadedDraftId = '';
+
+  $effect.pre(() => {
+    const id = draft.id;
+    if (id === loadedDraftId) return;
+    untrack(() => {
+      loadedDraftId = id;
+      selectedStepId = loadTestViews.get(id)?.selectedStepId ?? '';
+      addMenuOpen = false;
+      picked = [];
+      requestMenuStepId = '';
+    });
+  });
+
+  $effect(() => {
+    const id = draft.id;
+    const stepId = selectedStepId;
+    untrack(() => {
+      if (!id || id !== loadedDraftId) return;
+      const prev = loadTestViews.get(id);
+      loadTestViews.set(id, {
+        selectedStepId: stepId,
+        logOpen: prev?.logOpen ?? false,
+        follow: prev?.follow ?? true,
+      });
+    });
+  });
 
   const steps = $derived(draft.scenarios[0]?.steps ?? []);
   const selectedIndex = $derived(steps.findIndex(step => step.id === selectedStepId));

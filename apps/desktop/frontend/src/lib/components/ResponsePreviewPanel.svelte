@@ -7,6 +7,11 @@
   } = $props();
 
   let imageDimensions = $state('');
+
+  $effect(() => {
+    void (preview.kind === 'image' ? preview.src : '');
+    imageDimensions = '';
+  });
   let imageBytes = $derived(
     preview.kind === 'image' ? Math.floor((preview.src.length - preview.src.indexOf(',') - 1) * 3 / 4) : 0,
   );

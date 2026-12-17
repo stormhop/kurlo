@@ -4,6 +4,8 @@
   import BirdLoader from './BirdLoader.svelte';
   import type { MockRequestLog, MockRoute, MockServerStatus } from '../backend';
   import { methodColor, statusClass } from '../utils';
+  import { untrack } from 'svelte';
+  import { mockRouteFilters } from '../workspaceViewState';
   import { mockRouteConflicts, mockRouteLabel, mockRouteShadows } from '../mockRoutes';
   import Select from './Select.svelte';
   import VirtualList from './VirtualList.svelte';
@@ -47,8 +49,28 @@
   } = $props();
 
   let filter = $state('');
+  let loadedCollectionId = '';
   let copied = $state('');
   let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+  $effect.pre(() => {
+    const id = selectedCollectionId || '__default__';
+    if (id === loadedCollectionId) return;
+    untrack(() => {
+      loadedCollectionId = id;
+      filter = mockRouteFilters.get(id) ?? '';
+    });
+  });
+
+  $effect(() => {
+    const id = selectedCollectionId || '__default__';
+    const value = filter;
+    untrack(() => {
+      if (id !== loadedCollectionId) return;
+      if (value) mockRouteFilters.set(id, value);
+      else mockRouteFilters.delete(id);
+    });
+  });
 
   const collectionOptions = $derived(collections.map(collection => ({
     value: collection.id,

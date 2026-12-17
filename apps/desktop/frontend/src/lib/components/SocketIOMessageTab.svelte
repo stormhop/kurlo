@@ -145,6 +145,7 @@
           <CodeEditor
             bind:this={editorRef}
             bind:value={vm.sioArgs[currentArgIdx].content}
+            viewStateKey={vm.activeRequestId ? `sio-arg:${vm.activeRequestId}:${currentArg.id}` : ''}
             language={vm.sioCurrentArgLang}
             placeholder={messagePlaceholder(currentArg.bodyType === 'binary' ? 'binary' : vm.sioCurrentArgLang)}
             fillHeight={true}

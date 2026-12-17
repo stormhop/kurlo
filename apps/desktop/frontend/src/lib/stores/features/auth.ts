@@ -45,6 +45,7 @@ type AuthHost = {
   oauth2AssertionKeyID: string;
   oauth2AssertionAudience: string;
   oauth2DevicePrompt: OAuth2DevicePrompt | null;
+  oauth2RequestId: string;
   requestType: RequestType;
   requests: SavedRequest[];
   requestsById: Map<string, SavedRequest>;
@@ -267,6 +268,7 @@ export const authFeature = {
 
   async fetchOAuth2Token(this: AuthHost) {
     const requestId = this.activeRequestId;
+    this.oauth2RequestId = requestId;
     this.oauth2Loading = true;
     try {
       const cfg = this.oauth2ConfigForRequest();
@@ -277,14 +279,18 @@ export const authFeature = {
     } catch (e) {
       void this.openAlertDialog('OAuth2 error', String(e));
     } finally {
-      this.oauth2Loading = false;
-      this.oauth2DevicePrompt = null;
+      if (this.oauth2RequestId === requestId) {
+        this.oauth2Loading = false;
+        this.oauth2DevicePrompt = null;
+        this.oauth2RequestId = '';
+      }
     }
   },
 
   async refreshOAuth2Token(this: AuthHost) {
     if (!this.oauth2RefreshToken) return;
     const requestId = this.activeRequestId;
+    this.oauth2RequestId = requestId;
     this.oauth2Loading = true;
     try {
       const result = await requestOAuth2Refresh(this.oauth2ConfigForRequest());
@@ -293,7 +299,10 @@ export const authFeature = {
     } catch (e) {
       void this.openAlertDialog('OAuth2 error', String(e));
     } finally {
-      this.oauth2Loading = false;
+      if (this.oauth2RequestId === requestId) {
+        this.oauth2Loading = false;
+        this.oauth2RequestId = '';
+      }
     }
   },
 

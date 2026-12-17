@@ -1244,3 +1244,134 @@ test('the code font and its size apply to the response body, plain and virtualiz
   await expect(numbers.first()).toBeVisible();
   await page.screenshot({ path: join(tmpdir(), 'kurlo-response-code-font-virtualized.png'), animations: 'disabled' });
 });
+
+test('preserves script results filter and scroll position across response tabs and requests', async ({ page }) => {
+  const firstTests = [
+    ...Array.from({ length: 50 }, (_, index) => ({ name: `Alpha check ${index}`, passed: true })),
+    ...Array.from({ length: 10 }, (_, index) => ({ name: `Noise check ${index}`, passed: true })),
+  ];
+  const secondTests = [
+    ...Array.from({ length: 50 }, (_, index) => ({ name: `Beta check ${index}`, passed: true })),
+    ...Array.from({ length: 10 }, (_, index) => ({ name: `Other check ${index}`, passed: true })),
+  ];
+
+  await sendMockedResponse(page, '{"req":1}', { tests: firstTests, logs: [] });
+  await page.locator('.tab-script').click();
+  const panel = page.locator('#response-panel-scripts');
+  const filter = page.getByLabel('Filter tests and logs');
+  await expect(panel.locator('.test-row')).toHaveCount(60);
+
+  await filter.fill('Alpha');
+  await expect(panel.locator('.test-row')).toHaveCount(50);
+  await panel.evaluate(element => {
+    element.scrollTop = 260;
+    element.dispatchEvent(new Event('scroll'));
+  });
+  const firstScrollTop = await panel.evaluate(element => element.scrollTop);
+  expect(firstScrollTop).toBeGreaterThan(200);
+
+  await page.locator('[aria-controls="response-panel-body"]').click();
+  await expect(panel).toHaveCount(0);
+  await page.locator('.tab-script').click();
+  await expect(filter).toHaveValue('Alpha');
+  await expect(panel.locator('.test-row')).toHaveCount(50);
+  await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(firstScrollTop);
+
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'HTTP Request');
+  await page.getByLabel('Request URL').fill('https://api.kurlo.test/second-tests');
+  await page.evaluate(tests => {
+    (window as E2EWindow).go.api.App.SendRequest = async () => ({
+      statusCode: 200,
+      status: '200 OK',
+      headers: [{ key: 'Content-Type', value: 'application/json' }],
+      body: '{"req":2}',
+      duration: 5,
+      size: 9,
+      preRequestResult: { tests: [], logs: [] },
+      testResult: { tests, logs: [] },
+    });
+  }, secondTests);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('200 OK')).toBeVisible();
+  await page.locator('.tab-script').click();
+  await expect(filter).toHaveValue('');
+  await expect(panel.locator('.test-row')).toHaveCount(60);
+
+  await filter.fill('Beta');
+  await expect(panel.locator('.test-row')).toHaveCount(50);
+  await panel.evaluate(element => {
+    element.scrollTop = 140;
+    element.dispatchEvent(new Event('scroll'));
+  });
+  const secondScrollTop = await panel.evaluate(element => element.scrollTop);
+  expect(secondScrollTop).toBeGreaterThan(100);
+
+  const requestTabs = page.locator('.saved-request-tabs .saved-request-tab:not(.overview-request-tab) [role="tab"]');
+  await requestTabs.nth(1).click();
+  await expect(filter).toHaveValue('Alpha');
+  await expect(panel.locator('.test-row')).toHaveCount(50);
+  await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(firstScrollTop);
+
+  await requestTabs.nth(2).click();
+  await expect(filter).toHaveValue('Beta');
+  await expect(panel.locator('.test-row')).toHaveCount(50);
+  await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(secondScrollTop);
+
+  await requestTabs.nth(0).click();
+  await expect(panel).toHaveCount(0);
+  await requestTabs.nth(1).click();
+  await expect(filter).toHaveValue('Alpha');
+  await expect(panel.locator('.test-row')).toHaveCount(50);
+  await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(firstScrollTop);
+});
+
+test('preserves HTTP response body scroll across tabs and isolates search and filter across requests', async ({ page }) => {
+  const firstBody = JSON.stringify({ items: Array.from({ length: 80 }, (_, index) => ({ id: index, label: `alpha-${index}` })) }, null, 2);
+  const secondBody = JSON.stringify({ items: Array.from({ length: 40 }, (_, index) => ({ id: index, label: `beta-${index}` })) }, null, 2);
+
+  await sendMockedResponse(page, firstBody);
+  const viewer = page.getByRole('textbox', { name: 'Response body', exact: true });
+  await viewer.evaluate(element => {
+    element.scrollTop = 320;
+    element.dispatchEvent(new Event('scroll'));
+  });
+  const savedScroll = await viewer.evaluate(element => element.scrollTop);
+  expect(savedScroll).toBeGreaterThan(200);
+
+  await page.locator('[aria-controls="response-panel-headers"]').click();
+  await expect(viewer).toHaveCount(0);
+  await page.locator('[aria-controls="response-panel-body"]').click();
+  await expect.poll(() => viewer.evaluate(element => element.scrollTop)).toBe(savedScroll);
+
+  await page.getByRole('button', { name: 'Filter response', exact: true }).click();
+  const jsonFilter = page.getByLabel('Filter response with JSONPath');
+  await jsonFilter.fill('$.items[0].label');
+  await jsonFilter.press('Enter');
+  await expect(viewer).toContainText('alpha-0');
+
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'HTTP Request');
+  await page.getByLabel('Request URL').fill('https://api.kurlo.test/second-body');
+  await page.evaluate(body => {
+    (window as E2EWindow).go.api.App.SendRequest = async () => ({
+      statusCode: 200,
+      status: '200 OK',
+      headers: [{ key: 'Content-Type', value: 'application/json' }],
+      body,
+      duration: 5,
+      size: body.length,
+      preRequestResult: { tests: [], logs: [] },
+      testResult: { tests: [], logs: [] },
+    });
+  }, secondBody);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('200 OK')).toBeVisible();
+  await expect(jsonFilter).toHaveCount(0);
+  await expect(viewer).toContainText('beta-0');
+
+  const requestTabs = page.locator('.saved-request-tabs .saved-request-tab:not(.overview-request-tab) [role="tab"]');
+  await requestTabs.nth(1).click();
+  await expect(jsonFilter).toHaveValue('$.items[0].label');
+  await expect(viewer).toContainText('alpha-0');
+});

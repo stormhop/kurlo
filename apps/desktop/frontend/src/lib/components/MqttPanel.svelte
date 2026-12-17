@@ -12,6 +12,7 @@
   import { mqttTopicColor, mqttTopicMatches, mqttValidateFilter, type MqttMessage } from '../mqtt';
   import { mqttClearMessages, mqttSession } from '../stores/mqtt.svelte';
   import { editorVm } from '../stores/editorVm';
+  import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
   const vm = editorVm();
@@ -30,6 +31,64 @@
   let topicFilter = $state('');
   const expanded = new SvelteSet<string>();
   let listEl = $state<HTMLElement | undefined>();
+  let loadedRequestId = '';
+  let listScrollTop = 0;
+
+  function saveMqttState(id: string) {
+    if (!id) return;
+    vm.streamPanelStates.set(id, {
+      searchQuery: query,
+      searchOpen,
+      filter,
+      responseTab,
+      topicFilter,
+      atTop: following,
+      following,
+      expandedIds: [...expanded],
+      visibleCount: 0,
+      listScrollTop,
+      secondaryScrollTop: 0,
+    });
+  }
+
+  $effect.pre(() => {
+    const id = vm.activeRequestId;
+    if (id === loadedRequestId) return;
+    untrack(() => {
+      if (loadedRequestId) saveMqttState(loadedRequestId);
+      loadedRequestId = id;
+      const saved = id ? vm.streamPanelStates.get(id) : undefined;
+      query = saved?.searchQuery ?? '';
+      searchOpen = saved?.searchOpen ?? false;
+      filter = saved?.filter ?? 'all';
+      responseTab = saved?.responseTab === 'connection' ? 'connection' : 'messages';
+      topicFilter = saved?.topicFilter ?? '';
+      following = saved?.following ?? true;
+      listScrollTop = saved?.listScrollTop ?? 0;
+      expanded.clear();
+      for (const item of saved?.expandedIds ?? []) expanded.add(item);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    void query;
+    void searchOpen;
+    void filter;
+    void responseTab;
+    void topicFilter;
+    void expanded.size;
+    untrack(() => {
+      if (id && id === loadedRequestId) saveMqttState(id);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = listEl;
+    if (!id || !el || responseTab !== 'messages') return;
+    if (!following && listScrollTop > 0) el.scrollTop = listScrollTop;
+  });
 
   let topicQuery = $derived(topicFilter.trim());
   let topicWildcard = $derived(/[+#]/.test(topicQuery) && !mqttValidateFilter(topicQuery));
@@ -73,9 +132,11 @@
   function onLogScroll() {
     const el = listEl;
     if (!el) return;
+    listScrollTop = el.scrollTop;
     if (el.scrollTop < 48) following = true;
     else if (userScrolling) following = false;
     else if (following) el.scrollTop = 0;
+    saveMqttState(vm.activeRequestId);
   }
 
 

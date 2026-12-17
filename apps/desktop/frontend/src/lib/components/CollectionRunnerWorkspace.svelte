@@ -5,6 +5,8 @@
   import { useClock } from '../clock.svelte';
   const now = useClock();
   import type { LinkedSecretFailure } from '../backend';
+  import { untrack } from 'svelte';
+  import { runnerFailedOnly, runnerScrollTops } from '../workspaceViewState';
   import type { Collection, CollectionRunnerResult, SavedRequest } from '../types/models';
   import { MAX_RUNNER_CONCURRENCY, MIN_RUNNER_CONCURRENCY } from '../concurrency';
   import Select from './Select.svelte';
@@ -111,6 +113,39 @@
   const RUNNER_ROW_HEIGHT = 38;
   let pageBody = $state<HTMLElement | undefined>();
   let failedOnly = $state(false);
+  let loadedCollectionId = '';
+
+  $effect.pre(() => {
+    const id = selectedCollectionId || '__default__';
+    if (id === loadedCollectionId) return;
+    untrack(() => {
+      loadedCollectionId = id;
+      failedOnly = runnerFailedOnly.get(id) ?? false;
+    });
+  });
+
+  $effect(() => {
+    const id = selectedCollectionId || '__default__';
+    const value = failedOnly;
+    untrack(() => {
+      if (id !== loadedCollectionId) return;
+      if (value) runnerFailedOnly.set(id, true);
+      else runnerFailedOnly.delete(id);
+    });
+  });
+
+  $effect(() => {
+    const id = selectedCollectionId || '__default__';
+    const el = pageBody;
+    if (!el) return;
+    el.scrollTop = runnerScrollTops.get(id) ?? 0;
+    const onScroll = () => {
+      if (el.scrollTop > 0) runnerScrollTops.set(id, el.scrollTop);
+      else runnerScrollTops.delete(id);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
   let failedCount = $derived(results.filter(isFailure).length);
   let shownResults = $derived(failedOnly && failedCount ? results.filter(isFailure) : results);
   let resultRows = $derived(shownResults.map(result => ({ key: `result:${result.runId}`, height: RUNNER_ROW_HEIGHT, result })));

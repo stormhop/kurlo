@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import VirtualList from './VirtualList.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -11,6 +12,7 @@
   import { openExternalURL } from '../externalLinks';
   import type { GitBranchEntry, GitBranchListResult, GitConflictFileResult, GitDiffResult, GitLogResult, GitWorkspaceStatus, WorkspaceDiagnostic } from '../backend';
   import { gitConflictHunks, parseGitConflictBlocks, replaceAllGitConflictHunks, replaceGitConflictHunk, type ConflictSide, type GitConflictBlock } from '../gitConflicts';
+  import { gitWorkspaceViews } from '../workspaceViewState';
 
   let {
     status,
@@ -147,14 +149,16 @@
     | { kind: 'section'; key: string; label: string; section: 'local' | 'remote'; count: number; total: number; collapsed: boolean }
     | { kind: 'branch'; key: string; row: BranchRow };
 
+  const initialGitView = untrack(() => gitWorkspaceViews.get(status.root || status.workspaceRoot || 'default'));
+
   let branchFilter = $state('');
   let yamlVisibleCount = $state(YAML_PAGE_SIZE);
-  let selectedFilePaths = $state<string[]>([]);
-  let conflictDraft = $state('');
-  let conflictDraftKey = $state('');
+  let selectedFilePaths = $state<string[]>(initialGitView ? [...initialGitView.selectedFilePaths] : []);
+  let conflictDraft = $state(initialGitView?.conflictDraft ?? '');
+  let conflictDraftKey = $state(initialGitView?.conflictDraftKey ?? '');
   let expandedPanel = $state<'diff' | 'conflict' | 'output' | ''>('');
-  let currentConflictIndex = $state(0);
-  let conflictRawMode = $state(false);
+  let currentConflictIndex = $state(initialGitView?.currentConflictIndex ?? 0);
+  let conflictRawMode = $state(initialGitView?.conflictRawMode ?? false);
   let conflictResultEditor = $state<HTMLTextAreaElement | null>(null);
   let branchPickerOpen = $state(false);
   let branchPopoverEl = $state<HTMLElement | null>(null);
@@ -164,7 +168,7 @@
   let branchActionMenuRight = $state(0);
   let localBranchesCollapsed = $state(false);
   let remoteBranchesCollapsed = $state(false);
-  let sideTab = $state<'changes' | 'history'>('changes');
+  let sideTab = $state<'changes' | 'history'>(initialGitView?.sideTab ?? 'changes');
   let yamlDiagnosticTotal = $derived(workspaceDiagnostics.length);
   let visibleYamlDiagnostics = $derived(workspaceDiagnostics.slice(0, yamlVisibleCount));
   let yamlHiddenCount = $derived(Math.max(0, yamlDiagnosticTotal - yamlVisibleCount));
@@ -284,6 +288,18 @@
     const changed = new Set(changedFilePaths);
     const next = selectedFilePaths.filter(path => changed.has(path));
     if (next.length !== selectedFilePaths.length) selectedFilePaths = next;
+  });
+
+  $effect(() => {
+    const viewKey = status.root || status.workspaceRoot || 'default';
+    gitWorkspaceViews.set(viewKey, {
+      sideTab,
+      selectedFilePaths: [...selectedFilePaths],
+      conflictDraftKey,
+      conflictDraft,
+      conflictRawMode,
+      currentConflictIndex,
+    });
   });
 
   $effect(() => {

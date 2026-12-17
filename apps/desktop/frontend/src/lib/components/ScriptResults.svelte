@@ -2,15 +2,48 @@
   import { onDestroy } from 'svelte';
   import ScriptLogLine from './ScriptLogLine.svelte';
   import { scriptLogMatches, scriptOutputText, scriptTestMatches, type ScriptTestLine } from '../scriptLogs';
+  import { editorVm } from '../stores/editorVm';
   import { clipboardCopy } from '../utils';
 
   type ScriptOutput = { tests?: ScriptTestLine[] | null; logs?: string[] | null; error?: string } | null | undefined;
 
-  let { preRequestResult, testResult }: { preRequestResult: ScriptOutput; testResult: ScriptOutput } = $props();
+  const vm = editorVm();
 
-  let filter = $state('');
+  let {
+    preRequestResult,
+    testResult,
+    stateKey = '',
+    scrollEl = null,
+  }: {
+    preRequestResult: ScriptOutput;
+    testResult: ScriptOutput;
+    stateKey?: string;
+    scrollEl?: HTMLElement | null;
+  } = $props();
+
+  let localFilter = $state('');
+  const filter = $derived(stateKey ? vm.scriptResultsFilter(stateKey) : localFilter);
   let copied = $state(false);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function setFilter(value: string) {
+    if (stateKey) vm.setScriptResultsFilter(value, stateKey);
+    else localFilter = value;
+  }
+
+  $effect(() => {
+    if (!scrollEl || !stateKey) return;
+    const el = scrollEl;
+    const key = stateKey;
+    el.scrollTop = vm.scriptResultsScrollTop(key);
+    const onScroll = () => {
+      vm.setScriptResultsScrollTop(el.scrollTop, key);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+    };
+  });
 
   function testSummaryFor(tests: Array<{ passed: boolean }>) {
     if (!tests.length) return null;
@@ -85,14 +118,15 @@
         <path d="M1.75 2.25h9.5L7.5 6.75v3.5l-2 1v-4.5L1.75 2.25z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/>
       </svg>
       <input
-        bind:value={filter}
+        value={filter}
+        oninput={event => setFilter(event.currentTarget.value)}
         placeholder="Filter"
         aria-label="Filter tests and logs"
         autocomplete="off"
         autocorrect="off"
         autocapitalize="none"
         spellcheck={false}
-        onkeydown={event => { if (event.key === 'Escape' && filter) { event.stopPropagation(); filter = ''; } }}
+        onkeydown={event => { if (event.key === 'Escape' && filter) { event.stopPropagation(); setFilter(''); } }}
       />
     </div>
     <button class="btn btn-ghost btn-sm script-results-copy" type="button" onclick={() => void copyOutput()}>{copied ? 'Copied' : 'Copy'}</button>

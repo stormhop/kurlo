@@ -9,11 +9,13 @@
   let editing = $state(false);
   let requestId = $state('');
   let textarea = $state<HTMLTextAreaElement>();
+  let previewEl = $state<HTMLDivElement | null>(null);
 
   $effect(() => {
     if (vm.activeRequestId === requestId) return;
     requestId = vm.activeRequestId;
     editing = !vm.requestNotes.trim();
+    if (previewEl) previewEl.scrollTop = 0;
   });
 
   const reference = $derived(docsReference({
@@ -84,7 +86,7 @@
       ></textarea>
     {/if}
 
-    <div class="docs-preview" aria-label="Docs preview">
+    <div class="docs-preview" aria-label="Docs preview" bind:this={previewEl}>
       {#if vm.requestNotes.trim()}
         <Markdown source={vm.requestNotes} remoteImages />
       {:else if !editing}

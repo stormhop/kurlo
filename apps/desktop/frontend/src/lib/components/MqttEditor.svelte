@@ -28,6 +28,12 @@
   let willEditorRef = $state<CodeEditor>();
   let showProperties = $state(false);
   let newTopic = $state('');
+
+  $effect(() => {
+    vm.activeRequestId;
+    showProperties = false;
+    newTopic = '';
+  });
   let newTopicError = $derived(newTopic.trim() ? mqttValidateFilter(newTopic) : '');
   let sending = $state(false);
   let topicsPane = $state<HTMLElement | undefined>();
@@ -208,7 +214,7 @@
         <BeautifyButton onbeautify={() => willEditorRef?.format()} beautified={willFormatFlash.active} disabled={vm.mqtt.will.format !== 'json'} title="Beautify message" />
       </div>
       <div class="will-editor">
-        <CodeEditor bind:this={willEditorRef} onformat={willFormatFlash.show} bind:value={vm.mqtt.will.payload} language={language(vm.mqtt.will.format)} placeholder={placeholder(vm.mqtt.will.format)} fillHeight compact testId="mqtt-will-editor" ariaLabel="Last will message" variableSuggestions={vm.variableSuggestions} />
+        <CodeEditor bind:this={willEditorRef} viewStateKey={vm.activeRequestId ? `mqtt-will:${vm.activeRequestId}` : ''} onformat={willFormatFlash.show} bind:value={vm.mqtt.will.payload} language={language(vm.mqtt.will.format)} placeholder={placeholder(vm.mqtt.will.format)} fillHeight compact testId="mqtt-will-editor" ariaLabel="Last will message" variableSuggestions={vm.variableSuggestions} />
       </div>
       {#if v5}
         <div class="will-props">
@@ -229,8 +235,10 @@
       <Select size="sm" floating ariaLabel="Message type" value={vm.mqtt.format} options={MQTT_FORMATS} onChange={value => vm.mqtt.format = value as MqttFormat} />
       <BeautifyButton onbeautify={() => editorRef?.format()} beautified={formatFlash.active} disabled={vm.mqtt.format !== 'json'} title="Beautify message" />
       <div class="message-actions">
-        <SavedPayloadMenu noun="message" items={vm.mqtt.savedMessages} summary={savedSummary} suggestName={suggestName} saveProblem={saveProblem}
-          onSave={saveMessage} onLoad={vm.mqttLoadMessage} onSend={id => void sendSaved(id)} onRemove={vm.mqttDeleteMessage} canSend={connected} />
+        {#key vm.activeRequestId}
+          <SavedPayloadMenu noun="message" items={vm.mqtt.savedMessages} summary={savedSummary} suggestName={suggestName} saveProblem={saveProblem}
+            onSave={saveMessage} onLoad={vm.mqttLoadMessage} onSend={id => void sendSaved(id)} onRemove={vm.mqttDeleteMessage} canSend={connected} />
+        {/key}
         {#if v5}
           <button class="btn btn-secondary btn-sm toolbar-btn" type="button" aria-expanded={showProperties} onclick={() => showProperties = !showProperties}>Properties{#if propertyCount}<span class="count">{propertyCount}</span>{/if}</button>
         {/if}
@@ -244,7 +252,7 @@
       <div class="message-props">{@render publishProperties(vm.mqtt.properties, 'Message', true)}</div>
     {/if}
     <div class="message-value">
-      <CodeEditor bind:this={editorRef} onformat={formatFlash.show} bind:value={vm.bodyContent} language={language(vm.mqtt.format)} placeholder={placeholder(vm.mqtt.format)} fillHeight compact testId="mqtt-message-editor" ariaLabel="MQTT message" variableSuggestions={vm.variableSuggestions} />
+      <CodeEditor bind:this={editorRef} viewStateKey={vm.activeRequestId ? `mqtt-msg:${vm.activeRequestId}` : ''} onformat={formatFlash.show} bind:value={vm.bodyContent} language={language(vm.mqtt.format)} placeholder={placeholder(vm.mqtt.format)} fillHeight compact testId="mqtt-message-editor" ariaLabel="MQTT message" variableSuggestions={vm.variableSuggestions} />
     </div>
   </div>
 {/if}

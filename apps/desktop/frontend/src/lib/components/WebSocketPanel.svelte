@@ -8,6 +8,7 @@
   import ResponseIdleState from './ResponseIdleState.svelte';
   import StreamHeader from './StreamHeader.svelte';
   import { tick, untrack } from 'svelte';
+  import { editorVm } from '../stores/editorVm';
   import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { renderResponseBodyLines } from '../response-render';
   import { byteLength, formatSize } from '../utils';
@@ -43,6 +44,8 @@
     onRestore: () => void;
   } = $props();
 
+  const vm = editorVm();
+
   let searchQuery = $state('');
   let searchOpen = $state(false);
   let messageFilter = $state<StreamFilter>('all');
@@ -52,6 +55,66 @@
   let expandedIds = $state<Set<string>>(new Set());
   let lastSeenCount = $state(0);
   let visibleMessageCount = $state(REALTIME_PAGE_SIZE);
+  let loadedRequestId = '';
+  let listScrollTop = 0;
+
+  function saveWsState(id: string) {
+    if (!id) return;
+    vm.streamPanelStates.set(id, {
+      searchQuery,
+      searchOpen,
+      filter: messageFilter,
+      responseTab: responseTab === 'headers' ? 'headers' : 'messages',
+      topicFilter: '',
+      atTop,
+      following: atTop,
+      expandedIds: [...expandedIds],
+      visibleCount: visibleMessageCount,
+      listScrollTop,
+      secondaryScrollTop: 0,
+    });
+  }
+
+  $effect.pre(() => {
+    const id = vm.activeRequestId;
+    if (id === loadedRequestId) return;
+    untrack(() => {
+      if (loadedRequestId) saveWsState(loadedRequestId);
+      loadedRequestId = id;
+      const saved = id ? vm.streamPanelStates.get(id) : undefined;
+      searchQuery = saved?.searchQuery ?? '';
+      searchOpen = saved?.searchOpen ?? false;
+      messageFilter = saved?.filter ?? 'all';
+      responseTab = saved?.responseTab === 'headers' ? 'headers' : 'messages';
+      atTop = saved?.atTop ?? true;
+      expandedIds = new Set(saved?.expandedIds ?? []);
+      visibleMessageCount = saved?.visibleCount ?? REALTIME_PAGE_SIZE;
+      listScrollTop = saved?.listScrollTop ?? 0;
+      newMessagesBadge = 0;
+      lastSeenCount = filteredMessages.length;
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    void searchQuery;
+    void searchOpen;
+    void messageFilter;
+    void responseTab;
+    void atTop;
+    void expandedIds;
+    void visibleMessageCount;
+    untrack(() => {
+      if (id && id === loadedRequestId) saveWsState(id);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = listEl;
+    if (!id || !el || responseTab !== 'messages') return;
+    if (!atTop && listScrollTop > 0) el.scrollTop = listScrollTop;
+  });
 
   let streamSize = $derived.by(() => messages.reduce((total, message) => total + byteLength(message.data || message.message || ''), 0));
   let filteredMessages = $derived.by(() => {
@@ -113,11 +176,13 @@
 
   function onScroll() {
     if (!listEl) return;
+    listScrollTop = listEl.scrollTop;
     atTop = listEl.scrollTop < 96;
     if (atTop) {
       newMessagesBadge = 0;
       lastSeenCount = filteredMessages.length;
     }
+    saveWsState(vm.activeRequestId);
   }
 
   function jumpToTop() {

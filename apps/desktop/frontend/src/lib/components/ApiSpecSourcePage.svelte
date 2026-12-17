@@ -19,18 +19,26 @@
   let branches = $state.raw<string[]>([]);
   let defaultBranch = $state('');
   let versionLists = $state.raw<Record<string, ApiSpecVersion[]>>({});
+  let loadSeq = 0;
 
   $effect(() => {
+    const currentSourceId = sourceId;
     const repo = source?.git;
     const ids = specs.map(spec => spec.id).join('|');
     const mode = follow;
     const checked = checking;
+    void currentSourceId;
     void ids;
     void mode;
+    const seq = ++loadSeq;
+    branches = [];
+    defaultBranch = '';
+    versionLists = {};
     if (checked) return;
     if (!repo) return;
     void (async () => {
       const info = await inspectApiSpecRepo(repo, source?.branch ?? '', '', false);
+      if (seq !== loadSeq) return;
       if (!info.error) {
         branches = info.branches;
         defaultBranch = info.defaultBranch;
@@ -38,6 +46,7 @@
       const lists: Record<string, ApiSpecVersion[]> = {};
       for (const spec of specs) {
         const result = await vm.listApiSpecVersionsFor(spec.id);
+        if (seq !== loadSeq) return;
         lists[spec.id] = result.versions;
       }
       versionLists = lists;

@@ -24,6 +24,13 @@
   let filter = $state('');
   let editorRef = $state<CodeEditor>();
 
+  $effect(() => {
+    vm.activeRequestId;
+    filter = '';
+    newTopic = '';
+    expanded = '';
+  });
+
   function savedSummary(message: KafkaSavedMessage) {
     if (message.format === 'tombstone') return `${message.topic || 'No topic'} · tombstone`;
     const preview = message.value.replace(/\s+/g, ' ').trim();
@@ -204,16 +211,18 @@
       <Select size="sm" floating ariaLabel="Message format" bind:value={vm.kafka.format} options={[{ value: 'json', label: 'JSON' }, { value: 'text', label: 'Text' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }, { value: 'tombstone', label: 'Tombstone (null)' }]} />
       <BeautifyButton onbeautify={() => editorRef?.format()} beautified={formatFlash.active} disabled={vm.kafka.format !== 'json'} title="Beautify message" />
       <div class="message-actions">
-        <SavedPayloadMenu noun="message" items={vm.kafka.savedMessages} summary={savedSummary} {suggestName} {saveProblem}
-          onSave={saveMessage} onLoad={loadMessage} onSend={id => void sendSaved(id)} onRemove={removeMessage} canSend={Boolean(vm.url.trim()) && !vm.loading}
-          search={filterSaved} searchFrom={SAVED_MESSAGES_SEARCH_FROM} maxShown={SAVED_MESSAGES_MAX} />
+        {#key vm.activeRequestId}
+          <SavedPayloadMenu noun="message" items={vm.kafka.savedMessages} summary={savedSummary} {suggestName} {saveProblem}
+            onSave={saveMessage} onLoad={loadMessage} onSend={id => void sendSaved(id)} onRemove={removeMessage} canSend={Boolean(vm.url.trim()) && !vm.loading}
+            search={filterSaved} searchFrom={SAVED_MESSAGES_SEARCH_FROM} maxShown={SAVED_MESSAGES_MAX} />
+        {/key}
         <span class="schema-label">Schema</span>
         <FilePathField variant="cell" bind:value={vm.kafka.schemaPath} ariaLabel="Message schema" dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
       </div>
     </div>
     <div class="message-value">
       {#if vm.kafka.format === 'tombstone'}<p class="tombstone-note">The record is sent with a null value. Compacted topics delete the key.</p>{:else}
-      <CodeEditor bind:this={editorRef} onformat={formatFlash.show} bind:value={vm.bodyContent} placeholder={messagePlaceholder(vm.kafka.format)} language={vm.kafka.format === 'json' ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
+      <CodeEditor bind:this={editorRef} viewStateKey={vm.activeRequestId ? `kafka-msg:${vm.activeRequestId}` : ''} onformat={formatFlash.show} bind:value={vm.bodyContent} placeholder={messagePlaceholder(vm.kafka.format)} language={vm.kafka.format === 'json' ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
       {/if}
     </div>
   </div>

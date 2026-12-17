@@ -9,6 +9,7 @@
   import StreamHeader from './StreamHeader.svelte';
   import { matchesStreamFilter, streamEmptyLabel, streamFilterOptions, type StreamFilter } from '../streamPanel';
   import { tick, untrack } from 'svelte';
+  import { editorVm } from '../stores/editorVm';
   import { byteLength } from '../utils';
   import { renderResponseBodyLines } from '../response-render';
   import type { KeyValue, SocketIOMessageEntry, SocketIOStatus } from '../types/models';
@@ -45,6 +46,8 @@
     onGoToEvents?: () => void;
   } = $props();
 
+  const vm = editorVm();
+
   let searchQuery = $state('');
   let searchOpen = $state(false);
   let messageFilter = $state<StreamFilter>('all');
@@ -57,6 +60,66 @@
   let elapsed = $state('00:00:00');
   let pristine = $derived(status === 'idle' && messages.length === 0 && headers.length === 0 && !canRestore && !error);
   let visibleMessageCount = $state(REALTIME_PAGE_SIZE);
+  let loadedRequestId = '';
+  let listScrollTop = 0;
+
+  function saveSioState(id: string) {
+    if (!id) return;
+    vm.streamPanelStates.set(id, {
+      searchQuery,
+      searchOpen,
+      filter: messageFilter,
+      responseTab: responseTab === 'headers' ? 'headers' : 'messages',
+      topicFilter: '',
+      atTop,
+      following: atTop,
+      expandedIds: [...expandedIds],
+      visibleCount: visibleMessageCount,
+      listScrollTop,
+      secondaryScrollTop: 0,
+    });
+  }
+
+  $effect.pre(() => {
+    const id = vm.activeRequestId;
+    if (id === loadedRequestId) return;
+    untrack(() => {
+      if (loadedRequestId) saveSioState(loadedRequestId);
+      loadedRequestId = id;
+      const saved = id ? vm.streamPanelStates.get(id) : undefined;
+      searchQuery = saved?.searchQuery ?? '';
+      searchOpen = saved?.searchOpen ?? false;
+      messageFilter = saved?.filter ?? 'all';
+      responseTab = saved?.responseTab === 'headers' ? 'headers' : 'messages';
+      atTop = saved?.atTop ?? true;
+      expandedIds = new Set(saved?.expandedIds ?? []);
+      visibleMessageCount = saved?.visibleCount ?? REALTIME_PAGE_SIZE;
+      listScrollTop = saved?.listScrollTop ?? 0;
+      newMessagesBadge = 0;
+      lastSeenCount = filteredMessages.length;
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    void searchQuery;
+    void searchOpen;
+    void messageFilter;
+    void responseTab;
+    void atTop;
+    void expandedIds;
+    void visibleMessageCount;
+    untrack(() => {
+      if (id && id === loadedRequestId) saveSioState(id);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const el = listEl;
+    if (!id || !el || responseTab !== 'messages') return;
+    if (!atTop && listScrollTop > 0) el.scrollTop = listScrollTop;
+  });
 
   let streamSize = $derived.by(() =>
     messages.reduce((total, m) => total + byteLength(m.args?.join('') || m.message || ''), 0)
@@ -127,8 +190,10 @@
 
   function onScroll() {
     if (!listEl) return;
+    listScrollTop = listEl.scrollTop;
     atTop = listEl.scrollTop < 96;
     if (atTop) { lastSeenCount = filteredMessages.length; newMessagesBadge = 0; }
+    saveSioState(vm.activeRequestId);
   }
 
   async function scrollToTop() {

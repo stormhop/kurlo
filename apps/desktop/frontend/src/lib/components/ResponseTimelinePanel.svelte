@@ -1,15 +1,40 @@
 <script lang="ts">
   import type { ConnectionInfo, SentRequest, TimelineEvent } from '../backend';
+  import { editorVm } from '../stores/editorVm';
+  import { defaultHttpResponseViewState } from '../requestViewState';
+
+  const vm = editorVm();
 
   let {
     sentRequests = [],
     connection,
     timeline = [],
+    stateKey = '',
   }: {
     sentRequests?: SentRequest[];
     connection?: ConnectionInfo;
     timeline?: TimelineEvent[];
+    stateKey?: string;
   } = $props();
+
+  let panelEl = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    const key = stateKey;
+    const el = panelEl;
+    if (!key || !el) return;
+    el.scrollTop = vm.httpResponseViewStates.get(key)?.timelineScrollTop ?? 0;
+    const onScroll = () => {
+      let entry = vm.httpResponseViewStates.get(key);
+      if (!entry) {
+        entry = defaultHttpResponseViewState();
+        vm.httpResponseViewStates.set(key, entry);
+      }
+      entry.timelineScrollTop = el.scrollTop;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  });
 
   let span = $derived(Math.max(...timeline.map(event => event.atMs), 1));
 
@@ -37,7 +62,7 @@
   }
 </script>
 
-<div class="timeline-panel" id="response-panel-timeline" role="tabpanel">
+<div class="timeline-panel" id="response-panel-timeline" role="tabpanel" bind:this={panelEl}>
   {#if !timeline.length && !sentRequests.length}
     <div class="timeline-empty">No connection details were captured for this response.</div>
   {:else}

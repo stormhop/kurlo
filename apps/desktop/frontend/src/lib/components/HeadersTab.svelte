@@ -32,6 +32,11 @@
   let headerDetailTextarea = $state<HTMLTextAreaElement>();
   let headerTemplateValues = $derived(vm.environmentValuesForRequest({ collectionId: vm.activeRequestCollectionId(), vars: vm.requestVars }));
 
+  $effect(() => {
+    vm.activeRequestId;
+    closeHeaderDetail();
+  });
+
   onMount(() => {
     const closeOnOutsidePointer = (event: PointerEvent) => {
       if (!headerDetail) return;

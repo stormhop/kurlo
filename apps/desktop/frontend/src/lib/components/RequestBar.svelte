@@ -152,6 +152,16 @@
   });
   let grpcSelectedLabel = $derived(grpcMethodLabel(grpcMethod) || 'Select a method');
 
+  $effect(() => {
+    vm.activeRequestId;
+    grpcMethodMenuOpen = false;
+    grpcMethodFilter = '';
+  });
+
+  $effect(() => {
+    if (!grpcMethodMenuOpen) grpcMethodFilter = '';
+  });
+
   onMount(() => {
     const closeMenusOnOutsidePointerDown = (event: PointerEvent) => {
       const target = event.target;

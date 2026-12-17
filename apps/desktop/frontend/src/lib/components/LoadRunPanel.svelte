@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { loadTestViews } from '../workspaceViewState';
   import { executorModel, executorPoints, formatDuration } from '../loadPresets';
   import LoadShapeChart from './LoadShapeChart.svelte';
   import type { SavedRequest } from '../types/models';
@@ -46,6 +48,33 @@
   let logBox = $state<HTMLPreElement | undefined>();
   let follow = $state(true);
   let logOpen = $state<boolean | null>(null);
+  let loadedTestId = '';
+
+  $effect.pre(() => {
+    const id = loadTest.id;
+    if (id === loadedTestId) return;
+    untrack(() => {
+      loadedTestId = id;
+      const saved = loadTestViews.get(id);
+      follow = saved?.follow ?? true;
+      logOpen = saved ? saved.logOpen : null;
+    });
+  });
+
+  $effect(() => {
+    const id = loadTest.id;
+    const nextFollow = follow;
+    const nextLogOpen = logOpen;
+    untrack(() => {
+      if (!id || id !== loadedTestId || nextLogOpen === null) return;
+      const prev = loadTestViews.get(id);
+      loadTestViews.set(id, {
+        selectedStepId: prev?.selectedStepId ?? '',
+        logOpen: nextLogOpen,
+        follow: nextFollow,
+      });
+    });
+  });
 
   const running = $derived(run.running && !otherRunning && run.loadTestId === loadTest.id);
   const elapsed = $derived(run.progress.elapsedMs);

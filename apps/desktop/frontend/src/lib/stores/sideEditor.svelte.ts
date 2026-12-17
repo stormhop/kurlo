@@ -19,6 +19,7 @@ const NEUTRAL_FIELDS: Fields = {
   openFormTypeMenuId: null,
   oauth2Loading: false,
   oauth2DevicePrompt: null,
+  oauth2RequestId: '',
   grpcServiceDefinition: { source: '', services: [], methods: [] },
   grpcServiceStatus: '',
   grpcServiceError: '',

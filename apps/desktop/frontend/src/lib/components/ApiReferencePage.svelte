@@ -3,6 +3,8 @@
   import type { ApiSpecView } from '../stores/features/apiSpecs';
   import { readOpenApiBaseSpec, type ApiSpecVersion } from '../backend';
   import { buildApiReference, filterReferenceOperations, operationDetail, operationTitle, referenceCoverage, schemaDetail, schemaUsage, type ApiReferenceModel, type RefOperation } from '../apiReference';
+  import { untrack } from 'svelte';
+  import { apiReferenceViews } from '../workspaceViewState';
   import { apiSpecFollow, apiSpecSourceLabel } from '../apiSpecs';
   import { methodColor } from '../utils';
   import { floatingMenu } from '../floatingMenu';
@@ -39,6 +41,47 @@
   let versionsError = $state('');
   let versionsLoading = $state(false);
   let loadSeq = 0;
+  let loadedSpecKey = '';
+  let contentEl = $state<HTMLDivElement | null>(null);
+
+  const specViewKey = $derived(view.specId || view.collectionId || '');
+
+  $effect.pre(() => {
+    const key = specViewKey;
+    if (key === loadedSpecKey) return;
+    untrack(() => {
+      loadedSpecKey = key;
+      const saved = key ? apiReferenceViews.get(key) : undefined;
+      filter = saved?.filter ?? '';
+      schemaFilter = saved?.schemaFilter ?? '';
+      pickerOpen = false;
+      versions = [];
+      versionsError = '';
+    });
+  });
+
+  $effect(() => {
+    const key = specViewKey;
+    const f = filter;
+    const sf = schemaFilter;
+    untrack(() => {
+      if (!key || key !== loadedSpecKey) return;
+      const prev = apiReferenceViews.get(key);
+      apiReferenceViews.set(key, {
+        filter: f,
+        schemaFilter: sf,
+        navScrollTop: prev?.navScrollTop ?? 0,
+        contentScrollTop: prev?.contentScrollTop ?? 0,
+      });
+    });
+  });
+
+  $effect(() => {
+    void view.operation;
+    void view.schema;
+    void view.tab;
+    if (contentEl) contentEl.scrollTop = 0;
+  });
 
   const navWidthKey = 'kurlo.apiReference.navWidth.v1';
   const asideWidthKey = 'kurlo.apiReference.asideWidth.v1';
@@ -310,7 +353,7 @@
           {/if}
         </nav>
         {@render navResizer('Resize operations list')}
-        <div class="apiref-content"><div class="apiref-content-inner">
+        <div class="apiref-content" bind:this={contentEl}><div class="apiref-content-inner">
         <article class="apiref-main">
           {#if current}
             <div class="apiref-op-head">
@@ -442,7 +485,7 @@
           {/if}
         </nav>
         {@render navResizer('Resize schemas list')}
-        <div class="apiref-content"><div class="apiref-content-inner">
+        <div class="apiref-content" bind:this={contentEl}><div class="apiref-content-inner">
         <article class="apiref-main">
           {#if currentSchema}
             <div class="apiref-op-head">

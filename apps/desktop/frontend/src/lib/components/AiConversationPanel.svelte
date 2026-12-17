@@ -4,7 +4,7 @@
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { tabListKeyboard } from '../a11y';
   import Markdown from './Markdown.svelte';
@@ -21,10 +21,84 @@
   let reply = $state('');
   let composerError = $state('');
   let scroller = $state<HTMLDivElement>();
+  let rawScroller = $state<HTMLDivElement>();
+  let testsScroller = $state<HTMLDivElement>();
   let stickToBottom = $state(true);
+  let chatScrollTop = 0;
+  let rawScrollTop = 0;
+  let testsScrollTop = 0;
   const openThinking = new SvelteSet<string>();
   const rawOpen = new SvelteSet<string>();
   const rawExpanded = new SvelteSet<string>();
+  let loadedRequestId = '';
+
+  function syncAiPanelState(requestId: string) {
+    if (!requestId) return;
+    vm.aiPanelStates.set(requestId, {
+      tab,
+      reply,
+      composerError,
+      stickToBottom,
+      chatScrollTop,
+      rawScrollTop,
+      testsScrollTop,
+      openThinking: [...openThinking],
+      rawOpen: [...rawOpen],
+      rawExpanded: [...rawExpanded],
+    });
+  }
+
+  $effect.pre(() => {
+    const nextId = vm.activeRequestId;
+    untrack(() => {
+      if (loadedRequestId && loadedRequestId !== nextId) syncAiPanelState(loadedRequestId);
+      loadedRequestId = nextId;
+      const saved = nextId ? vm.aiPanelStates.get(nextId) : undefined;
+      tab = saved?.tab ?? 'chat';
+      reply = saved?.reply ?? '';
+      composerError = saved?.composerError ?? '';
+      stickToBottom = saved?.stickToBottom ?? true;
+      chatScrollTop = saved?.chatScrollTop ?? 0;
+      rawScrollTop = saved?.rawScrollTop ?? 0;
+      testsScrollTop = saved?.testsScrollTop ?? 0;
+      openThinking.clear();
+      for (const item of saved?.openThinking ?? []) openThinking.add(item);
+      rawOpen.clear();
+      for (const item of saved?.rawOpen ?? []) rawOpen.add(item);
+      rawExpanded.clear();
+      for (const item of saved?.rawExpanded ?? []) rawExpanded.add(item);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    void tab;
+    void reply;
+    void composerError;
+    void stickToBottom;
+    void openThinking.size;
+    void rawOpen.size;
+    void rawExpanded.size;
+    untrack(() => {
+      if (id && id === loadedRequestId) syncAiPanelState(id);
+    });
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    const currentTab = tab;
+    const chatEl = scroller;
+    const rawEl = rawScroller;
+    const testsEl = testsScroller;
+    if (!id) return;
+    if (currentTab === 'chat' && chatEl && !stickToBottom) {
+      chatEl.scrollTop = chatScrollTop;
+    } else if (currentTab === 'raw' && rawEl) {
+      rawEl.scrollTop = rawScrollTop;
+    } else if (currentTab === 'tests' && testsEl) {
+      testsEl.scrollTop = testsScrollTop;
+    }
+  });
   const RAW_PREVIEW_CHARS = 20000;
   const NO_AUTOCORRECT: Record<string, string> = { autocorrect: 'off' };
 
@@ -58,7 +132,21 @@
 
   function onScroll() {
     if (!scroller) return;
+    chatScrollTop = scroller.scrollTop;
     stickToBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
+    syncAiPanelState(vm.activeRequestId);
+  }
+
+  function onRawScroll() {
+    if (!rawScroller) return;
+    rawScrollTop = rawScroller.scrollTop;
+    syncAiPanelState(vm.activeRequestId);
+  }
+
+  function onTestsScroll() {
+    if (!testsScroller) return;
+    testsScrollTop = testsScroller.scrollTop;
+    syncAiPanelState(vm.activeRequestId);
   }
 
   function formatMs(ms: number) {
@@ -341,7 +429,7 @@
         </button>
       </div>
     {:else if tab === 'raw'}
-      <div class="ai-raw" id="ai-panel-raw" role="tabpanel">
+      <div class="ai-raw" id="ai-panel-raw" role="tabpanel" bind:this={rawScroller} onscroll={onRawScroll}>
         {#if rawSteps.length}
           {#each rawSteps as step, stepIndex (step.index)}
             {@const open = rawStepOpen(stepIndex)}
@@ -365,7 +453,7 @@
         {/if}
       </div>
     {:else}
-      <div class="test-results-panel" id="ai-panel-tests" role="tabpanel">
+      <div class="test-results-panel" id="ai-panel-tests" role="tabpanel" bind:this={testsScroller} onscroll={onTestsScroll}>
         {#if tests && (tests.tests?.length || tests.error || tests.logs?.length)}
           <div class="script-result-block">
             <div class="script-result-header">

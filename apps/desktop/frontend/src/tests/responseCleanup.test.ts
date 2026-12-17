@@ -16,6 +16,8 @@ function seed() {
   const all = new Map(vm.requests.map(req => [req.id, body]));
   vm.responses = new Map(all);
   vm.previousResponses = new Map(all);
+  vm.scriptResultsFilters = new Map(vm.requests.map(req => [req.id, `filter-${req.id}`]));
+  vm.scriptResultsScrollTops = new Map(vm.requests.map((req, index) => [req.id, (index + 1) * 100]));
   vi.spyOn(vm, 'openConfirmDialog').mockResolvedValue(true);
   vi.spyOn(vm, 'persistRequestStore').mockResolvedValue(true);
   vi.spyOn(vm, 'guardWorkspaceWritable').mockReturnValue(true);
@@ -30,14 +32,22 @@ describe('responses of removed requests', () => {
     expect([...vm.responses.keys()]).not.toContain('gone');
     expect([...vm.previousResponses.keys()]).not.toContain('gone');
     expect([...vm.previousResponses.keys()]).toContain('keep');
+    expect([...vm.scriptResultsFilters.keys()]).not.toContain('gone');
+    expect([...vm.scriptResultsScrollTops.keys()]).not.toContain('gone');
+    expect(vm.scriptResultsFilter('keep')).toBe('filter-keep');
+    expect(vm.scriptResultsScrollTop('keep')).toBe(100);
   });
 
   it('are dropped with a folder or a collection', async () => {
     seed();
     await vm.deleteFolder('c-clean', ['Old']);
     expect([...vm.previousResponses.keys()]).not.toContain('in-folder');
+    expect([...vm.scriptResultsFilters.keys()]).not.toContain('in-folder');
+    expect([...vm.scriptResultsScrollTops.keys()]).not.toContain('in-folder');
     await vm.deleteCollection('c-other');
     expect([...vm.responses.keys()].sort()).toEqual(['gone', 'keep']);
     expect([...vm.previousResponses.keys()].sort()).toEqual(['gone', 'keep']);
+    expect([...vm.scriptResultsFilters.keys()].sort()).toEqual(['gone', 'keep']);
+    expect([...vm.scriptResultsScrollTops.keys()].sort()).toEqual(['gone', 'keep']);
   });
 });

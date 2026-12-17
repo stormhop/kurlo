@@ -152,6 +152,7 @@
       <div class="mcp-editor">
         <CodeEditor
           bind:value={vm.mcpArguments}
+          viewStateKey={vm.activeRequestId ? `mcp-args:${vm.activeRequestId}` : ''}
           language="json"
           fillHeight
           validate={validateArguments}

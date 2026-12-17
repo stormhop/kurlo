@@ -16,13 +16,41 @@
 
   type DetailTab = 'value' | 'key' | 'headers' | 'metadata';
 
-  let query = $state('');
-  let topic = $state('');
-  let detail = $state<DetailTab>('value');
+  const initialKafkaState = vm.activeRequestId ? vm.kafkaPanelStates.get(vm.activeRequestId) : undefined;
+  let query = $state(initialKafkaState?.query ?? '');
+  let topic = $state(initialKafkaState?.topic ?? '');
+  let detail = $state<DetailTab>(initialKafkaState?.detail ?? 'value');
   let selected = $state.raw<KafkaRecord>();
-  let tab = $state<'messages' | 'scripts'>('messages');
-  let searchOpen = $state(false);
-  let clearedCount = $state(0);
+  let tab = $state<'messages' | 'scripts'>(initialKafkaState?.tab ?? 'messages');
+  let searchOpen = $state(initialKafkaState?.searchOpen ?? false);
+  let clearedCount = $state(initialKafkaState?.clearedCount ?? 0);
+  let testResultsPanel = $state<HTMLDivElement | null>(null);
+  let initialSelectedKey = initialKafkaState?.selectedKey ?? '';
+  let recordKey = (r: KafkaRecord) => `${r.topic}:${r.partition}:${r.offset}:${r.timestamp}`;
+
+  $effect(() => {
+    if (!selected && initialSelectedKey && allRecords.length) {
+      const match = allRecords.find(r => recordKey(r) === initialSelectedKey);
+      if (match) selected = match;
+      initialSelectedKey = '';
+    }
+  });
+
+  $effect(() => {
+    const id = vm.activeRequestId;
+    if (!id) return;
+    vm.kafkaPanelStates.set(id, {
+      query,
+      topic,
+      detail,
+      selectedKey: selected ? recordKey(selected) : initialSelectedKey,
+      tab,
+      searchOpen,
+      clearedCount,
+      listScrollTop: vm.kafkaPanelStates.get(id)?.listScrollTop ?? 0,
+      detailScrollTop: vm.kafkaPanelStates.get(id)?.detailScrollTop ?? 0,
+    });
+  });
   let allRecords = $derived.by((): KafkaRecord[] => {
     if (vm.loading) return kafkaStreams.get(vm.activeRequestId) ?? [];
     try {
@@ -129,7 +157,7 @@
     {#if error}<div class="stream-error" role="status">{error}</div>{/if}
 
     {#if tab === 'scripts'}
-      <div class="response-tab-panel test-results-panel" role="tabpanel"><ScriptResults preRequestResult={vm.response?.preRequestResult} testResult={vm.response?.testResult} /></div>
+      <div class="response-tab-panel test-results-panel" role="tabpanel" bind:this={testResultsPanel}><ScriptResults preRequestResult={vm.response?.preRequestResult} testResult={vm.response?.testResult} stateKey={vm.activeRequestId} scrollEl={testResultsPanel} /></div>
     {:else if !records.length}
       <div class="response-placeholder response-loading-state" role="status">
         {#if vm.loading}

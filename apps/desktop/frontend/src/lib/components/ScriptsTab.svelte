@@ -15,6 +15,11 @@
   const assertionsAvailable = $derived(requestTypeSupportsAssertions(vm.requestType));
   const assertionCount = $derived(assertionsForStore(vm.assertions).length);
   let messageTab = $state(false);
+
+  $effect(() => {
+    vm.activeRequestId;
+    messageTab = false;
+  });
   let scriptEditor: { format: () => boolean; insertSnippet: (code: string) => boolean } | undefined = $state();
   const formatFlash = new FormatFlash();
   onDestroy(formatFlash.dispose);

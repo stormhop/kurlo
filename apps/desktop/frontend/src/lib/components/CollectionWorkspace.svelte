@@ -16,6 +16,7 @@
   import { HEADER_PICKER_NAMES, getHeaderValues } from '../headers';
   import { collectionSettingsFingerprint, emptyCollectionDefaults, emptyFolderDefaults, folderDefaultsFingerprint, folderDefaultsFor, inheritedAuthSource, normalizeCollectionDefaults } from '../collectionDefaults';
   import { activeCount, cloneRowsForStore, guardTrailing, jwtAlgorithmUsesSecret, removeRow, restoreRows, scriptLineCount } from '../utils';
+  import { collectionUnsavedDrafts } from '../workspaceViewState';
   import type { AuthState, Collection, CollectionDefaults, Environment, FolderDefaults, JwtAlgorithm, KVRow, OAuth1AddTo, OAuth1SignatureMethod, RequestSettings } from '../types/models';
   import { defaultPinnedEnvironmentId, normalizeCollectionEnvironmentPins } from '../collectionEnvironments';
   import type { VariableSuggestion } from '../variables';
@@ -168,7 +169,8 @@
     if (!collection) return;
     const incoming = incomingFingerprint(collection);
     if (settingsKey(collection) !== loadedCollectionId) {
-      void flushAutosave();
+      if (autosave) void flushAutosave();
+      else saveUnsavedDraft();
       loadCollection(collection);
       return;
     }
@@ -212,13 +214,51 @@
   });
 
   onDestroy(() => {
-    void flushAutosave();
+    if (autosave) void flushAutosave();
+    else saveUnsavedDraft();
   });
+
+  function saveUnsavedDraft() {
+    if (!loadedCollectionId) return;
+    if (draftFingerprint() === loadedFingerprint) {
+      collectionUnsavedDrafts.delete(loadedCollectionId);
+      return;
+    }
+    collectionUnsavedDrafts.set(loadedCollectionId, {
+      baseFingerprint: loadedFingerprint,
+      name,
+      description,
+      headers: headers.map(row => ({ ...row })),
+      variables: variables.map(row => ({ ...row })),
+      auth: { ...auth },
+      preRequestScriptJs,
+      testScriptJs,
+      settings: { ...settings },
+      pinnedEnvironmentIds: [...pinnedEnvironmentIds],
+      defaultEnvironmentId,
+    });
+  }
 
   function loadCollection(next: Collection) {
     loadedCollectionId = settingsKey(next);
     loadedFingerprint = incomingFingerprint(next);
     externalUpdate = false;
+    const savedDraft = !autosave ? collectionUnsavedDrafts.get(loadedCollectionId) : undefined;
+    if (savedDraft && savedDraft.baseFingerprint === loadedFingerprint) {
+      if (isFolder) folderId = (folderDefaultsFor(next, folderPath) ?? emptyFolderDefaults(folderPath)).id;
+      name = savedDraft.name;
+      description = savedDraft.description;
+      headers = savedDraft.headers.map(row => ({ ...row }));
+      variables = savedDraft.variables.map(row => ({ ...row }));
+      auth = { ...savedDraft.auth };
+      preRequestScriptJs = savedDraft.preRequestScriptJs;
+      testScriptJs = savedDraft.testScriptJs;
+      settings = { ...savedDraft.settings };
+      pinnedEnvironmentIds = [...savedDraft.pinnedEnvironmentIds];
+      defaultEnvironmentId = savedDraft.defaultEnvironmentId;
+      return;
+    }
+    collectionUnsavedDrafts.delete(loadedCollectionId);
     if (isFolder) {
       const folder = folderDefaultsFor(next, folderPath) ?? emptyFolderDefaults(folderPath);
       folderId = folder.id;
@@ -362,6 +402,7 @@
         const didSaveFolder = await onSaveFolder(collection.id, folder, baseFingerprint);
         if (!didSaveFolder) return;
         loadedFingerprint = incomingFingerprint(collection);
+        collectionUnsavedDrafts.delete(loadedCollectionId);
         externalUpdate = false;
         return;
       }
@@ -378,6 +419,7 @@
 
 
       loadedFingerprint = collectionSettingsFingerprint(collection);
+      collectionUnsavedDrafts.delete(loadedCollectionId);
       externalUpdate = false;
     } finally {
       savingInFlight = false;
@@ -401,6 +443,8 @@
     editingDocs = false;
     renaming = false;
     moreMenuOpen = false;
+    bulkHeaders = false;
+    bulkVars = false;
   });
 
   async function startRename() {

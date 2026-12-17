@@ -234,6 +234,7 @@
           bind:this={queryEditor}
           onformat={formatFlash.show}
           bind:value={vm.graphqlQuery}
+          viewStateKey={vm.activeRequestId ? `gql-query:${vm.activeRequestId}` : ''}
           language="graphql"
           placeholder={bodyPlaceholder('graphql')}
           fillHeight={true}
@@ -284,6 +285,7 @@
         {#if shownBottomTab === 'connection'}
           <CodeEditor
             bind:value={vm.graphqlConnectionPayload}
+            viewStateKey={vm.activeRequestId ? `gql-conn:${vm.activeRequestId}` : ''}
             language="json"
             placeholder={'{\n  "authorization": "Bearer {{token}}"\n}'}
             fillHeight={true}
@@ -295,6 +297,7 @@
         {:else}
         <CodeEditor
           bind:value={vm.graphqlVariables}
+          viewStateKey={vm.activeRequestId ? `gql-vars:${vm.activeRequestId}` : ''}
           language="json"
           placeholder={bodyPlaceholder('json', 'variables')}
           fillHeight={true}

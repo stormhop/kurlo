@@ -51,6 +51,13 @@
   let responseHeaders = $derived(response?.headers ?? []);
   let contentType = $derived(entry.responseContentType || responseHeaders.find(header => header.key.toLowerCase() === 'content-type')?.value || '');
 
+  let detailBodyEl = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    void entry.id;
+    if (detailBodyEl) detailBodyEl.scrollTop = 0;
+  });
+
   function enabledRows(rows: KVRow[] | undefined) {
     return (rows ?? []).filter(row => row.enabled && row.key.trim());
   }
@@ -79,7 +86,7 @@
     {/snippet}
   </PageHeader>
 
-  <div class="history-detail-body">
+  <div class="history-detail-body" bind:this={detailBodyEl}>
     <div class="history-detail-stats">
       <div class="runner-stat">
         <span>Status</span>
