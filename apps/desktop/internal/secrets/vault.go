@@ -67,7 +67,7 @@ func newVaultProvider(config ProviderConfig, credentials Credentials, env Enviro
 		config:      config,
 		credentials: credentials,
 		env:         env,
-		client:      &http.Client{Transport: transport, Timeout: config.Timeout},
+		client:      &http.Client{Transport: transport, Timeout: config.Timeout, CheckRedirect: noRedirects},
 	}, nil
 }
 
@@ -377,9 +377,15 @@ func (p *vaultProvider) do(ctx context.Context, method, path string, query url.V
 		return nil, 0, transportError(p.config.ID, err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxVaultResponseBytes))
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return nil, resp.StatusCode, newError(KindUnavailable, p.config.ID, "Vault redirect refused, check the server address")
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxVaultResponseBytes+1))
 	if err != nil {
 		return nil, 0, transportError(p.config.ID, err)
+	}
+	if len(body) > maxVaultResponseBytes {
+		return nil, resp.StatusCode, newError(KindUnavailable, p.config.ID, "Vault response exceeds the size limit")
 	}
 	return body, resp.StatusCode, nil
 }

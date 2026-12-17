@@ -63,6 +63,13 @@ func secretProviderEnv(workspaceID, providerID string) (secretmgr.ProviderConfig
 	if err != nil {
 		return config, nil, "", err
 	}
+	if config.Type == secretmgr.TypePasswork {
+		names := "PASSWORK_HOST and PASSWORK_TOKEN"
+		if config.Auth.Method == "token-master-key" {
+			names = "PASSWORK_HOST, PASSWORK_TOKEN and PASSWORK_MASTER_KEY"
+		}
+		return config, nil, "", fmt.Errorf("Passwork credentials cannot be exported. Set %s directly in your CI secrets.", names)
+	}
 	names := secretmgr.CredentialEnvNames(config)
 	if len(names) == 0 {
 		return config, nil, "", fmt.Errorf("%s needs no credentials in CI: it signs in with the machine's own tools", config.DisplayName())

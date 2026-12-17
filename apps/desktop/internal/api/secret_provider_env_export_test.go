@@ -88,3 +88,42 @@ func TestDotenvValue(t *testing.T) {
 		}
 	}
 }
+
+func TestPassworkRefusesDeviceCredentialExport(t *testing.T) {
+	f := newLinkedFixture(t)
+	dir := t.TempDir()
+	previous := secretEnvSaveDialog
+	t.Cleanup(func() { secretEnvSaveDialog = previous })
+	secretEnvSaveDialog = func(*App, string) (string, error) {
+		t.Error("Passwork opened the export dialog")
+		return filepath.Join(dir, "payments.ci.env"), nil
+	}
+	for _, method := range []string{"token", "token-master-key"} {
+		t.Run(method, func(t *testing.T) {
+			requirePassworkAction(t, f.app.SaveSecretProvider(f.workspace, passworkConfig("https://pw.test", method)))
+			requirePassworkAction(t, f.app.SetSecretProviderCredential(f.workspace, "payments", "passworkToken", passworkDeviceToken))
+			if method == "token-master-key" {
+				requirePassworkAction(t, f.app.SetSecretProviderCredential(f.workspace, "payments", "passworkMasterKey", passworkDeviceKey))
+			}
+			linkedSecrets.resetForTests()
+			statePath := linkedSecrets.statePath
+			t.Cleanup(func() { linkedSecrets.statePath = statePath })
+			linkedSecrets.statePath = func() string {
+				t.Fatal("Passwork export read device credentials")
+				return ""
+			}
+			for _, export := range []func(string, string) SecretEnvExportResult{f.app.PreviewSecretProviderEnv, f.app.ExportSecretProviderEnv} {
+				result := export(f.workspace, "payments")
+				if result.Ok || result.Path != "" || len(result.Variables) != 0 || !strings.Contains(result.Error, "PASSWORK_HOST") ||
+					!strings.Contains(result.Error, "PASSWORK_TOKEN") || !strings.Contains(result.Error, "CI secrets") ||
+					strings.Contains(result.Error, "PASSWORK_MASTER_KEY") != (method == "token-master-key") {
+					t.Errorf("unexpected export refusal: %+v", result)
+				}
+				assertPassworkMasked(t, result)
+			}
+		})
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("unexpected export files: %v, %v", files, err)
+	}
+}

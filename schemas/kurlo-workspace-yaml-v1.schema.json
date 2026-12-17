@@ -287,9 +287,9 @@
       "required": ["id", "type"],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
-        "type": { "type": "string", "enum": ["vault", "1password", "aws-secrets-manager", "aws-ssm", "gcp-secret-manager", "azure-key-vault", "bitwarden", "doppler", "infisical", "command", "env", "keepassxc"] },
+        "type": { "type": "string", "enum": ["vault", "1password", "aws-secrets-manager", "aws-ssm", "gcp-secret-manager", "azure-key-vault", "bitwarden", "doppler", "infisical", "command", "env", "keepassxc", "passwork"] },
         "name": { "type": "string" },
-        "address": { "type": "string", "description": "Vault server URL, Azure Key Vault URL, or a self-hosted Bitwarden, Doppler or Infisical server." },
+        "address": { "type": "string", "description": "Vault server URL, Azure Key Vault URL, Passwork HTTPS server URL, or a self-hosted Bitwarden, Doppler or Infisical server." },
         "namespace": { "type": "string", "description": "Vault Enterprise or HCP namespace." },
         "caCert": { "type": "string", "description": "Path to a PEM file with a private certificate authority." },
         "skipTlsVerify": { "type": "boolean" },
@@ -311,7 +311,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "method": { "type": "string", "enum": ["token", "approle", "kubernetes", "oidc", "ldap", "userpass", "cli", "client-secret", "universal"] },
+            "method": { "type": "string", "enum": ["token", "token-master-key", "approle", "kubernetes", "oidc", "ldap", "userpass", "cli", "client-secret", "universal"] },
             "roleId": { "type": "string", "description": "Vault AppRole role ID." },
             "role": { "type": "string", "description": "Vault role for kubernetes or oidc auth." },
             "mount": { "type": "string", "description": "Vault auth mount. Defaults to the method name." },
@@ -322,7 +322,43 @@
             "clientId": { "type": "string", "description": "Azure application (client) id, or Infisical machine identity client id." }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "passwork" } } },
+          "then": {
+            "required": ["address", "auth"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {},
+              "type": {},
+              "name": {},
+              "address": {},
+              "auth": {
+                "required": ["method"],
+                "additionalProperties": false,
+                "properties": {
+                  "method": { "enum": ["token", "token-master-key"] }
+                }
+              },
+              "cacheTtl": {},
+              "timeout": {}
+            }
+          }
+        },
+        {
+          "if": { "not": { "properties": { "type": { "const": "passwork" } } } },
+          "then": {
+            "properties": {
+              "auth": {
+                "properties": {
+                  "method": { "not": { "const": "token-master-key" } }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "collection": {
       "type": "object",

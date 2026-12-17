@@ -15,12 +15,14 @@ type Source interface {
 	Credentials(workspaceID, providerID string) Credentials
 }
 
+type ConfigCredentialsSource interface {
+	CredentialsFor(workspaceID string, config ProviderConfig) Credentials
+}
+
 type cacheKey struct {
-	workspaceID string
-	configHash  string
-	providerID  string
-	path        string
-	version     string
+	instanceKey
+	path    string
+	version string
 }
 
 type cacheEntry struct {
@@ -29,15 +31,34 @@ type cacheEntry struct {
 }
 
 type pendingFetch struct {
-	done   chan struct{}
-	secret Secret
-	err    error
+	done        chan struct{}
+	cancel      context.CancelFunc
+	secret      Secret
+	err         error
+	invalidated bool
+}
+
+func (p *pendingFetch) invalidate() {
+	p.invalidated = true
+	p.cancel()
 }
 
 type instanceKey struct {
 	workspaceID string
 	providerID  string
 	configHash  string
+	cacheTTL    time.Duration
+	timeout     time.Duration
+}
+
+func runtimeKey(workspaceID string, config ProviderConfig) instanceKey {
+	return instanceKey{
+		workspaceID: workspaceID,
+		providerID:  config.ID,
+		configHash:  config.Hash(),
+		cacheTTL:    config.CacheTTL,
+		timeout:     config.Timeout,
+	}
 }
 
 type Manager struct {
@@ -49,6 +70,7 @@ type Manager struct {
 	instances map[instanceKey]Provider
 	limits    map[instanceKey]chan struct{}
 	pending   map[cacheKey]*pendingFetch
+	active    map[*pendingFetch]cacheKey
 }
 
 func NewManager(source Source, env Environment) *Manager {
@@ -59,6 +81,7 @@ func NewManager(source Source, env Environment) *Manager {
 		instances: map[instanceKey]Provider{},
 		limits:    map[instanceKey]chan struct{}{},
 		pending:   map[cacheKey]*pendingFetch{},
+		active:    map[*pendingFetch]cacheKey{},
 	}
 }
 
@@ -73,6 +96,9 @@ func (m *Manager) ClearCache() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	count := len(m.cache)
+	for pending := range m.active {
+		pending.invalidate()
+	}
 	m.pending = map[cacheKey]*pendingFetch{}
 	m.cache = map[cacheKey]cacheEntry{}
 	m.instances = map[instanceKey]Provider{}
@@ -106,16 +132,29 @@ func (m *Manager) Config(workspaceID, providerID string) (ProviderConfig, error)
 }
 
 func (m *Manager) provider(workspaceID string, config ProviderConfig) (Provider, chan struct{}, error) {
-	key := instanceKey{workspaceID: workspaceID, providerID: config.ID, configHash: config.Hash()}
+	key := runtimeKey(workspaceID, config)
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.providerLocked(key, config)
+}
+
+func (m *Manager) providerLocked(key instanceKey, config ProviderConfig) (Provider, chan struct{}, error) {
 	if instance, ok := m.instances[key]; ok {
 		return instance, m.limits[key], nil
 	}
-	instance, err := NewProvider(config, m.source.Credentials(workspaceID, config.ID), m.env)
+	var credentials Credentials
+	if config.Type != TypePasswork || !m.env.PassworkCLI {
+		if bound, ok := m.source.(ConfigCredentialsSource); ok {
+			credentials = bound.CredentialsFor(key.workspaceID, config)
+		} else {
+			credentials = m.source.Credentials(key.workspaceID, config.ID)
+		}
+	}
+	instance, err := NewProvider(config, credentials, m.env)
 	if err != nil {
 		return nil, nil, err
 	}
+	m.forgetProviderLocked(key.workspaceID, config.ID, &key)
 	m.instances[key] = instance
 	if _, ok := m.limits[key]; !ok {
 		m.limits[key] = make(chan struct{}, maxConcurrentFetches)
@@ -126,18 +165,29 @@ func (m *Manager) provider(workspaceID string, config ProviderConfig) (Provider,
 func (m *Manager) ForgetProvider(workspaceID, providerID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.forgetProviderLocked(workspaceID, providerID, nil)
+}
+
+func (m *Manager) forgetProviderLocked(workspaceID, providerID string, keep *instanceKey) {
+	discard := func(key instanceKey) bool {
+		return key.workspaceID == workspaceID && key.providerID == providerID && (keep == nil || key != *keep)
+	}
 	for key := range m.instances {
-		if key.workspaceID == workspaceID && key.providerID == providerID {
+		if discard(key) {
 			delete(m.instances, key)
+			if keep != nil {
+				delete(m.limits, key)
+			}
 		}
 	}
-	for key := range m.pending {
-		if key.workspaceID == workspaceID && key.providerID == providerID {
+	for pending, key := range m.active {
+		if discard(key.instanceKey) {
+			pending.invalidate()
 			delete(m.pending, key)
 		}
 	}
 	for key := range m.cache {
-		if key.workspaceID == workspaceID && key.providerID == providerID {
+		if discard(key.instanceKey) {
 			delete(m.cache, key)
 		}
 	}
@@ -233,10 +283,14 @@ func (m *Manager) fetch(ctx context.Context, workspaceID string, ref Ref, refres
 	if err != nil {
 		return Secret{}, config, err
 	}
+	return m.fetchForConfig(ctx, workspaceID, config, ref, refresh)
+}
+
+func (m *Manager) fetchForConfig(ctx context.Context, workspaceID string, config ProviderConfig, ref Ref, refresh bool) (Secret, ProviderConfig, error) {
 	if !m.source.Trusted(workspaceID, config) {
 		return Secret{}, config, untrusted(config)
 	}
-	key := cacheKey{workspaceID: workspaceID, configHash: config.Hash(), providerID: config.ID, path: ref.Path, version: ref.Version}
+	key := cacheKey{instanceKey: runtimeKey(workspaceID, config), path: ref.Path, version: ref.Version}
 	m.mu.Lock()
 	if !refresh {
 		if entry, ok := m.cache[key]; ok && (entry.expires.IsZero() || m.env.Now().Before(entry.expires)) {
@@ -254,12 +308,27 @@ func (m *Manager) fetch(ctx context.Context, workspaceID string, ref Ref, refres
 		}
 	}
 	delete(m.cache, key)
-	pending := &pendingFetch{done: make(chan struct{})}
+	instance, limit, err := m.providerLocked(key.instanceKey, config)
+	if err != nil {
+		m.mu.Unlock()
+		return Secret{}, config, err
+	}
+	readCtx, cancel := context.WithCancel(ctx)
+	pending := &pendingFetch{done: make(chan struct{}), cancel: cancel}
 	m.pending[key] = pending
+	m.active[pending] = key
 	m.mu.Unlock()
 
-	pending.secret, pending.err = m.read(ctx, workspaceID, config, ref)
+	pending.secret, pending.err = m.read(readCtx, instance, limit, config, ref)
+	cancel()
+	trusted := m.source.Trusted(workspaceID, config)
 	m.mu.Lock()
+	delete(m.active, pending)
+	if !trusted {
+		pending.secret, pending.err = Secret{}, untrusted(config)
+	} else if pending.invalidated {
+		pending.secret, pending.err = Secret{}, newError(KindUnavailable, config.ID, "secret read was invalidated, try again")
+	}
 	if m.pending[key] == pending {
 		delete(m.pending, key)
 		if pending.err == nil {
@@ -271,17 +340,19 @@ func (m *Manager) fetch(ctx context.Context, workspaceID string, ref Ref, refres
 	return pending.secret, config, pending.err
 }
 
-func (m *Manager) read(ctx context.Context, workspaceID string, config ProviderConfig, ref Ref) (Secret, error) {
-	instance, limit, err := m.provider(workspaceID, config)
-	if err != nil {
-		return Secret{}, err
-	}
+func (m *Manager) read(ctx context.Context, instance Provider, limit chan struct{}, config ProviderConfig, ref Ref) (Secret, error) {
 	select {
 	case limit <- struct{}{}:
 	case <-ctx.Done():
 		return Secret{}, transportError(config.ID, ctx.Err())
 	}
 	defer func() { <-limit }()
+	m.mu.Lock()
+	err := ctx.Err()
+	m.mu.Unlock()
+	if err != nil {
+		return Secret{}, transportError(config.ID, err)
+	}
 	fetchCtx, cancel := context.WithTimeout(ctx, config.CallTimeout())
 	defer cancel()
 	return instance.Fetch(fetchCtx, ref.Path, ref.Version)
@@ -302,7 +373,14 @@ func (m *Manager) store(key cacheKey, config ProviderConfig, secret Secret) {
 }
 
 func (m *Manager) Value(ctx context.Context, workspaceID string, ref Ref) (string, error) {
-	secret, config, err := m.Fetch(ctx, workspaceID, ref)
+	config, err := m.Config(workspaceID, ref.Provider)
+	if err != nil {
+		return "", err
+	}
+	if err := ValidateRefForConfig(config, ref); err != nil {
+		return "", err
+	}
+	secret, _, err := m.fetchForConfig(ctx, workspaceID, config, ref, false)
 	if err != nil {
 		return "", err
 	}

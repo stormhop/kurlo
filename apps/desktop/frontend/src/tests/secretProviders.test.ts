@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPaletteCommands, filterPaletteCommands, type PaletteContext } from '../lib/commandPalette';
 import {
-  SECRET_PROVIDER_TYPES, groupSecretUsages, joinCommand, secretCredentialLabels, secretKindAction, secretUsageTitle, secretProviderState, secretProviderSummary, splitCommand,
+  SECRET_PROVIDER_TYPES, groupSecretUsages, joinCommand, secretCredentialLabels, secretKindAction, secretLinkDraft, secretUsageTitle, secretProviderState, secretProviderSummary, secretProviderTypeInfo, secretYamlScalar, splitCommand, supportsSecretSources,
 } from '../lib/secretProviderTypes';
 import { secretProviderLogo } from '../lib/secretProviderLogos';
+import passworkLogo from '../lib/assets/secret-providers/passwork.svg';
 import { browseSecretProvider } from '../lib/secretProvidersBackend';
 import { variableDisplayValue } from '../lib/variables';
-import type { SecretProviderView } from '../lib/wire';
+import type { SecretProviderStatus, SecretProviderView } from '../lib/wire';
 import {
-  checkAllSecretProviders, connectProvider, loadSecretProviders, saveSecretProviderConfig, secretProviderAttention, secretProviders,
+  checkAllSecretProviders, checkSecretProvider, clearSecretValues, connectProvider, ensureSecretProvidersChecked, forgetProviderCredentials, loadSecretProviders,
+  revokeProviderTrust, saveProviderCredential, saveSecretProviderConfig, secretProviderAttention, secretProviders, trustProvider,
 } from '../lib/stores/secretProviders.svelte';
 
 function provider(overrides: Partial<SecretProviderView> = {}): SecretProviderView {
@@ -17,6 +19,14 @@ function provider(overrides: Partial<SecretProviderView> = {}): SecretProviderVi
     config: { id: 'vault-prod', type: 'vault', address: 'https://vault.example.com', namespace: 'team-a', auth: { method: 'approle', roleId: 'r' } },
     savedCredentials: [], usedBy: [], ...overrides,
   };
+}
+
+function passwork(overrides: Partial<SecretProviderView> = {}) {
+  return provider({
+    id: 'pw', type: 'passwork', name: 'Payments',
+    config: { id: 'pw', type: 'passwork', address: 'HTTPS://Vault.example.test:443/', auth: { method: 'token-master-key' } },
+    savedCredentials: ['passworkToken', 'passworkMasterKey'], ...overrides,
+  });
 }
 
 const host = globalThis as { window?: { go?: unknown } };
@@ -47,6 +57,7 @@ describe('secret provider states', () => {
     expect(secretKindAction('not_found')).toBe('edit');
     expect(secretKindAction('invalid_ref')).toBe('edit');
     expect(secretKindAction('timeout')).toBe('retry');
+    expect(secretKindAction('unavailable')).toBe('retry');
   });
 
   it('summarises a provider without credentials', () => {
@@ -63,17 +74,70 @@ describe('secret provider states', () => {
     expect(secretProviderSummary(provider({ type: 'infisical', config: { project: 'p1', auth: { method: 'universal' } } }))).toBe('Infisical · app.infisical.com · project p1 · machine identity');
     expect(secretProviderSummary(provider({ type: 'command', config: { command: ['pass', 'show', '{path}'] } }))).toBe('Runs pass show {path}');
     expect(secretProviderSummary(provider({ config: { address: 'https://vault.example.com', auth: { method: 'oidc' } } }))).toBe('HashiCorp Vault · vault.example.com · OIDC');
+    expect(secretProviderSummary(provider({ config: { address: 'https://vault.example.com', auth: { method: 'ldap' } } }))).toBe('HashiCorp Vault · vault.example.com · LDAP');
+    expect(secretProviderSummary(provider({ config: { address: 'https://vault.example.com', auth: { method: 'userpass' } } }))).toBe('HashiCorp Vault · vault.example.com · Userpass');
     expect(secretProviderState(provider({ type: 'command' }), { providerId: 'pass', ok: true, durationMs: 1 })).toBe('ready');
   });
 
   it('has a logo or a monogram for every provider type', () => {
-    expect(SECRET_PROVIDER_TYPES.map(item => item.type)).toEqual(['vault', '1password', 'aws-secrets-manager', 'aws-ssm', 'gcp-secret-manager', 'azure-key-vault', 'bitwarden', 'doppler', 'infisical', 'keepassxc', 'command', 'env']);
+    expect(SECRET_PROVIDER_TYPES.map(item => item.type)).toEqual(['vault', '1password', 'aws-secrets-manager', 'aws-ssm', 'gcp-secret-manager', 'azure-key-vault', 'bitwarden', 'passwork', 'doppler', 'infisical', 'keepassxc', 'command', 'env']);
     for (const item of SECRET_PROVIDER_TYPES) {
       expect(Boolean(secretProviderLogo(item.type)) || item.monogram.length > 0).toBe(true);
+      expect(supportsSecretSources(provider({ type: item.type }))).toBe(item.type !== 'passwork');
     }
     expect(secretProviderLogo('bitwarden')?.mono).toBe(true);
+    expect(secretProviderLogo('passwork')).toEqual({ src: passworkLogo, mono: false });
     expect(secretProviderLogo('keepassxc')?.mono).toBe(true);
     expect(secretProviderLogo('gcp-secret-manager')?.mono).toBe(false);
+  });
+
+  it('describes individual Passwork fields and both destinations without credentials', () => {
+    expect(secretProviderTypeInfo('passwork')).toMatchObject({
+      name: 'Passwork', short: 'Passwork', monogram: 'P', pathLabel: 'Item ID', pathPlaceholder: 'Item ID from Passwork',
+      fieldDefault: 'password', fieldRequired: true, fieldSuggestions: ['password', 'login'], versionHint: '', browse: false, supportsSources: false,
+    });
+    expect(secretProviderSummary(passwork())).toBe('Passwork · vault.example.test · Token + master key');
+    expect(secretProviderSummary(passwork({ config: { address: 'https://vault.example.test:8443/', auth: { method: 'token' } } }))).toBe('Passwork · vault.example.test:8443 · Token');
+    expect(secretProviderSummary(passwork({ config: { address: 'https://vault.example.test/?private-value' } }))).not.toContain('private-value');
+    expect(secretCredentialLabels(['passworkToken', 'passworkMasterKey'])).toBe('Access token, Master key');
+  });
+
+  it('drops the automatic Passwork field when switching to a plain environment variable', () => {
+    const input = { provider: 'pw', path: '123456' };
+    const selected = secretLinkDraft(input, secretProviderTypeInfo('passwork'));
+    expect(selected.field).toBe('password');
+    expect(selected.ref).toEqual({ provider: 'pw', path: '123456', field: 'password' });
+    const switched = secretLinkDraft({ ...input, provider: 'env', path: 'KURLO_CI_TOKEN' }, secretProviderTypeInfo('env'));
+    expect(switched.field).toBe('');
+    expect(switched.ref).toEqual({ provider: 'env', path: 'KURLO_CI_TOKEN' });
+    expect(switched.ref).not.toHaveProperty('field');
+  });
+
+  it('preserves explicit fields across providers even when they match the Passwork default', () => {
+    for (const field of ['password', 'login', 'API_KEY']) {
+      const input = { provider: 'pw', path: '123456', field };
+      expect(secretLinkDraft(input, secretProviderTypeInfo('passwork')).field).toBe(field);
+      const switched = secretLinkDraft({ ...input, provider: 'env', path: 'KURLO_JSON' }, secretProviderTypeInfo('env'));
+      expect(switched.field).toBe(field);
+      expect(switched.ref).toEqual({ provider: 'env', path: 'KURLO_JSON', field });
+    }
+    const cleared = secretLinkDraft({ provider: 'pw', path: '123456', field: '' }, secretProviderTypeInfo('passwork'));
+    expect(cleared.field).toBe('');
+    expect(cleared.ref).not.toHaveProperty('field');
+  });
+
+  it('keeps reference preview values single-line YAML strings even for numeric IDs and special names', () => {
+    for (const value of ['passwork', 'password', 'API_KEY', 'secret/data/token']) expect(secretYamlScalar(value)).toBe(value);
+    expect(secretYamlScalar('123456')).toBe('"123456"');
+    for (const value of [
+      '', '123456', '01234', '1e10', '.inf', 'null', 'NULL', '~', 'yes', 'No', 'TRUE', 'false', 'On', 'off', 'a:b', 'a: b', 'a#b',
+      ' key', 'key ', 'a "quoted" field', "team's", 'a\\b', '[path]', '{token}', '&alias', '*ref', 'path\n  secret: false', '\r\t', '\u0085\u2028\u2029',
+    ]) {
+      const scalar = secretYamlScalar(value);
+      expect(scalar).toMatch(/^".*"$/);
+      expect(scalar).not.toMatch(/[\r\n\u0085\u2028\u2029]/);
+      expect(JSON.parse(scalar)).toBe(value);
+    }
   });
 
   it('splits and joins a command without a shell', () => {
@@ -100,6 +164,139 @@ describe('secret provider states', () => {
 });
 
 describe('secret provider store', () => {
+  it('checks Passwork only on explicit request and invalidates a check even on same-name credential replacement', async () => {
+    const TestSecretProvider = vi.fn(async (_workspace: string, id: string) => ({ providerId: id, ok: true, durationMs: 1 }));
+    const success = async () => ({ ok: true });
+    host.window!.go = { api: { App: {
+      ListSecretProviders: async () => ({ providers: [passwork(), provider()], cachedValues: 1 }),
+      TestSecretProvider, SaveSecretProvider: success, TrustSecretProvider: success, RevokeSecretProviderTrust: success,
+      SetSecretProviderCredential: success, ForgetSecretProviderCredentials: success, ClearSecretCache: async () => 1,
+    } } };
+    const workspace = 'ws-pw-actions';
+    await loadSecretProviders(workspace, { check: true });
+    await ensureSecretProvidersChecked(workspace);
+    await clearSecretValues();
+    await checkAllSecretProviders();
+    expect(TestSecretProvider.mock.calls).toEqual(Array(3).fill([workspace, 'vault-prod']));
+    expect(secretProviderState(passwork(), secretProviders.statuses.pw)).toBe('unknown');
+
+    for (const action of [
+      () => saveSecretProviderConfig(passwork().config),
+      () => saveProviderCredential('pw', 'passworkToken', 'replacement'),
+      () => saveProviderCredential('pw', 'passworkMasterKey', 'replacement'),
+      () => forgetProviderCredentials('pw'),
+      () => revokeProviderTrust('pw'),
+      () => trustProvider('pw'),
+    ]) {
+      TestSecretProvider.mockClear();
+      await checkSecretProvider('pw');
+      expect(secretProviderState(passwork(), secretProviders.statuses.pw)).toBe('ok');
+      expect(await action()).toBe('');
+      expect(TestSecretProvider.mock.calls).toEqual([[workspace, 'pw']]);
+      expect(secretProviders.statuses.pw).toBeUndefined();
+    }
+    await saveProviderCredential('vault-prod', 'token', 'replacement');
+    expect(TestSecretProvider).toHaveBeenLastCalledWith(workspace, 'vault-prod');
+  });
+
+  it('keeps an unchanged Passwork check across reloads and drops it on settings, trust, type or credential changes', async () => {
+    let views = [passwork()];
+    const TestSecretProvider = vi.fn(async () => ({ providerId: 'pw', ok: true, durationMs: 1 }));
+    host.window!.go = { api: { App: { ListSecretProviders: async () => ({ providers: views }), TestSecretProvider } } };
+    const workspace = 'ws-pw-reload';
+    for (const changed of [
+      [passwork({ config: { ...passwork().config, address: 'https://other.example.test' } })],
+      [passwork({ config: { ...passwork().config, auth: { method: 'token' } } })],
+      [passwork({ config: { ...passwork().config, cacheTtl: '2m' } })],
+      [passwork({ savedCredentials: ['passworkToken'] })], [passwork({ trusted: false, trustChanged: true })],
+      [passwork({ valid: false })], [provider({ id: 'pw' })], [],
+    ]) {
+      views = [passwork()];
+      await loadSecretProviders(workspace);
+      await checkSecretProvider('pw');
+      views = [passwork({ usedBy: [{ environmentId: 'prod', environmentName: 'Prod', key: 'token', path: '123' }] })];
+      await loadSecretProviders(workspace, { check: true });
+      expect(secretProviders.statuses.pw).toMatchObject({ ok: true });
+      views = changed;
+      await loadSecretProviders(workspace);
+      expect(secretProviders.statuses.pw).toBeUndefined();
+    }
+  });
+
+  it('accepts only the latest check per provider when responses arrive out of order', async () => {
+    const first = Promise.withResolvers<SecretProviderStatus>();
+    const second = Promise.withResolvers<SecretProviderStatus>();
+    const TestSecretProvider = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      .mockResolvedValueOnce({ providerId: 'vault-prod', ok: true, durationMs: 1 });
+    host.window!.go = { api: { App: { ListSecretProviders: async () => ({ providers: [passwork(), provider()] }), TestSecretProvider } } };
+    await loadSecretProviders('ws-pw-race');
+    const older = checkSecretProvider('pw');
+    const newer = checkSecretProvider('pw');
+    await checkSecretProvider('vault-prod');
+    expect(secretProviders.statuses.pw).toBe('checking');
+    second.resolve({ providerId: 'pw', ok: false, kind: 'not_authenticated', durationMs: 2 });
+    await newer;
+    first.resolve({ providerId: 'pw', ok: true, durationMs: 50 });
+    await older;
+    expect(secretProviderState(passwork(), secretProviders.statuses.pw)).toBe('signin');
+    expect(secretProviders.statuses['vault-prod']).toMatchObject({ ok: true });
+  });
+
+  it('clears a previous check when a client reuses and updates the same provider view', async () => {
+    const view = passwork();
+    const TestSecretProvider = vi.fn(async () => ({ providerId: 'pw', ok: true, durationMs: 1 }));
+    host.window!.go = { api: { App: { ListSecretProviders: async () => ({ providers: [view] }), TestSecretProvider } } };
+    const workspace = 'ws-pw-updated';
+    await loadSecretProviders(workspace);
+    await checkSecretProvider('pw');
+    view.savedCredentials.pop();
+    await loadSecretProviders(workspace);
+    expect(secretProviders.statuses.pw).toBeUndefined();
+    await checkSecretProvider('pw');
+    view.config.address = 'https://other.example.test';
+    await loadSecretProviders(workspace);
+    expect(secretProviders.statuses.pw).toBeUndefined();
+    expect(TestSecretProvider).toHaveBeenCalledTimes(2);
+  });
+
+  it('maps a rejected connection check to a retry without displaying the raw bridge error', async () => {
+    const TestSecretProvider = vi.fn().mockRejectedValue(new Error('private-value'));
+    host.window!.go = { api: { App: { ListSecretProviders: async () => ({ providers: [passwork()] }), TestSecretProvider } } };
+    await loadSecretProviders('ws-pw-failure');
+    await checkSecretProvider('pw');
+    const result = secretProviders.statuses.pw;
+    expect(secretProviderState(passwork(), result)).toBe('error');
+    expect(result).toMatchObject({ ok: false, kind: 'unavailable' });
+    expect(JSON.stringify(result)).not.toContain('private-value');
+    expect(secretKindAction(result === 'checking' ? '' : result.kind ?? '')).toBe('retry');
+  });
+
+  it('discards late checks after credential replacement, trust revocation and workspace round trips', async () => {
+    let view = passwork();
+    const TestSecretProvider = vi.fn();
+    host.window!.go = { api: { App: {
+      ListSecretProviders: async () => ({ providers: [view] }), TestSecretProvider,
+      SetSecretProviderCredential: async () => ({ ok: true }),
+    } } };
+    const workspace = 'ws-pw-stale';
+    for (const invalidate of [
+      () => saveProviderCredential('pw', 'passworkToken', 'new'),
+      async () => { view = passwork({ trusted: false }); await loadSecretProviders(workspace); },
+      async () => { await loadSecretProviders('other'); await loadSecretProviders(workspace); },
+    ]) {
+      view = passwork();
+      await loadSecretProviders(workspace);
+      const deferred = Promise.withResolvers<SecretProviderStatus>();
+      TestSecretProvider.mockReturnValueOnce(deferred.promise);
+      const pending = checkSecretProvider('pw');
+      expect(secretProviders.statuses.pw).toBe('checking');
+      await invalidate();
+      deferred.resolve({ providerId: 'pw', ok: true, durationMs: 50 });
+      await pending;
+      expect(secretProviders.statuses.pw).toBeUndefined();
+    }
+  });
+
   it('loads providers, checks the trusted ones and counts what needs the user', async () => {
     const TestSecretProvider = vi.fn(async (_workspace: string, id: string) => (
       id === 'op' ? { providerId: id, ok: false, kind: 'not_authenticated', message: 'not signed in', durationMs: 3 } : { providerId: id, ok: true, durationMs: 2 }

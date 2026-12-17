@@ -3,6 +3,7 @@
   import MenuIcon from './MenuIcon.svelte';
   import { trapFocus } from '../a11y';
   import { portal } from '../portal';
+  import { passworkConnection } from '../secretProviderTypes';
   import { exportSecretProviderEnv, previewSecretProviderEnv } from '../secretProvidersBackend';
   import { showSecretNotice } from '../stores/secretProviders.svelte';
   import type { SecretEnvExportResult, SecretProviderView } from '../wire';
@@ -20,8 +21,10 @@
   let preview = $state<SecretEnvExportResult | null>(null);
   let busy = $state(false);
   let error = $state('');
+  const passwork = $derived(provider.type === 'passwork' ? passworkConnection(provider.config) : null);
 
   $effect(() => {
+    if (passwork) return;
     const id = provider.id;
     void previewSecretProviderEnv(workspaceId, id).then(result => { preview = result; });
   });
@@ -30,6 +33,7 @@
   const saved = $derived(preview?.variables.filter(variable => variable.saved) ?? []);
 
   async function save() {
+    if (passwork) return;
     busy = true;
     error = '';
     const result = await exportSecretProviderEnv(workspaceId, provider.id);
@@ -55,11 +59,22 @@
 <div class="dialog-backdrop" role="presentation" use:portal onmousedown={(event) => event.target === event.currentTarget && onDismiss()} onkeydown={onKeydown}>
   <div class="modal secret-trust-modal" role="dialog" aria-modal="true" aria-labelledby="secret-env-title" aria-describedby="secret-env-intro" tabindex="-1" use:trapFocus>
     <div class="modal-head dialog-head">
-      <h2 class="modal-title" id="secret-env-title">Export credentials for CI</h2>
+      <h2 class="modal-title" id="secret-env-title">{passwork ? 'Set up Passwork for CI' : 'Export credentials for CI'}</h2>
       <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     <div class="secret-trust-body">
-      {#if !preview}
+      {#if passwork}
+        <p id="secret-env-intro">Kurlo CLI reads these protected variables directly from your CI secrets. The host must match the provider address in <code>workspace.yml</code>.</p>
+        <div class="secret-trust-config secret-ci-config">
+          <div class="secret-trust-config-head">CI secrets · {provider.name || provider.id}</div>
+          <div class="secret-trust-config-row"><span>PASSWORK_HOST</span><span>{passwork.address}</span></div>
+          <div class="secret-trust-config-row"><span>PASSWORK_TOKEN</span><span>Protected access token</span></div>
+          {#if passwork.method === 'token-master-key'}
+            <div class="secret-trust-config-row"><span>PASSWORK_MASTER_KEY</span><span>Protected master key</span></div>
+          {/if}
+        </div>
+        <p>Kurlo does not export your saved Passwork credentials.</p>
+      {:else if !preview}
         <p id="secret-env-intro">Reading the credentials of {provider.name || provider.id}…</p>
       {:else if !preview.ok}
         <p id="secret-env-intro">{preview.error}</p>
@@ -84,8 +99,12 @@
       {#if error}<div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{error}</span></div>{/if}
     </div>
     <div class="modal-foot dialog-actions">
-      <button class="btn btn-secondary btn-lg" type="button" onclick={onDismiss} disabled={busy}>Cancel</button>
-      <button class="btn btn-primary btn-lg" type="button" onclick={save} disabled={busy || !preview?.ok} data-autofocus=""><MenuIcon name="export" />{busy ? 'Saving…' : 'Save .env file'}</button>
+      {#if passwork}
+        <button class="btn btn-primary btn-lg" type="button" onclick={onDismiss} data-autofocus="">Done</button>
+      {:else}
+        <button class="btn btn-secondary btn-lg" type="button" onclick={onDismiss} disabled={busy}>Cancel</button>
+        <button class="btn btn-primary btn-lg" type="button" onclick={save} disabled={busy || !preview?.ok} data-autofocus=""><MenuIcon name="export" />{busy ? 'Saving…' : 'Save .env file'}</button>
+      {/if}
     </div>
   </div>
 </div>

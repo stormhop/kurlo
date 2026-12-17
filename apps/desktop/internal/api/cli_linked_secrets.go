@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -16,6 +17,7 @@ import (
 )
 
 type cliLinkedSecrets struct {
+	config   func(workspaceID, providerID string) (secretmgr.ProviderConfig, error)
 	resolve  func(ctx context.Context, workspaceID string, refs []secretmgr.Ref) (map[secretmgr.Ref]string, error)
 	fields   func(ctx context.Context, workspaceID string, item secretmgr.Import) ([]string, error)
 	disabled string
@@ -75,13 +77,21 @@ func (s *cliSecretSource) Credentials(string, string) secretmgr.Credentials {
 }
 
 func newCLILinkedSecrets(root string, timeout time.Duration, allowCommands bool) *cliLinkedSecrets {
-	manager := secretmgr.NewManager(&cliSecretSource{root: root, timeout: timeout, allowCommands: allowCommands}, secretmgr.SystemEnvironment())
-	return &cliLinkedSecrets{resolve: manager.Resolve, fields: managerImportFields(manager), hint: "--var"}
+	env := secretmgr.SystemEnvironment()
+	env.PassworkCLI = true
+	manager := secretmgr.NewManager(&cliSecretSource{root: root, timeout: timeout, allowCommands: allowCommands}, env)
+	return &cliLinkedSecrets{config: manager.Config, resolve: manager.Resolve, fields: managerImportFields(manager), hint: "--var"}
 }
 
 func newAppLinkedSecrets(workspaceID string) *cliLinkedSecrets {
 	return &cliLinkedSecrets{
 		hint: "variables",
+		config: func(id, providerID string) (secretmgr.ProviderConfig, error) {
+			if id == "" {
+				id = workspaceID
+			}
+			return linkedSecrets.manager.Config(id, providerID)
+		},
 		resolve: func(ctx context.Context, id string, refs []secretmgr.Ref) (map[secretmgr.Ref]string, error) {
 			if id == "" {
 				id = workspaceID
@@ -216,6 +226,21 @@ func (l *cliLinkedSecrets) withoutFetched(values map[string]string) map[string]s
 	return l.masked(kept)
 }
 
+func appendLinkedSecretVariants(values []string, value string) []string {
+	if value == "" {
+		return values
+	}
+	values = append(values, value)
+	query := url.QueryEscape(value)
+	if query != value {
+		values = append(values, query)
+	}
+	if path := url.PathEscape(value); path != value && path != query {
+		values = append(values, path)
+	}
+	return values
+}
+
 func (l *cliLinkedSecrets) masked(values map[string]string) map[string]string {
 	if l == nil {
 		return values
@@ -223,7 +248,7 @@ func (l *cliLinkedSecrets) masked(values map[string]string) map[string]string {
 	l.mu.Lock()
 	secrets := make([]string, 0, len(l.fetched))
 	for _, value := range l.fetched {
-		secrets = append(secrets, value)
+		secrets = appendLinkedSecretVariants(secrets, value)
 	}
 	l.mu.Unlock()
 	if len(secrets) == 0 {
@@ -250,6 +275,13 @@ func (l *cliLinkedSecrets) expandImports(workspaceID string, imports []secretmgr
 	out := map[string]secretmgr.Ref{}
 	if len(imports) == 0 || l == nil || l.skip {
 		return out, nil
+	}
+	if l.config != nil {
+		for _, item := range imports {
+			if config, err := l.config(workspaceID, item.Provider); err == nil && config.Type == secretmgr.TypePasswork {
+				return nil, passworkImportError(item.Provider)
+			}
+		}
 	}
 	var needed []string
 	if l.filtered {

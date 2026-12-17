@@ -32,6 +32,13 @@ func compileWorkspaceSchemaForTest(t *testing.T) *jsonschema.Schema {
 	if !bytes.Equal(data, workspaceFileContract) {
 		t.Fatal("the embedded workspace schema differs from the public contract")
 	}
+	published, err := os.ReadFile(filepath.Join("..", "..", "..", "web", "public", "schemas", filepath.Base(workspaceSchemaPathForTest(t))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(data, published) {
+		t.Fatal("the website workspace schema differs from the public contract")
+	}
 	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("schema is not JSON: %v", err)
@@ -46,6 +53,57 @@ func compileWorkspaceSchemaForTest(t *testing.T) *jsonschema.Schema {
 		t.Fatalf("schema does not compile: %v", err)
 	}
 	return schema
+}
+
+func TestPassworkWorkspaceSchemaContract(t *testing.T) {
+	t.Parallel()
+	schema := compileWorkspaceSchemaForTest(t)
+	check := func(t *testing.T, providers []any, valid bool) {
+		t.Helper()
+		doc := map[string]any{"version": 1, "workspace": map[string]any{"id": "ws"}}
+		if providers != nil {
+			doc["secretProviders"] = providers
+		}
+		if err := schema.Validate(doc); (err == nil) != valid {
+			t.Fatalf("valid = %v, validation error = %v", valid, err)
+		}
+	}
+	check(t, nil, true)
+	legacy := []any{
+		map[string]any{"id": "local", "type": "env"},
+		map[string]any{"id": "cmd", "type": "command", "command": []any{"helper", "{path}"}},
+		map[string]any{"id": "v", "type": "vault", "address": "https://v.test", "skipTlsVerify": true, "auth": map[string]any{"method": "approle", "roleId": "team"}},
+	}
+	check(t, legacy, true)
+	for _, method := range []string{"token", "token-master-key"} {
+		provider := passworkConfig("https://vault.example.test", method)
+		provider["name"], provider["cacheTtl"], provider["timeout"] = "Payments", "5m", "10s"
+		check(t, append(legacy, provider), true)
+	}
+	for _, key := range []string{"address", "auth"} {
+		provider := passworkConfig("https://vault.example.test", "token")
+		delete(provider, key)
+		check(t, []any{provider}, false)
+	}
+	for name, extra := range map[string]any{
+		"command": "helper", "token": "private", "masterKey": "private", "skipTlsVerify": false, "profile": "dev", "unknown": "value",
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := passworkConfig("https://vault.example.test", "token")
+			provider[name] = extra
+			check(t, []any{provider}, false)
+		})
+	}
+	for _, auth := range []map[string]any{{}, {"method": "oidc"}, {"method": "token", "role": "team"}, {"method": "token-master-key", "masterKey": "private"}} {
+		provider := passworkConfig("https://vault.example.test", "token")
+		provider["auth"] = auth
+		check(t, []any{provider}, false)
+	}
+	for _, kind := range []string{"vault", "command", "env", "keepassxc", "bitwarden", "1password"} {
+		provider := passworkConfig("https://vault.example.test", "token-master-key")
+		provider["type"] = kind
+		check(t, []any{provider}, false)
+	}
 }
 
 func richWorkspacePayloadForTest(t *testing.T) string {

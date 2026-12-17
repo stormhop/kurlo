@@ -72,15 +72,13 @@ func (p *gcpProvider) secretName(path string) (string, string, error) {
 }
 
 func (p *gcpProvider) accessToken(ctx context.Context) (string, string, error) {
-	if token, source, ok := p.tokens.get(p.env.Now()); ok {
-		return token, source, nil
-	}
-	token, source, expiresIn, err := p.lookupToken(ctx)
-	if err != nil {
-		return "", "", err
-	}
-	p.tokens.set(token, source, expiryWithMargin(p.env.Now(), expiresIn))
-	return token, source, nil
+	return p.tokens.getOrFetch(p.env.Now, func() (string, string, time.Time, error) {
+		token, source, expiresIn, err := p.lookupToken(ctx)
+		if err != nil {
+			return "", "", time.Time{}, err
+		}
+		return token, source, expiryWithMargin(p.env.Now(), expiresIn), nil
+	})
 }
 
 func (p *gcpProvider) lookupToken(ctx context.Context) (string, string, int64, error) {
@@ -133,6 +131,9 @@ func (p *gcpProvider) tokenFromFile(ctx context.Context, data []byte, source str
 	}
 	tokenURL := gcpTokenURL
 	if file.TokenURI != "" {
+		if problem := URLProblem(file.TokenURI); problem != "" {
+			return "", "", 0, newError(KindNotAuthenticated, p.config.ID, "%s has an invalid token_uri: %s", source, problem)
+		}
 		tokenURL = file.TokenURI
 	}
 	form := url.Values{}
@@ -199,14 +200,14 @@ type gcpErrorBody struct {
 	} `json:"error"`
 }
 
-func (p *gcpProvider) get(ctx context.Context, endpoint, path string) ([]byte, error) {
-	token, _, err := p.accessToken(ctx)
+func (p *gcpProvider) getWithSource(ctx context.Context, endpoint, path string) ([]byte, string, error) {
+	token, source, err := p.accessToken(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	data, status, err := restCall(ctx, p.client, p.config.ID, http.MethodGet, endpoint, map[string]string{"Authorization": "Bearer " + token, "X-Goog-User-Project": p.config.Project}, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if status == http.StatusUnauthorized {
 		p.tokens.clear()
@@ -214,9 +215,14 @@ func (p *gcpProvider) get(ctx context.Context, endpoint, path string) ([]byte, e
 	var decoded gcpErrorBody
 	_ = json.Unmarshal(data, &decoded)
 	if err := statusKindError(p.config.ID, status, shortText(decoded.Error.Message), path); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return data, nil
+	return data, source, nil
+}
+
+func (p *gcpProvider) get(ctx context.Context, endpoint, path string) ([]byte, error) {
+	data, _, err := p.getWithSource(ctx, endpoint, path)
+	return data, err
 }
 
 func (p *gcpProvider) Fetch(ctx context.Context, path, version string) (Secret, error) {
@@ -250,13 +256,13 @@ func (p *gcpProvider) Fetch(ctx context.Context, path, version string) (Secret, 
 }
 
 func (p *gcpProvider) Check(ctx context.Context) (Status, error) {
-	if _, err := p.get(ctx, p.base()+"/v1/projects/"+url.PathEscape(p.config.Project)+"/secrets?pageSize=1", "projects/"+p.config.Project); err != nil {
+	_, source, err := p.getWithSource(ctx, p.base()+"/v1/projects/"+url.PathEscape(p.config.Project)+"/secrets?pageSize=1", "projects/"+p.config.Project)
+	if err != nil {
 		if KindOf(err) == KindForbidden {
 			return Status{}, listPermissionError(p.config.ID, err)
 		}
 		return Status{}, err
 	}
-	_, source, _ := p.tokens.get(p.env.Now())
 	return Status{Detail: "Project " + p.config.Project + " · credentials from " + source}, nil
 }
 

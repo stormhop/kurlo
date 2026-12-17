@@ -27,10 +27,14 @@ func TestRefreshDuringFetch(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			defer cancel()
 			ref := Ref{Provider: "env", Path: "TOKEN"}
-			old := make(chan string, 1)
+			type result struct {
+				value string
+				err   error
+			}
+			old := make(chan result, 1)
 			go func() {
-				value, _ := manager.Value(ctx, "ws", ref)
-				old <- value
+				value, err := manager.Value(ctx, "ws", ref)
+				old <- result{value, err}
 			}()
 			select {
 			case <-started:
@@ -51,8 +55,13 @@ func TestRefreshDuringFetch(t *testing.T) {
 				t.Fatalf("new read joined the old fetch: %q, %v", got, err)
 			}
 			unblock()
-			if got := <-old; got != "before" {
-				t.Fatalf("original read = %q", got)
+			got := <-old
+			if action == "refresh path" {
+				if got.value != "before" || got.err != nil {
+					t.Fatalf("original read = %q, %v", got.value, got.err)
+				}
+			} else if got.value != "" || got.err == nil {
+				t.Fatalf("invalidated read = %q, %v", got.value, got.err)
 			}
 			if got, err := manager.Value(ctx, "ws", ref); got != "after" || err != nil || reads.Load() != 2 {
 				t.Fatalf("cached value = %q, %v, reads = %d", got, err, reads.Load())

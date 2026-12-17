@@ -12,6 +12,16 @@ This page lists the notable changes of every Kurlo release, with every fix and l
 in the app and attached to each tag on the [Kurlo releases page](https://github.com/stormhop/kurlo/releases) can be
 shorter.
 
+## Unreleased
+
+### Added
+
+- Link environment variables to [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by ID and field in the app and CI.
+
+### Fixed
+
+- **Secret providers.** Refuse HTTP redirects and oversized responses across REST providers, validate Vault OIDC sign-in URLs, GCP `token_uri` values and CLI arguments, serialize concurrent cloud logins (fixing parallel reads with one-time AWS MFA codes), show LDAP and Userpass in Vault summaries, and avoid duplicate keys when listing multiple imported secret sources.
+
 ## 3.3.3
 
 ### Added

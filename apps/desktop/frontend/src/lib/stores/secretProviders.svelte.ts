@@ -1,3 +1,4 @@
+import { SvelteMap } from 'svelte/reactivity';
 import {
   clearSecretCache, connectSecretProvider, deleteSecretProvider, forgetSecretProviderCredentials, listSecretProviders, revokeSecretProviderTrust,
   saveSecretProvider, setSecretProviderCredential, testSecretProvider, trustSecretProvider,
@@ -23,6 +24,8 @@ export const secretProviders = $state({
 });
 
 let loadSeq = 0;
+let checkSeq = 0;
+const latestChecks = new SvelteMap<string, { seq: number; settings: string }>();
 let checkedWorkspace = '';
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -32,14 +35,27 @@ export function showSecretNotice(text: string) {
   noticeTimer = setTimeout(() => { secretProviders.notice = ''; }, 4000);
 }
 
+function clearProviderStatus(id: string) {
+  latestChecks.delete(id);
+  delete secretProviders.statuses[id];
+}
+
+function checkSettings(provider: SecretProviderView) {
+  if (provider.type !== 'passwork') return provider.type;
+  return JSON.stringify([provider.config, provider.trustChanged, provider.savedCredentials]);
+}
+
 export async function loadSecretProviders(workspaceId: string, options: { check?: boolean } = {}) {
   if (!workspaceId) return;
   const seq = ++loadSeq;
   if (secretProviders.workspaceId !== workspaceId) {
+    latestChecks.clear();
+    checkedWorkspace = '';
     secretProviders.workspaceId = workspaceId;
     secretProviders.providers = [];
     secretProviders.statuses = {};
     secretProviders.selectedId = '';
+    secretProviders.trustPromptId = '';
     secretProviders.draft = null;
     secretProviders.loaded = false;
   }
@@ -47,13 +63,17 @@ export async function loadSecretProviders(workspaceId: string, options: { check?
   try {
     const result = await listSecretProviders(workspaceId);
     if (seq !== loadSeq) return;
-    secretProviders.providers = result.providers ?? [];
+    const providers = result.providers ?? [];
+    const byId = new SvelteMap(providers.map(provider => [provider.id, provider]));
+    for (const id of Object.keys(secretProviders.statuses)) {
+      const next = byId.get(id);
+      if (!next?.valid || !next.trusted || latestChecks.get(id)?.settings !== checkSettings(next)) clearProviderStatus(id);
+    }
+    secretProviders.providers = providers;
     secretProviders.cachedValues = result.cachedValues ?? 0;
     secretProviders.error = result.error ?? '';
     secretProviders.loaded = true;
-    const ids = secretProviders.providers.map(provider => provider.id);
-    secretProviders.statuses = Object.fromEntries(Object.entries(secretProviders.statuses).filter(([id]) => ids.includes(id)));
-    if (secretProviders.selectedId && !ids.includes(secretProviders.selectedId) && !secretProviders.draft) secretProviders.selectedId = '';
+    if (secretProviders.selectedId && !byId.has(secretProviders.selectedId) && !secretProviders.draft) secretProviders.selectedId = '';
   } finally {
     if (seq === loadSeq) secretProviders.loading = false;
   }
@@ -64,22 +84,29 @@ export async function checkSecretProvider(providerId: string) {
   const workspaceId = secretProviders.workspaceId;
   const provider = secretProviders.providers.find(item => item.id === providerId);
   if (!workspaceId || !provider?.valid || !provider.trusted) return;
-  secretProviders.statuses = { ...secretProviders.statuses, [providerId]: 'checking' };
-  const status = await testSecretProvider(workspaceId, providerId);
-  if (secretProviders.workspaceId !== workspaceId) return;
-  secretProviders.statuses = { ...secretProviders.statuses, [providerId]: status };
+  const seq = ++checkSeq;
+  latestChecks.set(providerId, { seq, settings: checkSettings(provider) });
+  secretProviders.statuses[providerId] = 'checking';
+  let status: SecretProviderStatus;
+  try {
+    status = await testSecretProvider(workspaceId, providerId);
+  } catch {
+    status = { providerId, ok: false, kind: 'unavailable', message: 'Could not check the connection. Try again.', durationMs: 0 };
+  }
+  if (secretProviders.workspaceId !== workspaceId || latestChecks.get(providerId)?.seq !== seq) return;
+  secretProviders.statuses[providerId] = status;
 }
 
 export async function ensureSecretProvidersChecked(workspaceId: string) {
   if (!workspaceId) return;
   if (secretProviders.workspaceId !== workspaceId || !secretProviders.loaded) await loadSecretProviders(workspaceId);
-  if (checkedWorkspace === workspaceId) return;
+  if (secretProviders.workspaceId !== workspaceId || checkedWorkspace === workspaceId) return;
   checkedWorkspace = workspaceId;
   await checkAllSecretProviders();
 }
 
 export async function checkAllSecretProviders() {
-  await Promise.all(secretProviders.providers.filter(provider => provider.valid && provider.trusted).map(provider => checkSecretProvider(provider.id)));
+  await Promise.all(secretProviders.providers.filter(provider => provider.type !== 'passwork' && provider.valid && provider.trusted).map(provider => checkSecretProvider(provider.id)));
 }
 
 export function secretProviderAttention() {
@@ -112,50 +139,61 @@ export function cancelSecretProviderDraft() {
   secretProviders.draft = null;
 }
 
-async function afterAction(result: { ok: boolean; error?: string }, success: string) {
+async function afterAction(workspaceId: string, id: string, result: { ok: boolean; error?: string }, success: string) {
   if (!result.ok) return result.error || 'Something went wrong';
+  if (secretProviders.workspaceId !== workspaceId) return 'The workspace changed.';
+  clearProviderStatus(id);
   if (success) showSecretNotice(success);
-  await loadSecretProviders(secretProviders.workspaceId);
+  await loadSecretProviders(workspaceId);
+  if (secretProviders.workspaceId !== workspaceId) return 'The workspace changed.';
   return '';
+}
+
+async function autoCheckProvider(id: string) {
+  const provider = secretProviders.providers.find(item => item.id === id);
+  if (provider && provider.type !== 'passwork') await checkSecretProvider(id);
 }
 
 export async function saveSecretProviderConfig(config: Record<string, unknown>) {
   const workspaceId = secretProviders.workspaceId;
+  const id = String(config.id ?? '');
   const result = await saveSecretProvider(workspaceId, config);
-  const error = await afterAction(result, 'Provider saved');
+  const error = await afterAction(workspaceId, id, result, 'Provider saved');
   if (!error) {
     secretProviders.draft = null;
-    secretProviders.selectedId = String(config.id ?? '');
-    await checkSecretProvider(secretProviders.selectedId);
+    secretProviders.selectedId = id;
+    if (config.type !== 'passwork') await autoCheckProvider(id);
   }
   return error;
 }
 
 export async function removeSecretProvider(providerId: string) {
-  const error = await afterAction(await deleteSecretProvider(secretProviders.workspaceId, providerId), 'Provider deleted');
+  const workspaceId = secretProviders.workspaceId;
+  const error = await afterAction(workspaceId, providerId, await deleteSecretProvider(workspaceId, providerId), 'Provider deleted');
   if (!error && secretProviders.selectedId === providerId) secretProviders.selectedId = '';
   return error;
 }
 
 export async function trustProvider(providerId: string) {
-  const error = await afterAction(await trustSecretProvider(secretProviders.workspaceId, providerId), '');
+  const workspaceId = secretProviders.workspaceId;
+  const error = await afterAction(workspaceId, providerId, await trustSecretProvider(workspaceId, providerId), '');
   if (!error) {
     secretProviders.trustPromptId = '';
-    await checkSecretProvider(providerId);
+    await autoCheckProvider(providerId);
   }
   return error;
 }
 
 export async function revokeProviderTrust(providerId: string) {
-  const error = await afterAction(await revokeSecretProviderTrust(secretProviders.workspaceId, providerId), 'Trust revoked on this device');
-  const { [providerId]: _removed, ...rest } = secretProviders.statuses;
-  secretProviders.statuses = rest;
-  return error;
+  const workspaceId = secretProviders.workspaceId;
+  return afterAction(workspaceId, providerId, await revokeSecretProviderTrust(workspaceId, providerId), 'Trust revoked on this device');
 }
 
 export async function saveProviderCredential(providerId: string, name: string, value: string) {
-  const error = await afterAction(await setSecretProviderCredential(secretProviders.workspaceId, providerId, name, value), name === 'mfaCode' ? 'MFA code sent · used once for a one-hour session' : value ? 'Saved on this device' : 'Removed from this device');
-  if (!error) await checkSecretProvider(providerId);
+  const workspaceId = secretProviders.workspaceId;
+  const result = await setSecretProviderCredential(workspaceId, providerId, name, value);
+  const error = await afterAction(workspaceId, providerId, result, name === 'mfaCode' ? 'MFA code sent · used once for a one-hour session' : value ? 'Saved on this device' : 'Removed from this device');
+  if (!error) await autoCheckProvider(providerId);
   return error;
 }
 
@@ -163,14 +201,15 @@ export async function connectProvider(providerId: string) {
   const workspaceId = secretProviders.workspaceId;
   const status = await connectSecretProvider(workspaceId, providerId);
   if (!status.ok) return status.message || 'Something went wrong';
-  const error = await afterAction({ ok: true }, status.detail || 'Connected');
-  if (!error) await checkSecretProvider(providerId);
+  const error = await afterAction(workspaceId, providerId, status, status.detail || 'Connected');
+  if (!error) await autoCheckProvider(providerId);
   return error;
 }
 
 export async function forgetProviderCredentials(providerId: string) {
-  const error = await afterAction(await forgetSecretProviderCredentials(secretProviders.workspaceId, providerId), 'Credentials removed from this device');
-  if (!error) await checkSecretProvider(providerId);
+  const workspaceId = secretProviders.workspaceId;
+  const error = await afterAction(workspaceId, providerId, await forgetSecretProviderCredentials(workspaceId, providerId), 'Credentials removed from this device');
+  if (!error) await autoCheckProvider(providerId);
   return error;
 }
 

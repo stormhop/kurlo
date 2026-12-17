@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 const infisicalDefaultAddress = "https://app.infisical.com"
@@ -44,40 +45,38 @@ func (p *infisicalProvider) token(ctx context.Context) (string, string, error) {
 		}
 		return "", "", newError(KindNotAuthenticated, p.config.ID, "no Infisical token: set INFISICAL_TOKEN or save a token for this provider")
 	}
-	if token, source, ok := p.tokens.get(p.env.Now()); ok {
-		return token, source, nil
-	}
-	secret, ok := p.credentials("clientSecret")
-	if !ok || strings.TrimSpace(secret) == "" {
-		secret, ok = p.env.Getenv("INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET")
-	}
-	if !ok || strings.TrimSpace(secret) == "" {
-		return "", "", newError(KindNotAuthenticated, p.config.ID, "no client secret: set INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET or save it for this provider")
-	}
-	payload, _ := json.Marshal(map[string]string{"clientId": p.config.Auth.ClientID, "clientSecret": strings.TrimSpace(secret)})
-	data, status, err := restCall(ctx, p.client, p.config.ID, http.MethodPost, p.base()+"/api/v1/auth/universal-auth/login", map[string]string{"Content-Type": "application/json"}, bytes.NewReader(payload))
-	if err != nil {
-		return "", "", err
-	}
-	var decoded struct {
-		AccessToken string `json:"accessToken"`
-		ExpiresIn   int64  `json:"expiresIn"`
-		Message     string `json:"message"`
-	}
-	_ = json.Unmarshal(data, &decoded)
-	if status < 200 || status >= 300 || decoded.AccessToken == "" {
-		message := shortText(decoded.Message)
-		if message == "" {
-			message = "HTTP " + http.StatusText(status)
+	return p.tokens.getOrFetch(p.env.Now, func() (string, string, time.Time, error) {
+		secret, ok := p.credentials("clientSecret")
+		if !ok || strings.TrimSpace(secret) == "" {
+			secret, ok = p.env.Getenv("INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET")
 		}
-		if status >= 500 {
-			return "", "", newError(KindUnavailable, p.config.ID, "login failed: %s", message)
+		if !ok || strings.TrimSpace(secret) == "" {
+			return "", "", time.Time{}, newError(KindNotAuthenticated, p.config.ID, "no client secret: set INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET or save it for this provider")
 		}
-		return "", "", newError(KindNotAuthenticated, p.config.ID, "login failed: %s", message)
-	}
-	source := "machine identity " + p.config.Auth.ClientID
-	p.tokens.set(decoded.AccessToken, source, expiryWithMargin(p.env.Now(), decoded.ExpiresIn))
-	return decoded.AccessToken, source, nil
+		payload, _ := json.Marshal(map[string]string{"clientId": p.config.Auth.ClientID, "clientSecret": strings.TrimSpace(secret)})
+		data, status, err := restCall(ctx, p.client, p.config.ID, http.MethodPost, p.base()+"/api/v1/auth/universal-auth/login", map[string]string{"Content-Type": "application/json"}, bytes.NewReader(payload))
+		if err != nil {
+			return "", "", time.Time{}, err
+		}
+		var decoded struct {
+			AccessToken string `json:"accessToken"`
+			ExpiresIn   int64  `json:"expiresIn"`
+			Message     string `json:"message"`
+		}
+		_ = json.Unmarshal(data, &decoded)
+		if status < 200 || status >= 300 || decoded.AccessToken == "" {
+			message := shortText(decoded.Message)
+			if message == "" {
+				message = "HTTP " + http.StatusText(status)
+			}
+			if status >= 500 {
+				return "", "", time.Time{}, newError(KindUnavailable, p.config.ID, "login failed: %s", message)
+			}
+			return "", "", time.Time{}, newError(KindNotAuthenticated, p.config.ID, "login failed: %s", message)
+		}
+		source := "machine identity " + p.config.Auth.ClientID
+		return decoded.AccessToken, source, expiryWithMargin(p.env.Now(), decoded.ExpiresIn), nil
+	})
 }
 
 func (p *infisicalProvider) get(ctx context.Context, route string, query url.Values, path string) ([]byte, error) {

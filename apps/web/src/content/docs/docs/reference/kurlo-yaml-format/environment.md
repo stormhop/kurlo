@@ -39,6 +39,8 @@ environment:
 
 `field` picks a key inside the secret and can be left out when the secret holds one value. `version` picks a Vault KV v2 version, an AWS version stage or id, or a Parameter Store version. A `value` next to `secretRef` is ignored and removed on save. A reference to a provider that is not in `workspace.yml` is reported as a workspace problem.
 
+For a [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) `secretRef`, set `provider` to the configured provider ID and `path` to the item ID as a string, such as `"00123"`. Always include a case-sensitive `field`, such as `password`, `login` or `API_KEY`. Passwork does not support `version` or `secretSources`. (unreleased)
+
 `secretSources` imports every key of a secret as a variable of the environment. It sits next to `values`:
 
 ```yaml

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,13 +23,15 @@ var secretProviderCredentialNames = map[string]bool{
 	"token": true, "secretId": true, "accessKeyId": true, "secretAccessKey": true, "sessionToken": true,
 	"clientSecret": true, "serviceAccountKey": true, "username": true, "password": true, "mfaCode": true,
 	"associationId": true, "associationKey": true,
+	"passworkToken": true, "passworkMasterKey": true,
 }
 
 type secretProviderDeviceState struct {
-	Version     int                           `json:"version"`
-	Trust       map[string]string             `json:"trust"`
-	Credentials map[string]map[string]string  `json:"credentials"`
-	ImportKeys  map[string]secretImportKeyset `json:"importKeys,omitempty"`
+	Version            int                           `json:"version"`
+	Trust              map[string]string             `json:"trust"`
+	Credentials        map[string]map[string]string  `json:"credentials"`
+	CredentialBindings map[string]string             `json:"credentialBindings,omitempty"`
+	ImportKeys         map[string]secretImportKeyset `json:"importKeys,omitempty"`
 }
 
 type secretImportKeyset struct {
@@ -43,6 +47,7 @@ func importKeysetKey(workspaceID string, item secretmgr.Import) string {
 type workspaceSecretFiles struct {
 	stamp     string
 	configs   []secretmgr.ProviderConfig
+	passwork  map[string]bool
 	problems  []error
 	refs      map[secretmgr.Ref]bool
 	imports   []secretmgr.Import
@@ -76,6 +81,66 @@ func providerStateKey(workspaceID, providerID string) string {
 	return workspaceID + "/" + providerID
 }
 
+func passworkCredential(name string) bool {
+	return name == "passworkToken" || name == "passworkMasterKey"
+}
+
+func passworkProviderIDs(providers []map[string]any) map[string]bool {
+	ids := map[string]bool{}
+	for _, raw := range providers {
+		if strings.TrimSpace(stringFromAny(raw["type"])) == secretmgr.TypePasswork {
+			ids[strings.TrimSpace(stringFromAny(raw["id"]))] = true
+		}
+	}
+	return ids
+}
+
+func passworkBindingFingerprint(config secretmgr.ProviderConfig) string {
+	if config.Type != secretmgr.TypePasswork {
+		return ""
+	}
+	address, err := secretmgr.NormalizePassworkAddress(config.Address)
+	if err != nil {
+		return ""
+	}
+	return secretmgr.ProviderConfig{
+		Type: config.Type, Address: address, Auth: secretmgr.AuthConfig{Method: config.Auth.Method},
+	}.Hash()
+}
+
+func (s *linkedSecretService) passworkBindingLocked(workspaceID, providerID string) string {
+	dir, ok := s.workspaceDir(workspaceID)
+	if !ok {
+		return ""
+	}
+	var doc filesystemWorkspaceFile
+	if err := readYAMLFile(filepath.Join(dir, fileStoreRootFileName), &doc); err != nil {
+		return ""
+	}
+	workspace, _ := doc.Workspace.(map[string]any)
+	if stringValue(workspace, "id") != workspaceID {
+		return ""
+	}
+	var binding string
+	for _, raw := range doc.SecretProviders {
+		if strings.TrimSpace(stringFromAny(raw["id"])) != providerID {
+			continue
+		}
+		config, err := secretmgr.ParseProvider(raw)
+		if err != nil || config.Type != secretmgr.TypePasswork || binding != "" {
+			return ""
+		}
+		binding = passworkBindingFingerprint(config)
+	}
+	return binding
+}
+
+func (state *secretProviderDeviceState) clearPassworkCredentials(key string) {
+	delete(state.CredentialBindings, key)
+	delete(state.Credentials[key], "passworkToken")
+	delete(state.Credentials[key], "passworkMasterKey")
+}
+
 func readWorkspaceSecretProviders(workspaceDir string) []map[string]any {
 	if workspaceDir == "" {
 		return nil
@@ -95,6 +160,7 @@ func secretProviderDiagnostics(root, workspacePath, workspaceID string, rawProvi
 		diagnostics = append(diagnostics, workspaceDiagnostic{scope: "workspace", path: workspaceFile, root: root, message: problem.Error(), workspaceID: workspaceID}.toDiagnostic())
 	}
 	known := map[string]bool{}
+	passwork := passworkProviderIDs(rawProviders)
 	for _, config := range configs {
 		known[config.ID] = true
 	}
@@ -120,6 +186,10 @@ func secretProviderDiagnostics(root, workspacePath, workspaceID string, rawProvi
 		}
 		owners := map[string]string{}
 		for _, item := range imports {
+			if passwork[item.Provider] {
+				report(fmt.Sprintf("Environment %q: %s", name, passworkImportError(item.Provider).Message))
+				continue
+			}
 			if !known[item.Provider] {
 				report(fmt.Sprintf("Environment %q imports %s from secret provider %q, which is not in workspace.yml.", name, item.Path, item.Provider))
 			}
@@ -197,7 +267,8 @@ func (s *linkedSecretService) workspaceFiles(workspaceID string) (*workspaceSecr
 	if cached, ok := s.files[workspaceID]; ok && cached.stamp == stamp && cached.workspace == dir {
 		return cached, nil
 	}
-	configs, problems := secretmgr.ParseProviders(readWorkspaceSecretProviders(dir))
+	rawProviders := readWorkspaceSecretProviders(dir)
+	configs, problems := secretmgr.ParseProviders(rawProviders)
 	refs := map[secretmgr.Ref]bool{}
 	var imports []secretmgr.Import
 	envDir := filepath.Join(dir, fileStoreEnvironmentsDir)
@@ -223,7 +294,7 @@ func (s *linkedSecretService) workspaceFiles(workspaceID string) (*workspaceSecr
 			imports = append(imports, found...)
 		}
 	}
-	files := &workspaceSecretFiles{stamp: stamp, configs: configs, problems: problems, refs: refs, imports: imports, workspace: dir}
+	files := &workspaceSecretFiles{stamp: stamp, configs: configs, passwork: passworkProviderIDs(rawProviders), problems: problems, refs: refs, imports: imports, workspace: dir}
 	s.files[workspaceID] = files
 	return files, nil
 }
@@ -260,19 +331,37 @@ func (s *linkedSecretService) loadStateLocked() *secretProviderDeviceState {
 	if state.Credentials == nil {
 		state.Credentials = map[string]map[string]string{}
 	}
+	if state.CredentialBindings == nil {
+		state.CredentialBindings = map[string]string{}
+	}
 	s.state = state
 	return state
+}
+
+func (state secretProviderDeviceState) clone() *secretProviderDeviceState {
+	state.Trust = maps.Clone(state.Trust)
+	state.CredentialBindings = maps.Clone(state.CredentialBindings)
+	state.Credentials = maps.Clone(state.Credentials)
+	for key, values := range state.Credentials {
+		state.Credentials[key] = maps.Clone(values)
+	}
+	state.ImportKeys = maps.Clone(state.ImportKeys)
+	for key, item := range state.ImportKeys {
+		item.Keys = slices.Clone(item.Keys)
+		state.ImportKeys[key] = item
+	}
+	return &state
 }
 
 func (s *linkedSecretService) stateForWriteLocked() (*secretProviderDeviceState, error) {
 	state := s.loadStateLocked()
 	if s.stateLoad == nil {
-		return state, nil
+		return state.clone(), nil
 	}
 	s.state = nil
 	state = s.loadStateLocked()
 	if s.stateLoad == nil {
-		return state, nil
+		return state.clone(), nil
 	}
 	var invalid *json.SyntaxError
 	var mismatched *json.UnmarshalTypeError
@@ -283,11 +372,10 @@ func (s *linkedSecretService) stateForWriteLocked() (*secretProviderDeviceState,
 		return nil, fmt.Errorf("could not back up the unreadable secret provider credentials: %w", err)
 	}
 	s.stateLoad = nil
-	return state, nil
+	return state.clone(), nil
 }
 
-func (s *linkedSecretService) saveStateLocked() error {
-	state := s.loadStateLocked()
+func (s *linkedSecretService) saveStateLocked(state *secretProviderDeviceState) error {
 	plaintext, err := json.Marshal(state)
 	if err != nil {
 		return err
@@ -302,6 +390,7 @@ func (s *linkedSecretService) saveStateLocked() error {
 	if err := writeFileAtomicMode(s.statePath(), encrypted, 0o600); err != nil {
 		return err
 	}
+	s.state = state
 	s.stateLoad = nil
 	return nil
 }
@@ -314,7 +403,7 @@ func (s *linkedSecretService) updateState(change func(*secretProviderDeviceState
 		return err
 	}
 	change(state)
-	return s.saveStateLocked()
+	return s.saveStateLocked(state)
 }
 
 func (s *linkedSecretService) Trusted(workspaceID string, config secretmgr.ProviderConfig) bool {
@@ -331,6 +420,18 @@ func (s *linkedSecretService) trustChanged(workspaceID string, config secretmgr.
 }
 
 func (s *linkedSecretService) Credentials(workspaceID, providerID string) secretmgr.Credentials {
+	s.mu.Lock()
+	expected := s.loadStateLocked().CredentialBindings[providerStateKey(workspaceID, providerID)]
+	s.mu.Unlock()
+	return s.credentialsForBinding(workspaceID, providerID, expected)
+}
+
+func (s *linkedSecretService) CredentialsFor(workspaceID string, config secretmgr.ProviderConfig) secretmgr.Credentials {
+	expected := passworkBindingFingerprint(config)
+	return s.credentialsForBinding(workspaceID, config.ID, expected)
+}
+
+func (s *linkedSecretService) credentialsForBinding(workspaceID, providerID, expected string) secretmgr.Credentials {
 	key := providerStateKey(workspaceID, providerID)
 	return func(name string) (string, bool) {
 		s.mu.Lock()
@@ -340,7 +441,11 @@ func (s *linkedSecretService) Credentials(workspaceID, providerID string) secret
 			delete(s.mfaCodes, key)
 			return code, ok && code != ""
 		}
-		value, ok := s.loadStateLocked().Credentials[key][name]
+		state := s.loadStateLocked()
+		if passworkCredential(name) && (expected == "" || expected != state.CredentialBindings[key] || expected != s.passworkBindingLocked(workspaceID, providerID)) {
+			return "", false
+		}
+		value, ok := state.Credentials[key][name]
 		return value, ok && value != ""
 	}
 }
@@ -350,14 +455,9 @@ func (s *linkedSecretService) trust(workspaceID, providerID string) error {
 	if err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	state, err := s.stateForWriteLocked()
-	if err != nil {
-		return err
-	}
-	state.Trust[providerStateKey(workspaceID, providerID)] = config.Hash()
-	return s.saveStateLocked()
+	return s.updateState(func(state *secretProviderDeviceState) {
+		state.Trust[providerStateKey(workspaceID, providerID)] = config.Hash()
+	})
 }
 
 func (s *linkedSecretService) revokeTrust(workspaceID, providerID string) error {
@@ -386,12 +486,26 @@ func (s *linkedSecretService) setCredential(workspaceID, providerID, name, value
 		return nil
 	}
 	s.mu.Lock()
+	key := providerStateKey(workspaceID, providerID)
+	var binding string
+	if passworkCredential(name) {
+		binding = s.passworkBindingLocked(workspaceID, providerID)
+		if binding == "" {
+			s.mu.Unlock()
+			return errors.New("choose a valid Passwork provider in this workspace")
+		}
+	}
 	state, err := s.stateForWriteLocked()
 	if err != nil {
 		s.mu.Unlock()
 		return err
 	}
-	key := providerStateKey(workspaceID, providerID)
+	if binding != "" {
+		if state.CredentialBindings[key] != binding {
+			state.clearPassworkCredentials(key)
+		}
+		state.CredentialBindings[key] = binding
+	}
 	if strings.TrimSpace(value) == "" {
 		delete(state.Credentials[key], name)
 	} else {
@@ -404,7 +518,7 @@ func (s *linkedSecretService) setCredential(workspaceID, providerID, name, value
 			state.Credentials[key][name] = strings.TrimSpace(value)
 		}
 	}
-	err = s.saveStateLocked()
+	err = s.saveStateLocked(state)
 	s.mu.Unlock()
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
@@ -412,7 +526,9 @@ func (s *linkedSecretService) setCredential(workspaceID, providerID, name, value
 
 func (s *linkedSecretService) forgetCredentials(workspaceID, providerID string) error {
 	err := s.updateState(func(state *secretProviderDeviceState) {
-		delete(state.Credentials, providerStateKey(workspaceID, providerID))
+		key := providerStateKey(workspaceID, providerID)
+		delete(state.Credentials, key)
+		delete(state.CredentialBindings, key)
 	})
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
@@ -422,8 +538,12 @@ func (s *linkedSecretService) savedCredentialNames(workspaceID, providerID strin
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var names []string
-	for name, value := range s.loadStateLocked().Credentials[providerStateKey(workspaceID, providerID)] {
-		if value != "" {
+	key := providerStateKey(workspaceID, providerID)
+	state := s.loadStateLocked()
+	binding := state.CredentialBindings[key]
+	match := binding != "" && binding == s.passworkBindingLocked(workspaceID, providerID)
+	for name, value := range state.Credentials[key] {
+		if value != "" && (!passworkCredential(name) || match) {
 			names = append(names, name)
 		}
 	}
@@ -441,7 +561,7 @@ func (s *linkedSecretService) authorize(workspaceID string, refs []secretmgr.Ref
 	}
 	var failures []secretmgr.Failure
 	for _, ref := range refs {
-		if !files.refs[ref] && !importsAllow(files.imports, ref) {
+		if !files.refs[ref] && !files.importsAllow(ref) {
 			failures = append(failures, secretmgr.Failure{Ref: ref, Err: &secretmgr.Error{Kind: secretmgr.KindInvalidRef, Provider: ref.Provider,
 				Message: "this link is not in any saved environment of the workspace; save the environment and send again"}})
 		}
@@ -449,8 +569,16 @@ func (s *linkedSecretService) authorize(workspaceID string, refs []secretmgr.Ref
 	return failures, nil
 }
 
-func importsAllow(imports []secretmgr.Import, ref secretmgr.Ref) bool {
-	for _, item := range imports {
+func passworkImportError(providerID string) *secretmgr.Error {
+	return &secretmgr.Error{Kind: secretmgr.KindInvalidRef, Provider: providerID,
+		Message: fmt.Sprintf("Passwork provider %q does not support secretSources. Link individual fields with secretRef.", providerID)}
+}
+
+func (files *workspaceSecretFiles) importsAllow(ref secretmgr.Ref) bool {
+	if files.passwork[ref.Provider] {
+		return false
+	}
+	for _, item := range files.imports {
 		if item.Matches(ref) {
 			return true
 		}
@@ -462,6 +590,9 @@ func (s *linkedSecretService) importFields(ctx context.Context, workspaceID stri
 	files, err := s.workspaceFiles(workspaceID)
 	if err != nil {
 		return nil, err
+	}
+	if files.passwork[item.Provider] {
+		return nil, passworkImportError(item.Provider)
 	}
 	saved := false
 	for _, candidate := range files.imports {
@@ -501,18 +632,13 @@ func (s *linkedSecretService) rememberImportKeys(workspaceID string, item secret
 		state.ImportKeys = map[string]secretImportKeyset{}
 	}
 	key := importKeysetKey(workspaceID, item)
-	previous, exists := state.ImportKeys[key]
+	previous := state.ImportKeys[key]
 	if previous.started.After(started) {
 		return previous, nil
 	}
 	updated := secretImportKeyset{Keys: keys, LoadedAt: time.Now().UnixMilli(), started: started}
 	state.ImportKeys[key] = updated
-	if err := s.saveStateLocked(); err != nil {
-		if exists {
-			state.ImportKeys[key] = previous
-		} else {
-			delete(state.ImportKeys, key)
-		}
+	if err := s.saveStateLocked(state); err != nil {
 		return secretImportKeyset{}, err
 	}
 	return updated, nil
@@ -547,6 +673,10 @@ func (s *linkedSecretService) resetForTests() {
 
 func credentialLabel(name string) string {
 	switch name {
+	case "passworkToken":
+		return "The access token"
+	case "passworkMasterKey":
+		return "The master key"
 	case "serviceAccountKey":
 		return "The service account key"
 	case "accessKeyId":

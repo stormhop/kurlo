@@ -1,6 +1,6 @@
 ---
 title: "Providers and permissions"
-description: "All twelve secret manager providers, sign-in methods for Vault, AWS roles and MFA, KeePassXC, custom commands, and required permissions."
+description: "All thirteen secret manager providers, how to sign in, and which permissions you need to read and browse secrets."
 ---
 
 Every secret manager Kurlo supports, how it authenticates on your machine, and the minimum read-only permissions to grant.
@@ -15,6 +15,7 @@ Every secret manager Kurlo supports, how it authenticates on your machine, and t
 | Google Secret Manager | Google Cloud API | A service account key saved on this device or in `KURLO_GCP_SERVICE_ACCOUNT_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, application default credentials, or `gcloud auth print-access-token` |
 | Azure Key Vault | Azure API | The Azure CLI (`az login`), or an app registration with a client secret saved on this device or in `AZURE_CLIENT_SECRET` |
 | Bitwarden Secrets Manager | The `bws` CLI | A machine account access token saved on this device or in `BWS_ACCESS_TOKEN` |
+| [Passwork](#passwork) (unreleased) | Passwork API v1 | An access token and, for client-side encryption, a master key saved on this device or supplied by CI |
 | Doppler | Doppler API | A token saved on this device, `DOPPLER_TOKEN`, or the signed-in `doppler` CLI |
 | Infisical | Infisical API | A token saved on this device or in `INFISICAL_TOKEN`, or a machine identity (universal auth) with its client secret saved on this device or in `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` |
 | KeePassXC | The KeePassXC app on this computer, through `keepassxc-proxy` | A connection you approve in KeePassXC, saved on this device, or `KEEPASSXC_ASSOCIATION_ID` and `KEEPASSXC_ASSOCIATION_KEY` |
@@ -44,6 +45,19 @@ secretProviders:
     mfaSerial: arn:aws:iam::123456789012:mfa/ada
 ```
 
+## Passwork
+
+**Unreleased.** Passwork will be available in a future Kurlo release.
+
+The integration targets Passwork 7.8.0+ (API v1). You need API access and the `ItemRead` permission on each item.
+
+1. Add **Passwork** and enter the HTTPS address of the server, such as `https://vault.example.com`. Leave out `/api` and any other path.
+2. Keep **Token + master key** if your server uses client-side encryption. Choose **Token** if client-side encryption is off.
+3. Click **Save**. Under **On this device**, save your **Access token** and, if required, your **Master key**. Changing the server or sign-in method clears the saved credentials.
+4. Click **Test connection** to check your account. To check access to an item, [link a variable](/docs/guides/environments/secret-managers/setup/#link-a-variable) and click **Test**.
+
+You can read the login, password and custom fields of type `text` or `password` by item ID only. Client-side encryption requires vault keys encrypted with RSA-OAEP and SHA-256. Kurlo cannot browse vaults, import whole items, read TOTP codes or attachments, or write to Passwork.
+
 ## KeePassXC
 
 Kurlo reads entries from the running KeePassXC app the way the KeePassXC browser extension does. Entries are found by their URL, and the database stays in KeePassXC.
@@ -67,7 +81,7 @@ secretProviders:
 
 ## Permissions each provider needs
 
-Give Kurlo read access only. **Test connection** and **Browse** need the listing rights; reading linked values needs only the read rights.
+Give Kurlo read access only. **Browse** and some connection checks need listing rights. Reading linked values needs only the read rights.
 
 | Provider | Read a value | Browse |
 |---|---|---|
@@ -79,6 +93,7 @@ Give Kurlo read access only. **Test connection** and **Browse** need the listing
 | Google Secret Manager | `roles/secretmanager.secretAccessor` | `roles/secretmanager.viewer` |
 | Azure Key Vault | `Key Vault Secrets User` role, or a `get` secret access policy | `list` secret access policy |
 | Bitwarden | Read access to the project for the machine account | The same |
+| Passwork (unreleased) | API access and `ItemRead` on the item | — |
 | Doppler | A read-only service token for the config, or a personal token | A personal or workplace token |
 | Infisical | Viewer role on the project for the machine identity | The same |
 | KeePassXC | Access to the entry allowed in KeePassXC | — |

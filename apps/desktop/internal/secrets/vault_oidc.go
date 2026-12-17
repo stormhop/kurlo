@@ -83,6 +83,10 @@ func (p *vaultProvider) oidcLogin(ctx context.Context) ([]byte, error) {
 	if started.Data.AuthURL == "" {
 		return nil, newError(KindNotAuthenticated, p.config.ID, "Vault returned no sign-in URL; add %s to allowed_redirect_uris of the role", p.config.Auth.RedirectURI)
 	}
+	parsedAuthURL, err := url.Parse(started.Data.AuthURL)
+	if err != nil || (parsedAuthURL.Scheme != "https" && parsedAuthURL.Scheme != "http") || parsedAuthURL.Host == "" || parsedAuthURL.User != nil {
+		return nil, newError(KindUnavailable, p.config.ID, "Vault returned an unsupported sign-in URL")
+	}
 	outcome := make(chan oidcCallback, 1)
 	callbackPath := redirect.EscapedPath()
 	if callbackPath == "" {

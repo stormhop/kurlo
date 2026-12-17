@@ -31,7 +31,7 @@ const kurlo = {
   mcp: { mark: 'yes', text: 'MCP client and MCP server', note: 'Agents can run and write your collections' },
   cors: { mark: 'yes', text: 'Built in' },
   cookies: { mark: 'yes', text: 'Extension for Chromium and Firefox' },
-  secrets: { mark: 'yes', text: 'Free, twelve providers', note: 'Vault, 1Password, AWS, Google Cloud, Azure and more' },
+  secrets: { mark: 'yes', text: 'Free, thirteen providers', note: 'Vault, 1Password, AWS, Google Cloud, Azure, Passwork and more' },
   protocols: { mark: 'yes', text: 'Kafka, MQTT and SOAP too', note: 'Plus HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MCP and AI' },
   agent: { mark: 'yes', text: 'Any model, Claude Code or Codex', note: 'Your key, a local model or the plan you have' },
 } satisfies Record<string, Cell>;
@@ -106,7 +106,7 @@ export const competitors: Competitor[] = [
     reasons: [
       { title: 'No account, ever', text: 'Collections, environments and history work from the first launch, with nothing to sign in to and no organization to create.' },
       { title: 'Git without a user cap', text: 'A Kurlo workspace is a folder of YAML files. Commit, pull and push from the app or your terminal, with as many teammates as the repository has.' },
-      { title: 'Vaults on the free plan', text: 'Insomnia keeps AWS, Google Cloud, HashiCorp and Azure vaults for Enterprise. Kurlo links variables to those and to 1Password, Bitwarden, Doppler, Infisical and KeePassXC for free.' },
+      { title: 'Vaults on the free plan', text: 'Insomnia keeps AWS, Google Cloud, HashiCorp and Azure vaults for Enterprise. Kurlo links variables to those and to 1Password, Bitwarden, Passwork, Doppler, Infisical and KeePassXC for free.' },
       { title: 'Kafka and MQTT next to HTTP', text: 'Produce and consume Kafka records, talk to an MQTT broker, or build both from an AsyncAPI file, in the same workspace as your REST and gRPC requests.' },
       { title: 'Postman scripts as they are', text: 'Collections that came from Postman keep their pm.* scripts, and they run unchanged, including chai assertions and pm.sendRequest.' },
       { title: 'An agent that keeps the collection current', text: 'kurlo mcp lets Claude Code, Codex or Cursor add the request and its tests for an endpoint it just wrote, in the same commit.' },

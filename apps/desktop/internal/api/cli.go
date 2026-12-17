@@ -642,9 +642,7 @@ func resolveCLIValuesForWorkspace(opts cliOptions, environments []cliEnvironment
 		}
 		for key, value := range fetched {
 			values[key] = value
-			if value != "" {
-				secretValues = append(secretValues, value)
-			}
+			secretValues = appendLinkedSecretVariants(secretValues, value)
 		}
 	}
 	return values, secretValues, nil

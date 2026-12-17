@@ -73,6 +73,9 @@ func onePasswordSegments(path string) []string {
 
 func (p *onePasswordProvider) Fetch(ctx context.Context, path, _ string) (Secret, error) {
 	segments := onePasswordSegments(path)
+	if len(segments) >= 2 && (strings.HasPrefix(segments[0], "-") || strings.HasPrefix(segments[1], "-")) {
+		return Secret{}, newError(KindInvalidRef, p.config.ID, "a 1Password vault or item name cannot start with -")
+	}
 	switch {
 	case len(segments) >= 3:
 		stdout, err := p.run(ctx, "read", "--no-newline", "op://"+strings.Join(segments, "/"))
@@ -147,6 +150,9 @@ func (p *onePasswordProvider) Check(ctx context.Context) (Status, error) {
 
 func (p *onePasswordProvider) List(ctx context.Context, prefix string) ([]Entry, error) {
 	segments := onePasswordSegments(prefix)
+	if (len(segments) >= 1 && strings.HasPrefix(segments[0], "-")) || (len(segments) >= 2 && strings.HasPrefix(segments[1], "-")) {
+		return nil, newError(KindInvalidRef, p.config.ID, "a 1Password vault or item name cannot start with -")
+	}
 	var entries []Entry
 	switch len(segments) {
 	case 0:

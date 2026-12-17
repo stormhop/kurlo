@@ -2,7 +2,7 @@
   import MenuIcon from './MenuIcon.svelte';
   import ProviderLogo from './ProviderLogo.svelte';
   import { editorVm } from '../stores/editorVm';
-  import { checkAllSecretProviders, clearSecretValues, loadSecretProviders, secretProviders } from '../stores/secretProviders.svelte';
+  import { clearSecretValues, loadSecretProviders, secretProviders } from '../stores/secretProviders.svelte';
   import { openSecretProviderTrust, openSecretProviders } from '../secretProvidersNav';
   import { secretKindAction } from '../secretProviderTypes';
   import { effectiveEnvironmentRows } from '../environmentInheritance';
@@ -35,7 +35,6 @@
 
   async function retry() {
     await clearSecretValues();
-    void checkAllSecretProviders();
     onRetry();
   }
 

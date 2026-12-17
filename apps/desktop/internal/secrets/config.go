@@ -4,7 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -25,6 +28,7 @@ const (
 	TypeInfisical         = "infisical"
 	TypeCommand           = "command"
 	TypeKeePassXC         = "keepassxc"
+	TypePasswork          = "passwork"
 
 	DefaultCacheTTL = 5 * time.Minute
 	DefaultTimeout  = 10 * time.Second
@@ -43,6 +47,9 @@ var (
 	awsMFASerialPattern = regexp.MustCompile(`^arn:aws[a-z-]*:iam::\d{12}:mfa/[\w+=,.@/-]+$|^[A-Z0-9]{9,64}$`)
 	guidPattern         = regexp.MustCompile(`^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$`)
 	domainPattern       = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$`)
+
+	passworkHostLabel    = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
+	passworkNumericLabel = regexp.MustCompile(`^([0-9]+|0[xX][a-fA-F0-9]+)$`)
 )
 
 const (
@@ -135,6 +142,13 @@ func ParseProviders(raw []map[string]any) ([]ProviderConfig, []error) {
 }
 
 func ParseProvider(item map[string]any) (ProviderConfig, error) {
+	if kind, _ := item["type"].(string); strings.TrimSpace(kind) == TypePasswork {
+		clean, err := passworkConfigFields(item)
+		if err != nil {
+			return ProviderConfig{Type: TypePasswork}, err
+		}
+		item = clean
+	}
 	config := ProviderConfig{
 		ID:            strings.TrimSpace(stringField(item, "id")),
 		Type:          strings.TrimSpace(stringField(item, "type")),
@@ -188,7 +202,7 @@ func ParseProvider(item map[string]any) (ProviderConfig, error) {
 		config.Timeout = timeout
 	}
 	switch config.Type {
-	case TypeEnv:
+	case TypeEnv, TypePasswork:
 	case TypeVault:
 		if err := requireURL(config, config.Address, "address", true); err != nil {
 			return config, err
@@ -327,6 +341,121 @@ func ParseProvider(item map[string]any) (ProviderConfig, error) {
 	return config, nil
 }
 
+func SanitizeRawProviderConfig(raw map[string]any) map[string]any {
+	if kind, _ := raw["type"].(string); strings.TrimSpace(kind) == TypePasswork {
+		clean, _ := passworkConfigFields(raw)
+		return clean
+	}
+	return raw
+}
+
+func passworkConfigFields(raw map[string]any) (map[string]any, error) {
+	clean := map[string]any{"type": TypePasswork}
+	var problem error
+	for key, value := range raw {
+		switch key {
+		case "type", "auth", "address":
+			continue
+		case "id", "name":
+			if text, ok := value.(string); ok {
+				clean[key] = text
+				continue
+			}
+		case "cacheTtl", "timeout":
+			if _, _, err := durationField(raw, key); err != nil {
+				problem = fmt.Errorf("invalid Passwork %s duration", key)
+			} else if value != nil {
+				clean[key] = value
+			}
+			continue
+		}
+		problem = errors.New("unsupported Passwork setting or value type in workspace.yml")
+	}
+	address, _ := raw["address"].(string)
+	if origin, err := NormalizePassworkAddress(address); err == nil {
+		clean["address"] = origin
+	} else {
+		problem = fmt.Errorf("Passwork address %w", err)
+	}
+	auth, _ := raw["auth"].(map[string]any)
+	method, _ := auth["method"].(string)
+	if method != "token" && method != "token-master-key" {
+		problem = errors.New("Passwork auth.method must be token or token-master-key")
+	} else {
+		clean["auth"] = map[string]any{"method": method}
+		if len(auth) != 1 {
+			problem = errors.New("only auth.method is allowed in Passwork auth")
+		}
+	}
+	return clean, problem
+}
+
+func PassworkAddressProblem(raw string) string {
+	if _, err := NormalizePassworkAddress(raw); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+func NormalizePassworkAddress(raw string) (string, error) {
+	if raw == "" {
+		return "", errors.New("is required")
+	}
+	if strings.ContainsAny(raw, "\\@?#%") || strings.IndexFunc(raw, asciiSpaceOrControl) >= 0 {
+		return "", errors.New("must not contain credentials, whitespace, escapes, query or fragment")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Hostname() == "" {
+		return "", errors.New("must be an HTTPS address with a valid host and optional port")
+	}
+	if u.Path != "" && u.Path != "/" {
+		return "", errors.New("must not include a path such as /api")
+	}
+	host := u.Hostname()
+	if ip, err := netip.ParseAddr(host); err == nil && ip.Is6() && strings.HasPrefix(u.Host, "[") {
+		host = "[" + ip.String() + "]"
+	} else if !validPassworkHost(host) || strings.HasPrefix(u.Host, "[") {
+		return "", errors.New("must use an unambiguous hostname or IP address")
+	} else {
+		host = strings.ToLower(host)
+	}
+	if strings.HasSuffix(u.Host, ":") {
+		return "", errors.New("must not have an empty port")
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || n == 0 {
+			return "", errors.New("must use a port between 1 and 65535")
+		}
+		if n != 443 {
+			host += ":" + strconv.Itoa(int(n))
+		}
+	}
+	return "https://" + host, nil
+}
+
+func validPassworkHost(host string) bool {
+	if len(host) > 253 {
+		return false
+	}
+	numeric := true
+	for label := range strings.SplitSeq(host, ".") {
+		if !passworkHostLabel.MatchString(label) {
+			return false
+		}
+		numeric = numeric && passworkNumericLabel.MatchString(label)
+	}
+	if numeric {
+		ip, err := netip.ParseAddr(host)
+		return err == nil && ip.Is4()
+	}
+	return true
+}
+
+func asciiSpaceOrControl(r rune) bool {
+	return r <= ' ' || r == 0x7f
+}
+
 func stringField(item map[string]any, key string) string {
 	switch value := item[key].(type) {
 	case string:
@@ -413,6 +542,15 @@ func validateCommonFields(config ProviderConfig) error {
 }
 
 func CredentialProblem(name, value string) string {
+	if name == "passworkToken" || name == "passworkMasterKey" {
+		if len(value) > 16384 {
+			return "is too long"
+		}
+		if strings.IndexFunc(value, asciiSpaceOrControl) >= 0 {
+			return "must not contain spaces or control characters"
+		}
+		return ""
+	}
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return ""
@@ -492,6 +630,15 @@ func durationField(item map[string]any, key string) (time.Duration, bool, error)
 	if !ok || raw == nil {
 		return 0, false, nil
 	}
+	fromSeconds := func(seconds float64) (time.Duration, bool, error) {
+		if seconds < 0 {
+			return 0, false, fmt.Errorf("%s must not be negative", key)
+		}
+		if math.IsNaN(seconds) || seconds >= float64(math.MaxInt64)/float64(time.Second) {
+			return 0, false, fmt.Errorf("%s is outside the supported duration range", key)
+		}
+		return time.Duration(seconds * float64(time.Second)), true, nil
+	}
 	switch value := raw.(type) {
 	case string:
 		text := strings.TrimSpace(value)
@@ -508,7 +655,7 @@ func durationField(item map[string]any, key string) (time.Duration, bool, error)
 			if seconds < 0 {
 				return 0, false, fmt.Errorf("%s %q must not be negative", key, text)
 			}
-			return time.Duration(seconds) * time.Second, true, nil
+			return fromSeconds(float64(seconds))
 		}
 		duration, err := time.ParseDuration(text)
 		if err != nil || duration < 0 {
@@ -516,15 +663,9 @@ func durationField(item map[string]any, key string) (time.Duration, bool, error)
 		}
 		return duration, true, nil
 	case int:
-		if value < 0 {
-			return 0, false, fmt.Errorf("%s must not be negative", key)
-		}
-		return time.Duration(value) * time.Second, true, nil
+		return fromSeconds(float64(value))
 	case float64:
-		if value < 0 {
-			return 0, false, fmt.Errorf("%s must not be negative", key)
-		}
-		return time.Duration(value * float64(time.Second)), true, nil
+		return fromSeconds(value)
 	default:
 		return 0, false, fmt.Errorf("%s must be a duration like 30s, 5m or session", key)
 	}

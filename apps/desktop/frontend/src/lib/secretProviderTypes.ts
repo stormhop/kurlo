@@ -1,8 +1,10 @@
 import type { SecretProviderStatus, SecretProviderUsage, SecretProviderView } from './wire';
+import type { SecretRef } from './types/models';
+import { normalizePassworkAddress } from './secretProviderValidation';
 
 export type SecretProviderType =
   | 'vault' | '1password' | 'aws-secrets-manager' | 'aws-ssm' | 'gcp-secret-manager' | 'azure-key-vault'
-  | 'bitwarden' | 'doppler' | 'infisical' | 'keepassxc' | 'command' | 'env';
+  | 'bitwarden' | 'passwork' | 'doppler' | 'infisical' | 'keepassxc' | 'command' | 'env';
 
 export type SecretProviderTypeInfo = {
   type: SecretProviderType;
@@ -10,15 +12,20 @@ export type SecretProviderTypeInfo = {
   short: string;
   monogram: string;
   description: string;
+  pathLabel?: string;
   pathPlaceholder: string;
   pathHint: string;
   fieldHint: string;
+  fieldDefault?: string;
+  fieldRequired?: boolean;
+  fieldSuggestions?: string[];
   versionHint: string;
   versionLabel?: string;
   versionPlaceholder?: string;
   idSuggestion: string;
   sourceHint: string;
   sourcePlaceholder?: string;
+  supportsSources?: boolean;
   browse: boolean;
 };
 
@@ -66,6 +73,13 @@ export const SECRET_PROVIDER_TYPES: SecretProviderTypeInfo[] = [
     sourceHint: 'projects/<project id>. Each secret of the project becomes a variable.', sourcePlaceholder: 'projects/…', browse: true,
   },
   {
+    type: 'passwork', name: 'Passwork', short: 'Passwork', monogram: 'P',
+    description: 'Read a password, login or custom field by item ID directly from the Passwork API.',
+    pathLabel: 'Item ID', pathPlaceholder: 'Item ID from Passwork', pathHint: 'Copy the item ID from Passwork.',
+    fieldHint: 'password, login or a custom field', fieldDefault: 'password', fieldRequired: true, fieldSuggestions: ['password', 'login'],
+    versionHint: '', idSuggestion: 'passwork', sourceHint: '', browse: false, supportsSources: false,
+  },
+  {
     type: 'doppler', name: 'Doppler', short: 'Doppler', monogram: 'DP',
     description: 'Service token, DOPPLER_TOKEN or the doppler CLI sign-in.',
     pathPlaceholder: 'backend/prd', pathHint: 'project/config with a field, or project/config/NAME.', fieldHint: 'Secret name', versionHint: '', idSuggestion: 'doppler',
@@ -103,6 +117,34 @@ export function secretProviderTypeInfo(type: string): SecretProviderTypeInfo | u
 
 export function secretProviderMonogram(type: string) {
   return secretProviderTypeInfo(type)?.monogram ?? '?';
+}
+
+export function supportsSecretSources(provider: SecretProviderView) {
+  return secretProviderTypeInfo(provider.type)?.supportsSources !== false;
+}
+
+export function secretLinkDraft(input: SecretRef, info: SecretProviderTypeInfo | undefined) {
+  const field = input.field ?? info?.fieldDefault ?? '';
+  const ref: SecretRef = {
+    provider: input.provider,
+    path: info?.type === 'passwork' ? input.path : input.path.trim(),
+  };
+  if (field.trim()) ref.field = field.trim();
+  if (info?.versionHint && input.version?.trim()) ref.version = input.version.trim();
+  return { field, ref };
+}
+
+export function secretYamlScalar(value: string) {
+  if (/^[A-Za-z_/][A-Za-z0-9_./-]*$/.test(value) && !/^(?:true|false|null|y|n|yes|no|on|off)$/i.test(value)) return value;
+  return JSON.stringify(value).replace(/[\u007f-\u009f\u2028\u2029]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+export function passworkConnection(config: Record<string, unknown>) {
+  const method = (config.auth as Record<string, unknown> | undefined)?.method;
+  return {
+    address: normalizePassworkAddress(typeof config.address === 'string' ? config.address : ''),
+    method: method === 'token' ? 'token' : 'token-master-key',
+  };
 }
 
 export type SecretProviderState = 'ok' | 'ready' | 'signin' | 'untrusted' | 'nocli' | 'error' | 'checking' | 'unknown' | 'invalid';
@@ -156,7 +198,7 @@ export function secretProviderSummary(provider: SecretProviderView) {
   switch (provider.type) {
     case 'vault': {
       const method = (config.auth as Record<string, unknown> | undefined)?.method;
-      const auth = ({ approle: 'AppRole', kubernetes: 'Kubernetes', oidc: 'OIDC' } as Record<string, string>)[typeof method === 'string' ? method : ''] ?? 'token';
+      const auth = ({ approle: 'AppRole', kubernetes: 'Kubernetes', oidc: 'OIDC', ldap: 'LDAP', userpass: 'Userpass' } as Record<string, string>)[typeof method === 'string' ? method : ''] ?? 'token';
       return [info?.name, text('address').replace(/^https?:\/\//, ''), text('namespace') && `namespace ${text('namespace')}`, auth].filter(Boolean).join(' · ');
     }
     case '1password':
@@ -172,6 +214,10 @@ export function secretProviderSummary(provider: SecretProviderView) {
     }
     case 'bitwarden':
       return [info?.name, text('address').replace(/^https?:\/\//, '') || 'bitwarden.com', 'bws CLI'].filter(Boolean).join(' · ');
+    case 'passwork': {
+      const { address, method } = passworkConnection(config);
+      return [info?.name, address.replace(/^https:\/\//, ''), method === 'token' ? 'Token' : 'Token + master key'].filter(Boolean).join(' · ');
+    }
     case 'doppler':
       return [info?.name, text('address').replace(/^https?:\/\//, '') || 'api.doppler.com'].filter(Boolean).join(' · ');
     case 'infisical': {
@@ -260,6 +306,8 @@ export function secretUsageTitle(usages: SecretProviderUsage[]) {
 
 const CREDENTIAL_LABELS: Record<string, string> = {
   token: 'Token',
+  passworkToken: 'Access token',
+  passworkMasterKey: 'Master key',
   secretId: 'AppRole secret_id',
   accessKeyId: 'Access key ID',
   secretAccessKey: 'Secret access key',

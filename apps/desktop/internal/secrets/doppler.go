@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const dopplerDefaultAddress = "https://api.doppler.com"
@@ -38,26 +39,24 @@ func (p *dopplerProvider) token(ctx context.Context) (string, string, error) {
 	if token, ok := p.env.Getenv("DOPPLER_TOKEN"); ok && strings.TrimSpace(token) != "" {
 		return strings.TrimSpace(token), "DOPPLER_TOKEN", nil
 	}
-	if token, source, ok := p.tokens.get(p.env.Now()); ok {
-		return token, source, nil
-	}
-	path, err := p.env.LookPath("doppler")
-	if err != nil {
-		return "", "", newError(KindNotAuthenticated, p.config.ID, "no Doppler token: set DOPPLER_TOKEN, run doppler login, or save a token for this provider")
-	}
-	stdout, stderr, err := p.env.Run(ctx, path, []string{"configure", "get", "token", "--plain", "--scope", "/"}, nil)
-	if err != nil {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", "", newError(KindTimeout, p.config.ID, "doppler did not answer before the timeout")
+	return p.tokens.getOrFetch(p.env.Now, func() (string, string, time.Time, error) {
+		path, err := p.env.LookPath("doppler")
+		if err != nil {
+			return "", "", time.Time{}, newError(KindNotAuthenticated, p.config.ID, "no Doppler token: set DOPPLER_TOKEN, run doppler login, or save a token for this provider")
 		}
-		return "", "", newError(KindNotAuthenticated, p.config.ID, "%s", toolMessage(stderr, err))
-	}
-	token := strings.TrimSpace(string(stdout))
-	if token == "" {
-		return "", "", newError(KindNotAuthenticated, p.config.ID, "the Doppler CLI is not signed in; run doppler login")
-	}
-	p.tokens.set(token, "doppler CLI", p.env.Now().Add(DefaultCacheTTL))
-	return token, "doppler CLI", nil
+		stdout, stderr, err := p.env.Run(ctx, path, []string{"configure", "get", "token", "--plain", "--scope", "/"}, nil)
+		if err != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return "", "", time.Time{}, newError(KindTimeout, p.config.ID, "doppler did not answer before the timeout")
+			}
+			return "", "", time.Time{}, newError(KindNotAuthenticated, p.config.ID, "%s", toolMessage(stderr, err))
+		}
+		token := strings.TrimSpace(string(stdout))
+		if token == "" {
+			return "", "", time.Time{}, newError(KindNotAuthenticated, p.config.ID, "the Doppler CLI is not signed in; run doppler login")
+		}
+		return token, "doppler CLI", p.env.Now().Add(DefaultCacheTTL), nil
+	})
 }
 
 func (p *dopplerProvider) get(ctx context.Context, route string, query url.Values, path string) ([]byte, error) {

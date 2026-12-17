@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -789,4 +790,216 @@ func TestOnePasswordAndAWSList(t *testing.T) {
 func stringFromAnyTest(value any) string {
 	text, _ := value.(string)
 	return text
+}
+
+func TestOtherProvidersRefuseRedirectsAndOversizedResponses(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{now: time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)}
+	var leaked atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	var mode atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if mode.Load() == 0 {
+			w.Header().Set("Location", target.URL+"/steal")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
+		_, _ = w.Write([]byte(strings.Repeat("a", maxVaultResponseBytes+1)))
+	}))
+	defer server.Close()
+
+	vaultCfg := mustProvider(t, map[string]any{"id": "v", "type": "vault", "address": server.URL})
+	dopplerCfg := mustProvider(t, map[string]any{"id": "dp", "type": "doppler", "address": server.URL})
+	awsCfg := mustProvider(t, map[string]any{"id": "aws", "type": "aws-secrets-manager", "region": "eu-central-1", "endpoint": server.URL})
+	env := testEnv(map[string]string{
+		"VAULT_TOKEN":           "hvs.secret",
+		"DOPPLER_TOKEN":         "dp.secret",
+		"AWS_ACCESS_KEY_ID":     "AKIAEXAMPLE",
+		"AWS_SECRET_ACCESS_KEY": "aws-secret",
+	}, c)
+	manager := NewManager(&fakeSource{configs: []ProviderConfig{vaultCfg, dopplerCfg, awsCfg}}, env)
+
+	for _, tc := range []struct {
+		mode int32
+		hint string
+	}{
+		{0, "redirect"},
+		{1, "size limit"},
+	} {
+		mode.Store(tc.mode)
+		for _, ref := range []Ref{
+			{Provider: "v", Path: "secret/data/app"},
+			{Provider: "dp", Path: "proj/cfg", Field: "KEY"},
+			{Provider: "aws", Path: "prod/db"},
+		} {
+			_, err := manager.Value(ctx, "ws", ref)
+			if KindOf(err) != KindUnavailable || !strings.Contains(err.Error(), tc.hint) {
+				t.Fatalf("mode %d provider %s: got %v", tc.mode, ref.Provider, err)
+			}
+		}
+	}
+	if leaked.Load() != 0 {
+		t.Fatalf("redirect leaked credentials %d times", leaked.Load())
+	}
+}
+
+func TestVaultOIDCRejectsNonHTTPAuthURL(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{now: time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"auth_url":"file:///etc/passwd"}}`))
+	}))
+	defer server.Close()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	_ = listener.Close()
+
+	opened := false
+	env := testEnv(nil, c)
+	env.OpenBrowser = func(string) error {
+		opened = true
+		return nil
+	}
+	cfg := mustProvider(t, map[string]any{
+		"id": "v", "type": "vault", "address": server.URL,
+		"auth": map[string]any{"method": "oidc", "redirectUri": fmt.Sprintf("http://127.0.0.1:%d/oidc/callback", port)},
+	})
+	manager := NewManager(&fakeSource{configs: []ProviderConfig{cfg}}, env)
+	if _, err := manager.Check(ctx, "ws", "v"); KindOf(err) != KindUnavailable {
+		t.Fatalf("expected unavailable for non-http auth_url, got %v", err)
+	}
+	if opened {
+		t.Fatal("OpenBrowser was called with a non-http URL")
+	}
+}
+
+func TestAWSConcurrentAssumeRoleWithOneTimeMFA(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{now: time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)}
+	var assumeCalls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), "Action=AssumeRole") {
+			assumeCalls.Add(1)
+			time.Sleep(25 * time.Millisecond)
+			_, _ = w.Write([]byte(`{"AssumeRoleResponse":{"AssumeRoleResult":{"Credentials":{"AccessKeyId":"ASIA1","SecretAccessKey":"sec1","SessionToken":"tok1","Expiration":1776690000}}}}`))
+			return
+		}
+		var payload map[string]string
+		_ = json.Unmarshal(body, &payload)
+		_, _ = fmt.Fprintf(w, `{"SecretString":"val-%s"}`, payload["SecretId"])
+	}))
+	defer server.Close()
+
+	var mfaReads atomic.Int32
+	cfg := mustProvider(t, map[string]any{
+		"id": "aws", "type": "aws-secrets-manager", "region": "eu-central-1", "endpoint": server.URL,
+		"roleArn": "arn:aws:iam::123456789012:role/read", "mfaSerial": "arn:aws:iam::123456789012:mfa/ada",
+	})
+	provider := newAWSProvider(cfg, func(name string) (string, bool) {
+		switch name {
+		case "accessKeyId":
+			return "AKIA1", true
+		case "secretAccessKey":
+			return "base-secret", true
+		case "mfaCode":
+			if mfaReads.Add(1) == 1 {
+				return "123456", true
+			}
+			return "", false
+		}
+		return "", false
+	}, testEnv(nil, c))
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 4)
+	for i := range 4 {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			secret, err := provider.Fetch(ctx, fmt.Sprintf("s%d", i), "")
+			if err != nil {
+				errs <- err
+				return
+			}
+			if secret.Raw != fmt.Sprintf("val-s%d", i) {
+				errs <- fmt.Errorf("got %q", secret.Raw)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent AWS MFA fetch failed: %v", err)
+	}
+	if assumeCalls.Load() != 1 {
+		t.Fatalf("AssumeRole calls = %d, want 1", assumeCalls.Load())
+	}
+}
+
+func TestAzureCheckKeepsSourceNearExpiry(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)
+	c := &clock{now: now}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"value":[]}`))
+	}))
+	defer server.Close()
+
+	tool := &fakeTool{reply: func(args []string) ([]byte, []byte, error) {
+		return []byte(fmt.Sprintf(`{"accessToken":"az-tok","expires_on":%d}`, now.Add(30*time.Second).Unix())), nil, nil
+	}}
+	cfg := mustProvider(t, map[string]any{"id": "az", "type": "azure-key-vault", "address": server.URL})
+	manager := NewManager(&fakeSource{configs: []ProviderConfig{cfg}}, tool.env(nil, nil, c, "az"))
+	status, err := manager.Check(ctx, "ws", "az")
+	if err != nil || status.Detail != "Signed in with Azure CLI" {
+		t.Fatalf("status = %+v, err = %v", status, err)
+	}
+}
+
+func TestGCPRejectsInvalidTokenURI(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{now: time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)}
+	cfg := mustProvider(t, map[string]any{"id": "gcp", "type": "gcp-secret-manager", "project": "shop-prod"})
+	badKey := `{"type":"authorized_user","refresh_token":"rt","token_uri":"file:///etc/passwd"}`
+	manager := NewManager(&fakeSource{configs: []ProviderConfig{cfg}, credentials: map[string]string{"gcp.serviceAccountKey": badKey}}, testEnv(nil, c))
+	if _, err := manager.Check(ctx, "ws", "gcp"); KindOf(err) != KindNotAuthenticated || !strings.Contains(err.Error(), "token_uri") {
+		t.Fatalf("expected invalid token_uri error, got %v", err)
+	}
+}
+
+func TestCLIFlagInjectionRejectedInCommandBitwardenAndOnePassword(t *testing.T) {
+	ctx := context.Background()
+	c := &clock{now: time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)}
+	tool := &fakeTool{reply: func(args []string) ([]byte, []byte, error) {
+		t.Fatalf("CLI should not be called with %v", args)
+		return nil, nil, nil
+	}}
+	cmdCfg := mustProvider(t, map[string]any{"id": "cmd", "type": "command", "command": []any{"helper", "{path}", "{version}"}})
+	bwCfg := mustProvider(t, map[string]any{"id": "bw", "type": "bitwarden"})
+	opCfg := mustProvider(t, map[string]any{"id": "op", "type": "1password"})
+	env := tool.env(map[string]string{"BWS_ACCESS_TOKEN": "tok"}, nil, c, "helper", "bws", "op")
+	manager := NewManager(&fakeSource{configs: []ProviderConfig{cmdCfg, bwCfg, opCfg}}, env)
+
+	if _, err := manager.Value(ctx, "ws", Ref{Provider: "cmd", Path: "db", Version: "--flag"}); KindOf(err) != KindInvalidRef {
+		t.Fatalf("command version flag: %v", err)
+	}
+	if _, err := manager.List(ctx, "ws", "bw", "projects/--flag"); KindOf(err) != KindInvalidRef {
+		t.Fatalf("bitwarden list project flag: %v", err)
+	}
+	if _, err := manager.Value(ctx, "ws", Ref{Provider: "op", Path: "op://-vault/item", Field: "password"}); KindOf(err) != KindInvalidRef {
+		t.Fatalf("1password vault flag: %v", err)
+	}
+	if _, err := manager.List(ctx, "ws", "op", "op://-vault/"); KindOf(err) != KindInvalidRef {
+		t.Fatalf("1password list vault flag: %v", err)
+	}
 }

@@ -4015,6 +4015,17 @@
   grid-template-columns: 2rem minmax(7.5rem, 0.85fr) 5.5rem minmax(10rem, 1.1fr) minmax(8.75rem, 1fr) 2.125rem;
 }
 
+@container workspace (max-width: 42rem) {
+  .environment-workspace:not(.matrix) {
+    padding-inline: var(--space-5);
+  }
+
+  .environment-editor-card .env-kv-head,
+  .environment-editor-card .env-kv-row {
+    grid-template-columns: 2rem minmax(7.25rem, 1fr) 4.875rem minmax(8rem, 1.3fr) minmax(6.5rem, 1fr) 2.125rem;
+  }
+}
+
 .environment-editor-card .env-kv-head > span {
   min-width: 0;
   padding: 0 var(--space-2-5);

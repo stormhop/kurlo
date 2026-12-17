@@ -1,8 +1,8 @@
 import { chooseRequestType } from './support/actions';
 import { reviewShot } from './support/reviewShot';
-import { installKurloBridge } from './support/bridge';
+import { installKurloBridge, type E2EWindow } from './support/bridge';
 import { captureDocsScreenshot } from './support/screenshots';
-import { installSecretProviderBridge } from './support/secretProviders';
+import { expectNoOverflow, expectUnobstructed, installSecretProviderBridge, openSecretTestWindow } from './support/secretProviders';
 import { expect, test, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -708,4 +708,449 @@ test.describe('secret providers', () => {
     await expect(page.locator('.secret-provider-row').filter({ hasText: 'Google Cloud' })).toBeVisible();
     await captureDocsScreenshot(page, 'secret-managers-providers');
   });
+});
+
+const passworkProvider = {
+  id: 'passwork', type: 'passwork', name: 'Payments',
+  config: { address: 'https://vault.example.test', auth: { method: 'token-master-key' } },
+  trusted: true, savedCredentials: ['passworkToken', 'passworkMasterKey'],
+};
+const passworkFields = { password: 'sample-password', login: 'demo', API_KEY: 'test-key' };
+const passworkChecks = (page: Page) => page.evaluate(() => window.__kurloSecrets.calls.filter(call => call === 'test:passwork').length);
+const passworkForm = (page: Page) => page.locator('.secret-provider-form');
+const formStatus = (page: Page) => passworkForm(page).locator('.secret-status');
+const saveConfig = (page: Page) => passworkForm(page).locator('.secret-page-head').getByRole('button', { name: 'Save', exact: true });
+const checkFormWidth = (page: Page) => expectNoOverflow(page.locator('.secret-workspace, .secret-provider-form, .secret-provider-form :is(.settings-row, .settings-row-control, .segmented, .secret-banner)'));
+
+async function savePassworkCredential(page: Page, label: 'Access token' | 'Master key') {
+  const input = page.getByLabel(label, { exact: true });
+  const row = passworkForm(page).locator('.settings-row').filter({ has: input });
+  const save = row.getByRole('button', { name: 'Save' });
+  await row.scrollIntoViewIfNeeded();
+  await input.fill(label === 'Access token' ? 'sample-token' : 'sample-master-key');
+  await expectUnobstructed(input);
+  await expectUnobstructed(save);
+  await save.click();
+  await expect(input).toHaveValue('');
+  await expect(row).toContainText('Saved on this device, encrypted.');
+  await expect(formStatus(page)).toHaveText('Not checked');
+}
+
+async function openPassworkCI(page: Page) {
+  await page.getByRole('button', { name: 'More provider actions' }).click();
+  const setup = page.getByRole('menuitem', { name: 'Set up CI…' });
+  await expectUnobstructed(setup);
+  await setup.click();
+  const dialog = page.getByRole('dialog', { name: 'Set up Passwork for CI' });
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(dialog).toContainText('PASSWORK_HOST');
+  await expect(dialog).toContainText('PASSWORK_TOKEN');
+  await expect(dialog.getByRole('button', { name: 'Save .env file' })).toHaveCount(0);
+  await expectNoOverflow(dialog.locator('.secret-trust-body, .secret-trust-config-row'));
+  expect(await page.evaluate(() => window.__kurloSecrets.calls.filter(call => /^(previewEnv|exportEnv):passwork$/.test(call)))).toEqual([]);
+  return dialog;
+}
+
+const savedVariable = (page: Page) => page.evaluate(() => {
+  const row = window.__kurloE2E.savedStores.at(-1)?.environments.find(item => item.id === 'env-prod')?.values.find(item => item.key === 'apiToken');
+  return row && { value: row.value, ref: row.secretRef ?? null };
+});
+
+test.describe('Passwork', () => {
+  test('recovers from a TLS error and an expired access token through explicit checks', async ({ page, browserName }) => {
+    await installKurloBridge(page);
+    await installSecretProviderBridge(page, { providers: [{ ...passworkProvider, passworkFailures: ['tls'] }] });
+    await openSecretTestWindow(page, 'light', 125);
+    await openSecretProviders(page);
+    await page.locator('.secret-provider-open').filter({ hasText: 'Payments' }).click();
+    const form = passworkForm(page);
+    const check = form.getByRole('button', { name: 'Test connection' });
+    expect(await passworkChecks(page)).toBe(0);
+    await check.click();
+    await expect(form.getByRole('status')).toContainText('TLS certificate verification failed');
+    await form.getByRole('button', { name: 'How to fix' }).click();
+    const help = page.getByRole('dialog', { name: 'Check the server certificate' });
+    await expect(help).toContainText(passworkProvider.config.address);
+    await expect(help).toContainText('TLS verification stays enabled');
+    await shot(page, `passwork-${browserName}-certificate`);
+    await help.getByRole('button', { name: 'Test again' }).click();
+    await expect(formStatus(page)).toHaveText('Connected');
+    expect(await passworkChecks(page)).toBe(2);
+    await page.evaluate(() => { window.__kurloSecrets.providers[0].passworkFailures = ['auth']; });
+    await check.click();
+    await expect(form.getByRole('status')).toContainText('access token has expired');
+    await expect(formStatus(page)).toHaveText('Sign in required');
+    await savePassworkCredential(page, 'Access token');
+    expect(await passworkChecks(page)).toBe(3);
+    await check.click();
+    await expect(formStatus(page)).toHaveText('Connected');
+    expect(await passworkChecks(page)).toBe(4);
+  });
+
+  test('recovers a blocked request through Sign in, Edit link and Retry without account checks', async ({ page, browserName }) => {
+    const ref = { provider: 'passwork', path: '00123', field: 'api_key' };
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      collections: [{ id: 'shop', workspaceId: 'workspace-e2e', name: 'Shop' }],
+      requests: [{ id: 'order', name: 'Get order', collectionId: 'shop', collection: 'Shop', requestType: 'http', method: 'GET', url: 'https://api.example.test/orders?token={{apiToken}}' }],
+      activeId: 'order', openIds: ['order'],
+      environments: [{ id: 'env-prod', workspaceId: 'workspace-e2e', name: 'Prod', values: [
+        { id: 1, key: 'apiToken', value: '', enabled: true, secret: true, secretRef: ref },
+      ] }],
+      activeEnvironmentId: 'env-prod',
+    });
+    await installSecretProviderBridge(page, { providers: [passworkProvider], secrets: { 'passwork:00123': passworkFields } });
+    await openSecretTestWindow(page, 'light', 100);
+    await page.evaluate(ref => {
+      const app = (window as unknown as E2EWindow).go.api.App;
+      const send = app.SendRequest;
+      app.SendRequest = async request => {
+        const calls = window.__kurloSecrets.calls;
+        calls.push('send');
+        const signedIn = calls.some(call => call.startsWith('credential:passwork:passworkToken:'));
+        const field = window.__kurloE2E.store.environments[0].values[0].secretRef?.field;
+        if (signedIn && field === 'API_KEY') return send(request);
+        const failure = signedIn ? { kind: 'not_found', message: 'No field api_key' } : { kind: 'not_authenticated', message: 'The Passwork access token has expired' };
+        return { statusCode: 0, linkedSecretFailures: [{ ...ref, ...failure }] };
+      };
+    }, ref);
+    await page.getByLabel('Request URL').press('Enter');
+    const panel = page.locator('.secret-failure-panel');
+    const request = page.locator('.saved-request-tab', { hasText: 'Get order' }).getByRole('tab');
+    await expect(panel).toContainText('apiToken');
+    await expect(panel).toContainText('access token has expired');
+    await shot(page, `passwork-${browserName}-blocked`);
+    await panel.getByRole('button', { name: 'Sign in' }).click();
+    await expect(passworkForm(page).getByRole('heading', { name: /Payments/ })).toBeVisible();
+    await savePassworkCredential(page, 'Access token');
+    await request.click();
+    await panel.getByRole('button', { name: 'Retry' }).click();
+    await expect(panel).toContainText('No field api_key');
+    await panel.getByRole('button', { name: 'Edit link' }).click();
+    await page.getByRole('button', { name: /Linked to passwork .*Edit link/ }).click();
+    const popover = page.getByRole('dialog', { name: 'Link apiToken' });
+    await popover.getByLabel('Field', { exact: true }).fill('API_KEY');
+    await popover.getByRole('button', { name: 'Update' }).click();
+    await expect.poll(() => savedVariable(page)).toEqual({ value: '', ref: { ...ref, field: 'API_KEY' } });
+    expect(await page.evaluate(() => window.__kurloE2E.sentRequests)).toHaveLength(0);
+    await request.click();
+    await panel.getByRole('button', { name: 'Retry' }).click();
+    await expect(panel).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.__kurloE2E.sentRequests.map(request => request.url))).toEqual([expect.stringContaining('{{kurloRef:')]);
+    expect(await page.evaluate(() => window.__kurloSecrets.calls.filter(call => call === 'send' || call === 'clearCache'))).toEqual(['send', 'clearCache', 'send', 'clearCache', 'send']);
+    expect(await passworkChecks(page)).toBe(0);
+  });
+
+  test('excludes Passwork from Add source and disables loading an existing source', async ({ page, browserName }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      environments: [{ id: 'env-prod', workspaceId: 'workspace-e2e', name: 'Prod', values: [],
+        secretSources: [{ provider: 'passwork', path: '00123', keys: ['API_KEY'] }] }],
+      activeEnvironmentId: 'env-prod',
+    });
+    await installSecretProviderBridge(page, { providers: [passworkProvider, vaultProvider] });
+    await openSecretTestWindow(page, 'dark', 125);
+    await page.getByRole('button', { name: 'Environments', exact: true }).click();
+    await page.locator('.environment-item-main').filter({ hasText: 'Prod' }).click();
+    const source = page.getByTestId('secret-source');
+    await expect(source).toContainText('Passwork does not support secretSources');
+    await expect(source.getByRole('button', { name: 'Load keys' })).toBeDisabled();
+    await expectNoOverflow(source);
+    await shot(page, `passwork-${browserName}-unsupported-source`);
+    await page.getByRole('button', { name: 'Add source' }).click();
+    const popover = page.getByRole('dialog', { name: 'Import from a secret' });
+    await popover.getByRole('button', { name: /^Secret provider:/ }).click();
+    await expect(popover.getByRole('option')).toHaveText(['Vault prod · Vault']);
+    await expectUnobstructed(popover.getByRole('option'));
+    await popover.getByRole('option').click();
+    expect(await page.evaluate(() => window.__kurloSecrets.calls.filter(call => call.includes(':passwork')))).toEqual([]);
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`reviews the full destination, changes method, revokes trust and forgets credentials in ${theme} mode`, async ({ page, browserName }) => {
+      const address = 'https://passwork.finance.staging.internal.example.test:8443';
+      await installKurloBridge(page);
+      await installSecretProviderBridge(page, { providers: [{
+        ...passworkProvider, config: { ...passworkProvider.config, address }, trusted: false, trustChanged: true, savedCredentials: [],
+      }] });
+      await openSecretTestWindow(page, theme, 125);
+      await openSecretProviders(page);
+      const row = page.locator('.secret-provider-row').filter({ hasText: 'Payments' });
+      await row.getByRole('button', { name: 'Review' }).click();
+      const trust = page.getByRole('dialog', { name: /Trust .Payments. on this device/ });
+      await expect(trust).toBeInViewport({ ratio: 1 });
+      await expect(trust.getByText(address, { exact: true })).toHaveCount(2);
+      await expect(trust.getByRole('alert')).toContainText('Previously saved credentials will not be used');
+      await expect(trust).toContainText('token-master-key');
+      await expectNoOverflow(trust.locator('.secret-trust-body, .secret-trust-config-row, .secret-banner'));
+      const confirm = trust.getByRole('button', { name: 'Trust on this device' });
+      await expectUnobstructed(confirm);
+      await shot(page, `passwork-${browserName}-trust-${theme}-125`);
+      await confirm.click();
+      await expect(row.locator('.secret-status')).toHaveText('Not checked');
+      await row.locator('.secret-provider-open').click();
+      const form = passworkForm(page);
+      await savePassworkCredential(page, 'Access token');
+      await savePassworkCredential(page, 'Master key');
+      const host = form.locator('#secret-provider-address');
+      await host.fill(passworkProvider.config.address);
+      const warning = form.getByRole('alert').filter({ hasText: 'will clear the credentials' });
+      await expect(warning).toBeVisible();
+      await expect(form.getByLabel('Access token', { exact: true })).toBeDisabled();
+      await host.fill(address);
+      await expect(warning).toHaveCount(0);
+      await form.getByRole('radio', { name: 'Token', exact: true }).click();
+      await expect(warning).toBeVisible();
+      await saveConfig(page).click();
+      await expect(form.getByLabel('Master key', { exact: true })).toHaveCount(0);
+      await expect(form.getByRole('button', { name: 'Forget credentials' })).toHaveCount(0);
+      await expect(form.getByLabel('Access token', { exact: true })).toHaveAttribute('placeholder', 'Paste value');
+      await savePassworkCredential(page, 'Access token');
+      const ci = await openPassworkCI(page);
+      await expect(ci).not.toContainText('PASSWORK_MASTER_KEY');
+      await ci.getByRole('button', { name: 'Done' }).click();
+      await form.getByRole('button', { name: 'Revoke trust' }).click();
+      await expect(form.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+      await form.getByRole('button', { name: 'Review and trust' }).click();
+      await expect(trust).toContainText(address);
+      await confirm.click();
+      await form.getByRole('button', { name: 'Forget credentials' }).click();
+      await expect(formStatus(page)).toHaveText('Not checked');
+      await expect(form.getByText('Saved credentials')).toHaveCount(0);
+      expect(await page.evaluate(() => window.__kurloSecrets.providers[0])).toMatchObject({
+        trusted: true, savedCredentials: [], config: { address, auth: { method: 'token' } },
+      });
+      expect(await passworkChecks(page)).toBe(0);
+    });
+
+    for (const scale of [100, 125] as const) {
+      test(`keeps long usage groups and their last row reachable at ${scale}% in ${theme} mode`, async ({ page, browserName }) => {
+        const linked = (count: number) => Array.from({ length: count }, (_, index) => ({
+          id: index + 1, key: `paymentsServiceAccessToken${index + 1}`, value: '', enabled: true, secret: true,
+          secretRef: { provider: 'passwork', path: index === 23 ? '6941ab2ec4a8f52b8d210a73' : `0012${index + 1}`, field: 'API_KEY' },
+        }));
+        await installKurloBridge(page, '', 'browser/e2e', false, {
+          environments: [
+            { id: 'env-prod', workspaceId: 'workspace-e2e', name: 'Prod', values: linked(25) },
+            { id: 'env-dev', workspaceId: 'workspace-e2e', name: 'Dev', values: linked(2) },
+          ],
+        });
+        await installSecretProviderBridge(page, { providers: [passworkProvider] });
+        await openSecretTestWindow(page, theme, scale);
+        await openSecretProviders(page);
+        await page.locator('.secret-provider-open').filter({ hasText: 'Payments' }).click();
+        const form = passworkForm(page);
+        const workspace = page.locator('.secret-workspace');
+        const scrollToEnd = async () => {
+          await workspace.hover();
+          await expect.poll(async () => {
+            await page.mouse.wheel(0, 620);
+            return workspace.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight);
+          }).toBeLessThanOrEqual(1);
+        };
+        const prod = form.locator('.secret-usage-group').filter({ hasText: 'Prod' });
+        const rows = form.locator('.secret-usage-row');
+        await expect(prod).toHaveAttribute('aria-expanded', 'false');
+        await scrollToEnd();
+        await expectUnobstructed(prod);
+        await prod.click();
+        await expect(prod).toHaveAttribute('aria-expanded', 'true');
+        await expect(rows).toHaveCount(20);
+        await scrollToEnd();
+        const more = form.getByRole('button', { name: 'Show all 25' });
+        await expectUnobstructed(more);
+        await more.click();
+        await expect(rows).toHaveCount(25);
+        await scrollToEnd();
+        const last = rows.filter({ hasText: 'paymentsServiceAccessToken25' });
+        await expectUnobstructed(last);
+        await shot(page, `passwork-${browserName}-usage-${theme}-${scale}`);
+        await checkFormWidth(page);
+        await expectNoOverflow(rows.locator('.secret-usage-key, .secret-usage-path'));
+        await last.click();
+        await expect(page.getByRole('button', { name: /Linked to passwork .*001225#API_KEY/ })).toHaveCount(1);
+        expect(await passworkChecks(page)).toBe(0);
+      });
+
+      test(`selects a provider, tests fields and persists link edits at ${scale}% in ${theme} mode`, async ({ page, browserName }) => {
+        await installKurloBridge(page, '', 'browser/e2e', false, {
+          environments: [{ id: 'env-prod', workspaceId: 'workspace-e2e', name: 'Prod', values: [{ id: 1, key: 'apiToken', value: 'local', enabled: true }] }],
+          activeEnvironmentId: 'env-prod',
+        });
+        const providers = Array.from({ length: 14 }, (_, index) => ({ ...vaultProvider, id: `vault-${index}`, name: `Team ${index + 1}` }));
+        await installSecretProviderBridge(page, {
+          providers: [...providers, passworkProvider], secrets: { 'passwork:00123': passworkFields, 'passwork:@id:01': passworkFields },
+        });
+        await openSecretTestWindow(page, theme, scale);
+        await page.getByRole('button', { name: 'Environments', exact: true }).click();
+        await page.locator('.environment-item-main').filter({ hasText: 'Prod' }).click();
+        const addLink = page.getByRole('button', { name: 'Link apiToken to a secret manager' });
+        await addLink.click();
+        const popover = page.getByRole('dialog', { name: 'Link apiToken' });
+        const provider = popover.getByRole('button', { name: /^Secret provider:/ });
+        await provider.click();
+        const list = popover.getByRole('listbox', { name: 'Secret provider' });
+        await expect(list.getByRole('option')).toHaveCount(15);
+        await expectUnobstructed(list);
+        await expectUnobstructed(list.getByRole('option').first());
+        await list.hover();
+        await page.mouse.wheel(0, 1200);
+        await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+        const option = list.getByRole('option', { name: 'Payments · Passwork' });
+        await expectUnobstructed(option);
+        await expectNoOverflow(list);
+        await shot(page, `passwork-${browserName}-select-${theme}-${scale}`);
+        await option.click();
+        await expect(list).toHaveCount(0);
+        await expect(provider).toContainText('Payments · Passwork');
+        const item = popover.getByLabel('Item ID', { exact: true });
+        const field = popover.getByLabel('Field', { exact: true });
+        const run = popover.getByRole('button', { name: 'Test', exact: true });
+        const link = popover.getByRole('button', { name: 'Link', exact: true });
+        const yaml = popover.getByLabel('Saved in the environment file');
+        const fields = popover.getByRole('group', { name: 'Suggested fields' });
+        const result = popover.getByRole('status');
+        await expect(field).toHaveValue('password');
+        await expect(popover.getByRole('button', { name: /Browse/ })).toHaveCount(0);
+        await expect(popover.getByLabel('Version')).toHaveCount(0);
+        await item.fill('https://vault.example.test/items/123');
+        await expect(popover.getByRole('alert')).toContainText('without a URL');
+        await expect(yaml).not.toContainText('https://');
+        await expect(run).toBeDisabled();
+        await expect(link).toBeDisabled();
+        await item.fill('00123');
+        await expect(yaml).toContainText('path: "00123"');
+        await field.fill('');
+        await expect(popover.locator('#secret-link-field-error')).toHaveText('Choose a Passwork field.');
+        await expect(run).toBeDisabled();
+        await expect(link).toBeDisabled();
+        await field.fill('api_key');
+        await run.click();
+        await expect(result).toContainText('no field api_key');
+        await expect(link).toBeDisabled();
+        await fields.getByRole('button', { name: 'password' }).click();
+        await run.click();
+        await expect(result).toContainText('15 characters');
+        await expect(fields.getByRole('button')).toHaveText(['API_KEY', 'login', 'password']);
+        await expectUnobstructed(fields);
+        await expectUnobstructed(run);
+        await expectUnobstructed(link);
+        await expectNoOverflow(popover.locator('.secret-popover-body, .secret-popover-foot, .secret-field-choices, .secret-provider-select'));
+        await shot(page, `passwork-${browserName}-fields-${theme}-${scale}`);
+        await provider.click();
+        await expectUnobstructed(list);
+        await provider.press('End');
+        await expect(option).toBeFocused();
+        await expectUnobstructed(option);
+        await shot(page, `passwork-${browserName}-selected-${theme}-${scale}`);
+        await page.keyboard.press('Enter');
+        await expect(list).toHaveCount(0);
+        await expect(result).toContainText('15 characters');
+        await fields.getByRole('button', { name: 'API_KEY' }).click();
+        await expect(field).toHaveValue('API_KEY');
+        await expect(fields.getByRole('button')).toHaveText(['API_KEY', 'login', 'password']);
+        await expect(result).toHaveCount(0);
+        await run.click();
+        await expect(result).toContainText('8 characters');
+        const reveal = popover.getByRole('button', { name: 'Reveal' });
+        for (const action of ['Hide', 'blur']) {
+          await reveal.click();
+          await expect(popover.locator('.secret-popover-reveal')).toHaveText(passworkFields.API_KEY);
+          if (action === 'Hide') await popover.getByRole('button', { name: 'Hide' }).click();
+          else await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+          await expect(popover).not.toContainText(passworkFields.API_KEY);
+          await expect(reveal).toBeVisible();
+        }
+        await link.click();
+        const edit = page.getByRole('button', { name: /Linked to passwork .*Edit link/ });
+        await expect.poll(() => savedVariable(page)).toEqual({ value: '', ref: { provider: 'passwork', path: '00123', field: 'API_KEY' } });
+        await edit.hover();
+        await expectUnobstructed(page.getByRole('button', { name: 'Remove variable' }).first());
+        await shot(page, `passwork-${browserName}-linked-${theme}-${scale}`);
+        await expectNoOverflow(page.locator('.environment-workspace, .environment-editor-card, .env-kv-row, .secret-link-cell'));
+        await expectUnobstructed(edit);
+        await edit.click();
+        await expect(item).toHaveValue('00123');
+        await expect(field).toHaveValue('API_KEY');
+        const update = popover.getByRole('button', { name: 'Update' });
+        await item.fill('@id:01');
+        await expect(yaml).toContainText('path: "@id:01"');
+        await field.fill('');
+        await expect(update).toBeDisabled();
+        await field.fill('missing');
+        await run.click();
+        await expect(result).toContainText('no field missing');
+        await expect(update).toBeDisabled();
+        await fields.getByRole('button', { name: 'login' }).click();
+        await expect(field).toHaveValue('login');
+        await expect(result).toHaveCount(0);
+        await update.click();
+        await expect.poll(() => savedVariable(page)).toEqual({ value: '', ref: { provider: 'passwork', path: '@id:01', field: 'login' } });
+        await edit.click();
+        await expect(item).toHaveValue('@id:01');
+        await expect(field).toHaveValue('login');
+        await popover.getByRole('button', { name: 'Unlink' }).click();
+        await expect(addLink).toHaveCount(1);
+        await expect.poll(() => savedVariable(page)).toEqual({ value: '', ref: null });
+        expect(await passworkChecks(page)).toBe(0);
+      });
+
+      test(`saves the connection and checks it only on demand at ${scale}% in ${theme} mode`, async ({ page, browserName }) => {
+        await installKurloBridge(page);
+        await installSecretProviderBridge(page);
+        await openSecretTestWindow(page, theme, scale);
+        await openSecretProviders(page);
+        await page.getByRole('button', { name: 'Add provider' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add a secret provider' });
+        await expect(dialog.getByRole('radio')).toHaveCount(13);
+        await dialog.getByRole('radio', { name: /Passwork/ }).click();
+        await dialog.getByRole('button', { name: 'Continue' }).click();
+        const form = passworkForm(page);
+        await expect(form.getByRole('heading', { name: 'New Passwork' })).toBeVisible();
+        const token = form.getByRole('radio', { name: 'Token', exact: true });
+        const master = form.getByRole('radio', { name: 'Token + master key' });
+        await expect(master).toBeChecked();
+        await token.click();
+        await expect(token).toBeChecked();
+        await expect(form).toContainText('without client-side encryption');
+        await master.click();
+        await expect(master).toBeChecked();
+        await form.locator('#secret-provider-name').fill('Payments');
+        await expect(form.locator('#secret-provider-id')).toHaveValue('passwork');
+        const address = form.locator('#secret-provider-address');
+        await address.fill(`https://vault.example.test/api/${'a'.repeat(90)}`);
+        await saveConfig(page).click();
+        const error = form.locator('#secret-provider-address-error');
+        await expect(error).toContainText('without /api or an item path');
+        await expect(address).toHaveAttribute('aria-invalid', 'true');
+        await expectUnobstructed(error);
+        await checkFormWidth(page);
+        expect(await page.evaluate(() => window.__kurloSecrets.providers)).toEqual([]);
+        await shot(page, `passwork-${browserName}-invalid-${theme}-${scale}`);
+        await address.fill('https://VAULT.example.test:443/');
+        await saveConfig(page).click();
+        await expect(formStatus(page)).toHaveText('Not checked');
+        await expect(address).toHaveValue(passworkProvider.config.address);
+        await expect(form.locator('#secret-provider-id')).toHaveAttribute('readonly', '');
+        expect(await passworkChecks(page)).toBe(0);
+        await savePassworkCredential(page, 'Access token');
+        expect(await passworkChecks(page)).toBe(0);
+        await savePassworkCredential(page, 'Master key');
+        await checkFormWidth(page);
+        expect(await passworkChecks(page)).toBe(0);
+        expect(await page.evaluate(() => window.__kurloSecrets.providers)).toMatchObject([passworkProvider]);
+        await shot(page, `passwork-${browserName}-credentials-${theme}-${scale}`);
+        await form.getByRole('button', { name: 'Test connection' }).click();
+        await expect(formStatus(page)).toHaveText('Connected');
+        await expect(form.getByRole('status')).toContainText('Test a link to check access to an item');
+        expect(await passworkChecks(page)).toBe(1);
+        await checkFormWidth(page);
+        await shot(page, `passwork-${browserName}-form-${theme}-${scale}`);
+        const ci = await openPassworkCI(page);
+        await expect(ci).toContainText('PASSWORK_MASTER_KEY');
+        await expect(ci).toContainText(passworkProvider.config.address);
+        await shot(page, `passwork-${browserName}-ci-${theme}-${scale}`);
+        await ci.getByRole('button', { name: 'Done' }).click();
+        await expect(ci).toHaveCount(0);
+      });
+    }
+  }
 });

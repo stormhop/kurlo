@@ -22,6 +22,60 @@ const MFA_SERIAL_PATTERN = /^arn:aws[a-z-]*:iam::\d{12}:mfa\/[\w+=,.@/-]+$|^[A-Z
 
 export const MAX_PROVIDER_NAME = 80;
 
+function validPassworkHost(host: string) {
+  if (host.length > 253) return false;
+  const labels = host.split('.');
+  if (!labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) return false;
+  if (!labels.every(label => /^(?:[0-9]+|0x[a-f0-9]+)$/i.test(label))) return true;
+  return labels.length === 4 && labels.every(label => /^(?:0|[1-9]\d{0,2})$/.test(label) && Number(label) <= 255);
+}
+
+function normalizePassworkIPv6(host: string) {
+  try {
+    const ip = new URL('https://' + host).hostname;
+    const mapped = /^\[::ffff:([a-f0-9]+):([a-f0-9]+)\]$/.exec(ip);
+    if (!mapped) return ip;
+    const bytes = mapped.slice(1).map(pair => parseInt(pair, 16)).flatMap(pair => [pair >> 8, pair & 255]);
+    return '[::ffff:' + bytes.join('.') + ']';
+  } catch {
+    return '';
+  }
+}
+
+export function normalizePassworkAddress(raw: string): string {
+  const match = /^https:\/\/(\[[a-f0-9:.]+\]|[a-z0-9.-]+)(?::(\d+))?\/?$/i.exec(raw);
+  if (!match) return '';
+  let host = match[1].toLowerCase();
+  if (host.startsWith('[')) host = normalizePassworkIPv6(host);
+  else if (!validPassworkHost(host)) return '';
+  const port = Number(match[2] ?? 443);
+  if (!host || port < 1 || port > 65535) return '';
+  return 'https://' + host + (port === 443 ? '' : ':' + port);
+}
+
+export function passworkAddressProblem(raw: string): string {
+  if (!raw) return 'Enter the Passwork HTTPS address.';
+  if (normalizePassworkAddress(raw)) return '';
+  if (hasSpaceOrControl(raw)) return 'Remove spaces and control characters from the HTTPS address.';
+  if (/^https:\/\/[^/]+\/.+/i.test(raw)) return 'Enter only the HTTPS server address, without /api or an item path.';
+  return 'Enter an HTTPS host and optional port (1–65535) without credentials, a path, query or fragment.';
+}
+
+function hasSpaceOrControl(value: string) {
+  for (const char of value) {
+    if (char <= ' ' || char === '\u007f') return true;
+  }
+  return false;
+}
+
+export function passworkItemIdProblem(id: string): string {
+  if (!id) return 'Enter a Passwork item ID.';
+  if (id === '.' || id === '..' || /[/\\%?#\p{White_Space}\p{Surrogate}]/u.test(id) || hasSpaceOrControl(id)) {
+    return 'Enter a single item ID without a URL, path or whitespace.';
+  }
+  return '';
+}
+
 export function urlProblem(value: string): string {
   if (!/^https?:\/\//.test(value)) return 'Start with https:// or http://.';
   if (SPACE.test(value)) return 'Remove the spaces.';
@@ -178,6 +232,12 @@ export function validateSecretProviderDraft(
       if (tenant && !errors.tenantId && !GUID_PATTERN.test(tenant) && !DOMAIN_PATTERN.test(tenant)) errors.tenantId = 'Use a tenant ID or a domain like contoso.onmicrosoft.com.';
       break;
     }
+    case 'passwork': {
+      const problem = passworkAddressProblem(draft.address);
+      if (problem) errors.address = problem;
+      if (draft.authMethod !== 'token-master-key' && draft.authMethod !== 'token') errors.authMethod = 'Choose a Passwork authentication method.';
+      break;
+    }
     case 'bitwarden':
     case 'doppler':
       url('address', false, 'server');
@@ -201,6 +261,10 @@ export function validateSecretProviderDraft(
 }
 
 export function secretCredentialProblem(name: string, raw: string): string {
+  if (name === 'passworkToken' || name === 'passworkMasterKey') {
+    if (new TextEncoder().encode(raw).length > 16384) return 'This value is too long.';
+    return hasSpaceOrControl(raw) ? 'Remove spaces and control characters.' : '';
+  }
   const value = raw.trim();
   if (!value) return '';
   if (name === 'serviceAccountKey') {

@@ -42,6 +42,18 @@ In GitHub Actions, sign in to the provider in an earlier step and Kurlo picks up
 
 For AWS, use `aws-actions/configure-aws-credentials`; for Google Cloud, `google-github-actions/auth`; for Azure, `azure/login`. For 1Password, Bitwarden, Doppler and Infisical, set `OP_SERVICE_ACCOUNT_TOKEN`, `BWS_ACCESS_TOKEN`, `DOPPLER_TOKEN` or `INFISICAL_TOKEN` from a repository secret, and install the `op` or `bws` CLI where needed.
 
+## Passwork in CI
+
+**Unreleased.** Passwork will be available in a future Kurlo release.
+
+Open the [Passwork provider](/docs/guides/environments/secret-managers/providers/#passwork) and choose **••• → Set up CI…**. Kurlo shows the expected server and variable names. There is no `.env` export for Passwork.
+
+Set these protected variables in the CI job that runs Kurlo.
+
+- Set `PASSWORK_HOST` to the HTTPS server address, such as `https://vault.example.com`. The CLI checks that it matches the provider address in `workspace.yml` before connecting. Use separate jobs for different servers.
+- Set `PASSWORK_TOKEN` to the API access token.
+- Set `PASSWORK_MASTER_KEY` only for **Token + master key**.
+
 ## Load tests
 
 A load test run from Kurlo or with `kurlo load run` fetches linked values before it starts k6 and passes them through the process environment, as it does for other secrets. An exported k6 script never contains them, even with **Include secrets** or `--inline-secrets`: it reads them from `__ENV`, so pass them with `k6 run -e name=…`.

@@ -26,8 +26,12 @@ type Lister interface {
 	List(ctx context.Context, prefix string) ([]Entry, error)
 }
 
+func noRedirects(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
+}
+
 func newRESTClient(config ProviderConfig) *http.Client {
-	return &http.Client{Timeout: config.Timeout}
+	return &http.Client{Timeout: config.Timeout, CheckRedirect: noRedirects}
 }
 
 func restCall(ctx context.Context, client *http.Client, provider, method, endpoint string, headers map[string]string, body io.Reader) ([]byte, int, error) {
@@ -44,9 +48,15 @@ func restCall(ctx context.Context, client *http.Client, provider, method, endpoi
 		return nil, 0, transportError(provider, err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxVaultResponseBytes))
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return nil, resp.StatusCode, newError(KindUnavailable, provider, "redirect refused, check the server address")
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxVaultResponseBytes+1))
 	if err != nil {
 		return nil, 0, transportError(provider, err)
+	}
+	if len(data) > maxVaultResponseBytes {
+		return nil, resp.StatusCode, newError(KindUnavailable, provider, "response exceeds the size limit")
 	}
 	return data, resp.StatusCode, nil
 }
@@ -76,6 +86,7 @@ func listPermissionError(provider string, err error) error {
 
 type tokenCache struct {
 	mu      sync.Mutex
+	loginMu sync.Mutex
 	token   string
 	source  string
 	expires time.Time
@@ -88,6 +99,23 @@ func (c *tokenCache) get(now time.Time) (string, string, bool) {
 		return "", "", false
 	}
 	return c.token, c.source, true
+}
+
+func (c *tokenCache) getOrFetch(now func() time.Time, fetch func() (string, string, time.Time, error)) (string, string, error) {
+	if token, source, ok := c.get(now()); ok {
+		return token, source, nil
+	}
+	c.loginMu.Lock()
+	defer c.loginMu.Unlock()
+	if token, source, ok := c.get(now()); ok {
+		return token, source, nil
+	}
+	token, source, expires, err := fetch()
+	if err != nil {
+		return "", "", err
+	}
+	c.set(token, source, expires)
+	return token, source, nil
 }
 
 func (c *tokenCache) set(token, source string, expires time.Time) {

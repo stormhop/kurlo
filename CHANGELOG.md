@@ -5,6 +5,16 @@ All notable changes to Kurlo are documented here. This project follows
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Passwork.** Link environment variables to a password, login or custom field by item ID in the app and use the same links in CI.
+
+### Fixed
+
+- **Secret providers.** Refuse HTTP redirects and oversized responses across REST secret providers, validate Vault OIDC sign-in URLs, GCP `token_uri` values and CLI arguments, serialize concurrent AWS/cloud token logins (fixing parallel reads with one-time AWS MFA codes), show LDAP and Userpass in Vault provider summaries, and avoid duplicate keys when listing multiple imported secret sources.
+
 ## [3.3.3] - 2026-12-16
 
 ### Added

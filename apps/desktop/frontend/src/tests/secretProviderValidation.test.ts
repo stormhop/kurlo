@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  commandProblem, durationMs, secretCredentialProblem, urlProblem, validateSecretProviderDraft, type SecretProviderDraft,
+  commandProblem, durationMs, normalizePassworkAddress, passworkAddressProblem, passworkItemIdProblem, secretCredentialProblem, urlProblem, validateSecretProviderDraft, type SecretProviderDraft,
 } from '../lib/secretProviderValidation';
 import type { SecretProviderType } from '../lib/secretProviderTypes';
 
@@ -21,9 +21,13 @@ describe('secret provider validation', () => {
     expect(errors('env')).toEqual({});
     expect(errors('1password')).toEqual({});
     expect(errors('bitwarden')).toEqual({});
+    expect(errors('passwork', { address: 'https://vault.example.test', authMethod: 'token-master-key' })).toEqual({});
+    expect(errors('passwork', { address: 'https://vault.example.test', authMethod: 'token' })).toEqual({});
+    expect(errors('keepassxc')).toEqual({});
     expect(errors('doppler')).toEqual({});
     expect(errors('vault', { address: 'http://127.0.0.1:8200', authMethod: 'token' })).toEqual({});
     expect(errors('aws-ssm', { region: 'us-gov-west-1', endpoint: 'http://localhost:4566' })).toEqual({});
+    expect(errors('aws-secrets-manager', { region: 'eu-central-1' })).toEqual({});
     expect(errors('gcp-secret-manager', { project: 'my-project-123' })).toEqual({});
     expect(errors('azure-key-vault', { address: 'https://k.vault.azure.net', authMethod: 'cli' })).toEqual({});
     expect(errors('infisical', { project: '6f1c', authMethod: 'token' })).toEqual({});
@@ -39,6 +43,8 @@ describe('secret provider validation', () => {
 
   it('requires the fields each type needs', () => {
     expect(errors('vault').address).toMatch(/Enter the Vault address/);
+    expect(errors('passwork').address).toMatch(/Passwork HTTPS address/);
+    expect(errors('passwork', { authMethod: 'password' }).authMethod).toMatch(/authentication method/);
     expect(errors('aws-secrets-manager').region).toMatch(/Enter a region/);
     expect(errors('gcp-secret-manager').project).toMatch(/project ID or number/);
     expect(errors('azure-key-vault').address).toMatch(/vault URL/);
@@ -85,6 +91,69 @@ describe('secret provider validation', () => {
     expect(urlProblem('https://root:pw@vault.example.com')).toMatch(/user name/);
     expect(urlProblem('https://vault.example.com/?token=x')).toMatch(/after \?/);
     expect(urlProblem('https://vault.example.com:70000')).toMatch(/host/);
+  });
+
+  it('normalizes Passwork HTTPS addresses like the provider before comparing destinations', () => {
+    for (const [raw, normalized] of [
+      ['HTTPS://PassWork.Example.Test:443/', 'https://passwork.example.test'],
+      ['https://PassWork.Example.Test:0443', 'https://passwork.example.test'],
+      ['https://LOCALHOST/', 'https://localhost'],
+      ['https://private-vault:08443/', 'https://private-vault:8443'],
+      ['https://192.0.2.1:65535', 'https://192.0.2.1:65535'],
+      ['https://[2001:DB8::0001]:443/', 'https://[2001:db8::1]'],
+      ['https://[::1]:1/', 'https://[::1]:1'],
+      ['https://[::FFFF:c000:201]', 'https://[::ffff:192.0.2.1]'],
+    ]) {
+      expect(normalizePassworkAddress(raw)).toBe(normalized);
+      expect(passworkAddressProblem(raw)).toBe('');
+      expect(errors('passwork', { address: raw, authMethod: 'token' })).toEqual({});
+    }
+  });
+
+  it('rejects unsafe and ambiguous Passwork destinations without echoing the input', () => {
+    for (const address of [
+      '', 'http://host', '/relative', 'ftp://host', 'https:', 'https://', 'https:///host', 'https://:443',
+      'https://user:private-value@host', 'https://@host', 'https://host?', 'https://host#', 'https://host/?private-value',
+      'https://host/#private-value', 'https://host/api', 'https://host/.', 'https://host//', 'https://host/%2F', 'https://%68ost',
+      'https://host\\path', ' https://host', 'https://host ', 'https://ho st', 'https://ho\tst', 'https://host\r\n',
+      'https://host\u0000', 'https://host\u001f', 'https://host\u007f', 'https://ho_st', 'https://.host', 'https://-host',
+      'https://host-', 'https://host.', 'https://a..b', 'https://é.test', 'https://' + 'a'.repeat(64), 'https://' + 'abcd.'.repeat(51) + 'test',
+      'https://host:0', 'https://host:65536', 'https://host:-1', 'https://host:+2', 'https://host:', 'https://host:abc',
+      'https://host:443:443', 'https://::1', 'https://2001:db8::1:443', 'https://[host]', 'https://[127.0.0.1]', 'https://[::1',
+      'https://[fe80::1%25zone]', 'https://127.1', 'https://127.0.0.01', 'https://0x7f000001', 'https://0x7f.0.0.1', 'https://256.1.1.1',
+    ]) {
+      expect(normalizePassworkAddress(address), address).toBe('');
+      const problem = passworkAddressProblem(address);
+      expect(problem).toBeTruthy();
+      expect(problem).not.toContain('private-value');
+      if (address) expect(problem).not.toContain(address);
+      expect(errors('passwork', { address, authMethod: 'token' }).address).toBe(problem);
+    }
+  });
+
+  it('accepts a single Passwork item ID with no fixed length or hex requirement', () => {
+    for (const id of ['1', '123456', 'a.b', 'team-5_abc', 'a:b', '項目', '6941ab2ec4a8f52b8d210a73']) {
+      expect(passworkItemIdProblem(id)).toBe('');
+    }
+    for (const id of [
+      '', '.', '..', 'http://private-value', 'https://private-value/api', 'custom://host', 'a/b', 'a\\b', 'a%2fb', 'a?b', 'a#b',
+      ' a', 'a ', 'a b', 'a\tb', 'a\u2003b', 'a\u0085b', 'a\u0001b', 'a\u007fb', 'a\nb', 'a\rb', '\ud800',
+    ]) {
+      expect(passworkItemIdProblem(id), id).toMatch(/item ID/);
+      expect(passworkItemIdProblem(id)).not.toContain('private-value');
+    }
+  });
+
+  it.each(['passworkToken', 'passworkMasterKey'])('checks %s before trimming and uses the UTF-8 byte limit', name => {
+    expect(secretCredentialProblem(name, '')).toBe('');
+    expect(secretCredentialProblem(name, 'abc.def+123==')).toBe('');
+    expect(secretCredentialProblem(name, 'a'.repeat(16384))).toBe('');
+    expect(secretCredentialProblem(name, 'a'.repeat(16385))).toMatch(/too long/);
+    expect(secretCredentialProblem(name, 'é'.repeat(8193))).toMatch(/too long/);
+    for (const value of [' ', ' private-value', 'private-value ', '\tprivate-value', 'private-value\r', 'private-value\n', 'a\u0000b', 'a\u001fb', 'a\u007fb']) {
+      expect(secretCredentialProblem(name, value)).toMatch(/spaces and control characters/);
+      expect(secretCredentialProblem(name, value)).not.toContain('private-value');
+    }
   });
 
   it('checks commands and credentials', () => {

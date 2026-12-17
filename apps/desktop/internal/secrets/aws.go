@@ -33,12 +33,13 @@ type awsProvider struct {
 	env         Environment
 	client      *http.Client
 
-	mu     sync.Mutex
-	cached *awsCredentials
+	mu      sync.Mutex
+	loginMu sync.Mutex
+	cached  *awsCredentials
 }
 
 func newAWSProvider(config ProviderConfig, credentials Credentials, env Environment) *awsProvider {
-	return &awsProvider{config: config, credentials: credentials, env: env, client: &http.Client{Timeout: config.Timeout}}
+	return &awsProvider{config: config, credentials: credentials, env: env, client: newRESTClient(config)}
 }
 
 func (p *awsProvider) endpoint(service string) string {
@@ -62,14 +63,24 @@ func (p *awsProvider) profileName() string {
 	return "default"
 }
 
-func (p *awsProvider) resolveCredentials(ctx context.Context) (awsCredentials, error) {
+func (p *awsProvider) cachedCredentials() (awsCredentials, bool) {
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	if p.cached != nil && (p.cached.Expires.IsZero() || p.env.Now().Before(p.cached.Expires.Add(-time.Minute))) {
-		cached := *p.cached
-		p.mu.Unlock()
+		return *p.cached, true
+	}
+	return awsCredentials{}, false
+}
+
+func (p *awsProvider) resolveCredentials(ctx context.Context) (awsCredentials, error) {
+	if cached, ok := p.cachedCredentials(); ok {
 		return cached, nil
 	}
-	p.mu.Unlock()
+	p.loginMu.Lock()
+	defer p.loginMu.Unlock()
+	if cached, ok := p.cachedCredentials(); ok {
+		return cached, nil
+	}
 	creds, err := p.lookupCredentials(ctx)
 	if err != nil {
 		return awsCredentials{}, err
@@ -297,9 +308,15 @@ func (p *awsProvider) signedCall(ctx context.Context, creds awsCredentials, serv
 		return nil, transportError(p.config.ID, err)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxVaultResponseBytes))
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return nil, newError(KindUnavailable, p.config.ID, "AWS redirect refused, check the endpoint")
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxVaultResponseBytes+1))
 	if err != nil {
 		return nil, transportError(p.config.ID, err)
+	}
+	if len(data) > maxVaultResponseBytes {
+		return nil, newError(KindUnavailable, p.config.ID, "AWS response exceeds the size limit")
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return data, nil

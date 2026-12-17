@@ -12,9 +12,10 @@ import (
 )
 
 type Secret struct {
-	Raw       string
-	Fields    map[string]string
-	ExpiresAt time.Time
+	Raw          string
+	Fields       map[string]string
+	RequireField bool
+	ExpiresAt    time.Time
 }
 
 type Status struct {
@@ -31,13 +32,14 @@ type Provider interface {
 type Credentials func(name string) (string, bool)
 
 type Environment struct {
-	Getenv   func(string) (string, bool)
-	HomeDir  func() (string, error)
-	ReadFile func(string) ([]byte, error)
-	Now      func() time.Time
-	LookPath func(string) (string, error)
-	Run      func(ctx context.Context, path string, args []string, env []string) ([]byte, []byte, error)
-	Spawn    func(ctx context.Context, path string, args []string) (io.ReadWriteCloser, error)
+	PassworkCLI bool
+	Getenv      func(string) (string, bool)
+	HomeDir     func() (string, error)
+	ReadFile    func(string) ([]byte, error)
+	Now         func() time.Time
+	LookPath    func(string) (string, error)
+	Run         func(ctx context.Context, path string, args []string, env []string) ([]byte, []byte, error)
+	Spawn       func(ctx context.Context, path string, args []string) (io.ReadWriteCloser, error)
 
 	OpenBrowser func(string) error
 }
@@ -100,13 +102,31 @@ func NewProvider(config ProviderConfig, credentials Credentials, env Environment
 		return &commandProvider{config: config, env: env}, nil
 	case TypeKeePassXC:
 		return &keepassxcProvider{config: config, credentials: credentials, env: env}, nil
+	case TypePasswork:
+		return newPassworkProvider(config, credentials, env)
 	default:
 		return nil, newError(KindInvalidRef, config.ID, "unsupported provider type %q", config.Type)
 	}
 }
 
+func ValidateRefForConfig(config ProviderConfig, ref Ref) error {
+	if config.Type != TypePasswork {
+		return nil
+	}
+	if err := validatePassworkPath(config.ID, ref.Path, ref.Version); err != nil {
+		return err
+	}
+	if strings.TrimSpace(ref.Field) == "" {
+		return newError(KindInvalidRef, config.ID, "choose a Passwork field")
+	}
+	return nil
+}
+
 func (s Secret) Value(provider string, ref Ref) (string, error) {
 	if ref.Field == "" {
+		if s.RequireField {
+			return "", newError(KindInvalidRef, provider, "choose a secret field")
+		}
 		if s.Fields == nil || s.Raw != "" {
 			return checkedSecretValue(provider, ref, s.Raw)
 		}

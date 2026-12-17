@@ -73,10 +73,12 @@
   {#if secretProviders.draft}
     <SecretProviderForm type={secretProviders.draft.type} onOpenEnvironment={openEnvironment} />
   {:else if selected}
-    <SecretProviderForm provider={selected} type={selected.type as SecretProviderType} onOpenEnvironment={openEnvironment} />
+    {#key selected.id}
+      <SecretProviderForm provider={selected} type={selected.type as SecretProviderType} onOpenEnvironment={openEnvironment} />
+    {/key}
   {:else}
     <PageHeader title="Secret providers" className="secret-page-head" actions={secretProviders.providers.length ? headActions : undefined}>
-      {#snippet subtitle()}Variables can take their values from Vault, 1Password and cloud secret stores. Provider settings live in <code>workspace.yml</code> and are shared through Git. Credentials and trust stay on this device.{/snippet}
+      {#snippet subtitle()}Variables can take their values from Vault, 1Password, Passwork and cloud secret stores. Provider settings live in <code>workspace.yml</code> and are shared through Git. Credentials and trust stay on this device.{/snippet}
     </PageHeader>
     {#if secretProviders.error}
       <div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{secretProviders.error}</span></div>
@@ -126,7 +128,7 @@
       <div class="empty-state secret-empty">
         <MenuIcon name="key" />
         <span class="empty-state-title">No secret providers yet</span>
-        <small class="empty-state-text">Link variables to Vault, 1Password, AWS, Google Cloud, Azure and more. Only references go into Git, values stay in memory.</small>
+        <small class="empty-state-text">Link variables to Vault, 1Password, Passwork, AWS, Google Cloud, Azure and more. Only references go into Git, values stay in memory.</small>
         <button class="btn btn-primary" type="button" onclick={() => (secretProviders.addOpen = true)}><AddCloseIcon add /> Add provider</button>
       </div>
     {/if}

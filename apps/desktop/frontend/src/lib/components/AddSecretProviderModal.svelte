@@ -30,7 +30,22 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       onDismiss();
+      return;
     }
+    if (!grid || !(event.target instanceof HTMLButtonElement) || !grid.contains(event.target)) return;
+    const tiles = Array.from(grid.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    const current = tiles.indexOf(event.target);
+    let next: number;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tiles.length - 1;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current + tiles.length - 1) % tiles.length;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % tiles.length;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    selected = SECRET_PROVIDER_TYPES[next].type;
+    tiles[next].focus();
+    tiles[next].scrollIntoView({ block: 'nearest' });
   }
 </script>
 
@@ -45,7 +60,7 @@
     </div>
     <div class="secret-type-grid" class:more-above={moreAbove} class:more-below={moreBelow} role="radiogroup" aria-label="Provider type" bind:this={grid} onscroll={updateScrollHints}>
       {#each SECRET_PROVIDER_TYPES as item (item.type)}
-        <button class="secret-type-tile" class:active={selected === item.type} type="button" role="radio" aria-checked={selected === item.type} onclick={() => (selected = item.type)} ondblclick={() => onChoose(item.type)} data-autofocus={item.type === 'vault' ? '' : undefined}>
+        <button class="secret-type-tile" class:active={selected === item.type} type="button" role="radio" tabindex={selected === item.type ? 0 : -1} aria-checked={selected === item.type} onclick={() => (selected = item.type)} ondblclick={() => onChoose(item.type)} data-autofocus={item.type === 'vault' ? '' : undefined}>
           <ProviderLogo type={item.type} size="lg" />
           <span class="secret-type-text">
             <span class="secret-type-name">{item.name}</span>

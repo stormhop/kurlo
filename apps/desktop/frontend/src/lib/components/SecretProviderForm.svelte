@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import Switch from './Switch.svelte';
   import Chevron from './Chevron.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -7,15 +8,17 @@
   import { vm } from '../stores/app.svelte';
   import SecretProviderEnvExportModal from './SecretProviderEnvExportModal.svelte';
   import { openExternalURL } from '../externalLinks';
+  import { floatingMenu } from '../floatingMenu';
+  import { focusFirstMenuItem, handleMenuKeydown } from '../menuKeyboard';
   import {
     SECRET_TOOL_INSTALL_URLS, SECRET_USAGE_FLAT_LIMIT, SECRET_USAGE_GROUP_PREVIEW, commandList, groupSecretUsages, joinCommand, secretCredentialLabels,
-    secretProviderState, secretProviderTypeInfo, secretUsageTitle, splitCommand, type SecretProviderType,
+    passworkConnection, secretProviderState, secretProviderTypeInfo, secretUsageTitle, splitCommand, type SecretProviderType,
   } from '../secretProviderTypes';
   import {
     cancelSecretProviderDraft, checkSecretProvider, connectProvider, forgetProviderCredentials, removeSecretProvider, revokeProviderTrust,
     saveProviderCredential, saveSecretProviderConfig, secretProviders,
   } from '../stores/secretProviders.svelte';
-  import { secretCredentialProblem, validateSecretProviderDraft, type SecretProviderDraft, type SecretProviderDraftErrors } from '../secretProviderValidation';
+  import { normalizePassworkAddress, secretCredentialProblem, validateSecretProviderDraft, type SecretProviderDraft, type SecretProviderDraftErrors } from '../secretProviderValidation';
   import type { SecretProviderUsage, SecretProviderView } from '../wire';
 
   let {
@@ -43,6 +46,10 @@
       { value: 'cli', label: 'Azure CLI', desc: 'Kurlo asks az for a token. Run az login once on this computer.' },
       { value: 'client-secret', label: 'Client secret', desc: 'Kurlo signs in as an app registration with a secret from this device or AZURE_CLIENT_SECRET.' },
     ],
+    passwork: [
+      { value: 'token-master-key', label: 'Token + master key', desc: 'For servers with client-side encryption enabled.' },
+      { value: 'token', label: 'Token', desc: 'For servers without client-side encryption.' },
+    ],
     infisical: [
       { value: 'token', label: 'Token', desc: 'Kurlo uses a token saved on this device, then INFISICAL_TOKEN.' },
       { value: 'universal', label: 'Machine identity', desc: 'Kurlo logs in with the client ID below and a client secret from this device or INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET.' },
@@ -67,7 +74,7 @@
     return {
       id: source?.id ?? id,
       name: text(config, 'name'),
-      address: text(config, 'address'),
+      address: providerType === 'passwork' ? passworkConnection(config).address : text(config, 'address'),
       namespace: text(config, 'namespace'),
       authMethod: typeof auth.method === 'string' && auth.method ? auth.method : (AUTH_METHODS[providerType]?.[0]?.value ?? ''),
       roleId: typeof auth.roleId === 'string' ? auth.roleId : '',
@@ -97,6 +104,8 @@
   let error = $state('');
   let saving = $state(false);
   let moreMenuOpen = $state(false);
+  let moreMenu = $state<HTMLDivElement>();
+  let moreButton = $state<HTMLButtonElement>();
   let exportingEnv = $state(false);
   let connecting = $state(false);
   let connectError = $state('');
@@ -112,6 +121,9 @@
     const key = `${provider?.id ?? 'new'}:${type}:${JSON.stringify(provider?.config ?? {})}`;
     if (key === draftKey) return;
     draftKey = key;
+    credentialDraft = {};
+    moreMenuOpen = false;
+    exportingEnv = false;
     draft = draftFrom(provider, type);
     baseline = JSON.stringify(draft);
     error = '';
@@ -136,10 +148,13 @@
 
   const info = $derived(secretProviderTypeInfo(type));
   const isNew = $derived(!provider);
-  const dirty = $derived(isNew || JSON.stringify(draft) !== baseline);
+  const dirty = $derived(isNew || Boolean(provider && !provider.valid) || JSON.stringify(draft) !== baseline);
   const status = $derived(provider ? secretProviders.statuses[provider.id] : undefined);
   const providerState = $derived(provider ? secretProviderState(provider, status) : 'unknown');
   const statusResult = $derived(status && status !== 'checking' ? status : undefined);
+  const passwork = $derived(type === 'passwork' && provider ? passworkConnection(provider.config) : null);
+  const destinationChanged = $derived(Boolean(passwork && (normalizePassworkAddress(draft.address) !== passwork.address || draft.authMethod !== passwork.method)));
+  const certificateError = $derived(passwork && statusResult && !statusResult.ok && /certificate/i.test(statusResult.message ?? ''));
   const fieldErrors: SecretProviderDraftErrors = $derived(validateSecretProviderDraft(draft, type, {
     isNew,
     takenIds: secretProviders.providers.map(item => item.id),
@@ -157,6 +172,23 @@
 
   function credentialProblem(name: string) {
     return secretCredentialProblem(name, credentialDraft[name] ?? '');
+  }
+
+  $effect(() => {
+    if (type === 'passwork' && !provider?.trusted) credentialDraft = {};
+  });
+
+  function onPassworkPaste(event: ClipboardEvent, name: string) {
+    if (type !== 'passwork') return;
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    if (!/[\r\n]/.test(text)) return;
+    event.preventDefault();
+    if (name === 'address') {
+      draft.address = text;
+      touch('address');
+    } else {
+      credentialDraft[name] = text;
+    }
   }
 
   const credentialFields = $derived.by(() => {
@@ -177,6 +209,12 @@
         return draft.authMethod === 'client-secret' ? [{ name: 'clientSecret', label: 'Client secret', hint: 'Used before AZURE_CLIENT_SECRET.' }] : [];
       case 'bitwarden':
         return [{ name: 'token', label: 'Machine account access token', hint: 'Used before BWS_ACCESS_TOKEN.' }];
+      case 'passwork':
+        if (!provider?.trusted || !provider.valid) return [];
+        return [
+          { name: 'passworkToken', label: 'Access token', hint: 'Use an API access token with read permission.' },
+          ...(draft.authMethod === 'token-master-key' ? [{ name: 'passworkMasterKey', label: 'Master key', hint: 'Use the master key provided by Passwork.' }] : []),
+        ];
       case 'doppler':
         return [{ name: 'token', label: 'Token', hint: 'A service or personal token. Used before DOPPLER_TOKEN and the doppler CLI sign-in.' }];
       case 'infisical':
@@ -229,6 +267,10 @@
       config.auth = auth;
     }
     if (type === 'bitwarden' || type === 'doppler') set('address', draft.address);
+    if (type === 'passwork') {
+      config.address = draft.address;
+      config.auth = { method: draft.authMethod };
+    }
     if (type === 'infisical') {
       set('address', draft.address);
       set('project', draft.project);
@@ -262,6 +304,7 @@
       return;
     }
     saving = true;
+    if (type === 'passwork') draft.address = normalizePassworkAddress(draft.address);
     error = await saveSecretProviderConfig(configFromDraft());
     saving = false;
   }
@@ -288,8 +331,33 @@
     error = await removeSecretProvider(target.id);
   }
 
-  function runMenuAction(action: () => unknown) {
+  async function showCertificateHelp() {
+    if (!provider || !passwork) return;
+    const workspaceId = secretProviders.workspaceId;
+    const id = provider.id;
+    const failure = statusResult;
+    const retry = await vm.openConfirmDialog(
+      'Check the server certificate',
+      `Kurlo could not verify the TLS certificate for ${passwork.address}. No Passwork credentials were sent. Check the host name and confirm the corporate CA certificate chain with your administrator. Test again after fixing the address or trust settings. TLS verification stays enabled.`,
+      'Test again',
+    );
+    if (retry && secretProviders.workspaceId === workspaceId && secretProviders.statuses[id] === failure && !dirty) await checkSecretProvider(id);
+  }
+
+  async function toggleMoreMenu() {
+    moreMenuOpen = !moreMenuOpen;
+    if (!moreMenuOpen) return;
+    await tick();
+    focusFirstMenuItem(moreMenu);
+  }
+
+  function closeMoreMenu() {
     moreMenuOpen = false;
+    moreButton?.focus();
+  }
+
+  function runMenuAction(action: () => unknown) {
+    closeMoreMenu();
     void action();
   }
 
@@ -302,7 +370,7 @@
   }
 
   async function saveCredential(name: string) {
-    if (!provider || credentialProblem(name)) return;
+    if (!provider || destinationChanged || credentialProblem(name)) return;
     error = await saveProviderCredential(provider.id, name, credentialDraft[name] ?? '');
     if (!error) credentialDraft = { ...credentialDraft, [name]: '' };
   }
@@ -328,6 +396,10 @@
   }
 </script>
 
+<svelte:window onpointerdown={event => {
+  if (moreMenuOpen && event.target instanceof Node && !moreButton?.parentElement?.contains(event.target)) moreMenuOpen = false;
+}} />
+
 <div class="secret-provider-form">
   <div class="secret-page-head">
     <div class="secret-page-title">
@@ -340,12 +412,12 @@
       {/if}
       <button class="btn btn-secondary" type="button" onclick={save} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save'}</button>
       {#if provider}
-        <button class="btn btn-primary" type="button" onclick={() => checkSecretProvider(provider.id)} disabled={!provider.trusted || status === 'checking' || dirty}>Test connection</button>
+        <button class="btn btn-primary" type="button" onclick={() => checkSecretProvider(provider.id)} disabled={!provider.valid || !provider.trusted || status === 'checking' || dirty}>Test connection</button>
         <div class="env-more" onfocusout={closeMoreMenuOnFocusOut}>
-          <button class="btn btn-ghost btn-icon env-more-btn" type="button" aria-label="More provider actions" aria-haspopup="menu" aria-expanded={moreMenuOpen} onclick={() => (moreMenuOpen = !moreMenuOpen)}>•••</button>
+          <button class="btn btn-ghost btn-icon env-more-btn" type="button" bind:this={moreButton} aria-label="More provider actions" aria-haspopup="menu" aria-expanded={moreMenuOpen} onclick={toggleMoreMenu}>•••</button>
           {#if moreMenuOpen}
-            <div class="menu request-menu env-more-menu" role="menu">
-              <button class="menu-item" type="button" role="menuitem" onclick={() => runMenuAction(() => (exportingEnv = true))} disabled={dirty}><MenuIcon name="export" />Export for CI…</button>
+            <div class="menu request-menu env-more-menu" role="menu" aria-label="Provider actions" tabindex="-1" bind:this={moreMenu} use:floatingMenu={'end'} onkeydown={event => handleMenuKeydown(event, closeMoreMenu)}>
+              <button class="menu-item" type="button" role="menuitem" onclick={() => runMenuAction(() => (exportingEnv = true))} disabled={dirty || (type === 'passwork' && !provider.valid)}><MenuIcon name="export" />{type === 'passwork' ? 'Set up CI…' : 'Export for CI…'}</button>
               <div class="menu-separator" role="separator"></div>
               <button class="menu-item danger" type="button" role="menuitem" onclick={() => runMenuAction(remove)}><MenuIcon name="trash" />Delete provider</button>
             </div>
@@ -360,18 +432,25 @@
   {/if}
   {#if provider && !provider.valid}
     <div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{provider.problem}</span></div>
-  {:else if statusResult}
+  {:else if destinationChanged && provider?.savedCredentials.length}
+    <div class="secret-banner secret-banner-warn" role="alert">
+      <MenuIcon name="warning" />
+      <span>Saving a different Passwork address or authentication method will clear the credentials saved on this device. Enter them again after saving.</span>
+    </div>
+  {:else if statusResult && !destinationChanged}
     <div class="secret-banner" class:secret-banner-ok={statusResult.ok} class:secret-banner-error={!statusResult.ok} role="status">
       <MenuIcon name={statusResult.ok ? 'shield' : 'warning'} />
       <span>
         {#if statusResult.ok}
           <strong>Connected.</strong>
-          {connectedDetail(statusResult)}
+          {type === 'passwork' ? `Account verified in ${statusResult.durationMs} ms. Test a link to check access to an item.` : connectedDetail(statusResult)}
         {:else}
           <strong>{statusResult.kind === 'not_authenticated' ? (type === 'keepassxc' ? 'Not connected.' : 'Sign in required.') : statusResult.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {statusResult.message}
         {/if}
       </span>
-      {#if statusResult.kind === 'tool_missing' && SECRET_TOOL_INSTALL_URLS[type]}
+      {#if certificateError}
+        <button class="btn btn-secondary btn-sm" type="button" onclick={showCertificateHelp} disabled={dirty}>How to fix</button>
+      {:else if statusResult.kind === 'tool_missing' && SECRET_TOOL_INSTALL_URLS[type]}
         <button class="btn btn-ghost btn-sm" type="button" onclick={() => openExternalURL(SECRET_TOOL_INSTALL_URLS[type])}>How to install</button>
       {/if}
     </div>
@@ -397,6 +476,15 @@
           <div class="settings-row-text"><label class="settings-row-title" for="secret-provider-namespace">Namespace</label><span class="settings-row-desc">Vault Enterprise and HCP only.</span></div>
           <div class="settings-row-control"><input id="secret-provider-namespace" class="field field-mono secret-input" value={draft.namespace} oninput={(event) => (draft.namespace = inputValue(event))} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" aria-invalid={Boolean(shown('namespace'))} aria-describedby={shown('namespace') ? 'secret-provider-namespace-error' : undefined} onblur={() => touch('namespace')} />{#if shown('namespace')}<span id="secret-provider-namespace-error" class="secret-field-error" role="alert">{shown('namespace')}</span>{/if}</div>
         </div>
+      {:else if type === 'passwork'}
+        <div class="settings-row">
+          <div class="settings-row-text"><label class="settings-row-title" for="secret-provider-address">Address</label><span class="settings-row-desc">HTTPS server URL without /api or an item path.</span></div>
+          <div class="settings-row-control">
+            <input id="secret-provider-address" class="field field-mono secret-input" placeholder="https://vault.example.test" value={draft.address} oninput={(event) => (draft.address = inputValue(event))} onpaste={event => onPassworkPaste(event, 'address')} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" aria-invalid={Boolean(shown('address'))} aria-describedby={shown('address') ? 'secret-provider-address-error' : undefined} onblur={() => touch('address')} />
+            {#if shown('address')}<span id="secret-provider-address-error" class="secret-field-error" role="alert">{shown('address')}</span>{/if}
+          </div>
+        </div>
+        {@render authMethodRow()}
       {:else if type === '1password'}
         <div class="settings-row">
           <div class="settings-row-text"><label class="settings-row-title" for="secret-provider-account">Account</label><span class="settings-row-desc">Needed only when op is signed in to several accounts.</span></div>
@@ -551,7 +639,7 @@
   {#snippet authMethodRow()}
     {@const methods = AUTH_METHODS[type] ?? []}
     <div class="settings-row">
-      <div class="settings-row-text"><span class="settings-row-title">Method</span><span class="settings-row-desc">{methods.find(method => method.value === draft.authMethod)?.desc ?? ''}</span></div>
+      <div class="settings-row-text"><span class="settings-row-title">{type === 'passwork' ? 'Authentication' : 'Method'}</span><span class="settings-row-desc">{methods.find(method => method.value === draft.authMethod)?.desc ?? ''}</span></div>
       <div class="settings-row-control">
         <div class="segmented" role="radiogroup" aria-label="Auth method">
           {#each methods as method (method.value)}
@@ -596,7 +684,7 @@
         <div class="settings-row">
           <div class="settings-row-text">
             <span class="settings-row-title">{provider.trusted ? 'Trusted on this device' : 'Not trusted on this device'}</span>
-            <span class="settings-row-desc">{provider.trusted ? 'Changing the address, project, command, profile, role, account or auth method asks again.' : 'Until you trust it, Kurlo sends no credentials to it and linked variables stay unresolved.'}</span>
+            <span class="settings-row-desc">{provider.trusted ? type === 'passwork' ? 'Trust is tied to this server and authentication method.' : 'Changing the address, project, command, profile, role, account or auth method asks again.' : 'Until you trust it, Kurlo sends no credentials to it and linked variables stay unresolved.'}</span>
           </div>
           <div class="settings-row-control">
             {#if provider.trusted}
@@ -607,15 +695,16 @@
           </div>
         </div>
         {#each credentialFields as field (field.name)}
+          {@const problem = credentialProblem(field.name)}
           <div class="settings-row">
             <div class="settings-row-text">
               <label class="settings-row-title" for={`secret-credential-${field.name}`}>{field.label}</label>
               <span class="settings-row-desc">{provider.savedCredentials.includes(field.name) ? 'Saved on this device, encrypted.' : field.hint}</span>
             </div>
             <div class="settings-row-control">
-              <input id={`secret-credential-${field.name}`} class="field field-mono secret-input" type={field.name === 'username' ? 'text' : 'password'} aria-invalid={Boolean(credentialProblem(field.name))} aria-describedby={credentialProblem(field.name) ? `secret-credential-${field.name}-error` : undefined} placeholder={provider.savedCredentials.includes(field.name) ? '••••••••' : 'Paste value'} value={credentialDraft[field.name] ?? ''} oninput={(event) => (credentialDraft = { ...credentialDraft, [field.name]: inputValue(event) })} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
-              <button class="btn btn-secondary btn-sm" type="button" onclick={() => saveCredential(field.name)} disabled={!(credentialDraft[field.name] ?? '').trim() || Boolean(credentialProblem(field.name))}>Save</button>
-              {#if credentialProblem(field.name)}<span id={`secret-credential-${field.name}-error`} class="secret-field-error" role="alert">{credentialProblem(field.name)}</span>{/if}
+              <input id={`secret-credential-${field.name}`} class="field field-mono secret-input" type={field.name === 'username' ? 'text' : 'password'} aria-invalid={Boolean(problem)} aria-describedby={problem ? `secret-credential-${field.name}-error` : undefined} placeholder={provider.savedCredentials.includes(field.name) ? '••••••••' : 'Paste value'} value={credentialDraft[field.name] ?? ''} oninput={(event) => (credentialDraft[field.name] = inputValue(event))} onpaste={event => onPassworkPaste(event, field.name)} disabled={destinationChanged} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
+              <button class="btn btn-secondary btn-sm" type="button" onclick={() => saveCredential(field.name)} disabled={destinationChanged || !(credentialDraft[field.name] ?? '').trim() || Boolean(problem)}>Save</button>
+              {#if problem}<span id={`secret-credential-${field.name}-error`} class="secret-field-error" role="alert">{problem}</span>{/if}
             </div>
           </div>
         {/each}
@@ -645,7 +734,7 @@
       <h4 class="settings-group-label">{secretUsageTitle(provider.usedBy)}</h4>
       {#if provider.usedBy.length <= SECRET_USAGE_FLAT_LIMIT && provider.usedBy.length}
         <div class="settings-group">
-          {#each provider.usedBy as usage (`${usage.environmentId}:${usage.key}`)}
+          {#each provider.usedBy as usage (`${usage.environmentId}:${usage.import ? 'import' : 'row'}:${usage.key}:${usage.path}:${usage.field ?? ''}`)}
             {@render usageRow(usage, true)}
           {/each}
         </div>
@@ -660,7 +749,7 @@
               <span class="secret-usage-group-count">{group.usages.length} {group.usages.length === 1 ? 'variable' : 'variables'}</span>
             </button>
             {#if open}
-              {#each shownUsages as usage (`${usage.environmentId}:${usage.key}`)}
+              {#each shownUsages as usage (`${usage.environmentId}:${usage.import ? 'import' : 'row'}:${usage.key}:${usage.path}:${usage.field ?? ''}`)}
                 {@render usageRow(usage, false)}
               {/each}
               {#if shownUsages.length < group.usages.length}
@@ -673,6 +762,8 @@
         <p class="settings-group-note">Link a variable in an environment: open its row menu and choose Link to secret manager.</p>
       {/if}
     </section>
+  {:else if type === 'passwork'}
+    <p class="settings-group-note">Save the provider first. Then add credentials on this device.</p>
   {/if}
 </div>
 

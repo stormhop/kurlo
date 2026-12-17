@@ -61,6 +61,10 @@ func (p *commandProvider) Fetch(ctx context.Context, path, version string) (Secr
 	if strings.HasPrefix(path, "-") {
 		return Secret{}, newError(KindInvalidRef, p.config.ID, "a path cannot start with -")
 	}
+	version = strings.TrimSpace(version)
+	if strings.HasPrefix(version, "-") {
+		return Secret{}, newError(KindInvalidRef, p.config.ID, "a version cannot start with -")
+	}
 	binary, err := p.binary()
 	if err != nil {
 		return Secret{}, err

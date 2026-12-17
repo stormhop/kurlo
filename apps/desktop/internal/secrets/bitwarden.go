@@ -164,6 +164,9 @@ func (p *bitwardenProvider) List(ctx context.Context, prefix string) ([]Entry, e
 		return capEntries(entries), nil
 	}
 	projectID := strings.TrimPrefix(prefix, "projects/")
+	if !uuidPattern.MatchString(projectID) {
+		return nil, newError(KindInvalidRef, p.config.ID, "use projects/<project id>")
+	}
 	secrets, err := p.list(ctx, projectID)
 	if err != nil {
 		return nil, err

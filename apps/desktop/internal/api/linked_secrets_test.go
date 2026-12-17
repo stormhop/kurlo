@@ -398,6 +398,59 @@ func TestForgedMarkerIsRejected(t *testing.T) {
 	}
 }
 
+func TestListSecretProvidersSanitizesPassworkYAML(t *testing.T) {
+	f := newLinkedFixture(t)
+	err := updateWorkspaceSecretProviders(f.workspace, func(existing []map[string]any) ([]map[string]any, error) {
+		return append(existing,
+			map[string]any{
+				"id": "payments", "type": "passwork", "name": "Payments", "address": "HTTPS://Vault.Example.Test:443/",
+				"auth":     map[string]any{"method": "token-master-key", "token": linkedCanary},
+				"cacheTtl": "1m", "timeout": "5s",
+			},
+			map[string]any{
+				"id": "other", "type": "passwork", "address": "https://user:" + linkedCanary + "@vault.example.test",
+				"auth": map[string]any{"method": "token"}, "masterKey": linkedCanary, "extra": map[string]any{"password": linkedCanary},
+			},
+			map[string]any{
+				"id": map[string]any{"token": linkedCanary}, "name": map[string]any{"password": linkedCanary},
+				"type": "passwork", "address": "https://vault.example.test", "auth": map[string]any{"method": "token"},
+			},
+			map[string]any{
+				"id": "valid", "type": "passwork", "address": "https://VAULT.example.test/",
+				"auth": map[string]any{"method": "token"},
+			},
+		), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := f.app.ListSecretProviders(f.workspace)
+	if result.Error != "" || len(result.Providers) != 5 {
+		t.Fatal("expected all five workspace providers")
+	}
+	if strings.Contains(responseText(t, result), linkedCanary) {
+		t.Fatal("Passwork credentials leaked through the provider list")
+	}
+	for _, invalid := range result.Providers[1:4] {
+		if invalid.Valid || invalid.Trusted || invalid.Problem == "" {
+			t.Fatal("sanitizing the view hid a configuration error")
+		}
+	}
+	want := map[string]any{
+		"id": "payments", "type": "passwork", "name": "Payments", "address": "https://vault.example.test",
+		"auth": map[string]any{"method": "token-master-key"}, "cacheTtl": "1m", "timeout": "5s",
+	}
+	if responseText(t, result.Providers[1].Config) != responseText(t, want) {
+		t.Fatal("incorrect public configuration for invalid Passwork provider")
+	}
+	if valid := result.Providers[4]; !valid.Valid || valid.Config["address"] != "https://vault.example.test" {
+		t.Fatal("valid Passwork provider lost its canonical origin")
+	}
+	if vault := result.Providers[0]; !vault.Valid || !vault.Trusted || vault.Config["address"] != f.vault.URL {
+		t.Fatal("unrelated provider changed")
+	}
+}
+
 func TestSecretProviderBindings(t *testing.T) {
 	f := newLinkedFixture(t)
 	status := f.app.TestSecretProvider(f.workspace, "vault-prod")

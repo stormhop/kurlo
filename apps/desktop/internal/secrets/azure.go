@@ -34,22 +34,12 @@ func (p *azureProvider) vaultURL() string {
 }
 
 func (p *azureProvider) accessToken(ctx context.Context) (string, string, error) {
-	if token, source, ok := p.tokens.get(p.env.Now()); ok {
-		return token, source, nil
-	}
-	var token, source string
-	var expires time.Time
-	var err error
-	if p.config.Auth.Method == "client-secret" {
-		token, source, expires, err = p.clientSecretToken(ctx)
-	} else {
-		token, source, expires, err = p.cliToken(ctx)
-	}
-	if err != nil {
-		return "", "", err
-	}
-	p.tokens.set(token, source, expires)
-	return token, source, nil
+	return p.tokens.getOrFetch(p.env.Now, func() (string, string, time.Time, error) {
+		if p.config.Auth.Method == "client-secret" {
+			return p.clientSecretToken(ctx)
+		}
+		return p.cliToken(ctx)
+	})
 }
 
 func (p *azureProvider) clientSecretToken(ctx context.Context) (string, string, time.Time, error) {
@@ -116,17 +106,17 @@ type azureErrorBody struct {
 	} `json:"error"`
 }
 
-func (p *azureProvider) get(ctx context.Context, endpoint, path string) ([]byte, error) {
+func (p *azureProvider) getWithSource(ctx context.Context, endpoint, path string) ([]byte, string, error) {
 	if !strings.HasPrefix(endpoint, p.vaultURL()+"/") {
-		return nil, newError(KindUnavailable, p.config.ID, "the vault answered with a link to another host")
+		return nil, "", newError(KindUnavailable, p.config.ID, "the vault answered with a link to another host")
 	}
-	token, _, err := p.accessToken(ctx)
+	token, source, err := p.accessToken(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	data, status, err := restCall(ctx, p.client, p.config.ID, http.MethodGet, endpoint, map[string]string{"Authorization": "Bearer " + token}, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if status == http.StatusUnauthorized {
 		p.tokens.clear()
@@ -134,9 +124,14 @@ func (p *azureProvider) get(ctx context.Context, endpoint, path string) ([]byte,
 	var decoded azureErrorBody
 	_ = json.Unmarshal(data, &decoded)
 	if err := statusKindError(p.config.ID, status, shortText(decoded.Error.Message), path); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return data, nil
+	return data, source, nil
+}
+
+func (p *azureProvider) get(ctx context.Context, endpoint, path string) ([]byte, error) {
+	data, _, err := p.getWithSource(ctx, endpoint, path)
+	return data, err
 }
 
 func (p *azureProvider) Fetch(ctx context.Context, path, version string) (Secret, error) {
@@ -165,13 +160,13 @@ func (p *azureProvider) Fetch(ctx context.Context, path, version string) (Secret
 }
 
 func (p *azureProvider) Check(ctx context.Context) (Status, error) {
-	if _, err := p.get(ctx, p.vaultURL()+"/secrets?api-version="+azureAPIVersion+"&maxresults=1", "secrets"); err != nil {
+	_, source, err := p.getWithSource(ctx, p.vaultURL()+"/secrets?api-version="+azureAPIVersion+"&maxresults=1", "secrets")
+	if err != nil {
 		if KindOf(err) == KindForbidden {
 			return Status{}, listPermissionError(p.config.ID, err)
 		}
 		return Status{}, err
 	}
-	_, source, _ := p.tokens.get(p.env.Now())
 	return Status{Detail: "Signed in with " + source}, nil
 }
 

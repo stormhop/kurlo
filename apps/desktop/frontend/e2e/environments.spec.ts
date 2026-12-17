@@ -1,4 +1,5 @@
 import { chooseRequestType, collectionRow, fillPrompt } from './support/actions';
+import { expectNoOverflow, expectUnobstructed, openSecretTestWindow } from './support/secretProviders';
 import { reviewShot } from './support/reviewShot';
 
 import { installKurloBridge } from './support/bridge';
@@ -743,30 +744,65 @@ test('keeps the variable being added in view past one hundred', async ({ page })
   })).toBe(true);
 });
 
-test('keeps the secret provider picker within the minimum window at 125% scale', async ({ page }) => {
-  await page.setViewportSize({ width: 1120, height: 680 });
-  await installKurloBridge(page, '', 'browser/e2e');
-  await page.goto('/');
-  await page.keyboard.press('Control+=');
-  await page.keyboard.press('Control+=');
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('20px');
-  await page.getByRole('button', { name: 'Environments', exact: true }).click();
-  await page.getByRole('button', { name: 'Add secret provider' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a secret provider' });
-  await expect(dialog).toBeVisible();
-  const bounds = await dialog.boundingBox();
-  expect(bounds!.y).toBeGreaterThanOrEqual(0);
-  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(680);
-  const choices = dialog.getByRole('radiogroup');
-  await expect(choices.getByRole('radio')).toHaveCount(12);
-  await choices.hover();
-  await page.mouse.wheel(0, 600);
-  await expect.poll(() => choices.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-  await choices.getByRole('radio', { name: /Environment variables/ }).click();
-  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeInViewport({ ratio: 1 });
-  const next = dialog.getByRole('button', { name: 'Continue' });
-  await expect(next).toBeInViewport({ ratio: 1 });
-  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'add-provider-125.png'), animations: 'disabled' });
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'New Environment variables' })).toBeVisible();
-});
+for (const theme of ['light', 'dark'] as const) {
+  for (const scale of [100, 125] as const) {
+    test(`keeps the secret provider picker reachable at ${scale}% scale in ${theme} mode`, async ({ page, browserName }) => {
+      await installKurloBridge(page, '', 'browser/e2e');
+      await openSecretTestWindow(page, theme, scale);
+      await page.getByRole('button', { name: 'Environments', exact: true }).click();
+      const add = page.getByRole('button', { name: 'Add secret provider' });
+      await add.click();
+      const dialog = page.getByRole('dialog', { name: 'Add a secret provider' });
+      const grid = dialog.getByRole('radiogroup');
+      const choices = grid.getByRole('radio');
+      const passwork = grid.getByRole('radio', { name: /Passwork/ });
+      const last = grid.getByRole('radio', { name: /Environment variables/ });
+      const close = dialog.getByRole('button', { name: 'Close dialog' });
+      const next = dialog.getByRole('button', { name: 'Continue' });
+      const checkFrame = async () => {
+        await expect(dialog).toBeInViewport({ ratio: 1 });
+        await expectUnobstructed(close);
+        await expectUnobstructed(next);
+        await expectNoOverflow(grid);
+      };
+      await expect(choices).toHaveCount(13);
+      await expect(choices.last()).toContainText('Environment variables');
+      await checkFrame();
+      await grid.hover();
+      const delta = await passwork.evaluate(tile => {
+        const rect = tile.getBoundingClientRect();
+        const bounds = tile.parentElement!.getBoundingClientRect();
+        return Math.round(rect.top + rect.height / 2 - bounds.top - bounds.height / 2);
+      });
+      await page.mouse.wheel(0, delta);
+      await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      await expectUnobstructed(passwork);
+      await passwork.click();
+      await expect(passwork).toBeChecked();
+      await expect.poll(() => passwork.locator('.secret-logo-color img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      await checkFrame();
+      await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `passwork-${browserName}-picker-${theme}-${scale}.png`), animations: 'disabled' });
+      await page.mouse.wheel(0, 900);
+      await expectUnobstructed(last);
+      await last.click();
+      await expect(last).toBeChecked();
+      await checkFrame();
+      await close.click();
+      await add.click();
+      await expect(choices.first()).toBeFocused();
+      const position = await passwork.evaluate(tile => Array.from(tile.parentElement!.children).indexOf(tile));
+      for (let index = 0; index < position; index++) await page.keyboard.press('ArrowRight');
+      await expect(passwork).toBeFocused();
+      await expectUnobstructed(passwork);
+      await expect(passwork).toBeChecked();
+      await checkFrame();
+      await page.keyboard.press('End');
+      await expect(last).toBeFocused();
+      await expectUnobstructed(last);
+      await expect(last).toBeChecked();
+      await checkFrame();
+      await next.click();
+      await expect(page.getByRole('heading', { name: 'New Environment variables' })).toBeVisible();
+    });
+  }
+}

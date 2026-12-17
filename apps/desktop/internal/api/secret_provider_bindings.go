@@ -24,6 +24,21 @@ func (r SecretRefInput) ref() secretmgr.Ref {
 	return secretmgr.Ref{Provider: strings.TrimSpace(r.Provider), Path: strings.TrimSpace(r.Path), Field: strings.TrimSpace(r.Field), Version: strings.TrimSpace(r.Version)}
 }
 
+func (r SecretRefInput) validatedRef(workspaceID string) (secretmgr.Ref, error) {
+	ref := r.ref()
+	if !ref.Valid() {
+		return ref, &secretmgr.Error{Kind: secretmgr.KindInvalidRef, Provider: ref.Provider, Message: "choose a provider and a path"}
+	}
+	config, err := linkedSecrets.manager.Config(workspaceID, ref.Provider)
+	if err != nil {
+		return ref, err
+	}
+	if config.Type == secretmgr.TypePasswork {
+		ref.Path, ref.Version = r.Path, r.Version
+	}
+	return ref, secretmgr.ValidateRefForConfig(config, ref)
+}
+
 type SecretProviderUsage struct {
 	EnvironmentID   string `json:"environmentId"`
 	EnvironmentName string `json:"environmentName"`
@@ -152,13 +167,16 @@ func (a *App) ListSecretProviders(workspaceID string) SecretProvidersResult {
 	}
 	usage := secretProviderUsage(dir)
 	for _, raw := range readWorkspaceSecretProviders(dir) {
+		publicConfig := secretmgr.SanitizeRawProviderConfig(raw)
 		view := SecretProviderView{
-			ID:               strings.TrimSpace(fmt.Sprint(raw["id"])),
-			Type:             strings.TrimSpace(fmt.Sprint(raw["type"])),
-			Name:             strings.TrimSpace(stringFromAny(raw["name"])),
-			Config:           raw,
+			Type:             strings.TrimSpace(fmt.Sprint(publicConfig["type"])),
+			Name:             strings.TrimSpace(stringFromAny(publicConfig["name"])),
+			Config:           publicConfig,
 			SavedCredentials: []string{},
 			UsedBy:           []SecretProviderUsage{},
+		}
+		if id := publicConfig["id"]; id != nil {
+			view.ID = strings.TrimSpace(fmt.Sprint(id))
 		}
 		config, err := secretmgr.ParseProvider(raw)
 		if err != nil {
@@ -259,6 +277,9 @@ func updateWorkspaceSecretProviders(workspaceID string, update func([]map[string
 	if err := writeYAMLFile(path, doc); err != nil {
 		return err
 	}
+	linkedSecrets.mu.Lock()
+	delete(linkedSecrets.files, workspaceID)
+	linkedSecrets.mu.Unlock()
 	if rel, err := filepath.Rel(root, path); err == nil {
 		if err := workspaceDisk.noteDeltaWrites(root, []string{filepath.ToSlash(rel)}, nil); err != nil {
 			workspaceDisk.forgetSavedShape()
@@ -297,9 +318,16 @@ func (a *App) SaveSecretProvider(workspaceID string, provider map[string]any) Se
 	if err != nil {
 		return secretActionResult(err)
 	}
+	binding := passworkBindingFingerprint(config)
+	if config.Type == secretmgr.TypePasswork {
+		clean["address"] = config.Address
+	}
+	keepBinding := false
 	err = updateWorkspaceSecretProviders(workspaceID, func(existing []map[string]any) ([]map[string]any, error) {
 		for index, item := range existing {
 			if strings.TrimSpace(fmt.Sprint(item["id"])) == config.ID {
+				previous, err := secretmgr.ParseProvider(item)
+				keepBinding = err == nil && binding != "" && passworkBindingFingerprint(previous) == binding
 				existing[index] = clean
 				return existing, nil
 			}
@@ -309,8 +337,15 @@ func (a *App) SaveSecretProvider(workspaceID string, provider map[string]any) Se
 	if err != nil {
 		return secretActionResult(err)
 	}
+	err = linkedSecrets.updateState(func(state *secretProviderDeviceState) {
+		key := providerStateKey(workspaceID, config.ID)
+		if !keepBinding || state.CredentialBindings[key] != binding {
+			state.clearPassworkCredentials(key)
+		}
+		state.Trust[key] = config.Hash()
+	})
 	linkedSecrets.manager.ForgetProvider(workspaceID, config.ID)
-	return secretActionResult(linkedSecrets.trust(workspaceID, config.ID))
+	return secretActionResult(err)
 }
 
 func (a *App) DeleteSecretProvider(workspaceID, providerID string) SecretActionResult {
@@ -332,8 +367,14 @@ func (a *App) DeleteSecretProvider(workspaceID, providerID string) SecretActionR
 	if err != nil {
 		return secretActionResult(err)
 	}
-	_ = linkedSecrets.revokeTrust(workspaceID, providerID)
-	return secretActionResult(linkedSecrets.forgetCredentials(workspaceID, providerID))
+	err = linkedSecrets.updateState(func(state *secretProviderDeviceState) {
+		key := providerStateKey(workspaceID, providerID)
+		delete(state.Trust, key)
+		delete(state.Credentials, key)
+		delete(state.CredentialBindings, key)
+	})
+	linkedSecrets.manager.ForgetProvider(workspaceID, providerID)
+	return secretActionResult(err)
 }
 
 func (a *App) TestSecretProvider(workspaceID, providerID string) SecretProviderStatus {
@@ -353,10 +394,10 @@ func (a *App) TestSecretProvider(workspaceID, providerID string) SecretProviderS
 
 func (a *App) TestSecretRef(workspaceID string, input SecretRefInput) SecretRefTestResult {
 	started := time.Now()
-	ref := input.ref()
+	ref, err := input.validatedRef(workspaceID)
 	out := SecretRefTestResult{Fields: []string{}}
-	if !ref.Valid() {
-		out.Kind, out.Message = string(secretmgr.KindInvalidRef), "choose a provider and a path"
+	if err != nil {
+		out.Kind, out.Message = secretErrorFields(err)
 		return out
 	}
 	secret, config, err := linkedSecrets.manager.Fetch(a.secretContext(), workspaceID, ref)
@@ -377,9 +418,10 @@ func (a *App) TestSecretRef(workspaceID string, input SecretRefInput) SecretRefT
 }
 
 func (a *App) RevealSecretRef(workspaceID string, input SecretRefInput) SecretRevealResult {
-	ref := input.ref()
-	if !ref.Valid() {
-		return SecretRevealResult{Kind: string(secretmgr.KindInvalidRef), Message: "choose a provider and a path"}
+	ref, err := input.validatedRef(workspaceID)
+	if err != nil {
+		kind, message := secretErrorFields(err)
+		return SecretRevealResult{Kind: kind, Message: message}
 	}
 	value, err := linkedSecrets.manager.Value(a.secretContext(), workspaceID, ref)
 	if err != nil {
@@ -456,6 +498,15 @@ func (a *App) LoadSecretImportKeys(workspaceID string, input SecretImportInput) 
 	out := SecretImportKeysResult{Keys: []string{}}
 	if item.Provider == "" || item.Path == "" {
 		out.Kind, out.Message = string(secretmgr.KindInvalidRef), "choose a provider and a path"
+		return out
+	}
+	config, err := linkedSecrets.manager.Config(workspaceID, item.Provider)
+	if err != nil {
+		out.Kind, out.Message = secretErrorFields(err)
+		return out
+	}
+	if config.Type == secretmgr.TypePasswork {
+		out.Kind, out.Message = secretErrorFields(passworkImportError(item.Provider))
 		return out
 	}
 	secret, _, err := linkedSecrets.manager.Refresh(a.secretContext(), workspaceID, item.Ref(""))
