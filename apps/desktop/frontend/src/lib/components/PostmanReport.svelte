@@ -140,7 +140,7 @@
     </header>
     <div class="postman-report-meta">
       <MenuIcon name="import" /><strong>{report.label}</strong><span>·</span><span>{report.format}</span>
-      <time>{new Date(report.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+      <time>{new Date(report.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time>
     </div>
     <div class="postman-report-stats">
       <strong class:interrupted={!report.saved || report.issues[0]?.kind === 'failed'}>{report.headline}</strong>
@@ -157,7 +157,7 @@
       {/if}
       <label class="postman-report-search">
         <MenuIcon name="replace" />
-        <input bind:this={field} bind:value={view.filter} oninput={() => select(0)} placeholder={placeholder + '…'} aria-label={placeholder} />
+        <input bind:this={field} bind:value={view.filter} oninput={() => select(0)} placeholder={placeholder + '…'} aria-label={placeholder} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
         {#if view.filter}
           <button class="btn btn-ghost btn-icon btn-xs" type="button" aria-label="Clear search" onclick={clearFilter}><AddCloseIcon /></button>
         {/if}

@@ -150,7 +150,7 @@
   grid-auto-rows: max-content;
   padding-bottom: var(--space-1);
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   gap: var(--space-0-5);
   margin: var(--space-3) var(--space-2-5) 0;
 }
