@@ -1,11 +1,13 @@
 <script lang="ts">
   import AddCloseIcon from './AddCloseIcon.svelte';
+  import SecretRefChip from './SecretRefChip.svelte';
   import { flushSync, tick, untrack } from 'svelte';
   import { buildEnvironmentMatrix, matrixRowWindow, type MatrixRow } from '../environmentMatrix';
   import { effectiveEnvironmentRows, parentEnvironment } from '../environmentInheritance';
   import { readMatrixColumns, toggleMatrixColumn, visibleMatrixEnvironments, writeMatrixColumns } from '../environmentMatrixColumns';
+  import { linkedSecretRef } from '../linkedSecrets';
   import { environmentMatrixViews } from '../workspaceViewState';
-  import type { Environment } from '../types/models';
+  import type { Environment, SecretRef } from '../types/models';
   import { environmentColorVar } from '../environmentColors';
 
   let {
@@ -17,6 +19,8 @@
     onRename,
     onRemove,
     onOpenEnvironment,
+    chipTone,
+    onEditLink,
   }: {
     environments: Environment[];
     activeEnvironmentId: string;
@@ -26,6 +30,8 @@
     onRename: (from: string, to: string) => string;
     onRemove: (key: string) => void;
     onOpenEnvironment: (environmentId: string) => void;
+    chipTone?: (ref: SecretRef) => 'ok' | 'error' | 'untrusted' | 'loading';
+    onEditLink?: (environmentId: string, index: number, event: MouseEvent) => void;
   } = $props();
 
   let filter = $state('');
@@ -458,19 +464,29 @@
           {@const inherited = cell?.enabled ? undefined : inheritedCell(environment.id, row.key)}
           <span class="env-matrix-cell" class:in-use={environment.id === activeEnvironmentId} role="cell" data-environment-id={environment.id} style={`grid-column: ${columnWindow.start + columnIndex + 2}`}>
             {#if cell}
-              <input
-                class="field field-bare field-md env-matrix-value"
-                class:disabled={!cell.enabled}
-                type={row.secret && !revealed.has(row.key) ? 'password' : 'text'}
-                value={cell.value}
-                placeholder="empty"
-                aria-label={`${row.key} in ${environment.name}`}
-                spellcheck="false"
-                autocomplete="off"
-                oninput={(event) => onSetValue(environment.id, row.key, inputValue(event))}
-                autocorrect="off"
-                autocapitalize="none"
-              />
+              {#if cell.secretRef}
+                <span class="env-matrix-linked" class:disabled={!cell.enabled}>
+                  <SecretRefChip
+                    secretRef={cell.secretRef}
+                    tone={chipTone?.(cell.secretRef) ?? 'ok'}
+                    onclick={onEditLink ? (event) => onEditLink(environment.id, cell.index, event) : undefined}
+                  />
+                </span>
+              {:else}
+                <input
+                  class="field field-bare field-md env-matrix-value"
+                  class:disabled={!cell.enabled}
+                  type={row.secret && !revealed.has(row.key) ? 'password' : 'text'}
+                  value={cell.value}
+                  placeholder="empty"
+                  aria-label={`${row.key} in ${environment.name}`}
+                  spellcheck="false"
+                  autocomplete="off"
+                  oninput={(event) => onSetValue(environment.id, row.key, inputValue(event))}
+                  autocorrect="off"
+                  autocapitalize="none"
+                />
+              {/if}
               {#if (setCounts.get(row.key) ?? 0) > 1}
                 <button class="env-matrix-unset" type="button" aria-label={`Unset ${row.key} in ${environment.name}`} onclick={() => onUnsetValue(environment.id, row.key)}><AddCloseIcon /></button>
               {/if}
@@ -490,8 +506,13 @@
                 autocapitalize="none"
               />
             {:else if inherited}
+              {@const inheritedRef = linkedSecretRef(inherited.row)}
               <button class="env-matrix-inherited" type="button" data-testid="environment-matrix-inherited" aria-label={`Override ${row.key} in ${environment.name}, now inherited from ${inherited.sourceName}`} onclick={() => startSetting(environment.id, row.key)}>
-                <span class="env-matrix-inherited-value">{row.secret && !revealed.has(row.key) ? '••••••••' : inherited.row.value || 'empty'}</span>
+                {#if inheritedRef}
+                  <span class="env-matrix-inherited-value">{`${inheritedRef.provider} · ${inheritedRef.path}${inheritedRef.field ? `#${inheritedRef.field}` : ''}${inheritedRef.version ? `@${inheritedRef.version}` : ''}`}</span>
+                {:else}
+                  <span class="env-matrix-inherited-value">{row.secret && !revealed.has(row.key) ? '••••••••' : inherited.row.value || 'empty'}</span>
+                {/if}
                 <span class="env-matrix-inherited-source">{inherited.sourceName}</span>
               </button>
             {:else}
@@ -876,5 +897,21 @@
     padding: var(--space-4) var(--space-2);
     color: var(--text-3);
     font-size: var(--text-body);
+  }
+
+  .env-matrix-linked {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    padding: 0 var(--space-1);
+  }
+
+  .env-matrix-linked.disabled {
+    opacity: 0.55;
+  }
+
+  .env-matrix-linked :global(.secret-chip) {
+    max-width: 100%;
   }
 </style>

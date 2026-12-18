@@ -310,7 +310,7 @@ test.describe('secret providers', () => {
     const browser = popover.getByRole('group', { name: 'Browse secrets' });
     for (const name of ['secret/', 'data/', 'payments/', 'api']) await browser.getByRole('button', { name, exact: true }).click();
     await expect(popover.locator('#secret-link-path')).toHaveValue('secret/data/payments/api');
-    await popover.getByRole('combobox', { name: 'Field' }).fill('token');
+    await popover.getByRole('textbox', { name: 'Field' }).fill('token');
     await popover.getByRole('button', { name: 'Test' }).click();
     await expect(popover).toContainText('12 characters');
     await shot(page, 'secret-link-popover');
@@ -471,6 +471,7 @@ test.describe('secret providers', () => {
     await first.locator('#secret-link-path').fill('secret/data/first');
     await first.getByRole('button', { name: 'Test', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __secretAsyncAudit: { tests: () => Array<{ workspaceId: string }> } }).__secretAsyncAudit.tests().length)).toBe(1);
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Workspace switcher' }).click();
     await page.locator('.workspace-menu-select').filter({ hasText: 'Other Workspace' }).click();
 
@@ -478,6 +479,7 @@ test.describe('secret providers', () => {
     await second.locator('#secret-link-path').fill('secret/data/second');
     await second.getByRole('button', { name: 'Test', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __secretAsyncAudit: { tests: () => Array<{ workspaceId: string }> } }).__secretAsyncAudit.tests().length)).toBe(2);
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Workspace switcher' }).click();
     await page.locator('.workspace-menu-select').filter({ hasText: 'E2E Workspace' }).click();
 
@@ -594,7 +596,7 @@ test.describe('secret providers', () => {
     await paste('arn:aws:secretsmanager:eu-central-1:123456789012:secret:prod/db-AbCdEf#password');
     await expect(path).toHaveValue('arn:aws:secretsmanager:eu-central-1:123456789012:secret:prod/db-AbCdEf');
     await expect(popover.getByRole('button', { name: /Secret provider: AWS EU/ })).toBeVisible();
-    await expect(popover.getByRole('combobox', { name: 'Field' })).toHaveValue('password');
+    await expect(popover.getByRole('textbox', { name: 'Field' })).toHaveValue('password');
     await expect(popover.getByRole('status')).toHaveText('AWS Secrets Manager ARN · aws-eu');
     await shot(page, 'secret-link-pasted-arn');
     await paste('https://other-vault.example.com/v1/secret/data/app');
@@ -698,7 +700,7 @@ test.describe('secret providers', () => {
     const browser = popover.getByRole('group', { name: 'Browse secrets' });
     for (const name of ['secret/', 'data/', 'payments/']) await browser.getByRole('button', { name, exact: true }).click();
     await browser.getByRole('button', { name: 'api', exact: true }).click();
-    await popover.getByRole('combobox', { name: 'Field' }).fill('token');
+    await popover.getByRole('textbox', { name: 'Field' }).fill('token');
     await popover.getByRole('button', { name: 'Test' }).click();
     await expect(popover).toContainText('14 characters');
     await captureDocsScreenshot(page, 'secret-managers-link', popover);
@@ -1153,4 +1155,224 @@ test.describe('Passwork', () => {
       });
     }
   }
+});
+
+test.describe('secret provider UI stability', () => {
+  test('retesting a connection keeps the status banner in place without shifting the form', async ({ page }) => {
+    await installKurloBridge(page);
+    await installSecretProviderBridge(page, { providers: [vaultProvider] });
+    await page.goto('/');
+    await openSecretProviders(page);
+    await page.locator('.secret-provider-open').filter({ hasText: 'Vault prod' }).click();
+
+    const form = page.locator('.secret-provider-form');
+    const banner = form.locator('.secret-banner');
+    const block = form.locator('.settings-block').first();
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('Connected.');
+
+    const beforeTop = (await block.boundingBox())!.y;
+
+    await page.evaluate(() => {
+      const pending: Array<(value: unknown) => void> = [];
+      const app = window.go!.api!.App!;
+      Object.assign(app, {
+        TestSecretProvider: () => new Promise(resolve => pending.push(resolve)),
+      });
+      (window as unknown as { __resolveProviderCheck: (value: unknown) => void }).__resolveProviderCheck = value => pending.shift()?.(value);
+    });
+
+    await form.getByRole('button', { name: 'Test connection' }).click();
+    await expect(form.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveAttribute('aria-busy', 'true');
+    const duringTop = (await block.boundingBox())!.y;
+    expect(Math.abs(duringTop - beforeTop)).toBeLessThanOrEqual(1);
+
+    await page.evaluate(() => {
+      (window as unknown as { __resolveProviderCheck: (value: unknown) => void }).__resolveProviderCheck({
+        providerId: 'vault-prod',
+        ok: true,
+        detail: 'token valid',
+        durationMs: 4,
+      });
+    });
+
+    await expect(banner).toHaveAttribute('aria-busy', 'false');
+    await expect(banner).toContainText('4 ms');
+    const afterTop = (await block.boundingBox())!.y;
+    expect(Math.abs(afterTop - beforeTop)).toBeLessThanOrEqual(1);
+  });
+
+  test('link popover omits native datalist and keeps the result banner while retesting', async ({ page }) => {
+    await openProdEnvironment(page);
+    await page.getByRole('button', { name: 'Link apiToken to a secret manager' }).click();
+
+    const popover = page.getByRole('dialog', { name: 'Link apiToken' });
+    await expect(popover).toBeVisible();
+    await expect(popover.locator('datalist')).toHaveCount(0);
+    await expect(popover.locator('#secret-link-field')).not.toHaveAttribute('list', /.*/);
+
+    await popover.locator('#secret-link-path').fill('secret/data/exists');
+    await popover.locator('#secret-link-field').fill('token');
+    await popover.getByRole('button', { name: 'Test', exact: true }).click();
+
+    const result = popover.locator('.secret-popover-result').first();
+    await expect(result).toBeVisible();
+    await expect(result).toContainText('10 characters');
+    const beforeHeight = (await popover.boundingBox())!.height;
+
+    await installDeferredSecretCalls(page);
+    await popover.getByRole('button', { name: 'Test', exact: true }).click();
+    await expect(popover.getByRole('button', { name: 'Testing…' })).toBeDisabled();
+    await expect(result).toBeVisible();
+    await expect(result).toHaveAttribute('aria-busy', 'true');
+    const duringHeight = (await popover.boundingBox())!.height;
+    expect(Math.abs(duringHeight - beforeHeight)).toBeLessThanOrEqual(1);
+
+    await page.evaluate(() => {
+      const audit = (window as unknown as { __secretAsyncAudit: { resolveTest: (index: number, value: unknown) => void } }).__secretAsyncAudit;
+      audit.resolveTest(0, { ok: true, length: 12, fields: ['token'], durationMs: 5 });
+    });
+
+    await expect(result).toHaveAttribute('aria-busy', 'false');
+    await expect(result).toContainText('12 characters');
+  });
+
+  test('handles 500 environment variables and 500 secret fields without overflowing the popover', async ({ page }) => {
+    const manyVars = Array.from({ length: 500 }, (_, index) => ({
+      id: index + 1,
+      key: `var_${String(index + 1).padStart(3, '0')}`,
+      value: '',
+      enabled: true,
+    }));
+    const manyFields = Object.fromEntries(Array.from({ length: 500 }, (_, index) => [
+      `field_${String(index + 1).padStart(3, '0')}`,
+      `secret-value-${index + 1}`,
+    ]));
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      environments: [{ id: 'env-prod', workspaceId: 'workspace-e2e', name: 'Prod', values: manyVars }],
+      activeEnvironmentId: 'env-prod',
+    });
+    await installSecretProviderBridge(page, {
+      providers: [vaultProvider],
+      secrets: { 'vault-prod:secret/data/huge': manyFields },
+    });
+    await page.setViewportSize({ width: 1120, height: 680 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Environments', exact: true }).click();
+    await page.locator('.environment-item-main').filter({ hasText: 'Prod' }).click();
+
+    await page.getByRole('button', { name: /Show all/i }).click();
+    const lastLink = page.getByRole('button', { name: 'Link var_500 to a secret manager' });
+    await lastLink.scrollIntoViewIfNeeded();
+    await lastLink.click();
+
+    const popover = page.getByRole('dialog', { name: 'Link var_500' });
+    await expect(popover).toBeVisible();
+    await popover.locator('#secret-link-path').fill('secret/data/huge');
+    await popover.getByRole('textbox', { name: 'Field' }).fill('field_001');
+    await popover.getByRole('button', { name: 'Test', exact: true }).click();
+
+    const choices = popover.locator('.secret-field-choices');
+    const result = popover.locator('.secret-popover-result').first();
+    await expect(result).toBeVisible();
+    await expect(choices.locator('button')).toHaveCount(500);
+
+    const choicesBox = await choices.evaluate(el => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
+    expect(choicesBox.scrollHeight).toBeGreaterThan(choicesBox.clientHeight);
+    await expectUnobstructed(result);
+    await expectUnobstructed(popover.getByRole('button', { name: 'Reveal' }));
+    await expectUnobstructed(popover.getByRole('button', { name: 'Link', exact: true }));
+
+    await popover.getByRole('textbox', { name: 'Field' }).fill('field_499');
+    await expect(choices.locator('button')).toHaveCount(500);
+    await popover.getByRole('textbox', { name: 'Field' }).fill('499');
+    await expect(choices.locator('button')).toHaveCount(1);
+    await expect(choices.locator('button').first()).toHaveText('field_499');
+    await choices.locator('button').first().click();
+    await expect(popover.getByRole('textbox', { name: 'Field' })).toHaveValue('field_499');
+  });
+
+  test('bounds 500 imported secret keys in both the import popover and source card', async ({ page }) => {
+    const manyFields = Object.fromEntries(Array.from({ length: 500 }, (_, index) => [
+      `key_${String(index + 1).padStart(3, '0')}`,
+      `val-${index + 1}`,
+    ]));
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      environments: [{ id: 'env-prod', workspaceId: 'workspace-e2e', name: 'Prod', values: [] }],
+      activeEnvironmentId: 'env-prod',
+    });
+    await installSecretProviderBridge(page, {
+      providers: [vaultProvider],
+      secrets: { 'vault-prod:secret/data/huge': manyFields },
+    });
+    await page.setViewportSize({ width: 1120, height: 680 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Environments', exact: true }).click();
+    await page.locator('.environment-item-main').filter({ hasText: 'Prod' }).click();
+
+    await page.getByRole('button', { name: 'Add source' }).click();
+    const popover = page.getByRole('dialog', { name: 'Import from a secret' });
+    await popover.locator('#secret-source-path').fill('secret/data/huge');
+    await popover.getByRole('button', { name: 'Load keys' }).click();
+
+    const result = popover.locator('.secret-popover-result').first();
+    await expect(result).toContainText('500 keys:');
+    await expect(result).toContainText('+488 more');
+    await expectUnobstructed(popover.getByRole('button', { name: 'Import', exact: true }));
+
+    await popover.getByRole('button', { name: 'Import', exact: true }).click();
+    const keysList = page.locator('.secret-source-keys').first();
+    await expect(keysList).toBeVisible();
+    const listBox = await keysList.evaluate(el => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
+    expect(listBox.scrollHeight).toBeGreaterThan(listBox.clientHeight);
+  });
+
+  test('shows linked secret chips in environment matrix view and allows editing them', async ({ page }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      environments: [
+        {
+          id: 'env-base',
+          workspaceId: 'workspace-e2e',
+          name: 'Local',
+          values: [
+            { id: 1, key: 'db_pass', value: '', secret: true, enabled: true, secretRef: { provider: 'vault-prod', path: 'secret/data/exists', field: 'token' } },
+          ],
+        },
+        {
+          id: 'env-child',
+          workspaceId: 'workspace-e2e',
+          name: 'Staging',
+          parentId: 'env-base',
+          values: [],
+        },
+      ],
+      activeEnvironmentId: 'env-base',
+    });
+    await installSecretProviderBridge(page, {
+      providers: [vaultProvider],
+      secrets: { 'vault-prod:secret/data/exists': { token: 'demo-value', login: 'svc_user' } },
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Environments', exact: true }).click();
+    await page.locator('.environment-item-main').filter({ hasText: 'Local' }).first().click();
+    await page.getByRole('radio', { name: 'Matrix' }).click();
+
+    const localCell = page.locator('.env-matrix-cell[data-environment-id="env-base"]').first();
+    await expect(localCell.locator('input')).toHaveCount(0);
+    const chip = localCell.getByRole('button', { name: /Linked to vault-prod · secret\/data\/exists#token/ });
+    await expect(chip).toBeVisible();
+
+    const stagingCell = page.locator('.env-matrix-cell[data-environment-id="env-child"]').first();
+    await expect(stagingCell).toContainText('vault-prod · secret/data/exists#token');
+    await expect(stagingCell).not.toContainText('empty');
+
+    await chip.click();
+    const popover = page.getByRole('dialog', { name: 'Link db_pass' });
+    await expect(popover).toBeVisible();
+    await popover.getByRole('textbox', { name: 'Field' }).fill('login');
+    await popover.getByRole('button', { name: 'Update' }).click();
+    await expect(localCell.getByRole('button', { name: /Linked to vault-prod · secret\/data\/exists#login/ })).toBeVisible();
+  });
 });

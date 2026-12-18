@@ -92,7 +92,7 @@ test.describe('new screens in every theme', () => {
     const browser = popover.getByRole('group', { name: 'Browse secrets' });
     for (const name of ['secret/', 'data/', 'payments/']) await browser.getByRole('button', { name, exact: true }).click();
     await browser.getByRole('button', { name: 'api', exact: true }).click();
-    await popover.getByRole('combobox', { name: 'Field' }).fill('token');
+    await popover.getByRole('textbox', { name: 'Field' }).fill('token');
     await popover.getByRole('button', { name: 'Test' }).click();
     await expect(popover).toContainText('14 characters');
     expect(await audit(page, 'link-popover', '[role="dialog"]')).toEqual([]);

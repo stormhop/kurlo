@@ -19,7 +19,7 @@
     saveProviderCredential, saveSecretProviderConfig, secretProviders,
   } from '../stores/secretProviders.svelte';
   import { normalizePassworkAddress, secretCredentialProblem, validateSecretProviderDraft, type SecretProviderDraft, type SecretProviderDraftErrors } from '../secretProviderValidation';
-  import type { SecretProviderUsage, SecretProviderView } from '../wire';
+  import type { SecretProviderStatus, SecretProviderUsage, SecretProviderView } from '../wire';
 
   let {
     provider,
@@ -152,9 +152,25 @@
   const status = $derived(provider ? secretProviders.statuses[provider.id] : undefined);
   const providerState = $derived(provider ? secretProviderState(provider, status) : 'unknown');
   const statusResult = $derived(status && status !== 'checking' ? status : undefined);
+  let lastStatusResult = $state<SecretProviderStatus | undefined>(undefined);
+  let lastStatusProviderId = '';
+  $effect(() => {
+    const id = provider?.id ?? '';
+    if (id !== lastStatusProviderId) {
+      lastStatusProviderId = id;
+      lastStatusResult = statusResult;
+      return;
+    }
+    if (statusResult) {
+      lastStatusResult = statusResult;
+    } else if (status === undefined) {
+      lastStatusResult = undefined;
+    }
+  });
+  const displayedStatus = $derived(statusResult ?? (status === 'checking' ? lastStatusResult : undefined));
   const passwork = $derived(type === 'passwork' && provider ? passworkConnection(provider.config) : null);
   const destinationChanged = $derived(Boolean(passwork && (normalizePassworkAddress(draft.address) !== passwork.address || draft.authMethod !== passwork.method)));
-  const certificateError = $derived(passwork && statusResult && !statusResult.ok && /certificate/i.test(statusResult.message ?? ''));
+  const certificateError = $derived(passwork && displayedStatus && !displayedStatus.ok && /certificate/i.test(displayedStatus.message ?? ''));
   const fieldErrors: SecretProviderDraftErrors = $derived(validateSecretProviderDraft(draft, type, {
     isNew,
     takenIds: secretProviders.providers.map(item => item.id),
@@ -437,21 +453,21 @@
       <MenuIcon name="warning" />
       <span>Saving a different Passwork address or authentication method will clear the credentials saved on this device. Enter them again after saving.</span>
     </div>
-  {:else if statusResult && !destinationChanged}
-    <div class="secret-banner" class:secret-banner-ok={statusResult.ok} class:secret-banner-error={!statusResult.ok} role="status">
-      <MenuIcon name={statusResult.ok ? 'shield' : 'warning'} />
+  {:else if displayedStatus && !destinationChanged}
+    <div class="secret-banner" class:secret-banner-ok={displayedStatus.ok} class:secret-banner-error={!displayedStatus.ok} class:secret-banner-checking={status === 'checking'} aria-busy={status === 'checking'} role="status">
+      <MenuIcon name={displayedStatus.ok ? 'shield' : 'warning'} />
       <span>
-        {#if statusResult.ok}
+        {#if displayedStatus.ok}
           <strong>Connected.</strong>
-          {type === 'passwork' ? `Account verified in ${statusResult.durationMs} ms. Test a link to check access to an item.` : connectedDetail(statusResult)}
+          {type === 'passwork' ? `Account verified in ${displayedStatus.durationMs} ms. Test a link to check access to an item.` : connectedDetail(displayedStatus)}
         {:else}
-          <strong>{statusResult.kind === 'not_authenticated' ? (type === 'keepassxc' ? 'Not connected.' : 'Sign in required.') : statusResult.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {statusResult.message}
+          <strong>{displayedStatus.kind === 'not_authenticated' ? (type === 'keepassxc' ? 'Not connected.' : 'Sign in required.') : displayedStatus.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {displayedStatus.message}
         {/if}
       </span>
       {#if certificateError}
-        <button class="btn btn-secondary btn-sm" type="button" onclick={showCertificateHelp} disabled={dirty}>How to fix</button>
-      {:else if statusResult.kind === 'tool_missing' && SECRET_TOOL_INSTALL_URLS[type]}
-        <button class="btn btn-ghost btn-sm" type="button" onclick={() => openExternalURL(SECRET_TOOL_INSTALL_URLS[type])}>How to install</button>
+        <button class="btn btn-secondary btn-sm" type="button" onclick={showCertificateHelp} disabled={dirty || status === 'checking'}>How to fix</button>
+      {:else if displayedStatus.kind === 'tool_missing' && SECRET_TOOL_INSTALL_URLS[type]}
+        <button class="btn btn-ghost btn-sm" type="button" onclick={() => openExternalURL(SECRET_TOOL_INSTALL_URLS[type])} disabled={status === 'checking'}>How to install</button>
       {/if}
     </div>
   {/if}

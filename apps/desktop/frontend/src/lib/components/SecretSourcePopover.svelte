@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { innerHeight } from 'svelte/reactivity/window';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -17,13 +16,12 @@
 
   let {
     workspaceId,
-    anchor,
     existing = [],
     onImport,
     onClose,
   }: {
     workspaceId: string;
-    anchor: DOMRect;
+    anchor?: DOMRect;
     existing?: SecretSource[];
     onImport: (source: SecretSource) => void;
     onClose: () => void;
@@ -93,7 +91,6 @@
     const targetWorkspace = workspaceId;
     const targetSource = { provider: source.provider, path: source.path, ...(source.version ? { version: source.version } : {}) };
     loading = true;
-    result = null;
     try {
       const outcome = await loadKeysForSource(targetWorkspace, targetSource);
       if (sequence === loadSequence) result = outcome;
@@ -105,7 +102,6 @@
   }
 
   let height = $state(0);
-  const below = $derived(anchor.bottom + height <= (innerHeight.current ?? 0));
 
   const yaml = $derived([
     'secretSources:',
@@ -123,10 +119,11 @@
     }
   }
 
-  function onPointerDown(event: PointerEvent) {
-    const target = event.target;
-    if (target instanceof Element && (target.closest('.secret-popover') || target.closest('.app-select-menu'))) return;
-    onClose();
+  function keyPreview(keys: string[], keyPrefix: string) {
+    const limit = 12;
+    const shown = keys.slice(0, limit).map(key => `${keyPrefix}${key}`).join(', ');
+    const more = keys.length - limit;
+    return more > 0 ? `${shown}, +${more} more` : shown;
   }
 
   function inputValue(event: Event) {
@@ -134,11 +131,10 @@
   }
 </script>
 
-<svelte:document onpointerdowncapture={onPointerDown} />
-
-<div class="secret-popover" class:below bind:offsetHeight={height} role="dialog" aria-modal="false" aria-labelledby="secret-source-title"
-  style="--anchor-right: {anchor.right}px; --anchor-y: {below ? anchor.bottom : anchor.top}px; --popover-height: {height}px"
-  onkeydown={onKeydown} tabindex="-1" use:portal use:trapFocus>
+<div class="dialog-backdrop" role="presentation" use:portal onmousedown={(event) => event.target === event.currentTarget && onClose()}>
+<div class="secret-popover" bind:offsetHeight={height} role="dialog" aria-modal="true" aria-labelledby="secret-source-title"
+  style="--popover-height: {height}px"
+  onkeydown={onKeydown} tabindex="-1" use:trapFocus>
   <div class="secret-popover-head">
     <h3 id="secret-source-title">Import from a secret</h3>
     <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={onClose} aria-label="Close"><AddCloseIcon /></button>
@@ -187,11 +183,11 @@
       {#if duplicate}
         <div class="secret-popover-result error" role="status"><MenuIcon name="warning" /><span>This environment already imports this secret.</span></div>
       {:else if result}
-        <div class="secret-popover-result" class:ok={result.ok} class:error={!result.ok} role="status">
+        <div class="secret-popover-result" class:ok={result.ok} class:error={!result.ok} class:checking={loading} aria-busy={loading} role="status">
           <MenuIcon name={result.ok ? 'shield' : 'warning'} />
           <span>
             {#if result.ok}
-              {`${result.keys.length} ${result.keys.length === 1 ? 'key' : 'keys'}: ${result.keys.map(key => `${source.prefix ?? ''}${key}`).join(', ')}`}
+              {`${result.keys.length} ${result.keys.length === 1 ? 'key' : 'keys'}: ${keyPreview(result.keys, source.prefix ?? '')}`}
             {:else}
               {result.message}
             {/if}
@@ -208,4 +204,5 @@
       <button class="btn btn-primary btn-sm" type="button" onclick={() => onImport(source)} disabled={!provider || !path.trim() || duplicate || (result !== null && !result.ok)}><MenuIcon name="import" />Import</button>
     </div>
   {/if}
+</div>
 </div>

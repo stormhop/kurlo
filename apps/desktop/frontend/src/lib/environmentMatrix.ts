@@ -1,7 +1,8 @@
 import { mkRow } from './constants';
-import type { Environment, KVRow } from './types/models';
+import { linkedSecretRef } from './linkedSecrets';
+import type { Environment, KVRow, SecretRef } from './types/models';
 
-export type MatrixCell = { index: number; value: string; enabled: boolean } | null;
+export type MatrixCell = { index: number; value: string; enabled: boolean; secretRef?: SecretRef } | null;
 
 export type MatrixRow = {
   key: string;
@@ -47,10 +48,11 @@ export function buildEnvironmentMatrix(environments: Environment[]): MatrixRow[]
         matrixRow = { key, secret: false, cells: Object.fromEntries(environments.map(env => [env.id, null])) };
         rows.set(key, matrixRow);
       }
+      const secretRef = linkedSecretRef(row);
       if (effective.get(key) === index) {
-        matrixRow.cells[environment.id] = { index, value: row.value, enabled: row.enabled };
+        matrixRow.cells[environment.id] = { index, value: row.value, enabled: row.enabled, ...(secretRef ? { secretRef } : {}) };
       }
-      if (row.secret) matrixRow.secret = true;
+      if (row.secret || secretRef) matrixRow.secret = true;
     }
   }
   return [...rows.values()];
@@ -89,7 +91,7 @@ export function renameMatrixKey(environment: Environment, from: string, to: stri
 }
 
 export function setMatrixSecret(environment: Environment, key: string, secret: boolean): KVRow[] {
-  return environment.values.map(row => (row.key.trim() === key ? { ...row, secret } : row));
+  return environment.values.map(row => (row.key.trim() === key ? { ...row, secret: linkedSecretRef(row) ? true : secret } : row));
 }
 
 export function removeMatrixKey(environment: Environment, key: string): KVRow[] {

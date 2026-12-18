@@ -225,34 +225,45 @@
   });
 
 
-  let linkTarget = $state<{ rowId: number; index: number; anchor: DOMRect } | null>(null);
-  const linkRow = $derived(linkTarget && activeEnvironment ? activeEnvironment.values[linkTarget.index] : undefined);
+  let linkTarget = $state<{ environmentId: string; rowId: number; index: number; anchor: DOMRect } | null>(null);
+  const linkEnvironment = $derived(linkTarget ? environments.find(env => env.id === linkTarget?.environmentId) : undefined);
+  const linkRow = $derived(linkTarget && linkEnvironment ? linkEnvironment.values[linkTarget.index] : undefined);
 
   $effect(() => {
-    const workspaceId = activeEnvironment?.workspaceId ?? '';
-    const linked = (activeEnvironment?.values ?? []).some(row => linkedSecretRef(row));
+    const workspaceId = activeEnvironment?.workspaceId ?? environments[0]?.workspaceId ?? '';
+    const linked = environments.some(env => (env.values ?? []).some(row => linkedSecretRef(row)));
     if (workspaceId && linked) void ensureSecretProvidersChecked(workspaceId);
   });
 
-  function openLink(event: MouseEvent, index: number, rowId: number) {
+  function openLink(event: MouseEvent, index: number, rowId: number, environmentId = activeEnvironment?.id ?? '') {
     const target = event.currentTarget;
-    if (!(target instanceof HTMLElement)) return;
-    if (activeEnvironment) void loadSecretProviders(activeEnvironment.workspaceId);
-    linkTarget = { rowId, index, anchor: target.getBoundingClientRect() };
+    if (!(target instanceof HTMLElement) || !environmentId) return;
+    const workspaceId = environments.find(env => env.id === environmentId)?.workspaceId ?? activeEnvironment?.workspaceId ?? '';
+    if (workspaceId) void loadSecretProviders(workspaceId);
+    linkTarget = { environmentId, rowId, index, anchor: target.getBoundingClientRect() };
+  }
+
+  function openMatrixLink(environmentId: string, index: number, event: MouseEvent) {
+    const env = environments.find(item => item.id === environmentId);
+    const row = env?.values[index];
+    if (!row) return;
+    openLink(event, index, row.id, environmentId);
   }
 
   function linkVariable(ref: SecretRef) {
-    if (!activeEnvironment || !linkTarget) return;
-    updateEnvironmentRow(activeEnvironment.id, linkTarget.index, { secretRef: ref, secret: true, value: '' });
+    if (!linkTarget || !linkEnvironment) return;
+    const workspaceId = linkEnvironment.workspaceId;
+    updateEnvironmentRow(linkTarget.environmentId, linkTarget.index, { secretRef: ref, secret: true, value: '' });
     linkTarget = null;
-    void Promise.resolve(saveEnvironment()).then(() => loadSecretProviders(activeEnvironment?.workspaceId ?? ''));
+    void Promise.resolve(saveEnvironment()).then(() => loadSecretProviders(workspaceId));
   }
 
   function unlinkVariable() {
-    if (!activeEnvironment || !linkTarget) return;
-    updateEnvironmentRow(activeEnvironment.id, linkTarget.index, { secretRef: undefined, value: '' });
+    if (!linkTarget || !linkEnvironment) return;
+    const workspaceId = linkEnvironment.workspaceId;
+    updateEnvironmentRow(linkTarget.environmentId, linkTarget.index, { secretRef: undefined, value: '' });
     linkTarget = null;
-    void Promise.resolve(saveEnvironment()).then(() => loadSecretProviders(activeEnvironment?.workspaceId ?? ''));
+    void Promise.resolve(saveEnvironment()).then(() => loadSecretProviders(workspaceId));
   }
 
   function chipTone(ref: SecretRef): 'ok' | 'error' | 'untrusted' | 'loading' {
@@ -312,6 +323,8 @@
       onRename={renameVariable}
       onRemove={removeVariable}
       onOpenEnvironment={(id) => { openEnvironment(id); setEnvironmentView('single'); }}
+      {chipTone}
+      onEditLink={openMatrixLink}
     />
   {:else if activeEnvironment}
     <PageHeader titleLabel={activeEnvironment.name} className="environment-page-head page-header-editable">
@@ -420,29 +433,25 @@
         </div>
       {/each}
       <ShowMore className="environment-show-more" shown={Math.min(valueLimit, pagedEnvironmentRows.data.length)} total={pagedEnvironmentRows.data.length} step={ENVIRONMENT_ROW_STEP} onmore={() => (valueLimit += ENVIRONMENT_ROW_STEP)} onall={() => (valueLimit = pagedEnvironmentRows.data.length)} />
-      {#if linkTarget && linkRow}
-        <SecretLinkPopover
-          variableKey={linkRow.key}
-          current={linkedSecretRef(linkRow)}
-          workspaceId={activeEnvironment.workspaceId}
-          anchor={linkTarget.anchor}
-          onLink={linkVariable}
-          onUnlink={unlinkVariable}
-          onClose={() => (linkTarget = null)}
-        />
-      {/if}
       {#if inheritedRows.length}
         <div class="env-inherited-head">Inherited</div>
         {#each inheritedRows as item (item.key)}
+          {@const inheritedRef = linkedSecretRef(item.row)}
           <div class="kv-row env-kv-row env-inherited-row" data-testid="environment-inherited-row">
             <span></span>
             <span class="env-inherited-key">{item.key}</span>
-            {#if item.row.secret}
+            {#if inheritedRef}
+              <span class="env-type-toggle secret linked"><MenuIcon name="key" />Linked</span>
+              <span class="secret-link-cell">
+                <SecretRefChip secretRef={inheritedRef} tone={chipTone(inheritedRef)} />
+              </span>
+            {:else if item.row.secret}
               <button class="env-type-toggle secret" type="button" onclick={() => toggleInheritedReveal(item.key)}>Secret</button>
+              <span class="env-inherited-value">{!revealedInherited.has(item.key) ? '••••••••' : item.row.value || 'empty'}</span>
             {:else}
               <span class="env-inherited-type">Default</span>
+              <span class="env-inherited-value">{item.row.value || 'empty'}</span>
             {/if}
-            <span class="env-inherited-value">{item.row.secret && !revealedInherited.has(item.key) ? '••••••••' : item.row.value || 'empty'}</span>
             <span class="env-inherited-source">
               <span>from {item.sourceName}</span>
               <button class="btn btn-ghost btn-sm" type="button" aria-label={`Override ${item.key} in ${activeEnvironment.name}`} onclick={() => setMatrixValue(activeEnvironment.id, item.key, item.row.value)}>Override</button>
@@ -460,6 +469,17 @@
       <small class="empty-state-text">Create an environment to reuse variables in URLs, headers, params, auth, and bodies.</small>
       <button class="btn btn-primary" type="button" onclick={createEnvironment}>Create environment</button>
     </div>
+  {/if}
+  {#if linkTarget && linkRow && linkEnvironment}
+    <SecretLinkPopover
+      variableKey={linkRow.key}
+      current={linkedSecretRef(linkRow)}
+      workspaceId={linkEnvironment.workspaceId}
+      anchor={linkTarget.anchor}
+      onLink={linkVariable}
+      onUnlink={unlinkVariable}
+      onClose={() => (linkTarget = null)}
+    />
   {/if}
 </section>
 

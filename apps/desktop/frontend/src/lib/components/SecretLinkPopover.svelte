@@ -1,6 +1,5 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { innerHeight } from 'svelte/reactivity/window';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import ProviderLogo from './ProviderLogo.svelte';
@@ -21,7 +20,6 @@
     variableKey,
     current,
     workspaceId,
-    anchor,
     onLink,
     onUnlink,
     onClose,
@@ -29,7 +27,7 @@
     variableKey: string;
     current?: SecretRef;
     workspaceId: string;
-    anchor: DOMRect;
+    anchor?: DOMRect;
     onLink: (ref: SecretRef) => void;
     onUnlink: () => void;
     onClose: () => void;
@@ -108,6 +106,12 @@
   let result = $state<SecretRefTestResult | null>(null);
   let discoveredFields = $state<string[] | null>(null);
   const fieldChoices = $derived(discoveredFields ?? info?.fieldSuggestions ?? []);
+  const visibleFieldChoices = $derived.by(() => {
+    const query = field.trim().toLowerCase();
+    if (!query || fieldChoices.some(name => name.toLowerCase() === query)) return fieldChoices;
+    const matches = fieldChoices.filter(name => name.toLowerCase().includes(query));
+    return matches.length ? matches : fieldChoices;
+  });
   const fieldProblem = $derived(info?.fieldRequired && !ref.field ? 'Choose a Passwork field.' : '');
   const canLink = $derived(validRef && !testing && result?.ok !== false);
   const canTest = $derived(validRef && !testing && provider?.trusted && secretProviders.workspaceId === workspaceId);
@@ -162,7 +166,6 @@
     const targetWorkspace = workspaceId;
     const targetRef = { ...ref };
     testing = true;
-    result = null;
     try {
       const outcome = await testSecretRef(targetWorkspace, targetRef);
       if (sequence === testSequence) {
@@ -207,7 +210,6 @@
   ].join('\n'));
 
   let height = $state(0);
-  const below = $derived(anchor.bottom + height <= (innerHeight.current ?? 0));
 
   function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
@@ -217,23 +219,18 @@
     }
   }
 
-  function onPointerDown(event: PointerEvent) {
-    const target = event.target;
-    if (target instanceof Element && (target.closest('.secret-popover') || target.closest('.app-select-menu'))) return;
-    onClose();
-  }
-
   function inputValue(event: Event) {
     return event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : '';
   }
 </script>
 
 <svelte:window onblur={hideValue} />
-<svelte:document onpointerdowncapture={onPointerDown} onvisibilitychange={() => { if (document.hidden) hideValue(); }} />
+<svelte:document onvisibilitychange={() => { if (document.hidden) hideValue(); }} />
 
-<div class="secret-popover" class:below bind:offsetHeight={height} role="dialog" aria-modal="false" aria-labelledby="secret-link-title"
-  style="--anchor-right: {anchor.right}px; --anchor-y: {below ? anchor.bottom : anchor.top}px; --popover-height: {height}px"
-  onkeydown={onKeydown} tabindex="-1" use:portal use:trapFocus>
+<div class="dialog-backdrop" role="presentation" use:portal onmousedown={(event) => event.target === event.currentTarget && onClose()}>
+<div class="secret-popover" bind:offsetHeight={height} role="dialog" aria-modal="true" aria-labelledby="secret-link-title"
+  style="--popover-height: {height}px"
+  onkeydown={onKeydown} tabindex="-1" use:trapFocus>
   <div class="secret-popover-head">
     <h3 id="secret-link-title">Link {variableKey || 'variable'}</h3>
     <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={onClose} aria-label="Close"><AddCloseIcon /></button>
@@ -275,10 +272,7 @@
       <div class:secret-popover-pair={Boolean(info?.versionHint)}>
         <div class="secret-popover-field">
           <label for="secret-link-field">Field</label>
-          <input id="secret-link-field" class="field field-mono" list="secret-link-fields" value={field} required={info?.fieldRequired} aria-invalid={Boolean(fieldProblem)} aria-describedby={fieldProblem ? 'secret-link-field-error' : undefined} placeholder={info?.fieldHint ?? 'Field'} oninput={(event) => (explicitField = inputValue(event))} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
-          <datalist id="secret-link-fields">
-            {#each fieldChoices as name (name)}<option value={name}></option>{/each}
-          </datalist>
+          <input id="secret-link-field" class="field field-mono" value={field} required={info?.fieldRequired} aria-invalid={Boolean(fieldProblem)} aria-describedby={fieldProblem ? 'secret-link-field-error' : undefined} placeholder={info?.fieldHint ?? 'Field'} oninput={(event) => (explicitField = inputValue(event))} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
           {#if fieldProblem}<small id="secret-link-field-error" class="secret-path-error" role="alert">{fieldProblem}</small>{/if}
         </div>
         {#if info?.versionHint}
@@ -288,15 +282,15 @@
           </label>
         {/if}
       </div>
-      {#if fieldChoices.length}
+      {#if visibleFieldChoices.length}
         <div class="secret-field-choices" role="group" aria-label="Suggested fields">
-          {#each fieldChoices as name (name)}
+          {#each visibleFieldChoices as name (name)}
             <button type="button" class="btn btn-secondary btn-sm" aria-pressed={field === name} onclick={() => chooseField(name)}>{name}</button>
           {/each}
         </div>
       {/if}
       {#if result}
-        <div class="secret-popover-result" class:ok={result.ok} class:error={!result.ok} role="status">
+        <div class="secret-popover-result" class:ok={result.ok} class:error={!result.ok} class:checking={testing} aria-busy={testing} role="status">
           <MenuIcon name={result.ok ? 'shield' : 'warning'} />
           <span>
             {#if result.ok}
@@ -309,7 +303,7 @@
             {#if revealed}
               <button class="btn btn-ghost btn-sm" type="button" onclick={hideValue}><MenuIcon name="eye" />Hide</button>
             {:else}
-              <button class="btn btn-ghost btn-sm" type="button" onclick={reveal}><MenuIcon name="eye" />Reveal</button>
+              <button class="btn btn-ghost btn-sm" type="button" onclick={reveal} disabled={testing}><MenuIcon name="eye" />Reveal</button>
             {/if}
           {/if}
         </div>
@@ -332,4 +326,5 @@
       <button class="btn btn-primary btn-sm" type="button" onclick={() => onLink(ref)} disabled={!canLink}><MenuIcon name="link" />{current ? 'Update' : 'Link'}</button>
     </div>
   {/if}
+</div>
 </div>
