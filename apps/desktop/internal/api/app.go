@@ -83,21 +83,21 @@ type requestCancel struct {
 func NewApp() *App {
 	jars := newCookieJarRegistry()
 	return &App{
-		quit:           newQuitGate(),
-		requestCancels: make(map[string]requestCancel),
+		quit:            newQuitGate(),
+		requestCancels:  make(map[string]requestCancel),
 		binaryBodies:    newBinaryResponseCache(),
 		pagedTextBodies: newPagedTextResponseCache(),
-		mcpSessions:    newMCPSessionRegistry(),
-		mcpStdio:       newMCPStdioPool(),
-		state:          state.New(),
-		cookieJars:     jars,
-		preflightCache: newPreflightCache(),
-		sse:            newSSEManager(jars),
-		ws:             newWebSocketManager(jars),
-		sio:            newSocketIOManager(jars),
-		mqtt:           newMqttManager(),
-		mock:           newMockServer(),
-		cookieSync:     newCookieSyncServer(jars),
+		mcpSessions:     newMCPSessionRegistry(),
+		mcpStdio:        newMCPStdioPool(),
+		state:           state.New(),
+		cookieJars:      jars,
+		preflightCache:  newPreflightCache(),
+		sse:             newSSEManager(jars),
+		ws:              newWebSocketManager(jars),
+		sio:             newSocketIOManager(jars),
+		mqtt:            newMqttManager(),
+		mock:            newMockServer(),
+		cookieSync:      newCookieSyncServer(jars),
 	}
 }
 

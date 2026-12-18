@@ -212,11 +212,10 @@
   let height = $state(0);
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    }
+    if (event.defaultPrevented || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
   }
 
   function inputValue(event: Event) {
@@ -224,13 +223,13 @@
   }
 </script>
 
-<svelte:window onblur={hideValue} />
+<svelte:window onblur={hideValue} onkeydown={onKeydown} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) hideValue(); }} />
 
 <div class="dialog-backdrop" role="presentation" use:portal onmousedown={(event) => event.target === event.currentTarget && onClose()}>
 <div class="secret-popover" bind:offsetHeight={height} role="dialog" aria-modal="true" aria-labelledby="secret-link-title"
   style="--popover-height: {height}px"
-  onkeydown={onKeydown} tabindex="-1" use:trapFocus>
+  tabindex="-1" use:trapFocus>
   <div class="secret-popover-head">
     <h3 id="secret-link-title">Link {variableKey || 'variable'}</h3>
     <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={onClose} aria-label="Close"><AddCloseIcon /></button>
