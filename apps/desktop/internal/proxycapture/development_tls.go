@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 type Config struct {
@@ -190,6 +192,10 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 func (s *session) newTransport(config *tls.Config) *http.Transport {
 	if config == nil && upstreamRoots != nil {
 		config = &tls.Config{RootCAs: upstreamRoots}
+	} else if config == nil {
+		if roots := netcfg.RootCAs(); roots != nil {
+			config = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
+		}
 	}
 	return &http.Transport{DialContext: s.dial, TLSClientConfig: config, DisableCompression: true, MaxIdleConns: 64, IdleConnTimeout: 60 * time.Second, ResponseHeaderTimeout: 60 * time.Second, TLSHandshakeTimeout: 15 * time.Second}
 }

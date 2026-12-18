@@ -7,19 +7,21 @@ import (
 	"path/filepath"
 	"reflect"
 	goruntime "runtime"
+	"strings"
 	"testing"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
-func setUpdatePolicyForTest(t *testing.T, state updatePolicyState) {
+func setAppPolicyForTest(t *testing.T, state appPolicyState) {
 	t.Helper()
-	prev := updatePolicyOverride
-	updatePolicyOverride = func() updatePolicyState { return state }
-	t.Cleanup(func() { updatePolicyOverride = prev })
+	prev := appPolicyOverride
+	appPolicyOverride = func() appPolicyState { return state }
+	t.Cleanup(func() { appPolicyOverride = prev })
 }
 
-func TestResolveUpdatePolicyFromEnv(t *testing.T) {
+func TestResolveAppPolicyFromEnv(t *testing.T) {
 	cases := []struct {
 		raw      string
 		disabled bool
@@ -35,7 +37,7 @@ func TestResolveUpdatePolicyFromEnv(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		got := resolveUpdatePolicy("linux", func(k string) string {
+		got := resolveAppPolicy("linux", func(k string) string {
 			if k == disableUpdatesEnvVar {
 				return tc.raw
 			}
@@ -91,7 +93,7 @@ func TestPolicyCandidatePathsByPlatform(t *testing.T) {
 	}
 }
 
-func TestResolveUpdatePolicyFromFiles(t *testing.T) {
+func TestResolveAppPolicyFromFiles(t *testing.T) {
 	files := map[string]string{
 		"/etc/kurlo/policy.json": `{"disableUpdates": false, "futureFlag": 123}`,
 		"/opt/kurlo/policy.json": `{"disableUpdates": true, "unknown": "ignored"}`,
@@ -104,13 +106,13 @@ func TestResolveUpdatePolicyFromFiles(t *testing.T) {
 		return []byte(raw), nil
 	}
 
-	got := resolveUpdatePolicy("linux", nil, "/opt/kurlo/kurlo", "", read)
+	got := resolveAppPolicy("linux", nil, "/opt/kurlo/kurlo", "", read)
 	if !got.Disabled || got.Source != updateDisabledByPolicy {
 		t.Fatalf("got %+v, want disabled by policy", got)
 	}
 
 	files["/opt/kurlo/policy.json"] = `{broken json`
-	got = resolveUpdatePolicy("linux", nil, "/opt/kurlo/kurlo", "", read)
+	got = resolveAppPolicy("linux", nil, "/opt/kurlo/kurlo", "", read)
 	if got.Disabled || got.Source != "" {
 		t.Fatalf("broken json should be ignored, got %+v", got)
 	}
@@ -122,7 +124,7 @@ func TestReadPolicyFileFromDisk(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"disableUpdates": true}`), 0644); err != nil {
 		t.Fatal(err)
 	}
-	got := resolveUpdatePolicy(goruntime.GOOS, nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
+	got := resolveAppPolicy(goruntime.GOOS, nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
 	if !got.Disabled || got.Source != updateDisabledByPolicy {
 		t.Fatalf("got %+v, want disabled by policy", got)
 	}
@@ -134,7 +136,7 @@ func TestReadPolicyFileFromDisk(t *testing.T) {
 	if err := os.WriteFile(path, oversized, 0644); err != nil {
 		t.Fatal(err)
 	}
-	got = resolveUpdatePolicy(goruntime.GOOS, nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
+	got = resolveAppPolicy(goruntime.GOOS, nil, filepath.Join(dir, "kurlo"), "", readPolicyFile)
 	if got.Disabled {
 		t.Fatalf("oversized policy file should be ignored, got %+v", got)
 	}
@@ -156,7 +158,7 @@ func TestAppUpdatePolicyBlocksCheckAndApply(t *testing.T) {
 	updateMetadataHTTPClient = server.Client()
 	t.Cleanup(func() { updateMetadataHTTPClient = prevClient })
 
-	setUpdatePolicyForTest(t, updatePolicyState{Disabled: true, Source: updateDisabledByPolicy})
+	setAppPolicyForTest(t, appPolicyState{Disabled: true, Source: updateDisabledByPolicy})
 
 	app := NewApp()
 	info := app.AppInfo()
@@ -176,8 +178,81 @@ func TestAppUpdatePolicyBlocksCheckAndApply(t *testing.T) {
 		t.Fatalf("ApplyUpdate() = %q, want policy error", errMsg)
 	}
 
-	setUpdatePolicyForTest(t, updatePolicyState{Disabled: true, Source: updateDisabledByEnv})
+	setAppPolicyForTest(t, appPolicyState{Disabled: true, Source: updateDisabledByEnv})
 	if errMsg := app.ApplyUpdate(model.UpdateInfo{Version: "9.9.9"}); errMsg != "Updates are disabled by KURLO_DISABLE_UPDATES." {
 		t.Fatalf("ApplyUpdate() = %q, want env error", errMsg)
+	}
+}
+
+func TestResolveAppPolicyMirrorAndCertificates(t *testing.T) {
+	files := map[string]string{
+		"/etc/kurlo/policy.json": `{"updateUrl": "https://repo.corp.test/kurlo/latest.json", "caCertificates": ["/etc/ssl/corp-root.pem", "certs/issuing.pem", " "]}`,
+		"/opt/kurlo/policy.json": `{"updateUrl": "https://portable.test/latest.json", "caCertificates": ["portable.pem"]}`,
+	}
+	read := func(path string) ([]byte, error) {
+		raw, ok := files[path]
+		if !ok {
+			return nil, os.ErrNotExist
+		}
+		return []byte(raw), nil
+	}
+
+	got := resolveAppPolicy("linux", nil, "/opt/kurlo/kurlo", "", read)
+	if got.Disabled || got.UpdateURL != "https://repo.corp.test/kurlo/latest.json" || got.UpdateURLSource != updateDisabledByPolicy || got.UpdateURLError != "" {
+		t.Fatalf("mirror = %+v", got)
+	}
+	wantCerts := []netcfg.CertificateSource{
+		{Path: "/etc/ssl/corp-root.pem", Source: netcfg.SourcePolicy},
+		{Path: "/etc/kurlo/certs/issuing.pem", Source: netcfg.SourcePolicy},
+		{Path: "/opt/kurlo/portable.pem", Source: netcfg.SourcePolicy},
+	}
+	if !reflect.DeepEqual(got.CACertificates, wantCerts) {
+		t.Fatalf("certificates = %#v, want %#v", got.CACertificates, wantCerts)
+	}
+
+	env := map[string]string{
+		updateURLEnvVar:    "https://env.corp.test/latest.json",
+		extraCACertsEnvVar: "/a.pem: /b.pem",
+	}
+	got = resolveAppPolicy("linux", func(k string) string { return env[k] }, "/opt/kurlo/kurlo", "", read)
+	if got.UpdateURL != "https://env.corp.test/latest.json" || got.UpdateURLSource != updateDisabledByEnv {
+		t.Fatalf("env mirror should win, got %+v", got)
+	}
+	if len(got.CACertificates) != 5 || got.CACertificates[0] != (netcfg.CertificateSource{Path: "/a.pem", Source: netcfg.SourceEnv}) || got.CACertificates[1].Path != "/b.pem" {
+		t.Fatalf("env certificates = %#v", got.CACertificates)
+	}
+
+	winFiles := map[string]string{`C:\ProgramData\Kurlo\policy.json`: `{"caCertificates": ["corp.pem", "D:\\certs\\root.cer", "\\\\share\\ca.pem"]}`}
+	got = resolveAppPolicy("windows", func(k string) string {
+		if k == extraCACertsEnvVar {
+			return `C:\one.pem;C:\two.pem`
+		}
+		return ""
+	}, `C:\Tools\kurlo.exe`, "", func(p string) ([]byte, error) {
+		if raw, ok := winFiles[p]; ok {
+			return []byte(raw), nil
+		}
+		return nil, os.ErrNotExist
+	})
+	wantWin := []string{`C:\one.pem`, `C:\two.pem`, `C:\ProgramData\Kurlo\corp.pem`, `D:\certs\root.cer`, `\\share\ca.pem`}
+	var gotWin []string
+	for _, c := range got.CACertificates {
+		gotWin = append(gotWin, c.Path)
+	}
+	if !reflect.DeepEqual(gotWin, wantWin) {
+		t.Fatalf("windows certificates = %#v, want %#v", gotWin, wantWin)
+	}
+
+	for raw, want := range map[string]string{
+		"http://repo.corp.test/latest.json":          "must use https",
+		"https://user:pw@repo.corp.test/latest.json": "must not contain credentials",
+		"https://repo.corp.test/kurlo/":              "must point to latest.json",
+		"repo.corp.test/latest.json":                 "not a valid URL",
+	} {
+		files["/etc/kurlo/policy.json"] = `{"updateUrl": "` + raw + `"}`
+		got = resolveAppPolicy("linux", nil, "/usr/bin/kurlo", "", read)
+		if !strings.Contains(got.UpdateURLError, want) || got.mirror() != nil {
+			t.Fatalf("updateUrl %q: got %+v, want error containing %q", raw, got, want)
+		}
 	}
 }

@@ -87,7 +87,7 @@ func (s *mcpServer) importSource(ctx context.Context, args mcpImportArgs) (strin
 		if err != nil || !importHTTPURL(parsed) {
 			return "", "", fmt.Errorf("provide an HTTP or HTTPS URL without embedded credentials")
 		}
-		client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		client := &http.Client{Timeout: 30 * time.Second, Transport: appHTTPTransport, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 || !importHTTPURL(req.URL) || !strings.EqualFold(req.URL.Hostname(), parsed.Hostname()) {
 				return fmt.Errorf("spec URL redirected outside the approved host or exceeded five redirects")
 			}

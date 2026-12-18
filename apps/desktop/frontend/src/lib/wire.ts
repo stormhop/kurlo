@@ -10,6 +10,9 @@ export type PerformanceSample = Omit<Wire<model.PerformanceSample>, 'totalCpuPer
 export type PerformanceProcess = Omit<Wire<model.PerformanceProcess>, 'cpuPercent' | 'memoryBytes' | 'uptimeSeconds'> & { cpuPercent?: number | null; memoryBytes?: number | null; uptimeSeconds?: number | null };
 
 export type AppInfo = Wire<model.AppInfo>;
+export type NetworkSettings = Wire<model.NetworkSettings>;
+export type CertificateInfo = Wire<model.CertificateInfo>;
+export type CertificateFileInfo = Wire<model.CertificateFileInfo>;
 export type AiConnection = Wire<model.AiConnection>;
 export type AiConnectionsState = Wire<model.AiConnectionsState>;
 export type AiConnectionInput = Wire<model.AiConnectionInput>;

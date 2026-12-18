@@ -5,6 +5,8 @@ description: "Set the app-wide proxy and see which proxy setting a request uses.
 
 Behind a corporate proxy, set it once in Settings and every request uses it. A collection or a single request can still go through a different proxy.
 
+The app-wide proxy also carries Kurlo's own connections: AI connections and the Kurlo agent, secret managers, API specs fetched from a URL, MCP sign-in and update checks. With **Off** and **System** they follow the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables, as they did before, and connect directly when none is set.
+
 ## Global modes
 
 Open **Settings -> Proxy** and choose:
@@ -13,7 +15,7 @@ Open **Settings -> Proxy** and choose:
 
 | Mode | Behavior |
 |------|----------|
-| **Off** | Connect directly. Environment proxy variables are ignored. |
+| **Off** | Requests connect directly and ignore the environment proxy variables. Kurlo's own connections still follow them. |
 | **On** | Use the custom HTTP, HTTPS, or SOCKS5 proxy configured below. |
 | **System** | Use the standard `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` environment behavior. |
 

@@ -32,7 +32,7 @@ const (
 
 var aiConnectionHTTPClient = &http.Client{
 	Timeout:   aiConnectionTimeout,
-	Transport: &http.Transport{Proxy: http.ProxyFromEnvironment},
+	Transport: appHTTPTransport,
 }
 
 type aiLocalCandidate struct {

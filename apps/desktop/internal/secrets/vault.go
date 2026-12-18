@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 const maxVaultResponseBytes = 1 << 20
@@ -41,7 +43,6 @@ type vaultResponse struct {
 }
 
 func newVaultProvider(config ProviderConfig, credentials Credentials, env Environment) (*vaultProvider, error) {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 	if config.SkipTLSVerify {
 		tlsConfig.InsecureSkipVerify = true
@@ -61,8 +62,9 @@ func newVaultProvider(config ProviderConfig, credentials Credentials, env Enviro
 		}
 		tlsConfig.RootCAs = pool
 	}
-	transport.TLSClientConfig = tlsConfig
-	transport.Proxy = http.ProxyFromEnvironment
+	transport := netcfg.NewTransport(netcfg.TransportOptions{Configure: func(t *http.Transport) {
+		t.TLSClientConfig = netcfg.ApplyRoots(tlsConfig.Clone())
+	}})
 	return &vaultProvider{
 		config:      config,
 		credentials: credentials,

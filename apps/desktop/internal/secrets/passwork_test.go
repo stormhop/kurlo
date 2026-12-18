@@ -25,6 +25,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 const (
@@ -889,7 +891,7 @@ func TestPassworkTLS(t *testing.T) {
 	config.SkipTLSVerify = true
 	config.CACert = "private-response"
 	p := newPassworkTestProvider(t, config, nil, Environment{})
-	transport := p.client.Transport.(*http.Transport)
+	transport := p.client.Transport.(*netcfg.Transport).Current()
 	if transport.TLSClientConfig.MinVersion != tls.VersionTLS12 || transport.TLSClientConfig.InsecureSkipVerify || transport.TLSClientConfig.RootCAs != nil || transport.Proxy == nil || !transport.ForceAttemptHTTP2 || transport.TLSHandshakeTimeout <= 0 {
 		t.Fatal("unsafe TLS defaults")
 	}
@@ -944,7 +946,7 @@ func TestPassworkNoRedirects(t *testing.T) {
 	p := newPassworkTestProvider(t, config, nil, Environment{})
 	pool := x509.NewCertPool()
 	pool.AddCert(server.Certificate())
-	p.client.Transport.(*http.Transport).TLSClientConfig.RootCAs = pool
+	p.client.Transport.(*netcfg.Transport).Current().TLSClientConfig.RootCAs = pool
 	count := int32(0)
 	for _, code := range []int32{300, 301, 302, 303, 304, 307, 308, 399} {
 		status.Store(code)

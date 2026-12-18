@@ -3972,6 +3972,9 @@ export namespace model {
 	    packaged: boolean;
 	    updatesDisabled?: boolean;
 	    updatesDisabledSource?: string;
+	    updateMirror?: string;
+	    updateMirrorSource?: string;
+	    updateMirrorError?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppInfo(source);
@@ -3986,9 +3989,67 @@ export namespace model {
 	        this.packaged = source["packaged"];
 	        this.updatesDisabled = source["updatesDisabled"];
 	        this.updatesDisabledSource = source["updatesDisabledSource"];
+	        this.updateMirror = source["updateMirror"];
+	        this.updateMirrorSource = source["updateMirrorSource"];
+	        this.updateMirrorError = source["updateMirrorError"];
 	    }
 	}
 	
+	
+	export class CertificateInfo {
+	    subject: string;
+	    issuer: string;
+	    expiresAt: string;
+	    expired?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new CertificateInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.subject = source["subject"];
+	        this.issuer = source["issuer"];
+	        this.expiresAt = source["expiresAt"];
+	        this.expired = source["expired"];
+	    }
+	}
+	export class CertificateFileInfo {
+	    path: string;
+	    source: string;
+	    certificates: CertificateInfo[];
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CertificateFileInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.source = source["source"];
+	        this.certificates = this.convertValues(source["certificates"], CertificateInfo);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	export class CodexRateWindow {
 	    usedPercent: number;
@@ -5743,6 +5804,24 @@ export namespace model {
 	}
 	
 	
+	export class NetworkSettings {
+	    proxyMode: string;
+	    proxyUrl: string;
+	    proxyBypass: string;
+	    caCertificates: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new NetworkSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.proxyMode = source["proxyMode"];
+	        this.proxyUrl = source["proxyUrl"];
+	        this.proxyBypass = source["proxyBypass"];
+	        this.caCertificates = source["caCertificates"];
+	    }
+	}
 	export class OAuth2TokenResponse {
 	    access_token: string;
 	    token_type: string;

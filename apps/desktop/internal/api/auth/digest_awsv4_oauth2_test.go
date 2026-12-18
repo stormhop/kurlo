@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 func TestDigestAnswersAChallengeAmongSeveral(t *testing.T) {
@@ -77,11 +79,18 @@ func TestS3SendsThePathItSigns(t *testing.T) {
 	}
 }
 
-func TestOAuth2ClientsUseTheEnvironmentProxy(t *testing.T) {
+func TestOAuth2ClientsUseTheAppProxy(t *testing.T) {
 	for _, insecure := range []bool{false, true} {
-		transport, ok := oauth2HTTPClient(model.AuthConfig{OAuth2InsecureSkipVerify: insecure}).Transport.(*http.Transport)
-		if !ok || transport.Proxy == nil {
-			t.Errorf("insecure=%v: the token client ignores the proxy environment", insecure)
+		shared, ok := oauth2HTTPClient(model.AuthConfig{OAuth2InsecureSkipVerify: insecure}).Transport.(*netcfg.Transport)
+		if !ok {
+			t.Fatalf("insecure=%v: the token client does not use the app transport", insecure)
+		}
+		transport := shared.Current()
+		if transport.Proxy == nil {
+			t.Errorf("insecure=%v: the token client ignores the app proxy", insecure)
+		}
+		if transport.TLSClientConfig.InsecureSkipVerify != insecure {
+			t.Errorf("insecure=%v: InsecureSkipVerify = %v", insecure, transport.TLSClientConfig.InsecureSkipVerify)
 		}
 	}
 }

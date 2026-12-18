@@ -32,6 +32,8 @@ export function AppIcon():Promise<string>;
 
 export function AppInfo():Promise<model.AppInfo>;
 
+export function ApplyNetworkSettings(arg1:model.NetworkSettings):Promise<Array<model.CertificateFileInfo>>;
+
 export function ApplyUpdate(arg1:model.UpdateInfo):Promise<string>;
 
 export function ApproveCookieSyncPairing(arg1:string):Promise<model.CookieSyncStatus>;
@@ -57,6 +59,8 @@ export function CancelRequest(arg1:string):Promise<void>;
 export function CheckForUpdate():Promise<model.UpdateCheckResult>;
 
 export function CheckWorkspaceYAML(arg1:string,arg2:string):Promise<api.WorkspaceYAMLCheckResult>;
+
+export function ChooseCertificateFile():Promise<string>;
 
 export function ChooseEnvFileToImport():Promise<api.EnvFileImportResult>;
 
@@ -301,6 +305,8 @@ export function MqttPublish(arg1:string,arg2:model.MqttPublishMessage):Promise<m
 export function MqttSubscribe(arg1:string,arg2:model.MqttTopic):Promise<model.MqttResult>;
 
 export function MqttUnsubscribe(arg1:string,arg2:string):Promise<model.MqttResult>;
+
+export function NetworkCertificates():Promise<Array<model.CertificateFileInfo>>;
 
 export function OpenDirectoryDialog(arg1:string):Promise<string>;
 

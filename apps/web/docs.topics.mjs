@@ -233,6 +233,7 @@ export const DOCS_TOPICS = {
     ['storage', 'Default location and data'],
     ['appearance', 'Appearance'],
     ['proxy', 'Proxy'],
+    ['certificates', 'Certificates'],
     ['ai', 'AI connections'],
     ['shortcuts', 'Shortcuts'],
     ['updates', 'Updates and support'],

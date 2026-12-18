@@ -101,6 +101,7 @@ func NewApp() *App {
 
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	applyCertificateSources(nil)
 	go a.restoreAppIcon()
 	linkedSecrets.manager.SetBrowser(a.openAuthorizeURL)
 	a.prefetchWorkspace()
@@ -177,8 +178,8 @@ func (a *App) BeforeClose(ctx context.Context) bool {
 }
 
 func (a *App) AppInfo() model.AppInfo {
-	policy := currentUpdatePolicy()
-	return model.AppInfo{
+	policy := currentAppPolicy()
+	info := model.AppInfo{
 		Name:                  "Kurlo",
 		Version:               appVersion,
 		Runtime:               goruntime.GOOS + "/" + goruntime.GOARCH,
@@ -187,6 +188,12 @@ func (a *App) AppInfo() model.AppInfo {
 		UpdatesDisabled:       policy.Disabled,
 		UpdatesDisabledSource: policy.Source,
 	}
+	if !policy.Disabled && policy.UpdateURL != "" {
+		info.UpdateMirror = policy.UpdateURL
+		info.UpdateMirrorSource = policy.UpdateURLSource
+		info.UpdateMirrorError = policy.UpdateURLError
+	}
+	return info
 }
 
 func (a *App) Show() {
@@ -637,8 +644,12 @@ func isDevBuild() bool {
 }
 
 func (a *App) CheckForUpdate() model.UpdateCheckResult {
-	if isDevBuild() || currentUpdatePolicy().Disabled {
+	policy := currentAppPolicy()
+	if isDevBuild() || policy.Disabled {
 		return model.UpdateCheckResult{}
+	}
+	if policy.UpdateURLError != "" {
+		return model.UpdateCheckResult{Error: "Could not check for updates. " + policy.UpdateURLError + "."}
 	}
 	ctx, cancel := context.WithTimeout(updateBaseContext(a.ctx), updateMetadataTimeout)
 	defer cancel()
@@ -656,8 +667,12 @@ func (a *App) CheckForUpdate() model.UpdateCheckResult {
 }
 
 func (a *App) ApplyUpdate(info model.UpdateInfo) string {
-	if policy := currentUpdatePolicy(); policy.Disabled {
+	policy := currentAppPolicy()
+	if policy.Disabled {
 		return updateDisabledMessage(policy.Source)
+	}
+	if policy.UpdateURLError != "" {
+		return "Could not install the update. " + policy.UpdateURLError + "."
 	}
 	if isDevBuild() {
 		return "Updates are disabled in development builds. Install a release build to receive updates."

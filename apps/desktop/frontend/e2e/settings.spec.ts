@@ -754,3 +754,116 @@ test('saves the default location from the field without a separate Save button',
   await expect(field.locator('xpath=..').getByRole('button', { name: 'Save' })).toHaveCount(0);
   await expect(field.locator('xpath=..').getByRole('button', { name: 'Browse' })).toBeVisible();
 });
+
+test.describe('Restricted networks', () => {
+  test('adds and removes CA certificates and sends the app proxy to the backend', async ({ page }) => {
+    await installKurloBridge(page, '', 'darwin/e2e', false, null, { preserveStorage: true });
+    await page.addInitScript(() => {
+      const app = (window as any).go.api.App;
+      const state = (window as any).__kurloE2E;
+      const known: Record<string, { subject: string; expiresAt: string; expired?: boolean }> = {
+        '/Library/Kurlo/managed-root.pem': { subject: 'Managed Root CA', expiresAt: '2030-05-01T00:00:00Z' },
+        '/Users/e2e/certs/corp-root.pem': { subject: 'Corp Root CA', expiresAt: '2031-12-18T00:00:00Z' },
+        '/Users/e2e/certs/old-issuing.cer': { subject: 'Old Issuing CA', expiresAt: '2026-01-01T00:00:00Z', expired: true },
+      };
+      const picks = ['/Users/e2e/certs/corp-root.pem', '/Users/e2e/certs/old-issuing.cer'];
+      app.ApplyNetworkSettings = async (settings: any) => {
+        state.calls.push(`ApplyNetworkSettings:${JSON.stringify(settings)}`);
+        const describe = (path: string, source: string) => {
+          const cert = known[path];
+          return cert
+            ? { path, source, certificates: [{ subject: cert.subject, issuer: cert.subject, expiresAt: cert.expiresAt, expired: !!cert.expired }] }
+            : { path, source, certificates: [], error: `${path} not found` };
+        };
+        return [describe('/Library/Kurlo/managed-root.pem', 'policy'), ...settings.caCertificates.map((path: string) => describe(path, 'user'))];
+      };
+      app.ChooseCertificateFile = async () => {
+        const index = Number(sessionStorage.getItem('e2e.certPick') ?? '0');
+        sessionStorage.setItem('e2e.certPick', String(index + 1));
+        return picks[index] ?? '';
+      };
+    });
+    const lastNetworkSettings = async () => {
+      const calls: string[] = await page.evaluate(() => (window as any).__kurloE2E.calls);
+      const last = calls.filter(call => call.startsWith('ApplyNetworkSettings:')).pop();
+      return last ? JSON.parse(last.slice('ApplyNetworkSettings:'.length)) : null;
+    };
+
+    await page.goto('/');
+    await expect.poll(lastNetworkSettings).toEqual({ proxyMode: 'off', proxyUrl: '', proxyBypass: '', caCertificates: [] });
+
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'Certificates', exact: true }).click();
+    const panel = page.locator('#settings-panel-certificates');
+    const managed = panel.getByTestId('managed-certificates');
+    await expect(managed).toContainText('managed-root.pem');
+    await expect(managed).toContainText('Managed Root CA');
+    await expect(managed).toContainText('System policy');
+    await expect(managed.getByRole('button')).toHaveCount(0);
+    const mine = panel.getByTestId('user-certificates');
+    await expect(mine).toContainText('No certificates added');
+
+    await mine.getByRole('button', { name: 'Add certificate' }).click();
+    await expect(mine).toContainText('corp-root.pem');
+    await expect(mine).toContainText('Corp Root CA · expires');
+    await mine.getByRole('button', { name: 'Add certificate' }).click();
+    await expect(mine.locator('.cert-problem')).toContainText('Old Issuing CA · expired');
+    await expect.poll(async () => (await lastNetworkSettings())?.caCertificates).toEqual(['/Users/e2e/certs/corp-root.pem', '/Users/e2e/certs/old-issuing.cer']);
+    await page.locator('#boot-screen').waitFor({ state: 'hidden' });
+    await page.mouse.move(0, 0);
+    await reviewShot(page.locator('.settings-modal'), { path: join(tmpdir(), 'kurlo-certificates-settings.png'), animations: 'disabled' });
+    await captureDocsScreenshot(page, 'settings-certificates');
+
+    await page.reload();
+    await expect.poll(async () => (await lastNetworkSettings())?.caCertificates).toEqual(['/Users/e2e/certs/corp-root.pem', '/Users/e2e/certs/old-issuing.cer']);
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'Certificates', exact: true }).click();
+    await page.getByTestId('user-certificates').getByRole('button', { name: 'Remove old-issuing.cer' }).click();
+    await expect(page.getByTestId('user-certificates')).not.toContainText('old-issuing.cer');
+    await expect.poll(async () => (await lastNetworkSettings())?.caCertificates).toEqual(['/Users/e2e/certs/corp-root.pem']);
+
+    await page.getByRole('tab', { name: 'Proxy', exact: true }).click();
+    await expect(page.locator('#settings-panel-proxy')).toContainText('AI connections, secret managers and update checks');
+    await page.getByRole('radio', { name: 'On', exact: true }).check();
+    await page.locator('#proxy-hostname').fill('proxy.corp.test');
+    await page.locator('#proxy-port').fill('3128');
+    await page.locator('#proxy-bypass').fill('localhost, .internal');
+    await expect.poll(lastNetworkSettings).toEqual({
+      proxyMode: 'on',
+      proxyUrl: 'http://proxy.corp.test:3128',
+      proxyBypass: 'localhost, .internal',
+      caCertificates: ['/Users/e2e/certs/corp-root.pem'],
+    });
+  });
+
+  test('shows the internal update mirror in About', async ({ page }) => {
+    await installKurloBridge(page, '', 'linux/e2e', false);
+    await page.addInitScript(() => {
+      const app = (window as any).go.api.App;
+      app.AppInfo = async () => ({
+        name: 'Kurlo', version: '3.3.3', runtime: 'linux/e2e', goVersion: 'e2e', packaged: false,
+        updateMirror: sessionStorage.getItem('e2e.mirror') ?? 'https://repo.corp.test/kurlo/latest.json',
+        updateMirrorSource: 'policy',
+        updateMirrorError: sessionStorage.getItem('e2e.mirrorError') ?? '',
+      });
+    });
+    await page.goto('/');
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'About', exact: true }).click();
+    const row = page.getByTestId('update-source-row');
+    await expect(row).toContainText('Update source');
+    await expect(row).toContainText('repo.corp.test · Managed by system policy.');
+    await expect(page.locator('#settings-panel-about').getByRole('button', { name: 'Check for updates' })).toBeVisible();
+    await page.locator('#boot-screen').waitFor({ state: 'hidden' });
+    await reviewShot(page.locator('.settings-modal'), { path: join(tmpdir(), 'kurlo-update-mirror.png'), animations: 'disabled' });
+
+    await page.evaluate(() => {
+      sessionStorage.setItem('e2e.mirror', 'http://repo.corp.test/kurlo/latest.json');
+      sessionStorage.setItem('e2e.mirrorError', 'update mirror "http://repo.corp.test/kurlo/latest.json" must use https');
+    });
+    await page.reload();
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'About', exact: true }).click();
+    await expect(page.getByTestId('update-source-row').locator('.updates-error-text')).toContainText('must use https');
+  });
+});

@@ -906,6 +906,9 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
         state.savedFiles.push({ name, content, path });
         return path;
       },
+      ApplyNetworkSettings: async () => [],
+      NetworkCertificates: async () => [],
+      ChooseCertificateFile: async () => '',
       OpenFileDialog: async (title: string) => title.includes('CSV or JSON') ? '/workspace/data/users.csv' : title === 'Select file to send' ? '/workspace/fixtures/avatar.png' : '',
       InspectRequestFile: async (path: string) => {
         const relative = path.replace(/^\/workspace\//, '');

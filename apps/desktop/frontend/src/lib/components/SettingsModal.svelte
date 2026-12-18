@@ -5,6 +5,7 @@
   import { DEFAULT_AUTOSAVE_DELAY_MS, MAX_AUTOSAVE_DELAY_MS, MIN_AUTOSAVE_DELAY_MS } from '../autosaveDelay';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import AiConnectionsSettings from './AiConnectionsSettings.svelte';
+  import CertificatesSettings from './CertificatesSettings.svelte';
   import Keycaps from './Keycaps.svelte';
   import Select from './Select.svelte';
   import { KURLO_BOOSTY_URL, KURLO_TIP_URL, openExternalURL } from '../externalLinks';
@@ -23,7 +24,7 @@
     type AppThemeMode,
     type ThemeVariantId,
   } from '../theme';
-  import { checkForUpdate, applyUpdate, restartApp, getAppInfo, diagnosticsReport, openLogFolder } from '../backend';
+  import { checkForUpdate, applyUpdate, restartApp, getAppInfo, diagnosticsReport, openLogFolder, type AppInfo } from '../backend';
   import { clipboardCopy } from '../utils';
   import { cleanReleaseNotes } from '../releaseNotes';
   import ReleaseNotes from './ReleaseNotes.svelte';
@@ -98,6 +99,7 @@
     { id: 'general', label: 'General', keywords: 'general on launch startup start screen open request overview restore saving autosave delay interval manual save preview tabs temporary reuse double click keep default location workspace collection folder data export import backup' },
     { id: 'theme', label: 'Appearance', keywords: 'appearance theme dark light system color scheme zoom scale size interface text font bigger smaller code editor monospace typeface app icon dock taskbar launcher classic luna sakura tide ember graphite' },
     { id: 'proxy', label: 'Proxy', keywords: 'proxy http https socks5 system bypass network hostname port credentials' },
+    { id: 'certificates', label: 'Certificates', keywords: 'certificates ca root trust tls ssl pem crt corporate internal authority self-signed' },
     { id: 'ai', label: 'AI', keywords: 'ai agent model llm openrouter anthropic claude openai gpt key api byok ollama lm studio local connection' },
     { id: 'shortcuts', label: 'Shortcuts', keywords: 'shortcuts keybindings keyboard hotkeys' },
     { id: 'support', label: 'Support', keywords: 'support report issues bug github questions telegram help' },
@@ -202,6 +204,16 @@
   let packagedInstall = $state(false);
   let updatesDisabled = $state(false);
   let updatesDisabledSource = $state('');
+  let updateMirror = $state('');
+  let updateMirrorSource = $state('');
+  let updateMirrorError = $state('');
+  let updateMirrorHost = $derived.by(() => {
+    try {
+      return updateMirror ? new URL(updateMirror).host : '';
+    } catch {
+      return updateMirror;
+    }
+  });
   let isDevBuild = $derived(currentVersion === 'dev');
   const updateModes = [
     { value: 'manual', label: 'Manual', detail: 'Check only when you ask.' },
@@ -250,11 +262,15 @@
     return 'userAgentData' in nav;
   }
 
-  function rememberCurrentVersion(version: string, packaged = false, disabled = false, disabledSource = '') {
+  function rememberCurrentVersion(info: AppInfo) {
+    const version = info.version;
     currentVersion = version;
-    packagedInstall = packaged;
-    updatesDisabled = disabled;
-    updatesDisabledSource = disabledSource;
+    packagedInstall = info.packaged;
+    updatesDisabled = !!info.updatesDisabled;
+    updatesDisabledSource = info.updatesDisabledSource ?? '';
+    updateMirror = info.updateMirror ?? '';
+    updateMirrorSource = info.updateMirrorSource ?? '';
+    updateMirrorError = info.updateMirrorError ?? '';
     const pendingReadyVersion = localStorage.getItem(UPDATE_READY_KEY);
     if (pendingReadyVersion && pendingReadyVersion === version) {
       localStorage.removeItem(UPDATE_READY_KEY);
@@ -264,12 +280,12 @@
 
   $effect(() => {
     if (settingsTab === 'about' && !currentVersion) {
-      void getAppInfo().then(info => { rememberCurrentVersion(info.version, info.packaged, !!info.updatesDisabled, info.updatesDisabledSource ?? ''); });
+      void getAppInfo().then(info => { rememberCurrentVersion(info); });
     }
     if (settingsTab === 'about' && !aboutInfo) {
       void (async () => {
         const info = await getAppInfo();
-        rememberCurrentVersion(info.version, info.packaged, !!info.updatesDisabled, info.updatesDisabledSource ?? '');
+        rememberCurrentVersion(info);
         const platformKey = document.documentElement.dataset.platform ?? '';
         const platformLabel: Record<string, string> = { darwin: 'macOS', windows: 'Windows', linux: 'Linux' };
         let arch = 'unknown';
@@ -472,6 +488,11 @@
                 <svg width="0.9375rem" height="0.9375rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
                   <circle cx="7.5" cy="7.5" r="5.8" stroke="currentColor" stroke-width="1.3"/>
                   <path d="M7.5 1.7a5.8 5.8 0 010 11.6V1.7z" fill="currentColor"/>
+                </svg>
+              {:else if item.id === 'certificates'}
+                <svg width="0.9375rem" height="0.9375rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+                  <path d="M7.5 1.5l5 2v3.6c0 3-2.1 5.4-5 6.4-2.9-1-5-3.4-5-6.4V3.5l5-2z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+                  <path d="M5.2 7.6l1.6 1.6 3-3.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               {:else if item.id === 'proxy'}
                 <svg width="0.9375rem" height="0.9375rem" viewBox="0 0 15 15" fill="none" aria-hidden="true">
@@ -701,13 +722,13 @@
 
       {#if settingsTab === 'proxy'}
         <div class="settings-body settings-proxy" id="settings-panel-proxy" role="tabpanel">
-          {@render pageHead('Proxy', 'Applied to every request Kurlo sends. A request or collection proxy URL overrides it.')}
+          {@render pageHead('Proxy', 'Applied to every request Kurlo sends, and to AI connections, secret managers and update checks. A request or collection proxy URL overrides it.')}
           <section class="settings-block">
             <div class="settings-group">
               <div class="settings-row">
                 <div class="settings-row-text">
                   <span class="settings-row-title" id="proxy-mode-title">Proxy</span>
-                  <span class="settings-row-desc">{proxyConfig.mode === 'on' ? 'Requests go through the server below.' : proxyConfig.mode === 'system' ? 'Requests use the proxy set in your system settings.' : 'Requests connect directly.'}</span>
+                  <span class="settings-row-desc">{proxyConfig.mode === 'on' ? 'Requests go through the server below.' : proxyConfig.mode === 'system' ? 'Requests use the proxy set in your system settings.' : 'Requests connect directly. AI, secret managers and update checks still use the proxy environment variables, if set.'}</span>
                 </div>
                 <div class="settings-row-control">
                   <div class="segmented proxy-radio-group" role="radiogroup" aria-label="Proxy mode">
@@ -802,6 +823,10 @@
             </section>
           {/if}
         </div>
+      {/if}
+
+      {#if settingsTab === 'certificates'}
+        <CertificatesSettings />
       {/if}
 
       {#if settingsTab === 'ai'}
@@ -1144,6 +1169,18 @@
                 {/if}
               {/if}
             </div>
+            {#if updateMirror}
+              <div class="settings-row about-item" data-testid="update-source-row">
+                <span class="about-item-copy">
+                  <strong>Update source</strong>
+                  {#if updateMirrorError}
+                    <span class="updates-error-text">{updateMirrorError}</span>
+                  {:else}
+                    <span>{updateMirrorHost} · {updateMirrorSource === 'env' ? 'Set by KURLO_UPDATE_URL.' : 'Managed by system policy.'}</span>
+                  {/if}
+                </span>
+              </div>
+            {/if}
             <div class="settings-row about-item">
               <span class="about-item-copy">
                 <strong>Update mode</strong>

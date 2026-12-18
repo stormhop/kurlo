@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -272,11 +271,10 @@ func fetchOpenAPISource(ctx context.Context, root string, source *cliOpenAPISour
 		req.Header.Set(substituteTemplates(row.Key, values), substituteTemplates(row.Value, values))
 	}
 	if client == nil {
-		transport := http.DefaultTransport.(*http.Transport).Clone()
+		client = &http.Client{Timeout: 30 * time.Second, Transport: appHTTPTransport}
 		if insecure || source.SkipTLSVerification {
-			transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+			client.Transport = appInsecureHTTPTransport
 		}
-		client = &http.Client{Timeout: 30 * time.Second, Transport: transport}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

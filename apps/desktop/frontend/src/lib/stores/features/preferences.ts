@@ -2,6 +2,7 @@ import { openFileDialog } from '../../backend';
 import { loadAutosaveDelay, normalizeAutosaveDelay, saveAutosaveDelay } from '../../autosaveDelay';
 import { DEFAULT_PROXY_CONFIG, DEFAULT_REQUEST_SETTINGS, SHORTCUT_DEFINITIONS } from '../../constants';
 import { normalizeProxyConfig, proxyConfigForPersistence } from '../../proxy';
+import { networkStore } from '../network.svelte';
 import { loadStartupView, saveStartupView, type StartupView } from '../../startupView';
 import type { SettingsTab } from '../ui';
 import {
@@ -525,9 +526,12 @@ export const preferencesFeature = {
     }
 
     if (this.proxyConfig.auth.password) persistProxyConfigSansPassword(this.proxyConfig);
+    networkStore.load();
+    void networkStore.apply(this.proxyConfig);
   },
   setProxyConfig(this: PreferencesHost, next: ProxyConfig) {
     this.proxyConfig = normalizeProxyConfig(next);
     persistProxyConfigSansPassword(this.proxyConfig);
+    void networkStore.apply(this.proxyConfig);
   },
 };

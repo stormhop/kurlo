@@ -10,8 +10,13 @@ All notable changes to Kurlo are documented here. This project follows
 ### Added
 
 - **Passwork.** Link environment variables to a password, login or custom field by item ID in the app and use the same links in CI.
-- **Centralized update policy.** Disable update checks and installation across managed machines with `KURLO_DISABLE_UPDATES=1` or a `policy.json` file (`{"disableUpdates": true}`), with a new guide for air-gapped and restricted networks.
+- **Centralized update policy.** Disable update checks and installation across managed machines with `KURLO_DISABLE_UPDATES=1` or a `policy.json` file (`{"disableUpdates": true}`), or serve updates from an internal HTTPS mirror with `"updateUrl"` or `KURLO_UPDATE_URL`. Files from the mirror pass the same checksum and signature checks as GitHub releases, and the signature must name the advertised version. **About** shows the update source. A new guide covers air-gapped and restricted networks.
+- **CA certificates.** Trust internal servers signed by a corporate certificate authority in **Settings → Certificates**, or for every user with `"caCertificates"` in `policy.json` or `KURLO_EXTRA_CA_CERTS`. The certificates apply to requests, AI connections, secret managers, API specs and update checks.
 - **Release signature verification.** The release public key is published at `kurlo.dev/minisign.pub`, `SHA256SUMS.txt` is now signed so one signature covers every release file, and the download verification guide shows how to check checksums and signatures by hand.
+
+### Changed
+
+- **One proxy for every connection.** A proxy set in **Settings → Proxy** (**On**) now also carries AI connections and the Kurlo agent, secret managers, API specs fetched from a URL, MCP sign-in, OAuth 2.0 token calls and update checks, which used to ignore it. With the proxy **Off** they keep following the proxy environment variables.
 
 ### Fixed
 

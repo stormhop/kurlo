@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 const (
@@ -268,16 +269,15 @@ var (
 	oauth2SecureClient = sync.OnceValue(func() *http.Client {
 		return &http.Client{
 			Timeout:   15 * time.Second,
-			Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}},
+			Transport: netcfg.NewTransport(netcfg.TransportOptions{}),
 		}
 	})
 	oauth2InsecureClient = sync.OnceValue(func() *http.Client {
 		return &http.Client{
 			Timeout: 15 * time.Second,
-			Transport: &http.Transport{
-				Proxy:           http.ProxyFromEnvironment,
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12},
-			},
+			Transport: netcfg.NewTransport(netcfg.TransportOptions{Configure: func(t *http.Transport) {
+				t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
+			}}),
 		}
 	})
 )

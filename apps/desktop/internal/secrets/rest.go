@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 const maxEntries = 1000
@@ -30,8 +32,10 @@ func noRedirects(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
+var restTransport = netcfg.NewTransport(netcfg.TransportOptions{})
+
 func newRESTClient(config ProviderConfig) *http.Client {
-	return &http.Client{Timeout: config.Timeout, CheckRedirect: noRedirects}
+	return &http.Client{Timeout: config.Timeout, Transport: restTransport, CheckRedirect: noRedirects}
 }
 
 func restCall(ctx context.Context, client *http.Client, provider, method, endpoint string, headers map[string]string, body io.Reader) ([]byte, int, error) {

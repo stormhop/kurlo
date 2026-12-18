@@ -19,6 +19,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/stormhop/kurlo/apps/desktop/internal/api/auth"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 const (
@@ -511,7 +512,7 @@ func (m *socketIOManager) runConnectionOnce(ctx context.Context, sessionID strin
 			}
 		}
 	}
-	dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: !req.EnableSSLVerification, MinVersion: tls.VersionTLS12}
+	dialer.TLSClientConfig = netcfg.ApplyRoots(&tls.Config{InsecureSkipVerify: !req.EnableSSLVerification, MinVersion: tls.VersionTLS12})
 	certs, err := requestClientCertificates(req)
 	if err != nil {
 		emitError(err.Error())

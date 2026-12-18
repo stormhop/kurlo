@@ -1,5 +1,5 @@
 import type {
-  CodexStatus, CodexConnection, ClaudeStatus, ClaudeConnection, AppInfo, AuthConfig, CollectionTextFile, CollectionTextFilesResult, CookieJarEntry, CookieJarResult,
+  CodexStatus, CodexConnection, ClaudeStatus, ClaudeConnection, AppInfo, CertificateFileInfo, NetworkSettings, AuthConfig, CollectionTextFile, CollectionTextFilesResult, CookieJarEntry, CookieJarResult,
   CookieSyncConfig, CookieSyncStatus,
   DefaultWorkspaceLocationResult, DownloadResult, GitAuthConfigResult, GitBranchListResult,
   GitConflictFileResult, GitDiffResult, GitFileStatusResult, GitLogResult, GitOperationResult, GitTokenInfoResult,
@@ -20,9 +20,19 @@ export * from './wire';
 export async function getAppInfo(): Promise<AppInfo> {
   const app = window.go?.api?.App;
   if (!app?.AppInfo) {
-    return { name: 'Kurlo', version: 'dev', runtime: 'browser', goVersion: 'unavailable', packaged: false, updatesDisabled: false, updatesDisabledSource: '' };
+    return { name: 'Kurlo', version: 'dev', runtime: 'browser', goVersion: 'unavailable', packaged: false, updatesDisabled: false, updatesDisabledSource: '', updateMirror: '', updateMirrorSource: '', updateMirrorError: '' };
   }
   return app.AppInfo();
+}
+
+export async function applyNetworkSettings(settings: NetworkSettings): Promise<CertificateFileInfo[]> {
+  const app = window.go?.api?.App;
+  if (!app?.ApplyNetworkSettings) return [];
+  return (await app.ApplyNetworkSettings(settings)) ?? [];
+}
+
+export async function chooseCertificateFile(): Promise<string> {
+  return (await window.go?.api?.App?.ChooseCertificateFile?.()) ?? '';
 }
 
 export async function getAppIcon(): Promise<string> {

@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 type passworkProvider struct {
@@ -60,10 +62,9 @@ func newPassworkProvider(config ProviderConfig, credentials Credentials, env Env
 	if config.Timeout == 0 {
 		config.Timeout = DefaultTimeout
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = http.ProxyFromEnvironment
-	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-	transport.IdleConnTimeout = 90 * time.Second
+	transport := netcfg.NewTransport(netcfg.TransportOptions{Configure: func(t *http.Transport) {
+		t.IdleConnTimeout = 90 * time.Second
+	}})
 	client := &http.Client{
 		Timeout:       config.Timeout,
 		Transport:     transport,

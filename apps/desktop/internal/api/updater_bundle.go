@@ -162,11 +162,14 @@ func plistShortVersion(plistPath string) (string, error) {
 
 func bundleArchiveURLs(repo, version string) (string, string) {
 	archive := fmt.Sprintf("https://github.com/%s/releases/download/v%s/%s", repo, strings.TrimPrefix(version, "v"), bundleArchiveName)
+	if mirror := activeUpdateMirror(); mirror != nil {
+		archive = mirrorAssetURL(mirror, bundleArchiveName)
+	}
 	return archive, archive + ".minisig"
 }
 
 func repairStaleBundle(ctx context.Context) error {
-	if isDevBuild() {
+	if isDevBuild() || currentAppPolicy().Disabled {
 		return nil
 	}
 	bundle := runningAppBundle()
@@ -187,7 +190,7 @@ func repairStaleBundle(ctx context.Context) error {
 		return err
 	}
 	defer os.Remove(archive)
-	if err := verifyUpdateSignature(ctx, archive, signatureURL, updatePublicKey); err != nil {
+	if err := verifyReleaseSignature(ctx, archive, signatureURL, current); err != nil {
 		return err
 	}
 	if err := applyBundleUpdate(archive, bundle, current); err != nil {

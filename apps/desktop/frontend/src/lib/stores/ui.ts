@@ -1,5 +1,5 @@
 export type TopView = 'overview' | 'request' | 'environment' | 'globals' | 'git' | 'runner' | 'collection' | 'mock' | 'proxy' | 'history' | 'loadtest' | 'agent' | 'cookies' | 'secrets' | 'apispec';
-export type SettingsTab = 'general' | 'theme' | 'proxy' | 'ai' | 'shortcuts' | 'support' | 'about';
+export type SettingsTab = 'general' | 'theme' | 'proxy' | 'certificates' | 'ai' | 'shortcuts' | 'support' | 'about';
 export type SnippetLanguage =
   | 'curl'
   | 'go'

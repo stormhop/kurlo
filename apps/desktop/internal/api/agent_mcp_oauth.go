@@ -27,7 +27,7 @@ const (
 
 var agentMcpOpenBrowser = func(a *App, target string) error { return a.openAuthorizeURL(target) }
 
-var agentMcpOAuthHTTP = &http.Client{Timeout: 15 * time.Second}
+var agentMcpOAuthHTTP = &http.Client{Timeout: 15 * time.Second, Transport: appHTTPTransport}
 
 var (
 	agentMcpResourceMetadataRe = regexp.MustCompile(`resource_metadata="([^"]+)"`)

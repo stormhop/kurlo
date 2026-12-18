@@ -17,8 +17,13 @@ shorter.
 ### Added
 
 - Link environment variables to [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by ID and field in the app and CI.
-- Disable update checks centrally with `KURLO_DISABLE_UPDATES=1` or `policy.json` (`{"disableUpdates": true}`) for [air-gapped and restricted networks](/docs/getting-started/installation/air-gapped/).
+- Disable update checks centrally with `KURLO_DISABLE_UPDATES=1` or `policy.json` (`{"disableUpdates": true}`), or serve signed updates from an internal mirror, for [air-gapped and restricted networks](/docs/getting-started/installation/air-gapped/).
+- Trust a corporate CA for internal servers in [Settings → Certificates](/docs/guides/settings/certificates/) or for every user through `policy.json`.
 - [Verify downloads](/docs/getting-started/installation/verify/) by checksum and minisign signature with the release key from [kurlo.dev/minisign.pub](/minisign.pub); `SHA256SUMS.txt` is now signed too.
+
+### Changed
+
+- A proxy set in [Settings → Proxy](/docs/guides/settings/proxy/) now also covers AI connections, secret managers, API specs, MCP sign-in, OAuth 2.0 token calls and update checks. With the proxy **Off** they keep following the proxy environment variables.
 
 ### Fixed
 

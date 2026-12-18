@@ -53,7 +53,8 @@ var (
 
 func newUpdateHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{
-		Timeout: timeout,
+		Timeout:   timeout,
+		Transport: appHTTPTransport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return errors.New("stopped after 10 redirects")
@@ -77,6 +78,9 @@ func isTrustedReleaseURL(u *url.URL) bool {
 	}
 	if u == nil || u.Scheme != "https" {
 		return false
+	}
+	if mirror := activeUpdateMirror(); mirror != nil {
+		return strings.EqualFold(u.Host, mirror.Host)
 	}
 	host := strings.ToLower(u.Hostname())
 	switch host {
@@ -127,8 +131,35 @@ func semverIsNewer(latest, current string) bool {
 	return l.GreaterThan(c)
 }
 
+var activeUpdateMirror = func() *url.URL {
+	return currentAppPolicy().mirror()
+}
+
 func latestManifestURL() string {
+	if mirror := activeUpdateMirror(); mirror != nil {
+		return mirror.String()
+	}
 	return fmt.Sprintf("https://github.com/%s/releases/latest/download/latest.json", githubRepo)
+}
+
+func mirrorAssetURL(mirror *url.URL, raw string) string {
+	raw = strings.TrimSpace(raw)
+	if mirror == nil || raw == "" {
+		return raw
+	}
+	ref, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	resolved := mirror.ResolveReference(ref)
+	if strings.EqualFold(resolved.Host, mirror.Host) && resolved.Scheme == mirror.Scheme {
+		return resolved.String()
+	}
+	name := path.Base(ref.Path)
+	if name == "." || name == "/" || name == "" {
+		return raw
+	}
+	return mirror.ResolveReference(&url.URL{Path: name}).String()
 }
 
 func updateMetadataRequest(ctx context.Context, method, url string) (*http.Response, error) {
@@ -199,7 +230,8 @@ func updateInfoFromManifestFor(manifest *updateManifest, keys []string) (*model.
 			break
 		}
 	}
-	downloadURL := strings.TrimSpace(platform.URL)
+	mirror := activeUpdateMirror()
+	downloadURL := mirrorAssetURL(mirror, platform.URL)
 	if !found {
 		return nil, fmt.Errorf("%w for %s", errUpdateNoReleaseAsset, target)
 	}
@@ -207,7 +239,7 @@ func updateInfoFromManifestFor(manifest *updateManifest, keys []string) (*model.
 	if checksum == "" {
 		return nil, fmt.Errorf("update checksum missing for %s", target)
 	}
-	signatureURL := strings.TrimSpace(platform.Signature)
+	signatureURL := mirrorAssetURL(mirror, platform.Signature)
 	version := strings.TrimPrefix(manifest.Version, "v")
 	if version == "" {
 		return nil, errors.New("update metadata missing version")
@@ -269,34 +301,59 @@ func fetchUpdateSignature(ctx context.Context, signatureURL string) ([]byte, err
 }
 
 func verifyUpdateSignature(ctx context.Context, binaryPath, signatureURL, rawPublicKey string) error {
+	_, err := verifySignedUpdate(ctx, binaryPath, signatureURL, rawPublicKey)
+	return err
+}
+
+func verifyReleaseSignature(ctx context.Context, binaryPath, signatureURL, version string) error {
+	comment, err := verifySignedUpdate(ctx, binaryPath, signatureURL, updatePublicKey)
+	if err != nil {
+		return err
+	}
+	if activeUpdateMirror() != nil && !signatureNamesVersion(comment, version) {
+		return errUpdateSignatureMismatch
+	}
+	return nil
+}
+
+func signatureNamesVersion(trustedComment, version string) bool {
+	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
+	return version != "" && strings.HasPrefix(trustedComment, "kurlo v"+version+" ")
+}
+
+func verifySignedUpdate(ctx context.Context, binaryPath, signatureURL, rawPublicKey string) (string, error) {
 	rawPublicKey = strings.TrimSpace(rawPublicKey)
 	if rawPublicKey == "" {
-		return errUpdateSignatureRequired
+		return "", errUpdateSignatureRequired
 	}
 	if strings.TrimSpace(signatureURL) == "" {
-		return errUpdateSignatureMissing
+		return "", errUpdateSignatureMissing
 	}
 	var publicKey minisign.PublicKey
 	if err := publicKey.UnmarshalText([]byte(rawPublicKey)); err != nil {
-		return fmt.Errorf("invalid embedded update public key: %w", err)
+		return "", fmt.Errorf("invalid embedded update public key: %w", err)
 	}
 	signature, err := fetchUpdateSignature(ctx, signatureURL)
 	if err != nil {
-		return err
+		return "", err
 	}
 	file, err := os.Open(binaryPath)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer file.Close()
 	reader := minisign.NewReader(file)
 	if _, err := io.Copy(io.Discard, reader); err != nil {
-		return err
+		return "", err
 	}
 	if !reader.Verify(publicKey, signature) {
-		return errUpdateSignatureMismatch
+		return "", errUpdateSignatureMismatch
 	}
-	return nil
+	var parsed minisign.Signature
+	if err := parsed.UnmarshalText(signature); err != nil {
+		return "", errUpdateSignatureMismatch
+	}
+	return parsed.TrustedComment, nil
 }
 
 func resolveTrustedUpdateInfo(ctx context.Context) (*model.UpdateInfo, error) {
@@ -323,7 +380,7 @@ func downloadAndApply(ctx context.Context, info *model.UpdateInfo) error {
 	if err := verifySHA256(tmpPath, info.SHA256); err != nil {
 		return err
 	}
-	if err := verifyUpdateSignature(ctx, tmpPath, info.SignatureURL, updatePublicKey); err != nil {
+	if err := verifyReleaseSignature(ctx, tmpPath, info.SignatureURL, info.Version); err != nil {
 		return err
 	}
 	if isBundleArchive(info.AssetName) {
@@ -432,6 +489,9 @@ func friendlyUpdateError(err error, action string) string {
 		errors.Is(err, errUpdateSignatureRequired):
 		return base + " The downloaded update could not be verified. Please try again later."
 	case errors.Is(err, errUpdateURLNotTrusted):
+		if activeUpdateMirror() != nil {
+			return base + " The update mirror points to files on another server. Keep latest.json, the release files and their .minisig signatures on the mirror host."
+		}
 		return base + " The update server returned an unexpected location. Please try again later."
 	case errors.Is(err, errUpdateVersionRollback):
 		return base + " The available update is not newer than the installed version."

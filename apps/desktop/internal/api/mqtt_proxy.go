@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 	"golang.org/x/net/proxy"
 )
 
@@ -83,7 +84,7 @@ func dialMqttHTTPProxy(ctx context.Context, req model.HttpRequest, proxyURL *url
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	if secure {
-		tlsConn := tls.Client(conn, &tls.Config{MinVersion: tls.VersionTLS12, ServerName: proxyURL.Hostname(), InsecureSkipVerify: !req.EnableSSLVerification})
+		tlsConn := tls.Client(conn, netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, ServerName: proxyURL.Hostname(), InsecureSkipVerify: !req.EnableSSLVerification}))
 		if err := tlsConn.HandshakeContext(ctx); err != nil {
 			_ = conn.Close()
 			return nil, fmt.Errorf("TLS handshake with the proxy %s: %w", label, err)

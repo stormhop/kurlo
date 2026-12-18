@@ -58,6 +58,10 @@ export function AppInfo() {
   return window['go']['api']['App']['AppInfo']();
 }
 
+export function ApplyNetworkSettings(arg1) {
+  return window['go']['api']['App']['ApplyNetworkSettings'](arg1);
+}
+
 export function ApplyUpdate(arg1) {
   return window['go']['api']['App']['ApplyUpdate'](arg1);
 }
@@ -108,6 +112,10 @@ export function CheckForUpdate() {
 
 export function CheckWorkspaceYAML(arg1, arg2) {
   return window['go']['api']['App']['CheckWorkspaceYAML'](arg1, arg2);
+}
+
+export function ChooseCertificateFile() {
+  return window['go']['api']['App']['ChooseCertificateFile']();
 }
 
 export function ChooseEnvFileToImport() {
@@ -596,6 +604,10 @@ export function MqttSubscribe(arg1, arg2) {
 
 export function MqttUnsubscribe(arg1, arg2) {
   return window['go']['api']['App']['MqttUnsubscribe'](arg1, arg2);
+}
+
+export function NetworkCertificates() {
+  return window['go']['api']['App']['NetworkCertificates']();
 }
 
 export function OpenDirectoryDialog(arg1) {

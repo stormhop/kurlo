@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 const maxCachedTransports = 16
@@ -19,6 +20,7 @@ type transportKey struct {
 	proxyURL      string
 	proxyBypass   string
 	clientCert    string
+	roots         uint64
 }
 
 func newTransportKey(req model.HttpRequest) transportKey {
@@ -27,6 +29,7 @@ func newTransportKey(req model.HttpRequest) transportKey {
 		skipTLSVerify: !req.EnableSSLVerification,
 		proxyMode:     strings.ToLower(strings.TrimSpace(req.ProxyMode)),
 		clientCert:    clientCertConfigFor(req).cacheKey(),
+		roots:         netcfg.Generation(),
 	}
 	if key.proxyMode != "off" {
 		key.proxyURL = strings.TrimSpace(req.ProxyURL)
@@ -124,6 +127,7 @@ func newBaseHTTPTransport(req model.HttpRequest) *http.Transport {
 		transport.TLSClientConfig = transport.TLSClientConfig.Clone()
 		transport.TLSClientConfig.MinVersion = tls.VersionTLS12
 	}
+	transport.TLSClientConfig = netcfg.ApplyRoots(transport.TLSClientConfig)
 	if config := clientCertConfigFor(req); config.enabled() {
 		if cert, err := clientCerts.load(config); err == nil {
 			cfg := transport.TLSClientConfig

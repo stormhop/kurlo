@@ -23,6 +23,7 @@ import (
 	authpkg "github.com/stormhop/kurlo/apps/desktop/internal/api/auth"
 	"github.com/stormhop/kurlo/apps/desktop/internal/api/state"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 	"github.com/stormhop/kurlo/apps/desktop/internal/script"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -658,6 +659,7 @@ func grpcCredentials(req model.GrpcRequest, useTLS bool) (credentials.TransportC
 	if strings.TrimSpace(req.ServerName) != "" {
 		cfg.ServerName = strings.TrimSpace(req.ServerName)
 	}
+	netcfg.ApplyRoots(cfg)
 	certConfig := clientCertConfig{
 		certPath: strings.TrimSpace(req.ClientCertPath),
 		keyPath:  strings.TrimSpace(req.ClientKeyPath),
