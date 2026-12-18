@@ -123,7 +123,8 @@ Grab the latest build from the [releases page](https://github.com/stormhop/kurlo
 | Linux (x64)                                       | `.AppImage`                      |
 
 Every release ships SHA256 checksums and minisign signatures, and the in-app updater refuses any binary that fails
-either check.
+either check. The release public key is at [kurlo.dev/minisign.pub](https://kurlo.dev/minisign.pub); see
+[Verify the download](https://kurlo.dev/docs/getting-started/installation/verify/) to check a file by hand.
 
 The command line (`kurlo run` for CI, `kurlo mcp` for AI agents) is also on npm as [
 `@kurlo/cli`](https://www.npmjs.com/package/@kurlo/cli), with prebuilt binaries for macOS, Linux and Windows on x64 and

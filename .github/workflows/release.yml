@@ -358,6 +358,10 @@ jobs:
             echo "::error::UPDATE_SIGNING_KEY secret is required for signed updates."
             exit 1
           fi
+          if ! grep -qxF "$UPDATE_PUBLIC_KEY" apps/web/public/minisign.pub; then
+            echo "::error::apps/web/public/minisign.pub does not match the UPDATE_PUBLIC_KEY repository variable."
+            exit 1
+          fi
           sudo apt-get update
           sudo apt-get install -y minisign
           key_file="$(mktemp)"
@@ -396,6 +400,17 @@ jobs:
         run: |
           cd release
           sha256sum * > SHA256SUMS.txt
+
+      - name: Sign checksums
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          key_file="$(mktemp)"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key_file"
+          trap 'rm -f "$key_file"' EXIT
+          minisign -S -W -s "$key_file" -t "kurlo $GITHUB_REF_NAME SHA256SUMS.txt" -m release/SHA256SUMS.txt
+          test -f release/SHA256SUMS.txt.minisig
 
       - name: Publish release
         env:

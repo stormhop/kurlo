@@ -1,11 +1,75 @@
 ---
 title: "Verify the download"
-description: "Check a downloaded installer against the published SHA-256 checksums before you run it."
+description: "Check a downloaded Kurlo file against the published SHA-256 checksums and its minisign signature before you run it."
 ---
 
-SHA-256 checksums are published in `SHA256SUMS.txt`; auto-updates use the values embedded in `latest.json`. Verify before running:
+Every release on the [releases page](https://github.com/stormhop/kurlo/releases) publishes `SHA256SUMS.txt` with the SHA-256 checksum of each file, and minisign signatures (`.minisig`) made with the Kurlo release key. A checksum shows that the file arrived intact; a signature shows that the Kurlo release job produced it. The in-app updater checks both before it installs an update.
+
+## Check the checksum
+
+Download `SHA256SUMS.txt` from the same release as your file, put both in one folder, and run:
 
 ```sh
-shasum -a 256 kurlo-*.dmg
-# Compare against the value on the releases page.
+sha256sum --check --ignore-missing SHA256SUMS.txt     # Linux
+shasum -a 256 --check --ignore-missing SHA256SUMS.txt # macOS
 ```
+
+The line for your file must end in `OK`. On Windows, compare the output of the following command with the line for your file in `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\kurlo-<version>-windows-amd64-installer.exe -Algorithm SHA256
+```
+
+## Get the release key
+
+The Kurlo release public key, ID `835411806E9EDCBD`:
+
+```text
+untrusted comment: minisign public key 835411806E9EDCBD
+RWS93J5ugBFUg8mJRoO/qVTFoLmtWBZga3u9eTFHcZ3HB3Ja+iGFT2BH
+```
+
+Save it as `minisign.pub`, or download it from [kurlo.dev/minisign.pub](/minisign.pub). The same key is built into Kurlo's updater.
+
+Install [minisign](https://jedisct1.github.io/minisign/) from your package manager (`apt install minisign`, `dnf install minisign`, `brew install minisign`, `scoop install minisign`) or from its releases page.
+
+## Check the signature of a file
+
+These release files have their own signature next to them:
+
+| Platform | File | Signature |
+|---|---|---|
+| Linux | `kurlo-<version>-linux-amd64.AppImage` | `kurlo-<version>-linux-amd64.AppImage.minisig` |
+| Windows | `kurlo-<version>-windows-amd64-portable.exe`, `kurlo-<version>-windows-arm64-portable.exe` | the same name with `.minisig` |
+| macOS | `kurlo-darwin-universal.app.zip` | `kurlo-darwin-universal.app.zip.minisig` |
+
+Download the signature next to the file and run:
+
+```sh
+minisign -V -p minisign.pub -m kurlo-<version>-linux-amd64.AppImage
+```
+
+minisign prints `Signature and comment signature verified` and a trusted comment such as `kurlo v3.3.3 kurlo-3.3.3-linux-amd64.AppImage`. Check that the tag and file name in the comment match what you downloaded.
+
+## Check the signature of the checksum list (unreleased)
+
+From the next release on, `SHA256SUMS.txt` is signed as well, so one signature covers every file in the release, including the macOS `.dmg`, the Windows installer and the MSIX package:
+
+```sh
+minisign -V -p minisign.pub -m SHA256SUMS.txt
+sha256sum --check --ignore-missing SHA256SUMS.txt
+```
+
+Run the checksum check only after the signature is verified; the trusted comment reads `kurlo <tag> SHA256SUMS.txt`.
+
+## Limits and details
+
+- The Windows installer, portable app and MSIX package are not Authenticode-signed, so SmartScreen may warn about them. In a managed network, allow them by hash rather than by publisher.
+- The macOS `.dmg` and the Windows installer and MSIX package have no signature of their own; verify them through the signed `SHA256SUMS.txt`.
+- The `untrusted comment` line of a key or signature is not signed; only the trusted comment is.
+
+## See also
+
+- [Air-gapped & restricted networks](/docs/getting-started/installation/air-gapped/)
+- [Auto-updates](/docs/getting-started/installation/updates/)
+- [Privacy & security](/privacy/)

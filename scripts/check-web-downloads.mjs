@@ -105,6 +105,14 @@ if (download) {
   }
 }
 
+const releaseKey = readFileSync(join(webRoot, 'public/minisign.pub'), 'utf8').trim().split('\n');
+const verifyGuide = readFileSync(join(webRoot, 'src/content/docs/docs/getting-started/installation/verify.mdx'), 'utf8');
+if (releaseKey.length !== 2 || !/^untrusted comment: minisign public key [0-9A-F]{16}$/.test(releaseKey[0]) || !/^RW[A-Za-z0-9+/]{54}$/.test(releaseKey[1])) {
+  errors.push('public/minisign.pub: expected a two-line minisign public key');
+} else if (!verifyGuide.includes(releaseKey.join('\n'))) {
+  errors.push('verify.mdx: the release key does not match public/minisign.pub');
+}
+
 if (errors.length) {
   for (const error of errors) console.error(`✗ ${error}`);
   process.exit(1);

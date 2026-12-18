@@ -11,6 +11,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 - **Passwork.** Link environment variables to a password, login or custom field by item ID in the app and use the same links in CI.
 - **Centralized update policy.** Disable update checks and installation across managed machines with `KURLO_DISABLE_UPDATES=1` or a `policy.json` file (`{"disableUpdates": true}`), with a new guide for air-gapped and restricted networks.
+- **Release signature verification.** The release public key is published at `kurlo.dev/minisign.pub`, `SHA256SUMS.txt` is now signed so one signature covers every release file, and the download verification guide shows how to check checksums and signatures by hand.
 
 ### Fixed
 
