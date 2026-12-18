@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { revealPostmanField } from '../postmanReport';
   import { selectName } from '../selectName';
   import { untrack } from 'svelte';
   import BulkEditToggle from './BulkEditToggle.svelte';
@@ -25,6 +26,7 @@
 
   let {
     activeEnvironment,
+    importKey,
     activeEnvironmentId,
     autosave,
     environmentSaveState,
@@ -55,6 +57,7 @@
     removeVariable = () => {},
   }: {
     activeEnvironment: Environment | undefined;
+    importKey?: string;
     activeEnvironmentId: string;
     autosave: boolean;
     environmentSaveState: 'idle' | 'dirty' | 'saving' | 'saved';
@@ -197,6 +200,12 @@
     const trailing = last && !rowHasContent(last) ? last : null;
     return { values, data: trailing ? values.slice(0, -1) : values, trailing };
   });
+  const importIndex = $derived.by(() => {
+    if (!importKey) return -1;
+    const { data, trailing } = pagedEnvironmentRows;
+    const index = data.findIndex(row => row.key.trim() === importKey);
+    return index >= 0 ? index : trailing ? data.length : -1;
+  });
   let visibleEnvironmentRows = $derived.by(() => {
     const { values, data, trailing } = pagedEnvironmentRows;
     const rows = data.slice(0, valueLimit).map((row, index) => ({ row, index }));
@@ -220,6 +229,7 @@
       if (key !== previousRowKey) valueLimit = ENVIRONMENT_ROW_STEP;
       else if (count === previousRowCount + 1 && previousRowCount <= valueLimit) valueLimit = Math.max(valueLimit, count);
     });
+    if (importIndex >= 0) untrack(() => { valueLimit = Math.max(valueLimit, importIndex + 1); });
     previousRowKey = key;
     previousRowCount = count;
   });
@@ -403,7 +413,7 @@
         {@const row = item.row}
         {@const i = item.index}
         {@const linkedRef = linkedSecretRef(row)}
-        <div class="kv-row env-kv-row" data-testid="environment-variable-row" class:inactive-row={!row.enabled && (row.key || row.value || row.description)}>
+        <div class="kv-row env-kv-row" use:revealPostmanField={i === importIndex} data-testid="environment-variable-row" class:inactive-row={!row.enabled && (row.key || row.value || row.description)}>
           <input type="checkbox" class="check" checked={row.enabled} onchange={(event) => updateEnvironmentRow(activeEnvironment.id, i, { enabled: inputChecked(event) })} aria-label="Enable variable" disabled={!row.key && !row.value} />
           <input class="field field-bare kv-input" value={row.key} placeholder="Add variable" aria-label="Environment variable key" oninput={(event) => updateEnvironmentRow(activeEnvironment.id, i, { key: inputValue(event) })} spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
           {#if linkedRef}

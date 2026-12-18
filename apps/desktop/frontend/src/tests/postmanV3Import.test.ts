@@ -54,7 +54,11 @@ describe('Postman v3 folder import', () => {
     expect(shop?.defaults?.variables.map(row => [row.key, row.value])).toEqual([['baseUrl', 'https://shop.example.com']]);
     expect((app.environments as Environment[]).map(env => env.name)).toContain('Staging');
     expect((app.globalVariables as Array<{ key: string; value: string }>).map(row => [row.key, row.value])).toContainEqual(['region', 'eu']);
-    expect(app.collectionImportToast).toBe('Imported 3 requests from 2 collections and 1 environment · skipped 1 unsupported item');
+    expect(app.collectionImportToast).toBe('');
+    expect(app.postmanReportOpen).toBe(app.activeWorkspaceId);
+    expect(app.postmanReports[app.activeWorkspaceId]).toMatchObject({
+      headline: '3 of 4 requests imported', issues: [{ kind: 'skipped', source: 'postman/collections/Shop/Sensors.request.yaml' }],
+    });
   });
 
   it('recognises a Postman v3 folder chosen through the Bruno folder import', async () => {
@@ -115,7 +119,7 @@ describe('Postman v3 folder import', () => {
     const [request] = app.requests as SavedRequest[];
     expect(request).toMatchObject({ name: 'Get user', method: 'GET', url: 'https://api.example.com/users/:id' });
     expect(request.pathParams?.map(row => [row.key, row.value])).toEqual([['id', '7']]);
-    expect(app.collectionImportToast).toBe('Imported 1 request');
+    expect(app.postmanNotice?.headline).toBe('1 of 1 request imported');
   });
 
   it('explains why a v3 folder had nothing to import', async () => {
@@ -129,7 +133,9 @@ describe('Postman v3 folder import', () => {
     await app.openPostmanImport();
 
     expect(app.collections).toHaveLength(0);
-    expect(app.collectionImportToast).toBe('Import failed: Bad.request.yaml: Request has no URL');
+    expect(app.postmanReports[app.activeWorkspaceId]).toMatchObject({
+      saved: false, headline: 'Nothing imported', issues: [{ kind: 'skipped', source: 'Bad.request.yaml' }],
+    });
   });
 
   it('reports a folder the backend cannot read', async () => {

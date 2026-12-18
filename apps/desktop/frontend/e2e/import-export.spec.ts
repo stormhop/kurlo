@@ -92,7 +92,10 @@ test.describe('Import destination and save errors', () => {
             item: [{ name: 'listItems', request: { method: 'GET', url: 'https://api.kurlo.test/items' } }],
           })),
         });
-        await expect(page.getByText('Import failed: Kurlo could not save the workspace.', { exact: true })).toBeVisible();
+        const report = page.getByRole('dialog', { name: 'Postman import report' });
+        await expect(report).toContainText('Import interrupted');
+        await expect(report).toContainText('Kurlo could not save the workspace.');
+        await report.getByRole('button', { name: 'Done' }).click();
       }
       await expect(page.getByText('Imported 1 request', { exact: true })).toHaveCount(0);
       expect(await page.evaluate(() => window.__kurloE2E.store.collections.some(collection => collection.name === 'Catalogue import'))).toBe(false);

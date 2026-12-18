@@ -94,6 +94,7 @@
     historyHeaderMenuOpen,
     openHistoryMenuId,
     openPostmanImport,
+    openPostmanReport,
     createCollection,
     toggleCollectionCollapsed,
     toggleCollectionMenu,
@@ -193,6 +194,7 @@
     historyHeaderMenuOpen: boolean;
     openHistoryMenuId: string;
     openPostmanImport: () => void;
+    openPostmanReport?: () => void;
     createCollection: () => void;
     toggleCollectionCollapsed: (id: string) => void;
     toggleCollectionMenu: (id: string, event: MouseEvent) => void;
@@ -1146,7 +1148,7 @@
           <span>Collections</span>
           <div class="collections-head-actions">
             <RecentlyDeleted kinds={['request', 'folder', 'collection']} disabled={workspaceBlocked} />
-            <CollectionTreeMenu {requestSortMode} {setRequestSortMode} {openPostmanImport} {workspaceBlocked} />
+            <CollectionTreeMenu {requestSortMode} {setRequestSortMode} {openPostmanImport} {openPostmanReport} {workspaceBlocked} />
             <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={createCollection} aria-label="New collection" disabled={workspaceBlocked}><AddCloseIcon add /></button>
           </div>
         </div>

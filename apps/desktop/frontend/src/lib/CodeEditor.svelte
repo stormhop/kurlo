@@ -1135,6 +1135,13 @@
     return applyFormattedText(formatted);
   }
 
+  export function revealLine(number: number) {
+    if (!view || number < 1 || number > view.state.doc.lines) return;
+    const line = view.state.doc.line(number);
+    view.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: 'center' }) });
+    view.focus();
+  }
+
   export function insertSnippet(code: string) {
     if (!view || readonly) return false;
     const change = snippetInsertion(view.state.doc.toString(), cursorPlaced ? view.state.selection.main.head : null, code);

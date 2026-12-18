@@ -16,6 +16,11 @@
 
   const subscription = $derived(vm.requestType === 'graphql' && vm.graphqlIsSubscription());
   const sse = $derived(vm.requestType === 'http' && vm.method === 'SSE');
+  let permission = $state<HTMLDivElement>();
+  const fromReport = $derived(vm.postmanTarget?.section === 'settings' && vm.activeRequestId === vm.postmanTarget.id);
+  $effect(() => {
+    if (fromReport) permission?.scrollIntoView({ block: 'center' });
+  });
   const redirects = $derived(!subscription);
   const scripts = $derived(!subscription && !sse);
 </script>
@@ -113,9 +118,11 @@
     {/if}
 
     {#if scripts}
+    <div bind:this={permission} class:postman-highlight={fromReport}>
     <SettingRow title="Allow pm.sendRequest" description="Let this request's scripts make their own HTTP calls — for fetching a token before the send, or chaining setup. Off by default: scripts have no network access otherwise." note={vm.collectionSettingDefaultNote('allowSendRequest')} noteMuted={!vm.collectionSettingIsInherited('allowSendRequest')}>
       <Switch bind:checked={vm.allowSendRequest} onchange={() => vm.markRequestSettingOverride('allowSendRequest')} />
     </SettingRow>
+    </div>
     {/if}
 
     <SettingRow title="HTTP proxy" description="Route this request through a proxy. Leave empty to use the system proxy (HTTP_PROXY env var)." note={vm.collectionSettingDefaultNote('proxyUrl')} noteMuted={!vm.collectionSettingIsInherited('proxyUrl')}>
@@ -139,3 +146,7 @@
     <BrowserSecuritySettings />
   </div>
 </div>
+
+<style>
+  .postman-highlight { background: var(--accent-dim); }
+</style>

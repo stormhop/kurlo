@@ -67,10 +67,17 @@ export function mergeGlobalRowsWithValues(rows: KVRow[], values: Record<string, 
 
 export function mergeGlobalRowsWithImportedRows(rows: KVRow[], imported: KVRow[]): KVRow[] {
   const merged = [...rows];
+  if (merged.length && !rowHasContent(merged[merged.length - 1])) merged.pop();
+  let nextId = nextRowId(rows);
+  const indices = new Map<string, number>();
+  for (const [i, row] of merged.entries()) {
+    const key = row.key.trim();
+    if (key && !indices.has(key)) indices.set(key, i);
+  }
   for (const row of imported) {
     const key = row.key.trim();
     if (!key) continue;
-    const index = merged.findIndex(existing => existing.key.trim() === key);
+    const index = indices.get(key);
     const patch = {
       key,
       value: row.value,
@@ -78,8 +85,11 @@ export function mergeGlobalRowsWithImportedRows(rows: KVRow[], imported: KVRow[]
       ...(row.description ? { description: row.description } : {}),
       ...(row.secret ? { secret: true } : {}),
     };
-    if (index >= 0) merged[index] = { ...merged[index], ...patch };
-    else merged.push({ id: nextRowId(merged), description: '', ...patch });
+    if (index !== undefined) merged[index] = { ...merged[index], ...patch };
+    else if (merged.length < GLOBALS_ROW_LIMIT) {
+      indices.set(key, merged.length);
+      merged.push({ id: nextId++, description: '', ...patch });
+    }
   }
   return withTrailingRow(merged);
 }

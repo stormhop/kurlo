@@ -15,6 +15,7 @@ import { mediaTypeOf, normalizeRequestExample } from './examples';
 import { DEFAULT_GRPC_MESSAGE } from './requestBodyDefaults';
 import { applyPathParams, pathParamsFromUrl } from './pathParams';
 import { additionalQueryRows, appendQueryString, matchQueryRows, parseQuery, splitUrl, urlWithParams } from './queryParams';
+import type { PostmanDiagnostics } from './postmanDiagnostics';
 
 const KURLO_EXTENSION_KEY = 'x-kurlo';
 const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt']);
@@ -431,20 +432,32 @@ function postmanPreviewMediaType(language: string): string {
 
 export function postmanRequestsFromItems(
   items: unknown, collectionId: string, collectionName: string,
-  inheritedAuth: unknown, path: string[] = [], inheritedScripts: PostmanScripts = NO_SCRIPTS
+  inheritedAuth: unknown, path: string[] = [], inheritedScripts: PostmanScripts = NO_SCRIPTS, diagnostics?: PostmanDiagnostics, sourcePath = 'item'
 ): SavedRequest[] {
-  return asArray(items).flatMap(item => {
-    if (!isRecord(item)) return [];
+  return asArray(items).flatMap((item, itemIndex) => {
+    const position = `${sourcePath}[${itemIndex}]`;
+    if (!isRecord(item)) {
+      diagnostics?.addSkipped(position, 'Invalid collection entry');
+      return [];
+    }
     const name = asText(item.name) || 'Imported Request';
     const childAuth = inheritedAuth;
     if (Array.isArray(item.item)) {
-      return postmanRequestsFromItems(item.item, collectionId, collectionName, inheritedAuth, [...path, asText(item.name) || 'Folder'], inheritedScripts);
+      const folderPath = [...path, asText(item.name) || 'Folder'];
+      diagnostics?.record(item, { kind: 'folder', id: collectionId, folderPath }, folderPath.at(-1)!, path, position, item, postmanAuthConfig(item.auth).type);
+      return postmanRequestsFromItems(item.item, collectionId, collectionName, inheritedAuth, folderPath, inheritedScripts, diagnostics, `${position}.item`);
     }
     const requestValue = item.request;
-    if (!requestValue) return [];
+    if (!requestValue) {
+      diagnostics?.addSkipped(position, 'Item does not contain a request', name, path);
+      return [];
+    }
     const req = isRecord(requestValue) ? requestValue : { url: requestValue };
     const urlData = postmanUrlToKurlo(req.url);
-    if (!urlData.url.trim()) return [];
+    if (!urlData.url.trim()) {
+      diagnostics?.addSkipped(position, 'Request has no URL', name, path);
+      return [];
+    }
     const body = postmanBodyToKurlo(req.body);
     const socketIO = socketIOImportDetails(postmanRawUrlForDetection(req.url) || urlData.url);
     const kurlo = kurloExtensionFromPostman(item, req);
@@ -466,7 +479,7 @@ export function postmanRequestsFromItems(
     const examples = postmanExamplesFromItem(item, id);
     const url = asText(kurlo.url) || socketIO?.url || urlData.url;
     const pathParams = requestType === 'http' || requestType === 'graphql' ? pathParamsFromUrl(url, urlData.pathParams) : [];
-    return [{
+    const importedRequest: SavedRequest = {
       id, name, filesystemName: filesystemNameFromName(name, id), collectionId, collection: collectionName, folderPath: path,
       requestType,
       method: (requestType === 'graphql' || requestType === 'grpc' ? 'POST' : asText(req.method).toUpperCase() || 'GET') as Method,
@@ -518,7 +531,9 @@ export function postmanRequestsFromItems(
         ...kurloSettings(kurlo.settings),
       },
       ...(examples.length ? { examples } : {}),
-    }];
+    };
+    diagnostics?.record(item, { kind: 'request', id }, name, path, position, req, importedRequest.auth.type);
+    return [importedRequest];
   });
 }
 
@@ -573,24 +588,26 @@ export type PostmanCollectionBundle = {
   requests: SavedRequest[];
 };
 
-export function postmanCollectionBundle(payload: unknown, collectionId: string, fallbackName: string): PostmanCollectionBundle {
+export function postmanCollectionBundle(payload: unknown, collectionId: string, fallbackName: string, diagnostics?: PostmanDiagnostics): PostmanCollectionBundle {
   if (!isRecord(payload) || !Array.isArray(payload.item)) throw new Error('Expected a Postman collection JSON file');
   const info = isRecord(payload.info) ? payload.info : {};
   const name = asText(info.name) || fallbackName;
   const scripts = postmanScriptsFromEvents(payload.event);
+  const auth = postmanAuthConfig(payload.auth);
+  diagnostics?.record(payload, { kind: 'collection', id: collectionId }, name, [], '', payload, auth.type);
   return {
     name,
     description: postmanDescription(info.description),
     defaults: {
       ...emptyCollectionDefaults(),
       variables: postmanVariableRows(payload.variable),
-      auth: postmanAuthConfig(payload.auth),
+      auth,
       preRequestScriptJs: scripts.preRequestScriptJs,
       testScriptJs: scripts.testScriptJs,
     },
     folderPaths: postmanFolderPaths(payload.item),
     folderDefaults: postmanFolderDefaults(payload.item),
-    requests: postmanRequestsFromItems(payload.item, collectionId, name, undefined),
+    requests: postmanRequestsFromItems(payload.item, collectionId, name, undefined, [], NO_SCRIPTS, diagnostics),
   };
 }
 
@@ -598,6 +615,8 @@ export type PostmanVariableBundle = {
   scope: 'environment' | 'globals';
   name: string;
   values: KVRow[];
+  sourcePath?: string;
+  skippedRows?: number[];
 };
 
 export function postmanVariableBundle(payload: unknown, fallbackName: string): PostmanVariableBundle | null {
@@ -607,6 +626,7 @@ export function postmanVariableBundle(payload: unknown, fallbackName: string): P
     scope,
     name: asText(payload.name) || fallbackName,
     values: postmanVariableRows(payload.values),
+    skippedRows: asArray(payload.values).flatMap((item, index) => isRecord(item) && !asText(item.key || item.name).trim() ? [index + 1] : []),
   };
 }
 

@@ -22,6 +22,8 @@ In the Collections sidebar, choose **⋯ → Import collection…**. Select **Po
 
 You can also drop the file into the Kurlo window.
 
+Check the [Postman import report](/docs/guides/import-export/postman/#check-the-import-report) for skipped requests, unsupported features and settings to review before sending. (unreleased)
+
 Use the **Postman collection** picker for exported Postman environments or globals as well. Kurlo recognises them from the JSON.
 
 ## What carries over

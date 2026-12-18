@@ -1,0 +1,137 @@
+.postman-report-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--scrim);
+}
+.postman-report {
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  width: min(55rem, calc(100vw - var(--space-8)));
+  height: min(40rem, calc(100vh - var(--space-8)));
+  min-width: 38rem;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--modal-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
+}
+.postman-report-header,
+.postman-share header { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding: 0 var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.postman-report-header h2,.postman-share h2 { margin: 0; font-size: var(--text-title); font-weight: var(--weight-semibold); }
+.postman-report-meta { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; color: var(--text-2); font-size: var(--text-label); }
+.postman-report-meta time { margin-left: auto; }
+.postman-report-stats { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-1) var(--space-4) var(--space-3); }
+.postman-report-stats strong { font-size: var(--text-heading); font-weight: var(--weight-semibold); }
+.postman-report-stats span { color: var(--text-2); font-size: var(--text-label); }
+.postman-report-tabs { display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.postman-report-tabs > button { position: relative; display: flex; align-items: center; gap: var(--space-2); height: 2.5rem; padding: 0 var(--space-1); color: var(--text-2); border-radius: 0; }
+.postman-report-tabs > button.active { color: var(--text); }
+.postman-report-tabs > button.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 0.125rem; content: ''; background: var(--accent); }
+.postman-report-tabs b { padding: 0 var(--space-1-5); color: var(--accent-text); background: var(--accent-dim); border-radius: var(--radius-sm); }
+.postman-report-search { display: flex; align-items: center; gap: var(--space-2); width: 15rem; height: var(--control-md); margin: 0 0 var(--space-1) auto; padding: 0 var(--space-2); color: var(--text-2); background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.postman-report-search input { min-width: 0; width: 100%; color: var(--text); background: transparent; border: 0; outline: 0; }
+.postman-report-content { display: grid; min-height: 0; grid-template-columns: minmax(15rem, 38%) minmax(0, 1fr); }
+.postman-report-list { min-height: 0; overflow: auto; padding: var(--space-2); background: var(--surface); border-right: 1px solid var(--border-subtle); }
+.postman-report-virtual { height: 100%; }
+.postman-report-group { display: flex; align-items: center; gap: var(--space-2); height: 2rem; padding: 0 var(--space-2); color: var(--text-2); font-size: var(--text-body); font-weight: var(--weight-semibold); }
+.postman-report-group > span { width: 1rem; text-align: center; }
+.postman-report-group small { color: var(--text-3); }
+.postman-report-group[data-kind='unsupported'],.postman-report-group[data-kind='failed'] { color: var(--danger-text); }
+.postman-report-group[data-kind='review'] { color: var(--warning); }
+.postman-report-issue { position: relative; display: flex; align-items: flex-start; flex-direction: column; justify-content: center; width: 100%; height: 3.125rem; gap: var(--space-1); padding: 0 var(--space-2); text-align: left; color: var(--text); background: transparent; border: 0; border-radius: var(--radius-md); cursor: pointer; }
+.postman-report-list .btn.postman-report-issue.selected { color: var(--accent-text); background: var(--accent-dim); }
+.postman-report-issue strong { overflow: hidden; max-width: 100%; font-weight: var(--weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.postman-report-issue small { max-width: 100%; overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
+.postman-report-detail { min-width: 0; overflow: auto; padding: var(--space-4); }
+.postman-report-breadcrumb,.postman-report-location { margin-bottom: var(--space-2); color: var(--text-2); font-size: var(--text-label); }
+.postman-report-detail h3 { margin: 0 0 var(--space-1); font-size: var(--text-heading); }
+.postman-report-detail h4 { margin: var(--space-4) 0 var(--space-2); font-size: 0.875rem; }
+.postman-report-detail p { margin: 0; line-height: var(--leading-relaxed); }
+.postman-report-source { display: flex; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-2-5); color: var(--text-2); background: var(--elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+.postman-report-source > span { flex: none; }
+.postman-report-source code { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.postman-report-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.postman-report-stale { margin-top: var(--space-4) !important; color: var(--warning); }
+.postman-report-empty { padding: var(--space-4); color: var(--text-2); }
+.postman-report-inventory { min-height: 0; grid-column: 1 / -1; overflow: auto; padding: var(--space-3) var(--space-4); }
+.postman-report-inventory-head { display: flex; align-items: center; justify-content: space-between; height: 2.75rem; border-bottom: 1px solid var(--border-subtle); }
+.postman-report-inventory-head span,.postman-report-request small { color: var(--text-2); font-size: var(--text-label); }
+.postman-report-folder,.postman-report-request { display: flex; align-items: center; min-height: 2rem; gap: var(--space-2); }
+.postman-report-folder button,.postman-report-request button { display: flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; padding: 0 var(--space-2); color: var(--text); text-align: left; }
+.postman-report-request button:first-child { flex: 1; justify-content: flex-start; }
+.postman-report-request button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postman-report-request button small { white-space: nowrap; }
+.postman-report-footer { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; padding: 0 var(--space-4); border-top: 1px solid var(--border-subtle); }
+.postman-report-footer > span { color: var(--text-2); font-size: var(--text-label); }
+.postman-share { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; width: min(39rem, calc(100vw - var(--space-8))); max-height: calc(100vh - var(--space-8)); overflow: hidden; color: var(--text); background: var(--modal-bg); border: 1px solid var(--modal-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-modal); }
+.postman-share > p { margin: 0; padding: var(--space-3) var(--space-4); color: var(--text-2); line-height: var(--leading-relaxed); }
+.postman-share pre { min-height: 0; overflow: auto; margin: 0 var(--space-4) var(--space-4); padding: var(--space-3); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font-family: var(--font-mono); }
+.postman-share footer { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
+@media (max-width: 50rem) { .postman-report { min-width: 0; width: calc(100vw - var(--space-4)); height: calc(100vh - var(--space-4)); } .postman-report-content { grid-template-columns: minmax(12rem, 42%) minmax(0, 1fr); } .postman-report-footer > span { display: none; } }
+.postman-report-meta strong,.postman-report-inventory-head strong,.postman-report-folder button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.postman-report-meta strong { color: var(--text); font-size: var(--text-body); font-weight: var(--weight-medium); }
+.postman-report-meta > svg,.postman-report-inventory-head > svg { color: var(--accent-text); }
+.postman-report-meta time { flex: none; }
+.postman-report-meta { padding: var(--space-4) var(--space-5) 0; }
+.postman-report-header,.postman-report-tabs,.postman-report-footer { padding-inline: var(--space-5); }
+.postman-report-header { min-height: 3.25rem; gap: var(--space-3); }
+.postman-report-header h2 { margin-right: auto; }
+.postman-report-stats { padding: var(--space-1-5) var(--space-5) var(--space-3); }
+.postman-report-stats strong { letter-spacing: -0.02em; font-size: 1.25rem; }
+.postman-report-stats .interrupted,.postman-report-request button[data-kind='unsupported'] { color: var(--danger-text); }
+.postman-report-tabs button[aria-pressed='true'] { background: transparent; }
+.postman-report-search:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.postman-report-issue { font-size: var(--text-body); padding-right: var(--space-6); }
+.postman-report-issue small { font-size: var(--text-label); font-weight: var(--weight-regular); }
+.postman-report-issue strong { font-weight: var(--weight-medium); }
+.postman-report-issue.selected strong { font-weight: var(--weight-semibold); }
+.postman-report-issue > svg { position: absolute; right: var(--space-2); }
+.postman-report-group { font-size: var(--text-label); }
+.postman-report-group small { font-weight: var(--weight-medium); font-size: inherit; }
+.postman-report-empty { grid-column: 1 / -1; display: grid; place-items: center; overflow: auto; }
+.postman-report-detail { overflow-wrap: anywhere; line-height: var(--leading-relaxed); padding: var(--space-6); user-select: text; -webkit-user-select: text; }
+.postman-report-breadcrumb { display: flex; gap: var(--space-2); align-items: center; }
+.postman-report-detail h4 { font-size: var(--text-body); margin-bottom: var(--space-1); }
+.postman-report-detail h4 + p { color: var(--text-2); }
+.postman-report-source { background: var(--surface); }
+.postman-report-detail code,.postman-share pre { font-size: var(--text-code); font-family: var(--font-mono); }
+.postman-report-detail h3 { letter-spacing: -0.02em; line-height: var(--leading-tight); }
+.postman-report-detail h3 + p { margin-top: var(--space-3); }
+.postman-report-related { margin-top: var(--space-2); }
+.postman-report-related .virtual-list { max-height: 9rem; }
+.postman-report-related .btn { width: 100%; justify-content: flex-start; }
+.postman-report-related button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.postman-report-inventory-head { gap: var(--space-2); height: 2.25rem; }
+.postman-report-inventory-head span { margin-left: auto; flex: none; }
+.postman-report-inventory { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.postman-report-request button,.postman-report-folder button { font-size: var(--text-body); font-weight: var(--weight-regular); }
+.postman-report-request button b,.postman-report-related button b { min-width: 3rem; font-size: var(--text-caption); font-family: var(--font-mono); }
+.postman-report-request button:first-child > svg,.postman-report-related button > svg { color: var(--text-3); margin-left: auto; }
+.postman-report-folder button { width: 100%; justify-content: flex-start; }
+.postman-report-folder button[aria-expanded='true'] { background: transparent; }
+.postman-report-folder button small { background: var(--hover); border-radius: var(--radius-md); padding: var(--space-0-5) var(--space-1-5); }
+.postman-report-request .postman-report-issue-mark { color: var(--warning-text); font-size: var(--text-label); }
+.postman-report-clean { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); color: var(--success-text); background: var(--success-bg-subtle); border-radius: var(--radius-md); }
+.postman-report-request .active-at-import { color: var(--success-text); margin-left: auto; }
+.postman-report-footer { background: var(--surface); }
+.postman-report-footer .btn-primary { min-width: 4.5rem; }
+.postman-share pre { user-select: text; -webkit-user-select: text; line-height: var(--leading-relaxed); }
+@media (max-height: 42rem) {
+  .postman-report-header,.postman-report-footer { min-height: 2.625rem; }
+  .postman-report-meta { padding-top: var(--space-2); }
+  .postman-report-stats { padding-block: var(--space-1); }
+  .postman-report-stats strong { font-size: var(--text-heading); }
+  .postman-report-detail { padding: var(--space-4); }
+}
+
+.globals-row.postman-highlight,.env-kv-row.postman-highlight { background: var(--accent-dim); }
+.postman-report .active-at-import + svg { margin-left: var(--space-1); }

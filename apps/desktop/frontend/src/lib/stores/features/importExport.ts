@@ -5,7 +5,9 @@ import { exportCollectionDocs, chooseImportFile, hasNativeImportDialog, inspectR
 import { detectImportSource, isBrunoFolder, isPostmanV3Document, isPostmanV3Folder, type ImportSource } from '../../importSource';
 import { emptyAuthConfig, emptyHttpRequest } from '../../wire';
 import type { BodyType, Collection, CollectionDefaults, Environment, FolderDefaults, KVRow, RequestHistoryEntry, SavedRequest, Workspace } from '../../types/models';
-import { mergeGlobalRowsWithImportedRows } from './globals';
+import type { PostmanReport, PostmanSource, PostmanTarget } from '../../postmanReport';
+import type { PostmanInput } from './postmanImport';
+import { buildPostmanReport } from '../../postmanSummary';
 import { mkRow } from '../../constants';
 import type { TopView } from '../ui';
 import { filesystemNameFromName, makeCollection, normalizeCollection, normalizeEnvironment, normalizeSavedRequest } from '../../normalizers';
@@ -17,7 +19,7 @@ import type { OpenApiExportFormat } from '../../openapi';
 import type { DialogHeading, DialogOption, TransferFormat } from '../../types/dialog';
 
 type ImportedCollectionDefaults = { variables?: KVRow[]; auth?: import('../../types/models').AuthState };
-type ImportDestination = { workspaceId: string; persistEpoch: number };
+export type ImportDestination = { workspaceId: string; persistEpoch: number };
 type ImportedRequests = { collectionId: string; requestCount: number };
 
 export function normalizeSpecUrl(raw: string): string {
@@ -117,7 +119,15 @@ function fileSegmentForExport(name: string) {
   return safeFileName(name).replace(/\s+/g, '-') || 'collection';
 }
 
-type ImportExportHost = {
+type OnSaved = (collection: Collection, requests: SavedRequest[]) => Promise<void>;
+type PostmanBatch = { destination: ImportDestination; sources: PostmanSource[]; selectedV3Folder?: boolean };
+
+export type ImportExportHost = {
+  postmanReports: Record<string, PostmanReport>;
+  postmanReportOpen: string;
+  postmanNotice: PostmanReport | null;
+  postmanTarget: PostmanTarget | null;
+  postmanImporting: string;
   addApiSpecFile: (path: string, options?: { name?: string; createCollections?: boolean }) => Promise<boolean>;
   requestsForStore: (requests: SavedRequest[]) => SavedRequest[];
   environmentsForStore: (environments: Environment[]) => Environment[];
@@ -158,12 +168,10 @@ type ImportExportHost = {
   isRecord: (value: unknown) => value is Record<string, unknown>;
   importBrunoOpenCollectionFolder: () => Promise<void>;
   importBrunoFolderFiles: (root: string, result: CollectionTextFilesResult) => Promise<void>;
-  importDroppedFolder: (path: string) => Promise<boolean>;
-  importCollectionFolder: (root: string, preloaded?: CollectionTextFilesResult) => Promise<void>;
-  runPostmanV3Import: (files: Array<{ path: string; content: string }>, fallbackName: string) => Promise<void>;
-  importPostmanV3Files: (files: Array<{ path: string; content: string }>, fallbackName: string) => Promise<number>;
-  importCollectionPayload: (text: string, fileName: string, source: ImportSource, destination?: ImportDestination, filePath?: string) => Promise<number>;
-  runCollectionFileImport: (text: string, fileName: string, source: ImportSource, destination?: ImportDestination, filePath?: string) => Promise<void>;
+  importDroppedFolder: (path: string, batch: PostmanBatch) => Promise<boolean>;
+  importCollectionFolder: (root: string, preloaded?: CollectionTextFilesResult, batch?: PostmanBatch) => Promise<void>;
+  importCollectionPayload: (text: string, fileName: string, source: Exclude<ImportSource, 'postman'>, destination?: ImportDestination, filePath?: string) => Promise<number>;
+  runCollectionFileImport: (text: string, fileName: string, source: ImportSource, destination?: ImportDestination, filePath?: string, batch?: PostmanBatch) => Promise<void>;
   importAsyncApiPayload: (text: string, fileName: string, filePath: string, destination: ImportDestination) => Promise<number>;
   importOpenCollectionFiles: (files: Array<{ path: string; content: string }>, fallbackName: string) => Promise<number>;
   importHarPayload: (payload: unknown, fileName: string) => Promise<number>;
@@ -171,11 +179,9 @@ type ImportExportHost = {
   importWsdlFromUrl: (wsdlUrl: string, options?: UrlImportOptions) => Promise<number>;
   openWsdlUrlImport: () => Promise<void>;
   importRequestsPayload: (collectionName: string, buildRequests: (collectionId: string, collectionName: string) => SavedRequest[], collectionDefaults?: ImportedCollectionDefaults | (() => ImportedCollectionDefaults | undefined), destination?: ImportDestination, existingCollectionId?: string) => Promise<ImportedRequests>;
-  importCollectionBundle: (bundle: ImportedCollectionBundle) => Promise<number>;
-  importPostmanVariableBundle: (bundle: { scope: 'environment' | 'globals'; name: string; values: KVRow[] }) => Promise<number>;
+  importCollectionBundle: (bundle: ImportedCollectionBundle, destination?: ImportDestination, onSaved?: OnSaved) => Promise<number>;
   globalVariables: KVRow[];
   importHttpFilePayload: (text: string, fileName: string) => Promise<number>;
-  importPostmanPayload: (payload: unknown, fileName: string) => Promise<number>;
   importInsomniaPayload: (payload: unknown, fileName: string) => Promise<number>;
   importOpenApiPayload: (payload: unknown, fileName: string, sourceUrl?: string, destination?: ImportDestination) => Promise<ImportedRequests>;
   importOpenApiFromUrl: (specUrl: string, options?: UrlImportOptions) => Promise<number>;
@@ -227,6 +233,44 @@ function collapseImportedCollection(host: ImportExportHost, collection: Collecti
   host.folderCollapseState = next;
 }
 
+function finishPostmanBatch(host: ImportExportHost, batch: PostmanBatch) {
+  if (!batch.sources.length) return;
+  const { workspaceId, persistEpoch } = batch.destination;
+  const current = importDestination(host);
+  if (current.persistEpoch !== persistEpoch || current.workspaceId !== workspaceId) return;
+  const report = buildPostmanReport(workspaceId, batch.sources, host.activeEnvironmentId);
+  host.postmanReports = { ...host.postmanReports, [workspaceId]: report };
+  host.postmanTarget = null;
+  host.postmanNotice = null;
+  if (report.issues.length || !report.saved) {
+    host.postmanReportOpen = workspaceId;
+    return;
+  }
+  host.postmanReportOpen = '';
+  host.postmanNotice = report;
+  setTimeout(() => {
+    if (host.postmanNotice === report) host.postmanNotice = null;
+  }, 6000);
+}
+
+async function runPostmanImport(host: ImportExportHost, input: PostmanInput, destination: ImportDestination, batch?: PostmanBatch) {
+  host.postmanImporting = destination.workspaceId;
+  host.postmanNotice = null;
+  try {
+    const { importPostmanSource } = await import('./postmanImport');
+    const guard = () => requireImportDestination(host, destination);
+    guard();
+    const source = await importPostmanSource(host, input, destination, guard);
+    if (batch) batch.sources.push(source);
+    else finishPostmanBatch(host, { destination, sources: [source] });
+  } catch {
+    host.collectionImportToast = 'Import stopped. Check the workspace and try again.';
+    setTimeout(() => { if (host.collectionImportToast.startsWith('Import stopped.')) host.collectionImportToast = ''; }, 3600);
+  } finally {
+    host.postmanImporting = '';
+  }
+}
+
 function exportHeading(title: string, format?: TransferFormat): DialogHeading {
   return { title, direction: 'export', format };
 }
@@ -235,6 +279,7 @@ export const importExportFeature = {
   async openPostmanImport(this: ImportExportHost) {
     if (!this.guardWorkspaceWritable('Importing')) return;
     this.closeFloatingMenus();
+    const destination = importDestination(this);
     const source = await this.openSelectDialog({ title: 'Import collection', direction: 'import' }, 'Choose the source format to import:', [
       { value: 'postman', label: 'Postman collection', format: 'postman', description: 'Import a Postman v2.0/v2.1 collection, environment, or globals JSON file.' },
       { value: 'postman-v3', label: 'Postman v3 collection folder', format: 'postman', description: 'Import a Postman v12 collection folder with .request.yaml files, environments and globals.' },
@@ -258,8 +303,12 @@ export const importExportFeature = {
       return;
     }
     if (source === 'postman-v3') {
+      const batch = { destination, sources: [], selectedV3Folder: true };
       const root = await openDirectoryDialog('Import Postman v3 collection folder');
-      if (root) await this.importCollectionFolder(root);
+      if (root) {
+        await this.importCollectionFolder(root, undefined, batch);
+        finishPostmanBatch(this, batch);
+      }
       return;
     }
     this.collectionImportSource = source as ImportSource;
@@ -272,7 +321,6 @@ export const importExportFeature = {
       return;
     }
     const importSource = this.collectionImportSource;
-    const destination = importDestination(this);
     const file = await chooseImportFile(importSource);
     if (file.error) {
       this.collectionImportToast = `Import failed: ${file.error}`;
@@ -283,15 +331,17 @@ export const importExportFeature = {
   },
   async importDroppedFiles(this: ImportExportHost, paths: string[]) {
     const destination = importDestination(this);
+    const batch: PostmanBatch = { destination, sources: [] };
     for (const path of paths) {
       const file = await readImportFile(path);
       const name = file.name || path.split(/[\\/]/).pop() || path;
-      if (file.error && await this.importDroppedFolder(path)) continue;
+      if (file.error && await this.importDroppedFolder(path, batch)) continue;
       if (!file.error && isPostmanV3Document(name, file.content)) {
-        await this.runPostmanV3Import([{ path: name, content: file.content }], name.replace(/\.request\.ya?ml$/i, '').replace(/\.ya?ml$/i, ''));
+        await runPostmanImport(this, { single: true, files: [{ path: name, content: file.content }], name: name.replace(/\.request\.ya?ml$/i, '').replace(/\.ya?ml$/i, '') }, destination, batch);
         continue;
       }
-      const source = file.error ? null : detectImportSource(name, file.content);
+      const source = file.error ? null : detectImportSource(name, file.content)
+        ?? (/\.postman_(collection|environment|globals)\.json$/i.test(name) ? 'postman' : null);
       if (source === 'openapi') {
         await this.addApiSpecFile(file.path || path, { createCollections: true });
         continue;
@@ -301,8 +351,9 @@ export const importExportFeature = {
         setTimeout(() => (this.collectionImportToast = ''), 3200);
         continue;
       }
-      await this.runCollectionFileImport(file.content, name, source, destination, file.path || path);
+      await this.runCollectionFileImport(file.content, name, source, destination, file.path || path, batch);
     }
+    finishPostmanBatch(this, batch);
   },
   async openOpenApiUrlImport(this: ImportExportHost) {
     if (!this.guardWorkspaceWritable('Importing')) return;
@@ -356,7 +407,9 @@ export const importExportFeature = {
     const destination = importDestination(this);
     await this.runCollectionFileImport(await file.text(), file.name, source, destination);
   },
-  async runCollectionFileImport(this: ImportExportHost, text: string, fileName: string, source: ImportSource, destination = importDestination(this), filePath = '') {
+  async runCollectionFileImport(this: ImportExportHost, text: string, fileName: string, source: ImportSource, destination = importDestination(this), filePath = '', batch?: PostmanBatch) {
+    this.postmanNotice = null;
+    if (source === 'postman') return runPostmanImport(this, { text, name: fileName }, destination, batch);
     try {
       this.collectionImportSummary = '';
       const count = await this.importCollectionPayload(text, fileName, source, destination, filePath);
@@ -367,7 +420,7 @@ export const importExportFeature = {
       this.collectionImportToast = `Import failed: ${err instanceof Error ? err.message : String(err)}`;
     } finally { setTimeout(() => (this.collectionImportToast = ''), 3200); }
   },
-  async importCollectionPayload(this: ImportExportHost, text: string, fileName: string, source: ImportSource, destination = importDestination(this), filePath = '') {
+  async importCollectionPayload(this: ImportExportHost, text: string, fileName: string, source: Exclude<ImportSource, 'postman'>, destination = importDestination(this), filePath = '') {
     requireImportDestination(this, destination);
     if (source === 'asyncapi') return this.importAsyncApiPayload(text, fileName, filePath, destination);
     if (source === 'wsdl') return this.importWsdlPayload(text, fileName, destination, wsdlFileOrigin(filePath));
@@ -375,7 +428,6 @@ export const importExportFeature = {
       return this.importOpenCollectionFiles([{ path: fileName, content: text }], fileName.replace(/\.(bru|ya?ml)$/i, '') || 'Bruno Collection');
     }
     if (source === 'httpfile') return this.importHttpFilePayload(text, fileName);
-    if (source === 'postman') return this.importPostmanPayload(JSON.parse(text) as unknown, fileName);
     if (source === 'insomnia') return this.importInsomniaPayload(JSON.parse(text) as unknown, fileName);
     if (source === 'har') return this.importHarPayload(JSON.parse(text) as unknown, fileName);
     const { parseOpenApiDocument } = await import('../../openapi');
@@ -383,68 +435,30 @@ export const importExportFeature = {
     const { requestCount } = await this.importOpenApiPayload(spec, fileName, '', destination);
     return requestCount;
   },
-  async importDroppedFolder(this: ImportExportHost, path: string) {
+  async importDroppedFolder(this: ImportExportHost, path: string, batch: PostmanBatch) {
     const result = await readCollectionTextFiles(path);
     if (result.error || !(isPostmanV3Folder(result.files) || isBrunoFolder(result.files))) return false;
-    await this.importCollectionFolder(path, result);
+    await this.importCollectionFolder(path, result, batch);
     return true;
   },
-  async importCollectionFolder(this: ImportExportHost, root: string, preloaded?: CollectionTextFilesResult) {
+  async importCollectionFolder(this: ImportExportHost, root: string, preloaded?: CollectionTextFilesResult, batch?: PostmanBatch) {
+    const destination = batch?.destination ?? importDestination(this);
     if (!this.guardWorkspaceWritable('Importing')) return;
     const result = preloaded ?? await readCollectionTextFiles(root);
     const name = result.name || root.split(/[\\/]/).pop() || '';
-    if (!result.error && isPostmanV3Folder(result.files)) {
-      await this.runPostmanV3Import(result.files, name || 'Postman Collection');
+    if (!result.error && (isPostmanV3Folder(result.files) || (batch?.selectedV3Folder && !isBrunoFolder(result.files)))) {
+      await runPostmanImport(this, { files: result.files, name: name || 'Postman Collection' }, destination, batch);
       return;
     }
     await this.importBrunoFolderFiles(root, result);
   },
-  async runPostmanV3Import(this: ImportExportHost, files: Array<{ path: string; content: string }>, fallbackName: string) {
-    try {
-      this.collectionImportSummary = '';
-      await this.importPostmanV3Files(files, fallbackName);
-      this.collectionImportToast = this.collectionImportSummary || 'Imported empty collection';
-    } catch (err) {
-      this.collectionImportToast = `Import failed: ${err instanceof Error ? err.message : String(err)}`;
-    } finally {
-      this.collectionImportSummary = '';
-      setTimeout(() => (this.collectionImportToast = ''), 3600);
-    }
-  },
-  async importPostmanV3Files(this: ImportExportHost, files: Array<{ path: string; content: string }>, fallbackName: string) {
-    if (!this.guardWorkspaceWritable('Importing')) return 0;
-    const wsId = this.activeWorkspaceId || this.workspaces[0]?.id; if (!wsId) throw new Error('No workspace available');
-    const { postmanV3FromFiles } = await import('../../postmanV3');
-    const { postmanCollectionBundle, postmanVaultReferences, postmanVaultNotice } = await import('../../postman');
-    const imported = postmanV3FromFiles(files, fallbackName);
-    if (!imported.collections.length && !imported.variableSets.length) {
-      const reason = imported.skipped[0] ? `${imported.skipped[0].path}: ${imported.skipped[0].reason}` : 'no Postman v3 collection found';
-      throw new Error(reason);
-    }
-    let requestCount = 0;
-    for (const collection of imported.collections) {
-      const collectionId = makeCollection(wsId, collection.name).id;
-      const bundle = postmanCollectionBundle(collection.payload, collectionId, collection.name);
-      requestCount += await this.importCollectionBundle({ ...bundle, id: collectionId });
-    }
-    const environments = imported.variableSets.filter(set => set.scope === 'environment');
-    for (const set of imported.variableSets) {
-      await this.importPostmanVariableBundle(set);
-    }
-    const parts = [`Imported ${requestCount} request${requestCount === 1 ? '' : 's'}`];
-    if (imported.collections.length > 1) parts.push(`from ${imported.collections.length} collections`);
-    if (environments.length) parts.push(`and ${environments.length} environment${environments.length === 1 ? '' : 's'}`);
-    const skipped = imported.skipped.length ? ` · skipped ${imported.skipped.length} unsupported item${imported.skipped.length === 1 ? '' : 's'}` : '';
-    this.collectionImportSummary = `${parts.join(' ')}${skipped}`;
-    const vault = postmanVaultReferences([imported.collections.map(collection => collection.payload), imported.variableSets]);
-    if (vault.length) void this.openAlertDialog('Link Postman Vault references to a secret provider', postmanVaultNotice(vault));
-    return requestCount;
-  },
   async importBrunoOpenCollectionFolder(this: ImportExportHost) {
     if (!this.guardWorkspaceWritable('Importing')) return;
+    const batch = { destination: importDestination(this), sources: [] };
     const root = await openDirectoryDialog('Import Bruno / OpenCollection folder');
     if (!root) return;
-    await this.importCollectionFolder(root);
+    await this.importCollectionFolder(root, undefined, batch);
+    finishPostmanBatch(this, batch);
   },
   async importBrunoFolderFiles(this: ImportExportHost, root: string, result: CollectionTextFilesResult) {
     try {
@@ -464,8 +478,7 @@ export const importExportFeature = {
     const { openCollectionBundleFromFiles } = await import('../../opencollection');
     return this.importCollectionBundle({ ...openCollectionBundleFromFiles(files, collectionId, fallbackName, wsId), id: collectionId });
   },
-  async importCollectionBundle(this: ImportExportHost, bundle: ImportedCollectionBundle & { id?: string }) {
-    const destination = importDestination(this);
+  async importCollectionBundle(this: ImportExportHost, bundle: ImportedCollectionBundle, destination = importDestination(this), onSaved?: OnSaved) {
     requireImportDestination(this, destination);
     await this.persistActiveRequestNow();
     requireImportDestination(this, destination);
@@ -497,6 +510,7 @@ export const importExportFeature = {
       this.topView = 'request';
     }
     await confirmImportedRequests(this, destination, importedReqs, this.persistRequestStore(nextReqs, first?.id, nextOpenIds, this.workspaces, nextCols, wsId, this.requestHistory, nextEnvs, this.activeEnvironmentId));
+    await onSaved?.(importedCollection, importedReqs);
     return importedReqs.length;
   },
   async importAsyncApiPayload(this: ImportExportHost, text: string, fileName: string, filePath: string, destination: ImportDestination) {
@@ -595,48 +609,6 @@ export const importExportFeature = {
     this.applySavedRequest(first); this.topView = 'request';
     await confirmImportedRequests(this, destination, importedReqs, this.persistRequestStore(nextReqs, first.id, nextOpenIds, this.workspaces, nextCols, wsId));
     return { collectionId: collection.id, requestCount: importedReqs.length };
-  },
-  async importPostmanPayload(this: ImportExportHost, payload: unknown, fileName: string) {
-    const fallbackName = fileName.replace(/\.postman_(collection|environment|globals)$/i, '').replace(/\.json$/i, '');
-    const { postmanCollectionBundle, postmanVariableBundle, postmanVaultReferences, postmanVaultNotice } = await import('../../postman');
-    const vault = postmanVaultReferences(payload);
-    const notifyVault = () => { if (vault.length) void this.openAlertDialog('Link Postman Vault references to a secret provider', postmanVaultNotice(vault)); };
-    const variables = postmanVariableBundle(payload, fallbackName || 'Postman Environment');
-    if (variables) {
-      const count = await this.importPostmanVariableBundle(variables);
-      notifyVault();
-      return count;
-    }
-    const wsId = this.activeWorkspaceId || this.workspaces[0]?.id; if (!wsId) throw new Error('No workspace available');
-    const collectionId = makeCollection(wsId, fallbackName || 'Postman Collection').id;
-    const bundle = postmanCollectionBundle(payload, collectionId, fallbackName || 'Postman Collection');
-    const count = await this.importCollectionBundle({ ...bundle, id: collectionId });
-    notifyVault();
-    return count;
-  },
-  async importPostmanVariableBundle(this: ImportExportHost, bundle: { scope: 'environment' | 'globals'; name: string; values: KVRow[] }) {
-    const destination = importDestination(this);
-    requireImportDestination(this, destination);
-    const filled = bundle.values.filter(row => row.key.trim());
-    const plural = `${filled.length} variable${filled.length === 1 ? '' : 's'}`;
-    if (bundle.scope === 'globals') {
-      this.changeGlobalsEverywhere(rows => mergeGlobalRowsWithImportedRows(rows, filled));
-      if (!await this.persistRequestStore()) throw new Error('Kurlo could not save the workspace.');
-      this.collectionImportSummary = `Imported ${plural} into Globals`;
-      return filled.length;
-    }
-    await this.persistActiveRequestNow();
-    requireImportDestination(this, destination);
-    const wsId = destination.workspaceId;
-    const environment = normalizeEnvironment({ name: bundle.name, values: filled }, wsId);
-    const nextEnvs = [...this.environments, environment];
-    this.environments = nextEnvs;
-    this.activeEnvironmentId = environment.id;
-    if (!await this.persistRequestStore(this.requests, undefined, this.openRequestIds, this.workspaces, this.collections, wsId, this.requestHistory, nextEnvs, environment.id)) {
-      throw new Error('Kurlo could not save the workspace.');
-    }
-    this.collectionImportSummary = `Imported environment ${environment.name} (${plural})`;
-    return filled.length;
   },
   async importInsomniaPayload(this: ImportExportHost, payload: unknown, fileName: string) {
     const { insomniaCollectionName, insomniaRequestsFromResources } = await import('../../insomnia');

@@ -231,6 +231,11 @@ class TestApp {
   applyingSavedRequest = false;
   externalWorkspaceChangePending = false;
   workspaceBlocked = false;
+  postmanReports: Record<string, import('../../lib/postmanReport').PostmanReport> = {};
+  postmanReportOpen = '';
+  postmanTarget = null;
+  postmanImporting = '';
+  postmanNotice: import('../../lib/postmanReport').PostmanReport | null = null;
   collectionImportToast = '';
   trash: TrashEntry[] = [];
   undoEntryId = '';

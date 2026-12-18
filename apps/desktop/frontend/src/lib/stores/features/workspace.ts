@@ -20,6 +20,7 @@ type WorkspaceHost = {
   workspaceMenuOpen: boolean;
   autosave: boolean;
   workspaceReadmeDrafts: Record<string, string>;
+  postmanReports?: Record<string, import('../../postmanReport').PostmanReport>;
   hasUnsavedEnvironmentChanges: () => boolean;
   hasUnsavedGlobalsChanges: () => boolean;
   saveEnvironment: () => Promise<boolean>;
@@ -219,6 +220,11 @@ export const workspaceFeature = {
     const nextRequests = this.requests.filter(request => !removedIds.has(request.id));
     const nextOpenIds = this.openRequestIds.filter(id => !removedIds.has(id));
     const nextHistory = this.requestHistory.filter(entry => !collectionIds.includes(entry.request.collectionId));
+    if (this.postmanReports?.[workspaceId]) {
+      const reports = { ...this.postmanReports };
+      delete reports[workspaceId];
+      this.postmanReports = reports;
+    }
     this.workspaces = nextWorkspaces;
     this.collections = nextCollections;
     this.environments = nextEnvironments;

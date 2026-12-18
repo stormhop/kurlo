@@ -6,10 +6,11 @@
   import CheckIcon from './CheckIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
 
-  let { requestSortMode, setRequestSortMode, openPostmanImport, workspaceBlocked }: {
+  let { requestSortMode, setRequestSortMode, openPostmanImport, openPostmanReport, workspaceBlocked }: {
     requestSortMode: RequestSortMode;
     setRequestSortMode: (mode: RequestSortMode) => void;
     openPostmanImport: () => void;
+    openPostmanReport?: () => void;
     workspaceBlocked: boolean;
   } = $props();
 
@@ -59,6 +60,11 @@
       <button class="menu-item" type="button" role="menuitem" disabled={workspaceBlocked} onclick={() => { close(); openPostmanImport(); }}>
         <MenuIcon name="import" />Import collection…
       </button>
+      {#if openPostmanReport}
+        <button class="menu-item" type="button" role="menuitem" onclick={() => { close(); openPostmanReport?.(); }}>
+          <MenuIcon name="docs" />Last Postman report
+        </button>
+      {/if}
     </div>
   {/if}
 </div>

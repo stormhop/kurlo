@@ -559,6 +559,7 @@ function checkScreenshotInventory() {
     'git-workspace.png',
     'headers-tab.png',
     'import-postman.png',
+    'postman-import-report.png',
     'request-editor.png',
     'request-grpc.png',
     'request-graphql.png',

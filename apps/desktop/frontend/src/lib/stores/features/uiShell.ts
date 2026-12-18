@@ -614,6 +614,7 @@ export const uiShellFeature = {
   },
 
   async onKeydown(this: UiShellHost, e: KeyboardEvent) {
+    if (typeof Element !== 'undefined' && e.target instanceof Element && e.target.closest('.postman-report-backdrop')) return;
     if (this.appDialog && e.key === 'Escape') {
       e.preventDefault();
       this.dismissDialog();

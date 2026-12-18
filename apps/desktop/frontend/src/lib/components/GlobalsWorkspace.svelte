@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { revealPostmanField } from '../postmanReport';
   import SaveActions from './SaveActions.svelte';
   import PageHeader from './PageHeader.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -6,6 +7,7 @@
 
   let {
     rows,
+    importKey,
     autosave,
     saveState,
     updateRow,
@@ -15,6 +17,7 @@
     discard = () => {},
   }: {
     rows: KVRow[];
+    importKey?: string;
     autosave: boolean;
     saveState: 'idle' | 'dirty' | 'saving' | 'saved';
     updateRow: (index: number, patch: Partial<KVRow>) => void;
@@ -53,7 +56,7 @@
       <span role="columnheader" class="globals-col-actions"><span class="sr-only">Actions</span></span>
     </div>
     {#each rows as row, index (row.id)}
-      <div class="globals-row" role="row">
+      <div class="globals-row" role="row" use:revealPostmanField={Boolean(importKey && row.key.trim() === importKey)}>
         <span role="cell" class="globals-col-toggle">
           <input
             class="check"

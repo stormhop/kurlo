@@ -2,6 +2,7 @@ import { parseYaml } from './yaml';
 import { asArray, asText, isRecord } from './utils';
 import type { KVRow } from './types/models';
 import { mkRow } from './constants';
+import type { PostmanDiagnostics } from './postmanDiagnostics';
 
 export type PostmanV3File = { path: string; content: string };
 
@@ -15,6 +16,8 @@ export type PostmanV3VariableSet = {
   scope: 'environment' | 'globals';
   name: string;
   values: KVRow[];
+  sourcePath?: string;
+  skippedRows?: number[];
 };
 
 export type PostmanV3Skipped = { path: string; reason: string };
@@ -339,7 +342,7 @@ function v2GraphQLResponse(doc: Doc, path: string) {
 }
 
 type Context = {
-  docs: Map<string, Doc>;
+  examples: Map<string, Array<{ path: string; doc: Doc }>>;
   skipped: PostmanV3Skipped[];
 };
 
@@ -352,13 +355,7 @@ function exampleDocs(context: Context, requestPath: string, doc: Doc): Array<{ p
   const folder = typeof doc.examples === 'string' && doc.examples.trim()
     ? joinPath(dir, doc.examples)
     : joinPath(dir, `.resources/${stem}.resources/examples`);
-  const prefix = folder ? `${folder}/` : '';
-  const found: Array<{ path: string; doc: Doc }> = [];
-  for (const [path, example] of context.docs) {
-    if (!EXAMPLE_FILE.test(path) || !path.startsWith(prefix) || path.slice(prefix.length).includes('/')) continue;
-    found.push({ path, doc: example });
-  }
-  return found.sort((a, b) => orderOf(a.doc) - orderOf(b.doc) || a.path.localeCompare(b.path));
+  return context.examples.get(folder) ?? [];
 }
 
 function requestName(doc: Doc, path: string): string {
@@ -566,7 +563,7 @@ function mcpItem(path: string, doc: Doc) {
 
 function requestItem(context: Context, path: string, doc: Doc): Record<string, unknown> | null {
   const kind = kindOf(doc);
-  if (kind in UNSUPPORTED_KINDS) {
+  if (Object.hasOwn(UNSUPPORTED_KINDS, kind)) {
     context.skipped.push({ path, reason: UNSUPPORTED_KINDS[kind] });
     return null;
   }
@@ -593,7 +590,7 @@ function requestItem(context: Context, path: string, doc: Doc): Record<string, u
 
 type Sortable = { order: number; name: string; item: Record<string, unknown> };
 
-function folderItems(context: Context, nodes: Map<string, DirNode>, dir: string): Record<string, unknown>[] {
+function folderItems(context: Context, nodes: Map<string, DirNode>, dir: string, diagnostics?: PostmanDiagnostics): Record<string, unknown>[] {
   const node = nodes.get(dir);
   if (!node) return [];
   const entries: Sortable[] = [];
@@ -608,15 +605,19 @@ function folderItems(context: Context, nodes: Map<string, DirNode>, dir: string)
       item: compact({
         name,
         description: asText(definition.description) || undefined,
-        item: folderItems(context, nodes, childPath),
+        item: folderItems(context, nodes, childPath, diagnostics),
         auth: v2Auth(definition.auth),
         event: v2Events(definition.scripts, true),
       }),
     });
+    diagnostics?.registerV3(entries[entries.length - 1].item, child.definition ? childPath + '/.resources/definition.yaml' : childPath, definition);
   }
   for (const request of node.requests) {
     const item = requestItem(context, request.path, request.doc);
-    if (item) entries.push({ order: orderOf(request.doc), name: asText(item.name), item });
+    if (item) {
+      diagnostics?.registerV3(item, request.path, request.doc);
+      entries.push({ order: orderOf(request.doc), name: asText(item.name), item });
+    }
   }
   return entries
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
@@ -676,17 +677,19 @@ function variableSet(doc: Doc, path: string, scope: 'environment' | 'globals'): 
     scope,
     name: asText(doc.name).trim() || fallback || (scope === 'globals' ? 'Globals' : 'Environment'),
     values: variableRows(doc.values ?? doc.variables),
+    sourcePath: path,
+    skippedRows: pairs(doc.values ?? doc.variables).flatMap((item, index) => asText(item.key).trim() ? [] : [index + 1]),
   };
 }
 
-export function postmanV3FromFiles(input: PostmanV3File[], fallbackName: string): PostmanV3Import {
+export function postmanV3FromFiles(input: PostmanV3File[], fallbackName: string, diagnostics?: PostmanDiagnostics): PostmanV3Import {
   const skipped: PostmanV3Skipped[] = [];
   const files = new Map<string, PostmanV3File>();
   for (const file of input) {
     const path = cleanPath(file.path);
     if (path) files.set(path, { path, content: file.content });
   }
-  const docs = new Map<string, Doc>();
+  const examples: Context['examples'] = new Map();
   const variableSets: PostmanV3VariableSet[] = [];
   const nodes = new Map<string, DirNode>();
   ensureNode(nodes, '');
@@ -699,7 +702,13 @@ export function postmanV3FromFiles(input: PostmanV3File[], fallbackName: string)
     if (!isRequest && !isDefinition && !isExample && !isEnvironment && !isGlobals) continue;
     const doc = parseDoc(file, skipped);
     if (!doc) continue;
-    docs.set(path, doc);
+    if (isExample) {
+      const folder = dirname(path);
+      const entries = examples.get(folder) ?? [];
+      entries.push({ path, doc });
+      examples.set(folder, entries);
+      continue;
+    }
     if (isEnvironment || isGlobals) {
       variableSets.push(variableSet(doc, path, isGlobals ? 'globals' : 'environment'));
     } else if (isDefinition) {
@@ -710,13 +719,14 @@ export function postmanV3FromFiles(input: PostmanV3File[], fallbackName: string)
     }
   }
   pruneEmpty(nodes, '');
-  const context: Context = { docs, skipped };
+  for (const entries of examples.values()) entries.sort((a, b) => orderOf(a.doc) - orderOf(b.doc) || a.path.localeCompare(b.path));
+  const context: Context = { examples, skipped };
   const collections: PostmanV3Collection[] = [];
   for (const root of collectionRoots(nodes)) {
     const node = nodes.get(root)!;
     const definition = node.definition ?? {};
     const name = asText(definition.name).trim() || (root ? basename(root) : fallbackName) || 'Postman Collection';
-    const items = folderItems(context, nodes, root);
+    const items = folderItems(context, nodes, root, diagnostics);
     if (!items.length && !node.definition) continue;
     collections.push({
       root,
@@ -733,7 +743,9 @@ export function postmanV3FromFiles(input: PostmanV3File[], fallbackName: string)
         event: v2Events(definition.scripts, true),
       }),
     });
+    diagnostics?.registerV3(collections[collections.length - 1].payload, node.definition ? joinPath(root, '.resources/definition.yaml') : root, definition);
   }
   variableSets.sort((a, b) => (a.scope === b.scope ? a.name.localeCompare(b.name) : a.scope === 'environment' ? -1 : 1));
+  diagnostics?.addFileSkips(skipped);
   return { collections, variableSets, skipped };
 }

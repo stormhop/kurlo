@@ -9,6 +9,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **Postman import report.** Review what was saved or skipped after importing Postman v2 JSON or v3 folders. Jump to the affected scripts, auth, settings and variables, reopen the last report in each workspace and copy a summary without names or values.
 - **Passwork.** Link environment variables to a password, login or custom field by item ID in the app and use the same links in CI.
 - **Centralized update policy.** Disable update checks and installation across managed machines with `KURLO_DISABLE_UPDATES=1` or a `policy.json` file (`{"disableUpdates": true}`), or serve updates from an internal HTTPS mirror with `"updateUrl"` or `KURLO_UPDATE_URL`. Files from the mirror pass the same checksum and signature checks as GitHub releases, and the signature must name the advertised version. **About** shows the update source. A new guide covers air-gapped and restricted networks.
 - **CA certificates.** Trust internal servers signed by a corporate certificate authority in **Settings → Certificates**, or for every user with `"caCertificates"` in `policy.json` or `KURLO_EXTRA_CA_CERTS`. The certificates apply to requests, AI connections, secret managers, API specs and update checks.

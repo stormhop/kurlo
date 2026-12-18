@@ -16,6 +16,7 @@
 
   import AppOverlays from './lib/components/AppOverlays.svelte';
   import CollectionDocsModal from './lib/components/CollectionDocsModal.svelte';
+  import PostmanReportHost from './lib/components/PostmanReportHost.svelte';
   import AppToasts from './lib/components/AppToasts.svelte';
   import DecodedValueCard from './lib/components/DecodedValueCard.svelte';
   import TextContextMenu from './lib/components/TextContextMenu.svelte';
@@ -482,6 +483,15 @@
   const requestSection = $derived(vm.requestFiles.active ? 'file' : vm.requestTab);
   $effect.pre(() => collectionIcons.load(vm.requestFiles.root, vm.activeWorkspaceId));
 
+  $effect(() => {
+    const id = vm.activeWorkspaceId;
+    return () => {
+      if (vm.postmanReportOpen === id) vm.postmanReportOpen = '';
+      if (vm.postmanNotice?.workspaceId === id) vm.clearPostmanNotice();
+      vm.postmanTarget = null;
+    };
+  });
+
   let previousRequestSectionKey = '';
   let previousFormRequestTab: typeof vm.requestTab | undefined;
   $effect(() => {
@@ -809,6 +819,7 @@
     historyHeaderMenuOpen={vm.historyHeaderMenuOpen}
     openHistoryMenuId={vm.openHistoryMenuId}
     openPostmanImport={vm.openPostmanImport}
+    openPostmanReport={vm.lastPostmanReport ? vm.showPostmanReport : undefined}
     createCollection={vm.createCollection}
     toggleCollectionCollapsed={vm.toggleCollectionCollapsed}
     toggleCollectionMenu={vm.toggleCollectionMenu}
@@ -971,6 +982,12 @@
       environmentValueCount={vm.environmentValueCount}
     />
 
+    {#if vm.lastPostmanReport}
+      {#key vm.lastPostmanReport}
+        <PostmanReportHost report={vm.lastPostmanReport} />
+      {/key}
+    {/if}
+
     {#if vm.topView === 'overview' && welcomeOpen}
       <WelcomeWorkspace
         shortcut={vm.shortcutCombo('new-request')}
@@ -1076,6 +1093,7 @@
     {:else if vm.topView === 'globals'}
       <GlobalsWorkspace
         rows={vm.globalVariables}
+        importKey={vm.postmanTarget?.kind === 'globals' ? vm.postmanTarget.variable : undefined}
         autosave={vm.autosave}
         saveState={vm.globalsSaveState}
         updateRow={vm.updateGlobalVariableRow}
@@ -1098,6 +1116,7 @@
     {:else if vm.topView === 'environment'}
       {#if lazy.EnvironmentWorkspaceComponent}
       <lazy.EnvironmentWorkspaceComponent
+        importKey={vm.postmanTarget?.kind === 'activeEnvironment' && vm.activeEnvironmentId === vm.postmanTarget.id ? vm.postmanTarget.variable : undefined}
         activeEnvironment={vm.activeEnvironment}
         activeEnvironmentId={vm.activeEnvironmentId}
         autosave={vm.autosave}

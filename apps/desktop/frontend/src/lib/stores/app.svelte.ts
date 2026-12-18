@@ -1,3 +1,4 @@
+import type { PostmanReport, PostmanTarget } from '../postmanReport';
 import { kafkaConfig } from '../kafka';
 import { mqttConfig } from '../mqtt';
 import {
@@ -887,8 +888,6 @@ class AppVM {
   declare importBrunoFolderFiles: typeof importExportFeature.importBrunoFolderFiles;
   declare importDroppedFolder: typeof importExportFeature.importDroppedFolder;
   declare importCollectionFolder: typeof importExportFeature.importCollectionFolder;
-  declare runPostmanV3Import: typeof importExportFeature.runPostmanV3Import;
-  declare importPostmanV3Files: typeof importExportFeature.importPostmanV3Files;
   declare importOpenCollectionFiles: typeof importExportFeature.importOpenCollectionFiles;
   declare importHarPayload: typeof importExportFeature.importHarPayload;
   declare importAsyncApiPayload: typeof importExportFeature.importAsyncApiPayload;
@@ -897,8 +896,6 @@ class AppVM {
   declare openWsdlUrlImport: typeof importExportFeature.openWsdlUrlImport;
   declare importRequestsPayload: typeof importExportFeature.importRequestsPayload;
   declare importCollectionBundle: typeof importExportFeature.importCollectionBundle;
-  declare importPostmanVariableBundle: typeof importExportFeature.importPostmanVariableBundle;
-  declare importPostmanPayload: typeof importExportFeature.importPostmanPayload;
   declare importInsomniaPayload: typeof importExportFeature.importInsomniaPayload;
   declare importOpenApiPayload: typeof importExportFeature.importOpenApiPayload;
   declare importOpenApiFromUrl: typeof importExportFeature.importOpenApiFromUrl;
@@ -1627,6 +1624,23 @@ class AppVM {
   appTheme = $state<AppTheme>(initialThemeState.appTheme);
   resolvedAppTheme = $state<ResolvedAppTheme>(initialThemeState.resolvedAppTheme);
   headerValueSuggestions = $state<string[]>([]);
+  postmanReports = $state.raw<Record<string, PostmanReport>>({});
+  postmanReportOpen = $state('');
+  postmanImporting = $state('');
+  postmanNotice = $state.raw<PostmanReport | null>(null);
+  postmanTarget = $state.raw<PostmanTarget | null>(null);
+  get lastPostmanReport() {
+    return this.postmanReports[this.activeWorkspaceId];
+  }
+  showPostmanReport() {
+    this.closeFloatingMenus();
+    this.clearPostmanNotice();
+    this.postmanTarget = null;
+    this.postmanReportOpen = this.activeWorkspaceId;
+  }
+  clearPostmanNotice() {
+    this.postmanNotice = null;
+  }
   collectionImportToast = $state('');
   sidebarRenameTarget = $state<{ collectionId: string; folderPath: string[] } | null>(null);
   openApiSync = $state<Record<string, OpenApiSyncStatus>>({});
@@ -2239,6 +2253,11 @@ class AppVM {
 
   cancelPersistTimersOnly() {
     this.requestStorePersistEpoch += 1;
+    this.postmanReports = {};
+    this.postmanImporting = '';
+    this.postmanReportOpen = '';
+    this.postmanTarget = null;
+    this.clearPostmanNotice();
     if (this.persistTimer) { clearTimeout(this.persistTimer); this.persistTimer = null; }
     if (this.requestStorePersistTimer) { clearTimeout(this.requestStorePersistTimer); this.requestStorePersistTimer = null; }
     if (this.gitPersistRefreshTimer) { clearTimeout(this.gitPersistRefreshTimer); this.gitPersistRefreshTimer = null; }

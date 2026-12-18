@@ -30,7 +30,17 @@
   </div>
 {/if}
 {#if vm.curlPasteToast}<div class="curl-toast" role="status" aria-live="polite">{vm.curlPasteToast}</div>{/if}
-{#if vm.collectionImportToast}<div class="curl-toast">{vm.collectionImportToast}</div>{/if}
+{#if vm.postmanImporting && vm.postmanImporting === vm.activeWorkspaceId}
+  <div class="curl-toast" role="status">Importing…</div>
+{:else if vm.postmanNotice && vm.postmanNotice === vm.lastPostmanReport}
+  <div class="undo-toast" role="status" aria-live="polite">
+    <span class="undo-toast-text">{vm.postmanNotice.headline}</span>
+    <button class="btn btn-ghost btn-sm undo-toast-action" type="button" onclick={vm.showPostmanReport}>View report</button>
+    <button class="btn btn-ghost btn-icon btn-xs" type="button" aria-label="Dismiss import notice" onclick={vm.clearPostmanNotice}><AddCloseIcon /></button>
+  </div>
+{:else if vm.collectionImportToast}
+  <div class="curl-toast">{vm.collectionImportToast}</div>
+{/if}
 {#if secretProviders.notice}<div class="curl-toast" role="status" aria-live="polite">{secretProviders.notice}</div>{/if}
 {#if vm.environmentToast}<div class="curl-toast">{vm.environmentToast}</div>{/if}
 {#if vm.gitToast}<div class="git-toast" role="status" aria-live="polite"><span class="git-toast-dot"></span><span>{vm.gitToast}</span></div>{/if}

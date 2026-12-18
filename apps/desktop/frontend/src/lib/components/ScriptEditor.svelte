@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from 'svelte';
+  import { postmanScriptSignature } from '../postmanReport';
   import CodeEditor from '../CodeEditor.svelte';
   import { editorSearch } from '../editorSearch';
   import { completeScript, type ScriptScope } from '../scriptCompletion';
@@ -7,7 +9,7 @@
   import type { Collection, KVRow } from '../types/models';
 
   const vm = editorVm();
-  let editor: { format: () => boolean; insertSnippet: (code: string) => boolean } | undefined = $state();
+  let editor: { revealLine: (line: number) => void; format: () => boolean; insertSnippet: (code: string) => boolean } | undefined = $state();
 
   export function format() {
     return editor?.format() ?? false;
@@ -28,6 +30,19 @@
     viewStateKey?: string;
     onformat?: () => void;
   } = $props();
+
+  $effect(() => {
+    const target = vm.postmanTarget;
+    if (!target?.phase || !target.line || !target.signature || tests !== (target.phase === 'tests')) return;
+    const key = target.kind === 'request'
+      ? `request:${target.id}:${target.phase}`
+      : `settings:${target.id}\u001f${(target.folderPath ?? []).join('\u001f')}:${tests ? 'tests' : 'script'}`;
+    if (key !== viewStateKey) return;
+    const { phase, line, signature } = target;
+    void tick().then(() => {
+      if (vm.postmanTarget === target && viewStateKey === key && postmanScriptSignature(phase, line, value) === signature) editor?.revealLine(line);
+    });
+  });
 
   const keys = (rows: KVRow[]) => rows.filter(row => row.enabled && row.key.trim()).map(row => row.key.trim());
   const environment = $derived(vm.environmentVariableSuggestions().map(row => row.key));

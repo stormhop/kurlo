@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- Review the [Postman import report](/docs/guides/import-export/postman/#check-the-import-report) to find skipped items, unsupported script calls and settings to check before sending.
 - Link environment variables to [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by ID and field in the app and CI.
 - Disable update checks centrally with `KURLO_DISABLE_UPDATES=1` or `policy.json` (`{"disableUpdates": true}`), or serve signed updates from an internal mirror, for [air-gapped and restricted networks](/docs/getting-started/installation/air-gapped/).
 - Trust a corporate CA for internal servers in [Settings → Certificates](/docs/guides/settings/certificates/) or for every user through `policy.json`.
