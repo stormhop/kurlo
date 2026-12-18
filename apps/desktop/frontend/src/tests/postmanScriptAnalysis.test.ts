@@ -28,6 +28,27 @@ describe('postmanScriptCalls', () => {
     ]);
   });
 
+  it('decodes Vault key escapes once without treating quotes or backslashes as syntax', () => {
+    const source = [
+      String.raw`pm.vault.get('team\'s "token"')`,
+      String.raw`pm.vault.get('team\\"token"')`,
+      String.raw`pm.vault.get('a\"b\\c')`,
+      String.raw`pm.vault.get("team\'s \\u005f")`,
+      String.raw`pm.vault.get('a\x2fb\u005fc')`,
+      String.raw`pm.vault.get('key\u{1F512}')`,
+      String.raw`pm.vault.get('invalid\u{110000}')`,
+    ];
+    expect(postmanScriptCalls(source.join('\n'))?.map(call => call.argument)).toEqual([
+      'team\'s "token"',
+      'team\\"token"',
+      'a"b\\c',
+      "team's \\u005f",
+      'a/b_c',
+      'key🔒',
+      undefined,
+    ]);
+  });
+
   it('handles local shadowing in blocks, functions and arrow functions', () => {
     const source = [
       '{ const pm = {}; pm.sendRequest(); }',

@@ -35,14 +35,28 @@ function lineAt(starts: number[], position: number) {
   return low;
 }
 
+const STRING_ESCAPES: Record<string, string> = {
+  b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', '0': '\0',
+  '\n': '', '\r': '', '\r\n': '', '\u2028': '', '\u2029': '',
+};
+
 function stringValue(source: string) {
   const quote = source[0];
+  if ((quote !== '"' && quote !== "'") || source.at(-1) !== quote) return undefined;
   const body = source.slice(1, -1);
-  if (quote === '"') {
-    try { return JSON.parse(source) as string; } catch { return undefined; }
-  }
-  if (quote !== "'") return undefined;
-  try { return JSON.parse(`"${body.replace(/\\'/g, "'").replace(/"/g, '\\"')}"`) as string; } catch { return undefined; }
+  let valid = true;
+  const value = body.replace(/\\(u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r\n|[\s\S])/g, (_, code: string, offset: number) => {
+    if (code.startsWith('u') || code.startsWith('x')) {
+      const digits = code[1] === '{' ? code.slice(2, -1) : code.slice(1);
+      const point = parseInt(digits, 16);
+      if (point <= 0x10ffff) return String.fromCodePoint(point);
+      valid = false;
+      return '';
+    }
+    if (/[1-9]/.test(code) || (code === '0' && /\d/.test(body[offset + 2]))) valid = false;
+    return STRING_ESCAPES[code] ?? code;
+  });
+  return valid ? value : undefined;
 }
 
 export function postmanScriptCalls(source: string): PostmanScriptCall[] | null {
