@@ -14,7 +14,7 @@ import { downloadTextFile, safeFileName } from '../../utils';
 import { requestsHaveExportSecrets } from '../../secretExport';
 import { flattenedEnvironment } from '../../environmentInheritance';
 import type { OpenApiExportFormat } from '../../openapi';
-import type { DialogOption } from '../../types/dialog';
+import type { DialogHeading, DialogOption, TransferFormat } from '../../types/dialog';
 
 type ImportedCollectionDefaults = { variables?: KVRow[]; auth?: import('../../types/models').AuthState };
 type ImportDestination = { workspaceId: string; persistEpoch: number };
@@ -143,9 +143,9 @@ type ImportExportHost = {
   _postmanImportInput: HTMLInputElement | undefined;
   guardWorkspaceWritable: (action?: string) => boolean;
   closeFloatingMenus: () => void;
-  openSelectDialog: (title: string, message: string, options: DialogOption[], confirmLabel?: string, cancelLabel?: string) => Promise<string | false | null>;
-  openAlertDialog: (title: string, message: string) => Promise<void>;
-  openPromptDialog: (title: string, initialValue?: string, message?: string, placeholder?: string, confirmLabel?: string) => Promise<string | null>;
+  openSelectDialog: (title: DialogHeading, message: string, options: DialogOption[], confirmLabel?: string, cancelLabel?: string) => Promise<string | false | null>;
+  openAlertDialog: (title: DialogHeading, message: string) => Promise<void>;
+  openPromptDialog: (title: DialogHeading, initialValue?: string, message?: string, placeholder?: string, confirmLabel?: string) => Promise<string | null>;
   persistActiveRequestNow: (forceDisk?: boolean) => Promise<void>;
   persistRequestStore: (nextRequests?: SavedRequest[], activeId?: string, nextOpenIds?: string[], nextWorkspaces?: Workspace[], nextCollections?: Collection[], workspaceId?: string, nextHistory?: RequestHistoryEntry[], nextEnvironments?: Environment[], nextActiveEnvId?: string) => Promise<boolean>;
   updateRequestDirtyState: (id: string) => void;
@@ -179,7 +179,7 @@ type ImportExportHost = {
   importInsomniaPayload: (payload: unknown, fileName: string) => Promise<number>;
   importOpenApiPayload: (payload: unknown, fileName: string, sourceUrl?: string, destination?: ImportDestination) => Promise<ImportedRequests>;
   importOpenApiFromUrl: (specUrl: string, options?: UrlImportOptions) => Promise<number>;
-  openPromptWithToggleDialog: (title: string, message: string, placeholder: string, confirmLabel: string, toggle: { label: string; hint?: string; checked?: boolean; warn?: boolean } | Array<{ label: string; hint?: string; checked?: boolean; warn?: boolean }>) => Promise<{ value: string; checked: boolean; checks: boolean[] } | null>;
+  openPromptWithToggleDialog: (title: DialogHeading, message: string, placeholder: string, confirmLabel: string, toggle: { label: string; hint?: string; checked?: boolean; warn?: boolean } | Array<{ label: string; hint?: string; checked?: boolean; warn?: boolean }>) => Promise<{ value: string; checked: boolean; checks: boolean[] } | null>;
   linkImportedOpenApiCollection: (collectionId: string, source: { url: string; skipTlsVerification?: boolean }, spec: unknown) => Promise<boolean>;
   openOpenApiUrlImport: () => Promise<void>;
   exportCollectionToOpenCollection: (collectionId: string) => Promise<void>;
@@ -187,7 +187,7 @@ type ImportExportHost = {
   exportCollectionToPostmanV3: (collectionId: string) => Promise<void>;
   exportCollectionToInsomnia: (collectionId: string) => Promise<void>;
   exportCollectionToOpenApi: (collectionId: string, format: OpenApiExportFormat) => Promise<void>;
-  chooseCollectionSecretExportMode: (reqs: SavedRequest[], title: string) => Promise<boolean | null>;
+  chooseCollectionSecretExportMode: (reqs: SavedRequest[], title: DialogHeading) => Promise<boolean | null>;
 };
 
 function importDestination(host: ImportExportHost): ImportDestination {
@@ -227,22 +227,26 @@ function collapseImportedCollection(host: ImportExportHost, collection: Collecti
   host.folderCollapseState = next;
 }
 
+function exportHeading(title: string, format?: TransferFormat): DialogHeading {
+  return { title, direction: 'export', format };
+}
+
 export const importExportFeature = {
   async openPostmanImport(this: ImportExportHost) {
     if (!this.guardWorkspaceWritable('Importing')) return;
     this.closeFloatingMenus();
-    const source = await this.openSelectDialog('Import collection', 'Choose the source format to import:', [
-      { value: 'postman', label: 'Postman collection', icon: 'postman', description: 'Import a Postman v2.0/v2.1 collection, environment, or globals JSON file.' },
-      { value: 'postman-v3', label: 'Postman v3 collection folder', icon: 'postman', description: 'Import a Postman v12 collection folder with .request.yaml files, environments and globals.' },
-      { value: 'openapi', label: 'OpenAPI / Swagger', icon: 'openapi', description: 'Import OpenAPI 3.x or Swagger 2.0 JSON/YAML specs.' },
-      { value: 'openapi-url', label: 'OpenAPI / Swagger from URL', icon: 'openapi', description: 'Fetch a spec from a link — https://api.example.com/openapi.json' },
-      { value: 'insomnia', label: 'Insomnia export', icon: 'insomnia', description: 'Import an Insomnia workspace or collection export JSON file.' },
-      { value: 'bruno', label: 'Bruno / OpenCollection', icon: 'bruno', description: 'Import a Bruno collection folder with opencollection.yml or legacy .bru files.' },
-      { value: 'wsdl', label: 'WSDL / SOAP', icon: 'wsdl', description: 'Build SOAP 1.1 and 1.2 requests with sample envelopes from a WSDL 1.1 file.' },
-      { value: 'wsdl-url', label: 'WSDL from URL', icon: 'wsdl', description: 'Fetch a WSDL from a link — https://example.com/Service.svc?wsdl' },
-      { value: 'asyncapi', label: 'AsyncAPI', icon: 'asyncapi', description: 'Build Kafka and MQTT requests from an AsyncAPI 2.x or 3.x JSON/YAML document.' },
-      { value: 'har', label: 'HAR from DevTools', icon: 'har', description: 'Turn captured browser traffic into requests.' },
-      { value: 'httpfile', label: '.http / .rest file', icon: 'httpfile', description: 'Import a JetBrains HTTP Client or VS Code REST Client file.' },
+    const source = await this.openSelectDialog({ title: 'Import collection', direction: 'import' }, 'Choose the source format to import:', [
+      { value: 'postman', label: 'Postman collection', format: 'postman', description: 'Import a Postman v2.0/v2.1 collection, environment, or globals JSON file.' },
+      { value: 'postman-v3', label: 'Postman v3 collection folder', format: 'postman', description: 'Import a Postman v12 collection folder with .request.yaml files, environments and globals.' },
+      { value: 'openapi', label: 'OpenAPI / Swagger', format: 'openapi', description: 'Import OpenAPI 3.x or Swagger 2.0 JSON/YAML specs.' },
+      { value: 'openapi-url', label: 'OpenAPI / Swagger from URL', format: 'openapi', description: 'Fetch a spec from a link — https://api.example.com/openapi.json' },
+      { value: 'insomnia', label: 'Insomnia export', format: 'insomnia', description: 'Import an Insomnia workspace or collection export JSON file.' },
+      { value: 'bruno', label: 'Bruno / OpenCollection', format: 'bruno', description: 'Import a Bruno collection folder with opencollection.yml or legacy .bru files.' },
+      { value: 'wsdl', label: 'WSDL / SOAP', format: 'wsdl', description: 'Build SOAP 1.1 and 1.2 requests with sample envelopes from a WSDL 1.1 file.' },
+      { value: 'wsdl-url', label: 'WSDL from URL', format: 'wsdl', description: 'Fetch a WSDL from a link — https://example.com/Service.svc?wsdl' },
+      { value: 'asyncapi', label: 'AsyncAPI', format: 'asyncapi', description: 'Build Kafka and MQTT requests from an AsyncAPI 2.x or 3.x JSON/YAML document.' },
+      { value: 'har', label: 'HAR from DevTools', format: 'har', description: 'Turn captured browser traffic into requests.' },
+      { value: 'httpfile', label: '.http / .rest file', format: 'httpfile', description: 'Import a JetBrains HTTP Client or VS Code REST Client file.' },
     ], 'Import');
     if (!source) return;
     if (source === 'openapi-url') {
@@ -303,7 +307,7 @@ export const importExportFeature = {
   async openOpenApiUrlImport(this: ImportExportHost) {
     if (!this.guardWorkspaceWritable('Importing')) return;
     const entered = await this.openPromptWithToggleDialog(
-      'Import from URL',
+      { title: 'Import from URL', direction: 'import', format: 'openapi' },
       'Paste a link to an OpenAPI 3.x or Swagger 2.0 document. Kurlo fetches it and builds a collection from the paths it declares.',
       'https://api.example.com/openapi.json',
       'Import',
@@ -322,7 +326,7 @@ export const importExportFeature = {
       this.collectionImportSummary = '';
     } catch (err) {
       this.collectionImportToast = '';
-      await this.openAlertDialog('Import from URL failed', err instanceof Error ? err.message : String(err));
+      await this.openAlertDialog({ title: 'Import from URL failed', direction: 'import', format: 'openapi' }, err instanceof Error ? err.message : String(err));
       return;
     } finally {
       this.collectionImportSummary = '';
@@ -537,7 +541,7 @@ export const importExportFeature = {
   async openWsdlUrlImport(this: ImportExportHost) {
     if (!this.guardWorkspaceWritable('Importing')) return;
     const entered = await this.openPromptWithToggleDialog(
-      'Import WSDL from URL',
+      { title: 'Import WSDL from URL', direction: 'import', format: 'wsdl' },
       'Paste a link to a WSDL 1.1 document. Kurlo fetches it and builds a SOAP request for every operation.',
       'https://example.com/Service.svc?wsdl',
       'Import',
@@ -551,7 +555,7 @@ export const importExportFeature = {
       this.collectionImportToast = this.collectionImportSummary || `Imported ${count} request${count === 1 ? '' : 's'}`;
     } catch (err) {
       this.collectionImportToast = '';
-      await this.openAlertDialog('Import from URL failed', err instanceof Error ? err.message : String(err));
+      await this.openAlertDialog({ title: 'Import from URL failed', direction: 'import', format: 'wsdl' }, err instanceof Error ? err.message : String(err));
       return;
     } finally {
       this.collectionImportSummary = '';
@@ -698,13 +702,13 @@ export const importExportFeature = {
   },
   async exportCollection(this: ImportExportHost, collectionId: string) {
     this.closeFloatingMenus();
-    const format = await this.openSelectDialog('Export collection', 'Choose the export format:', [
-      { value: 'opencollection', label: 'OpenCollection YAML folder', icon: 'bruno', description: 'Export a Bruno v3-compatible folder with opencollection.yml and request .yml files.' },
-      { value: 'postman', label: 'Postman collection v2.1', icon: 'postman', description: 'Export a single Postman collection JSON file.' },
-      { value: 'postman-v3', label: 'Postman collection v3 (YAML folder)', icon: 'postman', description: 'Export a folder for Postman Local Files with native gRPC, GraphQL, and HTTP requests.' },
-      { value: 'insomnia', label: 'Insomnia Export v4', icon: 'insomnia', description: 'Export an Insomnia workspace JSON file with Kurlo request metadata.' },
-      { value: 'openapi3', label: 'OpenAPI 3.0 JSON', icon: 'openapi', description: 'Export HTTP requests as an OpenAPI document.' },
-      { value: 'swagger2', label: 'Swagger 2.0 JSON', icon: 'openapi', description: 'Export HTTP requests as a Swagger 2.0 document.' },
+    const format = await this.openSelectDialog(exportHeading('Export collection'), 'Choose the export format:', [
+      { value: 'opencollection', label: 'OpenCollection YAML folder', format: 'opencollection', description: 'Export a Bruno v3-compatible folder with opencollection.yml and request .yml files.' },
+      { value: 'postman', label: 'Postman collection v2.1', format: 'postman', description: 'Export a single Postman collection JSON file.' },
+      { value: 'postman-v3', label: 'Postman collection v3 (YAML folder)', format: 'postman', description: 'Export a folder for Postman Local Files with native gRPC, GraphQL, and HTTP requests.' },
+      { value: 'insomnia', label: 'Insomnia Export v4', format: 'insomnia', description: 'Export an Insomnia workspace JSON file with Kurlo request metadata.' },
+      { value: 'openapi3', label: 'OpenAPI 3.0 JSON', format: 'openapi', description: 'Export HTTP requests as an OpenAPI document.' },
+      { value: 'swagger2', label: 'Swagger 2.0 JSON', format: 'swagger', description: 'Export HTTP requests as a Swagger 2.0 document.' },
     ], 'Export');
     if (!format) return;
     if (format === 'opencollection') return this.exportCollectionToOpenCollection(collectionId);
@@ -719,12 +723,12 @@ export const importExportFeature = {
     const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
     const folderPaths = col.folderPaths ?? [];
     if (!reqs.length && !folderPaths.length) {
-      await this.openAlertDialog('OpenCollection export skipped', 'This collection has no requests or folders to export.');
+      await this.openAlertDialog(exportHeading('OpenCollection export skipped', 'opencollection'), 'This collection has no requests or folders to export.');
       return;
     }
-    const includeSecrets = await this.chooseCollectionSecretExportMode(reqs, 'OpenCollection export');
+    const includeSecrets = await this.chooseCollectionSecretExportMode(reqs, exportHeading('OpenCollection export', 'opencollection'));
     if (includeSecrets === null) return;
-    const folderName = await this.openPromptDialog('OpenCollection folder', fileSegmentForExport(col.name), 'Kurlo will create this folder inside the parent directory you choose next.');
+    const folderName = await this.openPromptDialog(exportHeading('OpenCollection folder', 'opencollection'), fileSegmentForExport(col.name), 'Kurlo will create this folder inside the parent directory you choose next.');
     if (!folderName) return;
     const parentDir = await openDirectoryDialog(`Choose parent folder for ${folderName}`, await this.defaultWorkspaceParentForDialogs());
     if (!parentDir) return;
@@ -736,7 +740,7 @@ export const importExportFeature = {
     if (error) {
       this.collectionImportToast = 'OpenCollection export failed';
       setTimeout(() => (this.collectionImportToast = ''), 4200);
-      await this.openAlertDialog('OpenCollection export failed', `${error}\n\nNo collection folder was written completely.`);
+      await this.openAlertDialog(exportHeading('OpenCollection export failed', 'opencollection'), `${error}\n\nNo collection folder was written completely.`);
       return;
     }
     this.collectionImportToast = `Exported ${col.name} as OpenCollection`;
@@ -747,10 +751,10 @@ export const importExportFeature = {
     const col = this.collections.find(c => c.id === collectionId); if (!col) return;
     const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
     if (!reqs.length) {
-      await this.openAlertDialog('Postman export skipped', 'This collection has no requests to export.');
+      await this.openAlertDialog(exportHeading('Postman export skipped', 'postman'), 'This collection has no requests to export.');
       return;
     }
-    const includeSecrets = await this.chooseCollectionSecretExportMode(reqs, 'Postman collection export');
+    const includeSecrets = await this.chooseCollectionSecretExportMode(reqs, exportHeading('Postman collection export', 'postman'));
     if (includeSecrets === null) return;
     const { buildPostmanCollection } = await import('../../postman');
     const payload = buildPostmanCollection(col.name, col.description ?? '', reqs, (s, t) => this.stripBodyComments(s, t as BodyType), includeSecrets, col.defaults, col.folderDefaults ?? []);
@@ -771,12 +775,12 @@ export const importExportFeature = {
     const reqs = this.requests.filter(req => req.collectionId === collectionId && !req.isDraft);
     const supported = reqs.filter(isPostmanV3Exportable);
     if (!supported.length) {
-      await this.openAlertDialog('Postman v3 export skipped', 'This collection has no saved HTTP, SSE, GraphQL, or gRPC requests.');
+      await this.openAlertDialog(exportHeading('Postman v3 export skipped', 'postman'), 'This collection has no saved HTTP, SSE, GraphQL, or gRPC requests.');
       return;
     }
     const skipped = reqs.length - supported.length;
     if (skipped) {
-      const choice = await this.openSelectDialog('Postman v3 export', `${skipped} request(s) use protocols this export does not support.`, [
+      const choice = await this.openSelectDialog(exportHeading('Postman v3 export', 'postman'), `${skipped} request(s) use protocols this export does not support.`, [
         { value: 'supported', label: 'Export supported requests' },
       ], 'Continue', 'Cancel');
       if (!choice) return;
@@ -793,9 +797,9 @@ export const importExportFeature = {
         headers: [...scope.headers, ...('variables' in scope ? scope.variables : [])],
       })),
     ];
-    const includeSecrets = await this.chooseCollectionSecretExportMode(secretCandidates, 'Postman v3 export');
+    const includeSecrets = await this.chooseCollectionSecretExportMode(secretCandidates, exportHeading('Postman v3 export', 'postman'));
     if (includeSecrets === null) return;
-    const name = await this.openPromptDialog('Postman v3 folder', `${postmanV3FolderName(col.name)}-postman-v3`, 'Kurlo will create a new folder inside the parent directory you choose next.');
+    const name = await this.openPromptDialog(exportHeading('Postman v3 folder', 'postman'), `${postmanV3FolderName(col.name)}-postman-v3`, 'Kurlo will create a new folder inside the parent directory you choose next.');
     if (!name?.trim()) return;
     const folderName = postmanV3FolderName(name);
     const parent = await openDirectoryDialog(`Choose parent folder for ${folderName}`, await this.defaultWorkspaceParentForDialogs());
@@ -804,9 +808,9 @@ export const importExportFeature = {
       const files = buildPostmanV3Files(col, supported, (body, type) => this.stripBodyComments(body, type as BodyType), includeSecrets);
       const error = await writeNewCollectionTextFiles(parent, folderName, files);
       if (error) throw new Error(error);
-      await this.openAlertDialog('Postman v3 folder exported', `In Postman, go to Workspaces → Local Files → Open Folder and select “${folderName}”.`);
+      await this.openAlertDialog(exportHeading('Postman v3 folder exported', 'postman'), `In Postman, go to Workspaces → Local Files → Open Folder and select “${folderName}”.`);
     } catch (error) {
-      await this.openAlertDialog('Postman v3 export failed', error instanceof Error ? error.message : String(error));
+      await this.openAlertDialog(exportHeading('Postman v3 export failed', 'postman'), error instanceof Error ? error.message : String(error));
     }
   },
   async exportCollectionToInsomnia(this: ImportExportHost, collectionId: string) {
@@ -814,10 +818,10 @@ export const importExportFeature = {
     const col = this.collections.find(c => c.id === collectionId); if (!col) return;
     const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
     if (!reqs.length) {
-      await this.openAlertDialog('Insomnia export skipped', 'This collection has no requests to export.');
+      await this.openAlertDialog(exportHeading('Insomnia export skipped', 'insomnia'), 'This collection has no requests to export.');
       return;
     }
-    const includeSecrets = await this.chooseCollectionSecretExportMode(reqs, 'Insomnia export');
+    const includeSecrets = await this.chooseCollectionSecretExportMode(reqs, exportHeading('Insomnia export', 'insomnia'));
     if (includeSecrets === null) return;
     const { buildInsomniaExport } = await import('../../insomnia');
     const payload = buildInsomniaExport(col.name, col.description ?? '', reqs, (s, t) => this.stripBodyComments(s, t as BodyType), includeSecrets);
@@ -836,13 +840,14 @@ export const importExportFeature = {
     const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
     this.closeFloatingMenus();
     const label = format === 'swagger2' ? 'Swagger 2.0' : 'OpenAPI 3.0';
+    const target = format === 'swagger2' ? 'swagger' : 'openapi';
     const exportableReqs = reqs.filter(req => !this.savedRequestIsRealtime(req) && !this.savedRequestIsGraphQL(req) && !['grpc', 'mcp', 'ai', 'kafka', 'mqtt'].includes(req.requestType ?? 'http'));
     const skippedUnsupported = reqs.length - exportableReqs.length;
     if (!exportableReqs.length) {
-      await this.openAlertDialog(`${label} export skipped`, `${label} export only supports HTTP and SSE requests. GraphQL, gRPC, MCP, AI and realtime requests are not written to the spec.`);
+      await this.openAlertDialog(exportHeading(`${label} export skipped`, target), `${label} export only supports HTTP and SSE requests. GraphQL, gRPC, MCP, AI and realtime requests are not written to the spec.`);
       return;
     }
-    const includeSecrets = await this.chooseCollectionSecretExportMode(exportableReqs, `${label} export`);
+    const includeSecrets = await this.chooseCollectionSecretExportMode(exportableReqs, exportHeading(`${label} export`, target));
     if (includeSecrets === null) return;
     const name = `${safeFileName(col.name)}.${format === 'swagger2' ? 'swagger' : 'openapi'}.json`;
     let content: string;
@@ -854,7 +859,7 @@ export const importExportFeature = {
       const detail = err instanceof Error ? err.message : String(err);
       this.collectionImportToast = `${label} export failed`;
       setTimeout(() => (this.collectionImportToast = ''), 4200);
-      await this.openAlertDialog(`${label} export failed`, `${detail}\n\nNo file was written.`);
+      await this.openAlertDialog(exportHeading(`${label} export failed`, target), `${detail}\n\nNo file was written.`);
       return;
     }
     try {
@@ -870,7 +875,7 @@ export const importExportFeature = {
     }
     finally { setTimeout(() => (this.collectionImportToast = ''), 2600); }
   },
-  async chooseCollectionSecretExportMode(this: ImportExportHost, reqs: SavedRequest[], title: string): Promise<boolean | null> {
+  async chooseCollectionSecretExportMode(this: ImportExportHost, reqs: SavedRequest[], title: DialogHeading): Promise<boolean | null> {
     if (!requestsHaveExportSecrets(reqs)) return false;
     const selected = await this.openSelectDialog(title, 'This collection contains values that look like secrets. Choose how to export it:', [
       { value: 'safe', label: 'Export without secret values' },
@@ -885,7 +890,7 @@ export const importExportFeature = {
     const hasSecretValues = env.values.some(row => row.secret && row.value);
     let includeSecrets = false;
     if (hasSecretValues) {
-      const selected = await this.openSelectDialog('Export environment', 'This environment contains secret values. Choose how to export it:', [
+      const selected = await this.openSelectDialog(exportHeading('Export environment', 'postman'), 'This environment contains secret values. Choose how to export it:', [
         { value: 'safe', label: 'Export without secret values' },
         { value: 'include', label: 'Include secret values' },
       ], 'Export', 'Cancel');

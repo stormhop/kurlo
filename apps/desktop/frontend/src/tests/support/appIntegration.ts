@@ -1,4 +1,5 @@
 import { vi, expect } from 'vitest';
+import type { DialogHeading } from '../../lib/types/dialog';
 import { type RequestStore, type GrpcResponse, type KVRow, type Workspace, type Collection, type Environment, type SavedRequest, type RequestHistoryEntry, type ResponseTab, type GrpcResponseTab, type GrpcStreamState, type SidebarView, type RequestSettings, type RequestSettingsOverrides, type RequestType, type Method, type RequestTab, type OAuth2GrantType, type BodyType, type RawBodyType, type RequestExample, type SIOArg, type CollectionRunnerResult } from '../../lib/types/models';
 import type { ResponseFormatChoice } from '../../lib/responseFormat';
 import { type HttpRequest, type HttpResponse, type SaveRequestStoreResult, type OAuth2TokenResponse, type CookieJarEntry } from '../../lib/backend';
@@ -434,7 +435,7 @@ class TestApp {
   diagnosticsForCollection() { return []; }
   diagnosticsForRequest() { return []; }
   workspaceDiagnosticKey(diagnostic: { path?: string }) { return diagnostic.path ?? 'diagnostic'; }
-  openPromptDialog(_title: string, initialValue = '') { return Promise.resolve(this.prompts.shift() ?? initialValue); }
+  openPromptDialog(_title: DialogHeading, initialValue = '') { return Promise.resolve(this.prompts.shift() ?? initialValue); }
   openNameDialog(title: string, initialValue = '') { return this.openPromptDialog(title, initialValue); }
   toggles: boolean[] = [];
   openPromptWithToggleDialog() {
@@ -442,11 +443,12 @@ class TestApp {
     const checked = this.toggles.shift() ?? false;
     return Promise.resolve(value ? { value, checked, checks: [false, checked] } : null);
   }
-  openSelectDialog(_title: string, _message: string, options: Array<{ value: string }>) {
+  openSelectDialog(_title: DialogHeading, _message: string, options: Array<{ value: string }>) {
     return Promise.resolve(this.selects.shift() ?? options[0]?.value ?? null);
   }
   openConfirmDialog() { return Promise.resolve(true); }
-  openAlertDialog(title: string, message: string) {
+  openAlertDialog(heading: DialogHeading, message: string) {
+    const title = typeof heading === 'string' ? heading : heading.title;
     this.alerts.push({ title, message });
     return Promise.resolve();
   }

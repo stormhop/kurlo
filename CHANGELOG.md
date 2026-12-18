@@ -16,10 +16,12 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Changed
 
+- **Collection import and export.** The format picker uses the logos of supported apps and specifications. The header shows the selected format and the direction of the transfer.
 - **One proxy for every connection.** A proxy set in **Settings → Proxy** (**On**) now also carries AI connections and the Kurlo agent, secret managers, API specs fetched from a URL, MCP sign-in, OAuth 2.0 token calls and update checks, which used to ignore it. With the proxy **Off** they keep following the proxy environment variables.
 
 ### Fixed
 
+- **Collection import and export.** The format list scrolls independently so the title and action buttons stay visible in small windows at higher interface scales.
 - **View state isolation and persistence.** Switching response tabs, editor sub-tabs, requests, or workspaces now preserves per-request filters, search queries, scroll positions, folds, and unsaved drafts (including HTTP Body/Headers/Cookies/Diff/Timeline/Tests, gRPC/Kafka/MCP/WebSocket/Socket.IO/SSE/MQTT/AI response panels, CodeEditor cursor/scroll positions, Sidebar lists, Collection/Git/API Reference/Runner/Mock/Environment Matrix/Load Test workspaces) and stops state such as revealed bearer tokens, inherited secrets, open popovers, gRPC/MCP discovery results, or AI reply drafts from leaking across items.
 - **GraphQL requests in manual-save mode.** A GraphQL request imported from Postman, saved by an AI agent or stored as compact JSON no longer shows the unsaved dot, asks to save when you open its **File** tab, or asks to save on close after you only switched to another tab and back.
 - **Secret providers.** Refuse HTTP redirects and oversized responses across REST secret providers, validate Vault OIDC sign-in URLs, GCP `token_uri` values and CLI arguments, serialize concurrent AWS/cloud token logins (fixing parallel reads with one-time AWS MFA codes), show LDAP and Userpass in Vault provider summaries, avoid duplicate keys when listing multiple imported secret sources, show linked secret chips (and allow editing links) in the environment Matrix view and inherited rows instead of showing `empty`, keep status banners in place while retesting a connection, link or source, remove the native browser suggestion popup on the link **Field** input, and keep large lists of secret fields and imported keys bounded and filterable.

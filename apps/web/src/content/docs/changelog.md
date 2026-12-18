@@ -23,10 +23,12 @@ shorter.
 
 ### Changed
 
+- The collection import and export dialogs show a matching icon for each format and the direction of the transfer.
 - A proxy set in [Settings → Proxy](/docs/guides/settings/proxy/) now also covers AI connections, secret managers, API specs, MCP sign-in, OAuth 2.0 token calls and update checks. With the proxy **Off** they keep following the proxy environment variables.
 
 ### Fixed
 
+- The import and export format lists now scroll at larger interface scales, keeping the action buttons visible.
 - **View state isolation and persistence.** Switching response tabs, editor sub-tabs, requests, or workspaces preserves per-request filters, search queries, scroll positions, folds, and unsaved drafts across HTTP, gRPC, Kafka, MCP, WebSocket, Socket.IO, SSE, MQTT, AI, code editors, sidebar lists, and workspace panels, and prevents revealed tokens/secrets, popovers, discovery results, and AI reply drafts from leaking across items.
 - **GraphQL requests in [manual-save mode](/docs/guides/settings/saving/).** A GraphQL request imported from Postman, saved by an AI agent or stored as compact JSON no longer looks unsaved, or asks to save when you open its **File** tab or close it, after you only switched tabs.
 - **Secret providers.** Refuse HTTP redirects and oversized responses across REST providers, validate Vault OIDC sign-in URLs, GCP `token_uri` values and CLI arguments, serialize concurrent cloud logins (fixing parallel reads with one-time AWS MFA codes), show LDAP and Userpass in Vault summaries, avoid duplicate keys when listing multiple imported secret sources, show linked secret chips (and allow editing links) in the environment Matrix view and inherited rows instead of showing `empty`, keep status banners in place while retesting a connection, link or source, remove the native browser suggestion popup on the link **Field** input, and keep large lists of secret fields and imported keys bounded and filterable.

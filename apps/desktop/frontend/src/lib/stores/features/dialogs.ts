@@ -1,5 +1,5 @@
 import { NAME_MAX_LENGTH, clampName } from '../../constants';
-import type { AppDialogState, DialogOption, DialogToggle } from '../../types/dialog';
+import type { AppDialogState, DialogHeading, DialogOption, DialogToggle } from '../../types/dialog';
 
 type DialogToggleInput = Omit<DialogToggle, 'checked'> & { checked?: boolean };
 
@@ -13,6 +13,10 @@ type DialogHost = {
   moveDialogSelection: (delta: number) => void;
 };
 
+function dialogHeading(heading: DialogHeading) {
+  return typeof heading === 'string' ? { title: heading } : heading;
+}
+
 function firstEnabledOption(options: DialogOption[]) {
   return options.find(option => !option.disabled);
 }
@@ -22,15 +26,15 @@ function selectedEnabledOption(options: DialogOption[] | undefined, value: strin
 }
 
 export const dialogFeature = {
-  openPromptDialog(this: DialogHost, title: string, initialValue = '', message = '', placeholder = 'Name', confirmLabel = 'Save', maxLength?: number) {
+  openPromptDialog(this: DialogHost, heading: DialogHeading, initialValue = '', message = '', placeholder = 'Name', confirmLabel = 'Save', maxLength?: number) {
     this.closeFloatingMenus();
     this.dialogSelectOpen = false;
     this.dialogInputValue = initialValue;
     return new Promise<string | null>((resolve) => {
-      this.appDialog = { mode: 'prompt', title, message, confirmLabel, cancelLabel: 'Cancel', danger: false, placeholder, maxLength, resolve: (value) => resolve(typeof value === 'string' ? value : null) };
+      this.appDialog = { mode: 'prompt', ...dialogHeading(heading), message, confirmLabel, cancelLabel: 'Cancel', danger: false, placeholder, maxLength, resolve: (value) => resolve(typeof value === 'string' ? value : null) };
     });
   },
-  openPromptWithToggleDialog(this: DialogHost, title: string, message: string, placeholder: string, confirmLabel: string, toggle: DialogToggleInput | DialogToggleInput[]) {
+  openPromptWithToggleDialog(this: DialogHost, heading: DialogHeading, message: string, placeholder: string, confirmLabel: string, toggle: DialogToggleInput | DialogToggleInput[]) {
     this.closeFloatingMenus();
     this.dialogSelectOpen = false;
     this.dialogInputValue = '';
@@ -38,7 +42,7 @@ export const dialogFeature = {
     return new Promise<{ value: string; checked: boolean; checks: boolean[] } | null>((resolve) => {
       let live: AppDialogState | null = null;
       this.appDialog = {
-        mode: 'prompt', title, message, confirmLabel, cancelLabel: 'Cancel', danger: false, placeholder,
+        mode: 'prompt', ...dialogHeading(heading), message, confirmLabel, cancelLabel: 'Cancel', danger: false, placeholder,
         toggles: inputs.map(item => ({ ...item, checked: item.checked ?? false })),
         resolve: (value) => {
           if (typeof value !== 'string') return resolve(null);
@@ -61,20 +65,20 @@ export const dialogFeature = {
       this.appDialog = { mode: 'confirm', title, message, confirmLabel, cancelLabel: 'Cancel', danger, resolve: (value) => resolve(value === true) };
     });
   },
-  openAlertDialog(this: DialogHost, title: string, message: string) {
+  openAlertDialog(this: DialogHost, heading: DialogHeading, message: string) {
     this.closeFloatingMenus();
     this.dialogSelectOpen = false;
     this.dialogInputValue = '';
     return new Promise<void>((resolve) => {
-      this.appDialog = { mode: 'alert', title, message, confirmLabel: 'OK', cancelLabel: '', danger: false, resolve: () => resolve() };
+      this.appDialog = { mode: 'alert', ...dialogHeading(heading), message, confirmLabel: 'OK', cancelLabel: '', danger: false, resolve: () => resolve() };
     });
   },
-  openSelectDialog(this: DialogHost, title: string, message: string, options: DialogOption[], confirmLabel = 'Save', cancelLabel = 'Cancel') {
+  openSelectDialog(this: DialogHost, heading: DialogHeading, message: string, options: DialogOption[], confirmLabel = 'Save', cancelLabel = 'Cancel') {
     this.closeFloatingMenus();
     this.dialogSelectOpen = false;
     this.dialogInputValue = firstEnabledOption(options)?.value ?? '';
     return new Promise<string | false | null>((resolve) => {
-      this.appDialog = { mode: 'select', title, message, confirmLabel, cancelLabel, danger: false, options, resolve: (value) => resolve(typeof value === 'string' ? value : value === false ? false : null) };
+      this.appDialog = { mode: 'select', ...dialogHeading(heading), message, confirmLabel, cancelLabel, danger: false, options, resolve: (value) => resolve(typeof value === 'string' ? value : value === false ? false : null) };
     });
   },
   openSaveChangesDialog(this: DialogHost, name: string) {

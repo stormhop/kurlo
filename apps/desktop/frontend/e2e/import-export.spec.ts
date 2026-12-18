@@ -544,3 +544,44 @@ test('imports an MQTT AsyncAPI document as one session with subscriptions and sa
     return connect ? { version: connect.mqtt?.version, topics: connect.mqtt?.topics?.map(topic => `${topic.name} ${topic.qos}`) } : null;
   })).toEqual({ version: '3.1.1', topics: ['smartylighting/streetlights/+/lighting/measured 1'] });
 });
+
+test('shows the selected source in the import header with local format icons', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await openCollectionImport(page);
+  const picker = page.getByRole('dialog', { name: 'Import collection' });
+  await expect(page.locator('.boot-screen')).toBeHidden();
+  const options = picker.getByRole('radio');
+  await expect(options).toHaveCount(11);
+  const logos = options.locator('img');
+  await expect(logos).toHaveCount(7);
+  await expect.poll(() => logos.evaluateAll(images => images.every(image =>
+    image instanceof HTMLImageElement && image.naturalWidth > 0 &&
+    (image.src.startsWith('data:') || new URL(image.src).origin === location.origin)
+  ))).toBe(true);
+  for (const [label, format] of [
+    ['Postman collection', 'Postman'], ['Postman v3 collection folder', 'Postman'],
+    ['OpenAPI / Swagger', 'OpenAPI'], ['OpenAPI / Swagger from URL', 'OpenAPI'],
+    ['Insomnia export', 'Insomnia'], ['AsyncAPI', 'AsyncAPI'],
+    ['WSDL / SOAP', 'WSDL'], ['WSDL from URL', 'WSDL'], ['HAR from DevTools', 'HAR'],
+    ['.http / .rest file', 'HTTP file'], ['Bruno / OpenCollection', 'Bruno / OpenCollection'],
+  ]) {
+    const option = options.filter({ has: page.getByText(label, { exact: true }) });
+    await option.click();
+    const header = picker.getByRole('img', { name: format + ' to Kurlo' });
+    await expect(header).toBeVisible();
+    const image = option.locator('img');
+    if (await image.count()) {
+      await expect(header.locator('img').first()).toHaveAttribute('src', (await image.getAttribute('src'))!);
+    } else {
+      await expect(header.locator('.file-icon')).toBeVisible();
+    }
+  }
+  await page.mouse.move(5, 5);
+  await reviewShot(page, { animations: 'disabled', path: join(tmpdir(), 'kurlo-formats-light.png') });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await reviewShot(page, { animations: 'disabled', path: join(tmpdir(), 'kurlo-formats-dark.png') });
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+});
