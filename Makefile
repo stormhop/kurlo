@@ -267,18 +267,8 @@ _exec-release-mac-local:
 	node -e "const fs=require('fs');const p='$(DESKTOP_DIR)/wails.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.info=j.info||{};j.info.productVersion='$(_NEXT)';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');"; \
 	printf '\033[1m[3/7]\033[0m Building macOS universal binary (appVersion=$(_NEXT))\n'; \
 	$(MAKE) -s build-macos VERSION="$(_NEXT)"; \
-	printf '\033[1m[4/7]\033[0m Packaging raw binary + installer\n'; \
-	cp "$(DESKTOP_DIR)/build/bin/Kurlo.app/Contents/MacOS/kurlo" "$$WORK_DIR/kurlo-darwin-universal"; \
-	(cd "$(DESKTOP_DIR)/build/bin" && ditto -c -k --keepParent Kurlo.app "$$WORK_DIR/kurlo-darwin-universal.app.zip"); \
-	if command -v create-dmg >/dev/null 2>&1; then \
-	  "$(DESKTOP_DIR)/build/darwin/make-dmg.sh" \
-	    "$(DESKTOP_DIR)/build/bin/Kurlo.app" \
-	    "$$WORK_DIR/kurlo-$(_NEXT)-darwin-universal.dmg" \
-	    "Kurlo $(_NEXT)"; \
-	else \
-	  printf '       \033[90mcreate-dmg not installed — packaging .app as .zip instead\033[0m\n'; \
-	  (cd "$(DESKTOP_DIR)/build/bin" && ditto -c -k --sequesterRsrc --keepParent Kurlo.app "$$WORK_DIR/kurlo-$(_NEXT)-darwin-universal.zip"); \
-	fi; \
+	printf '\033[1m[4/7]\033[0m Signing and notarizing the macOS release\n'; \
+	"$(DESKTOP_DIR)/build/darwin/sign-release.sh" "$(MAC_APP)" "$$WORK_DIR" "$(_NEXT)"; \
 	printf '\033[1m[5/7]\033[0m Signing\n'; \
 	if [ -f "$(ROOT_DIR)/update-signing-key" ]; then \
 	  minisign -S -s "$(ROOT_DIR)/update-signing-key" \

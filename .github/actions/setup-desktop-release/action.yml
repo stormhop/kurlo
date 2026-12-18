@@ -1,0 +1,48 @@
+name: Set up desktop release
+description: Install the desktop build tools and apply the release version.
+runs:
+  using: composite
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: apps/desktop/go.mod
+        cache-dependency-path: apps/desktop/go.sum
+
+    - name: Setup Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: package-lock.json
+
+    - name: Install frontend dependencies
+      shell: bash
+      run: npm install
+
+    - name: Install Wails
+      shell: bash
+      run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+
+    - name: Set version
+      shell: bash
+      run: |
+        export VERSION="${GITHUB_REF_NAME#v}"
+        echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+        node -e "
+          const fs = require('fs');
+          const p = 'apps/desktop/wails.json';
+          const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+          j.info = j.info || {};
+          j.info.productVersion = process.env.VERSION;
+          fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
+        "
+
+    - name: Require update signing public key
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -z "${UPDATE_PUBLIC_KEY:-}" ]; then
+          echo "::error::Repository variable UPDATE_PUBLIC_KEY is required for release builds."
+          exit 1
+        fi

@@ -7,26 +7,13 @@ Resolve first-launch OS security prompts and missing desktop runtime libraries o
 
 ## macOS: "Kurlo Not Opened" or "Apple could not verify Kurlo"
 
-Current Kurlo DMGs are not Apple-notarized, so Gatekeeper blocks the first launch. On macOS 15 Sequoia and later the dialog only offers **Done** and **Move to Trash**, and right-click → **Open** no longer works. Pick one of these:
+Kurlo 3.3.3 and earlier shipped without Apple notarization. For those versions, [verify the download](/docs/getting-started/installation/verify/) before using **System Settings → Privacy & Security → Open Anyway**.
 
-1. **System Settings.** Click **Done**, open *System Settings → Privacy & Security* and scroll down to *Security*. Next to "Kurlo was blocked to protect your Mac" click **Open Anyway**, confirm with your password, then click **Open Anyway** once more. From then on Kurlo opens normally.
-2. **Terminal.** Remove the quarantine flag and launch as usual:
-
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Kurlo.app
-   ```
-
-On macOS 12–14 you can also right-click `Kurlo.app` in Finder → **Open**, then **Open** again in the dialog.
+For newer releases, leave Gatekeeper enabled. Download the DMG again from the [official releases page](https://github.com/stormhop/kurlo/releases/latest) and [verify it](/docs/getting-started/installation/verify/). If the warning persists, report the Kurlo version, macOS version and exact message.
 
 ## macOS: "Kurlo is damaged and can't be opened"
 
-macOS shows this for quarantined apps that are not notarized, most often when the download came through a browser that re-tags files or through a package manager. The app is not broken. Run:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Kurlo.app
-```
-
-then open from Finder normally.
+Discard the downloaded copy and download the DMG again. Check its SHA-256 hash against the release checksums before reinstalling. If the hash differs, do not open it.
 
 ## Windows: SmartScreen warning "Windows protected your PC"
 

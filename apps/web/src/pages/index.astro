@@ -218,7 +218,7 @@ const faq = [
   { q: 'What does it collect?', a: 'Nothing. On launch it asks GitHub whether a newer release exists, with no usage data in the request. Everything else goes only where you send it.', link: 'privacy/' },
   { q: 'Does my agent see my tokens?', a: 'No. Secrets reach your API, but the agent sees [secret]. Environments you protect are off limits to it entirely.', link: 'docs/guides/mcp-server/' },
   { q: 'Coming from Postman?', a: 'Drop a v2.1 JSON export or a v3 Native Git collection folder into Kurlo. Use v3 to bring native gRPC requests.', link: 'docs/getting-started/migrating/postman/' },
-  { q: 'Why does macOS hesitate to open it?', a: 'It isn’t notarized yet. Allow it once in System Settings › Privacy & Security and it opens normally from then on.', link: 'docs/getting-started/installation/' },
+  { q: 'Why does macOS ask before opening Kurlo?', a: 'macOS asks for confirmation the first time you open a downloaded app. If it says it cannot verify Kurlo, check the download before opening it.', link: 'docs/getting-started/installation/macos/' },
 ];
 
 const kurloApp = apps[0];

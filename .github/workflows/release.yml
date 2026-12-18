@@ -22,9 +22,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            platform: darwin/universal
-            artifact: macos
           - os: windows-latest
             platform: windows/amd64
             artifact: windows
@@ -42,24 +39,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: apps/desktop/go.mod
-          cache-dependency-path: apps/desktop/go.sum
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install frontend dependencies
-        run: npm install
-
-      - name: Install Wails
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+      - uses: ./.github/actions/setup-desktop-release
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -73,38 +53,6 @@ jobs:
         run: |
           choco install nsis --yes --no-progress
           Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files (x86)\NSIS"
-
-      - name: Set version
-        shell: bash
-        run: |
-          export VERSION="${GITHUB_REF_NAME#v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          node -e "
-            const fs = require('fs');
-            const p = 'apps/desktop/wails.json';
-            const j = JSON.parse(fs.readFileSync(p, 'utf8'));
-            j.info = j.info || {};
-            j.info.productVersion = process.env.VERSION;
-            fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
-          "
-
-      - name: Require update signing public key
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -z "${UPDATE_PUBLIC_KEY:-}" ]; then
-            echo "::error::Repository variable UPDATE_PUBLIC_KEY is required for release builds."
-            exit 1
-          fi
-
-      - name: Build macOS app
-        if: runner.os == 'macOS'
-        run: |
-          wails build -platform ${{ matrix.platform }} -tags webkit2_41 -ldflags "\
-            -X ${{ env.GO_MODULE }}.appVersion=${{ env.VERSION }} \
-            -X ${{ env.GO_MODULE }}.githubRepo=${{ env.UPDATE_REPOSITORY }} \
-            -X ${{ env.GO_MODULE }}.updatePublicKey=${{ env.UPDATE_PUBLIC_KEY }}"
-        working-directory: apps/desktop
 
       - name: Build Windows installer
         if: runner.os == 'Windows'
@@ -148,23 +96,6 @@ jobs:
             -X ${{ env.GO_MODULE }}.githubRepo=${{ env.UPDATE_REPOSITORY }} \
             -X ${{ env.GO_MODULE }}.updatePublicKey=${{ env.UPDATE_PUBLIC_KEY }}"
         working-directory: apps/desktop
-
-      - name: Package macOS raw binary
-        if: runner.os == 'macOS'
-        run: |
-          mkdir -p release
-          cp apps/desktop/build/bin/Kurlo.app/Contents/MacOS/kurlo release/kurlo-darwin-universal
-          (cd apps/desktop/build/bin && ditto -c -k --keepParent Kurlo.app "$GITHUB_WORKSPACE/release/kurlo-darwin-universal.app.zip")
-
-      - name: Package macOS DMG
-        if: runner.os == 'macOS'
-        run: |
-          brew install create-dmg
-          mkdir -p release
-          apps/desktop/build/darwin/make-dmg.sh \
-            apps/desktop/build/bin/Kurlo.app \
-            "release/kurlo-${VERSION}-darwin-universal.dmg" \
-            "Kurlo ${VERSION}"
 
       - name: Package Windows artifacts
         if: runner.os == 'Windows'
@@ -227,28 +158,6 @@ jobs:
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run \
             AppDir "release/kurlo-${VERSION}-linux-amd64.AppImage"
 
-      - name: Smoke test the macOS binary
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          output="$(release/kurlo-darwin-universal --version)"
-          echo "$output"
-          case "$output" in
-            *"$VERSION"*) ;;
-            *) echo "::error::built binary reports '$output', expected version $VERSION"; exit 1 ;;
-          esac
-          release/kurlo-darwin-universal --diagnostics
-          bundle_dir="$(mktemp -d)"
-          ditto -x -k release/kurlo-darwin-universal.app.zip "$bundle_dir"
-          bundle_version="$(plutil -extract CFBundleShortVersionString raw -o - "$bundle_dir/Kurlo.app/Contents/Info.plist")"
-          if [ "$bundle_version" != "$VERSION" ]; then
-            echo "::error::the app bundle reports version '$bundle_version', expected $VERSION"
-            exit 1
-          fi
-          test -f "$bundle_dir/Kurlo.app/Contents/Resources/iconfile.icns"
-          test -x "$bundle_dir/Kurlo.app/Contents/MacOS/kurlo"
-
       - name: Smoke test the Windows binary
         if: runner.os == 'Windows'
         shell: pwsh
@@ -309,9 +218,94 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-macos:
+    name: Build macos
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-desktop-release
+
+      - name: Build macOS app
+        run: |
+          wails build -platform darwin/universal -tags webkit2_41 -ldflags "\
+            -X ${{ env.GO_MODULE }}.appVersion=${{ env.VERSION }} \
+            -X ${{ env.GO_MODULE }}.githubRepo=${{ env.UPDATE_REPOSITORY }} \
+            -X ${{ env.GO_MODULE }}.updatePublicKey=${{ env.UPDATE_PUBLIC_KEY }}"
+        working-directory: apps/desktop
+
+      - name: Archive macOS app for signing
+        run: ditto -c -k --keepParent apps/desktop/build/bin/Kurlo.app unsigned.zip
+
+      - name: Upload unsigned macOS app
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-macos
+          path: unsigned.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-macos:
+    name: Sign and notarize macOS
+    needs: build-macos
+    runs-on: macos-latest
+    environment: macos-signing
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned-macos
+
+      - name: Prepare app and disk image tools
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          ditto -x -k unsigned.zip "$RUNNER_TEMP/unsigned"
+          brew install create-dmg
+
+      - name: Sign and notarize the app and disk image
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: apps/desktop/build/darwin/sign-ci.sh "$RUNNER_TEMP/unsigned/Kurlo.app" release "$VERSION"
+
+      - name: Smoke test the macOS binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(release/kurlo-darwin-universal --version)"
+          echo "$output"
+          case "$output" in
+            *"$VERSION"*) ;;
+            *) echo "::error::built binary reports '$output', expected version $VERSION"; exit 1 ;;
+          esac
+          release/kurlo-darwin-universal --diagnostics
+          bundle_dir="$(mktemp -d)"
+          ditto -x -k release/kurlo-darwin-universal.app.zip "$bundle_dir"
+          bundle_version="$(plutil -extract CFBundleShortVersionString raw -o - "$bundle_dir/Kurlo.app/Contents/Info.plist")"
+          if [ "$bundle_version" != "$VERSION" ]; then
+            echo "::error::the app bundle reports version '$bundle_version', expected $VERSION"
+            exit 1
+          fi
+          test -f "$bundle_dir/Kurlo.app/Contents/Resources/iconfile.icns"
+          test -x "$bundle_dir/Kurlo.app/Contents/MacOS/kurlo"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kurlo-macos
+          path: release/*
+          if-no-files-found: error
+          retention-days: 1
+
   publish:
     name: Publish release
-    needs: build
+    needs: [build, sign-macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -342,6 +336,7 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
+          pattern: kurlo-*
           path: release
           merge-multiple: true
 

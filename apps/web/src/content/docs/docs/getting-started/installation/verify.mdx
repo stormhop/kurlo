@@ -65,7 +65,7 @@ Run the checksum check only after the signature is verified; the trusted comment
 ## Limits and details
 
 - The Windows installer, portable app and MSIX package are not Authenticode-signed, so SmartScreen may warn about them. In a managed network, allow them by hash rather than by publisher.
-- The macOS `.dmg` and the Windows installer and MSIX package have no signature of their own; verify them through the signed `SHA256SUMS.txt`.
+- The macOS `.dmg`, Windows installer and MSIX package have no separate minisign files. Verify them through the signed `SHA256SUMS.txt`. macOS also checks the Developer ID signature and Apple notarization ticket on releases after 3.3.3.
 - The `untrusted comment` line of a key or signature is not signed; only the trusted comment is.
 
 ## See also

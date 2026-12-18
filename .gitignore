@@ -35,6 +35,7 @@ update-signing-key.pub
 *.pem
 *.crx
 *.p12
+*.p8
 *.pfx
 
 apps/desktop/wails.json.kurlo.bak

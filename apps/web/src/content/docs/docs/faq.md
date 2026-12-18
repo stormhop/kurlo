@@ -37,13 +37,7 @@ See [Backup & recovery](/docs/guides/backup-recovery/) for contents, exclusions,
 
 ## macOS says "the app can't be opened"
 
-If macOS reports the app is damaged after download, the file likely got the quarantine attribute from a non-standard download path. Run:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Kurlo.app
-```
-
-If that doesn't help, redownload from the [official releases page](https://github.com/stormhop/kurlo/releases/latest) and compare its SHA-256 checksum.
+Download a fresh copy from the [official releases page](https://github.com/stormhop/kurlo/releases/latest) and [verify the file](/docs/getting-started/installation/verify/). See [macOS installation troubleshooting](/docs/troubleshooting/installation/#macos-kurlo-not-opened-or-apple-could-not-verify-kurlo) if the warning persists.
 
 ## Windows SmartScreen warns about the installer
 
