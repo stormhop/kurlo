@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -274,10 +273,8 @@ var (
 	})
 	oauth2InsecureClient = sync.OnceValue(func() *http.Client {
 		return &http.Client{
-			Timeout: 15 * time.Second,
-			Transport: netcfg.NewTransport(netcfg.TransportOptions{Configure: func(t *http.Transport) {
-				t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
-			}}),
+			Timeout:   15 * time.Second,
+			Transport: netcfg.NewTransport(netcfg.TransportOptions{SkipTLSVerification: true}),
 		}
 	})
 )

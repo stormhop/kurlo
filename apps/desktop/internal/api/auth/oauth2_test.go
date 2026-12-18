@@ -205,3 +205,32 @@ func TestWriteCallbackPageEscapesTheProviderError(t *testing.T) {
 		t.Fatalf("callback page did not escape the detail: %s", body)
 	}
 }
+
+func TestOAuth2CertificateVerificationIsRequestSpecific(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/device" {
+			_ = json.NewEncoder(w).Encode(map[string]string{"device_code": "code", "user_code": "user", "verification_uri": "https://example.test"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "local"})
+	}))
+	defer srv.Close()
+	cfg := model.AuthConfig{OAuth2TokenURL: srv.URL, OAuth2DeviceAuthURL: srv.URL + "/device", OAuth2ClientID: "test"}
+	for _, skip := range []bool{false, true, false} {
+		cfg.OAuth2InsecureSkipVerify = skip
+		result := FetchToken(cfg)
+		device, err := requestDeviceCode(cfg)
+		if skip {
+			if result.AccessToken != "local" || result.Error != "" || device.DeviceCode != "code" || err != nil {
+				t.Fatalf("explicit exception failed: token error %q, device error %v", result.Error, err)
+			}
+			continue
+		}
+		if result.AccessToken != "" || !strings.Contains(result.Error, "certificate") {
+			t.Fatalf("expected token certificate error, got %q", result.Error)
+		}
+		if device.DeviceCode != "" || err == nil || !strings.Contains(err.Error(), "certificate") {
+			t.Fatalf("expected device certificate error, got %v", err)
+		}
+	}
+}

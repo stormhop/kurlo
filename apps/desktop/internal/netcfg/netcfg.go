@@ -342,7 +342,8 @@ func readCertificateFile(path string) ([]byte, error) {
 }
 
 type TransportOptions struct {
-	Configure func(*http.Transport)
+	SkipTLSVerification bool
+	Configure           func(*http.Transport)
 }
 
 type Transport struct {
@@ -372,7 +373,10 @@ func (t *Transport) Current() *http.Transport {
 		next = &http.Transport{}
 	}
 	next.Proxy = ProxyFunc
-	next.TLSClientConfig = ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12})
+	next.TLSClientConfig = ApplyRoots(&tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: t.opts.SkipTLSVerification,
+	})
 	if t.opts.Configure != nil {
 		t.opts.Configure(next)
 	}

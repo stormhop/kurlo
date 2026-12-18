@@ -227,3 +227,33 @@ func TestOpenAPICheckCommandNeedsASyncedCollection(t *testing.T) {
 		t.Fatalf("code %d, %s", code, stderr.String())
 	}
 }
+
+func TestOpenAPICertificateVerificationIsSourceSpecific(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("spec"))
+	}))
+	defer srv.Close()
+	for _, tt := range []struct {
+		name                 string
+		cli, saved, wantSpec bool
+	}{
+		{name: "default"},
+		{name: "command flag", cli: true, wantSpec: true},
+		{name: "saved exception", saved: true, wantSpec: true},
+		{name: "default after exceptions"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			source := &cliOpenAPISource{Source: srv.URL, SkipTLSVerification: tt.saved}
+			body, _, err := fetchOpenAPISource(t.Context(), "", source, nil, tt.cli, nil)
+			if !tt.wantSpec {
+				if body != "" || err == nil || !strings.Contains(err.Error(), "certificate") {
+					t.Fatalf("expected a certificate error, got %q, %v", body, err)
+				}
+				return
+			}
+			if err != nil || body != "spec" {
+				t.Fatalf("explicit exception failed: %q, %v", body, err)
+			}
+		})
+	}
+}
