@@ -957,6 +957,26 @@ export namespace api {
 	        this.conflict = source["conflict"];
 	    }
 	}
+	export class ResponseBodyPageResult {
+	    body: string;
+	    page: number;
+	    pageCount: number;
+	    totalBytes: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ResponseBodyPageResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.body = source["body"];
+	        this.page = source["page"];
+	        this.pageCount = source["pageCount"];
+	        this.totalBytes = source["totalBytes"];
+	        this.error = source["error"];
+	    }
+	}
 	export class RunnerSecretCheck {
 	    requestId: string;
 	    http?: model.HttpRequest;
@@ -2766,6 +2786,8 @@ export namespace model {
 	    bodyIsBinary?: boolean;
 	    bodySniffedType?: string;
 	    bodyOmitted?: boolean;
+	    bodyPaged?: boolean;
+	    bodyTotalBytes?: number;
 	    collectionVariableUpdates?: Record<string, string>;
 	    collectionVariablesRemoved?: string[];
 	    environmentUpdates?: Record<string, string>;
@@ -2806,6 +2828,8 @@ export namespace model {
 	        this.bodyIsBinary = source["bodyIsBinary"];
 	        this.bodySniffedType = source["bodySniffedType"];
 	        this.bodyOmitted = source["bodyOmitted"];
+	        this.bodyPaged = source["bodyPaged"];
+	        this.bodyTotalBytes = source["bodyTotalBytes"];
 	        this.collectionVariableUpdates = source["collectionVariableUpdates"];
 	        this.collectionVariablesRemoved = source["collectionVariablesRemoved"];
 	        this.environmentUpdates = source["environmentUpdates"];

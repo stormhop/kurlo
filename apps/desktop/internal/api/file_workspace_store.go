@@ -101,6 +101,21 @@ func syncDir(path string) error {
 	return err
 }
 
+func flushDir(path string) error {
+	if goruntime.GOOS == "windows" || path == "" {
+		return nil
+	}
+	d, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	err = flushFile(d)
+	if cerr := d.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
 type filesystemWorkspaceFile struct {
 	Version         int              `json:"version" yaml:"version"`
 	Workspace       any              `json:"workspace" yaml:"workspace"`

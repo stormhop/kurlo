@@ -54,6 +54,7 @@ type App struct {
 	mock               *mockServer
 	cookieSync         *cookieSyncServer
 	binaryBodies       *binaryResponseCache
+	pagedTextBodies    *pagedTextResponseCache
 	mcpSessions        *mcpSessionRegistry
 	mcpStdio           *mcpStdioPool
 	loadRuns           loadRunManager
@@ -84,7 +85,8 @@ func NewApp() *App {
 	return &App{
 		quit:           newQuitGate(),
 		requestCancels: make(map[string]requestCancel),
-		binaryBodies:   newBinaryResponseCache(),
+		binaryBodies:    newBinaryResponseCache(),
+		pagedTextBodies: newPagedTextResponseCache(),
 		mcpSessions:    newMCPSessionRegistry(),
 		mcpStdio:       newMCPStdioPool(),
 		state:          state.New(),
@@ -738,8 +740,9 @@ func (a *App) SendRequest(req model.HttpRequest) model.HttpResponse {
 			runtime.EventsEmit(a.ctx, "kafka:records:"+req.KafkaStreamID, records)
 		})
 	}
-	resp := a.keepBinaryBodyOutOfTheWindow(req.RequestID, sendRequest(ctx, req, a.state, a.cookieJars, a.preflightCache))
+	resp := sendRequest(ctx, req, a.state, a.cookieJars, a.preflightCache)
 	linked.finish(&resp)
+	resp = a.keepLargeBodyOutOfTheWindow(req.RequestID, resp)
 	return resp
 }
 

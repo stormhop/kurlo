@@ -1,17 +1,17 @@
 ---
 title: "Large responses"
-description: "Page through responses over 10 MB and keep the editor responsive."
+description: "Page through responses over 4 MB and keep the editor responsive."
 ---
 
 Kurlo stays responsive with responses of tens or hundreds of megabytes by showing them in pages and stopping at a size cap.
 
 ## Paging through large responses
 
-Bodies whose reported response size is over **10 MB** are rendered in ~512 KiB pages so the editor stays responsive. The page bar appears above the body when paging is active:
+Bodies whose reported response size is over **4 MB** are rendered in ~512 KiB pages so the editor stays responsive. The page bar appears above the body when paging is active:
 
 > Large response preview · Page 2 / 6 · `←` `2/6` `→`
 
-Page navigation buttons (or the keyboard shortcuts mapped to "next/prev response page" in Settings) move you through the chunks. The response itself is held intact in memory — paging only affects rendering.
+Page navigation buttons (or the keyboard shortcuts mapped to "next/prev response page" in Settings) move you through the chunks. The full response stays in backend memory and only the active page is sent to the window; **Save** and **Copy** still use the full body.
 
 ![Large JSON response rendered with virtualization](../../../../../assets/screenshots/response-viewer-large-body.png)
 

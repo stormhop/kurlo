@@ -146,14 +146,15 @@ func TestHundredMegabyteResponseReachesTheWindow(t *testing.T) {
 	req := bigRequest(server.URL)
 	req.Method = http.MethodGet
 
+	app := NewApp()
 	meter := startAllocMeter()
-	resp := NewApp().SendRequest(req)
+	resp := app.SendRequest(req)
 	meter.report(t, "receive 100 MB text response")
 	if resp.Error != "" {
 		t.Fatalf("unexpected error: %s", resp.Error)
 	}
-	if sumOf([]byte(resp.Body)) != sumOf(body) {
-		t.Fatal("response body changed on the way")
+	if !resp.BodyPaged || resp.BodyTotalBytes != hundredMB {
+		t.Fatalf("expected paged text response, got paged=%v total=%d", resp.BodyPaged, resp.BodyTotalBytes)
 	}
 
 	meter = startAllocMeter()
@@ -162,13 +163,34 @@ func TestHundredMegabyteResponseReachesTheWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	meter.report(t, "encode for the bridge")
-	t.Logf("bridge payload %d MB for a %d MB body", len(encoded)>>20, len(body)>>20)
+	t.Logf("bridge payload %d KB for a %d MB body", len(encoded)>>10, len(body)>>20)
+	if len(encoded) > 2*pagedResponsePageBytes {
+		t.Fatalf("bridge payload too large: %d bytes", len(encoded))
+	}
 	var decoded model.HttpResponse
 	if err := json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
 	if decoded.Body != resp.Body {
-		t.Fatal("text body changed across the bridge encoding")
+		t.Fatal("first page changed across the bridge encoding")
+	}
+
+	var reassembled strings.Builder
+	reassembled.Grow(hundredMB)
+	first := app.ReadResponseBodyPage(req.RequestID, 0, pagedResponsePageBytes)
+	if first.Error != "" || first.Body != resp.Body {
+		t.Fatalf("page 0 mismatch: err=%q", first.Error)
+	}
+	reassembled.WriteString(first.Body)
+	for p := 1; p < first.PageCount; p++ {
+		next := app.ReadResponseBodyPage(req.RequestID, p, pagedResponsePageBytes)
+		if next.Error != "" {
+			t.Fatalf("page %d failed: %s", p, next.Error)
+		}
+		reassembled.WriteString(next.Body)
+	}
+	if sumOf([]byte(reassembled.String())) != sumOf(body) {
+		t.Fatal("reassembled paged body differs from server response")
 	}
 }
 
@@ -181,15 +203,30 @@ func TestResponseOverTheLimitIsTruncatedWithAClearMessage(t *testing.T) {
 	req := bigRequest(server.URL)
 	req.Method = http.MethodGet
 
-	resp := NewApp().SendRequest(req)
-	if len(resp.Body) != hundredMB {
-		t.Fatalf("got %d bytes, want the first %d", len(resp.Body), hundredMB)
+	app := NewApp()
+	resp := app.SendRequest(req)
+	if !resp.BodyPaged || resp.BodyTotalBytes != hundredMB {
+		t.Fatalf("got paged=%v total=%d bytes, want paged=true total=%d", resp.BodyPaged, resp.BodyTotalBytes, hundredMB)
 	}
 	if !strings.Contains(resp.Error, "truncated") {
 		t.Fatalf("missing truncation message: %q", resp.Error)
 	}
 	if resp.Size != int64(len(body)) {
 		t.Fatalf("size %d, want the full %d", resp.Size, len(body))
+	}
+}
+
+func TestPagedTextResponseUTF8Boundaries(t *testing.T) {
+	text := strings.Repeat("Заказ 🚀 注文 abc ", 20)
+	var out strings.Builder
+	first, _, pageCount := pagedTextPageSlice(text, 0, 17)
+	out.WriteString(first)
+	for p := 1; p < pageCount; p++ {
+		slice, _, _ := pagedTextPageSlice(text, p, 17)
+		out.WriteString(slice)
+	}
+	if out.String() != text {
+		t.Fatalf("UTF-8 paged reassembly mismatch: got %d bytes, want %d", out.Len(), len(text))
 	}
 }
 

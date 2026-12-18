@@ -25,7 +25,10 @@ shorter.
 
 ### Changed
 
+- Large workspaces use less memory and save faster during bulk writes, and [large text responses](/docs/guides/response-viewer/large-responses/) over 4 MB page directly from the backend in 512 KiB chunks with bounded response caching and faster search.
 - The collection import and export dialogs show a matching icon for each format and the direction of the transfer.
+- [Pre-request and test scripts](/docs/guides/scripting/tests/) start about ten times faster and use less memory per run.
+- [Parallel collection runs](/docs/guides/collection-runner/execution/#timing-and-parallelism) reuse up to 64 connections per host instead of reconnecting for most requests.
 - A proxy set in [Settings → Proxy](/docs/guides/settings/proxy/) now also covers AI connections, secret managers, API specs, MCP sign-in, OAuth 2.0 token calls and update checks. With the proxy **Off** they keep following the proxy environment variables.
 
 ### Fixed

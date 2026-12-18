@@ -536,6 +536,14 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
         state.calls.push(`SaveResponseBody:${requestId}:${defaultName}`);
         return { savedPath: '/tmp/response.zip' };
       },
+      ReadResponseBodyPage: async (requestId, page, pageSize) => {
+        state.calls.push(`ReadResponseBodyPage:${requestId}:${page}:${pageSize}`);
+        return { body: '', page, pageCount: 1, totalBytes: 0 };
+      },
+      CopyPagedResponseBody: async (requestId) => {
+        state.calls.push(`CopyPagedResponseBody:${requestId}`);
+        return { savedPath: '' };
+      },
       SendRequestToFile: async (req, defaultName) => {
         const response = await app.SendRequest(req);
         const savedPath = await app.SaveFileDialog(defaultName || 'response.json', response.body!);

@@ -37,7 +37,7 @@ func runJS(src string, ctx *Context, hasResponse bool) string {
 	if err := vm.Set("__kurloHost", buildJSHost(vm, ctx, hasResponse, deadline, timeout)); err != nil {
 		return "setup error: " + err.Error()
 	}
-	if _, err := vm.RunString(jsPrelude); err != nil {
+	if _, err := vm.RunProgram(jsPreludeProgram); err != nil {
 		return "setup error: " + err.Error()
 	}
 
@@ -607,6 +607,8 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 
 	return host
 }
+
+var jsPreludeProgram = goja.MustCompile("prelude", jsPrelude, false)
 
 const jsPrelude = `
 var __kurloAPI = (function (host) {

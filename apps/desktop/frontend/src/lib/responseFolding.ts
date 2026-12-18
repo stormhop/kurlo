@@ -52,11 +52,11 @@ function markupRegions(lines: string[]) {
   return regions;
 }
 
-export function responseFoldRegions(source: string, mode: ResponseRenderMode): Map<number, FoldRegion> {
+export function responseFoldRegions(source: string, mode: ResponseRenderMode, preSplitLines?: string[]): Map<number, FoldRegion> {
   if (cache && cache.source === source && cache.mode === mode) return cache.regions;
   const regions = new Map<number, FoldRegion>();
   if (source && mode !== 'text') {
-    const lines = source.split(/\r\n|\r|\n/);
+    const lines = preSplitLines ?? source.split(/\r\n|\r|\n/);
     const found = mode === 'json' ? jsonRegions(lines) : markupRegions(lines);
     for (const region of found) regions.set(region.start, region);
   }

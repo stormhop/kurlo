@@ -13,6 +13,8 @@ import (
 
 const maxCachedTransports = 16
 
+const maxIdleConnsPerHost = 64
+
 type transportKey struct {
 	httpVersion   string
 	skipTLSVerify bool
@@ -115,6 +117,7 @@ func newBaseHTTPTransport(req model.HttpRequest) *http.Transport {
 		baseTransport = &http.Transport{}
 	}
 	transport := baseTransport.Clone()
+	transport.MaxIdleConnsPerHost = maxIdleConnsPerHost
 	transport.ForceAttemptHTTP2 = req.HTTPVersion != "1.1"
 	if req.HTTPVersion == "1.1" {
 		transport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}

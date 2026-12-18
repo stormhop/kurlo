@@ -14,7 +14,7 @@ export const RESPONSE_FORMAT_LABELS: Record<ResponseFormatChoice, string> = {
   text: 'Text',
 };
 
-const SNIFF_LIMIT_CHARS = 10 * 1024 * 1024;
+const SNIFF_LIMIT_CHARS = 4 * 1024 * 1024;
 const HTML_START_RE = /^<!doctype\s+html|^<html[\s>]/i;
 const HTML_TAG_RE = /<(head|body|div|p|h[1-6]|center|title|table|span|a|br|hr)[\s>/]/i;
 const XML_START_RE = /^<\?xml[\s?]|^<[A-Za-z_][\w.:-]*[\s/>]/;

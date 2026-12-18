@@ -98,6 +98,8 @@ export function ConnectSecretProvider(arg1:string,arg2:string):Promise<api.Secre
 
 export function CookieSyncStatus():Promise<model.CookieSyncStatus>;
 
+export function CopyPagedResponseBody(arg1:string):Promise<api.SaveResponseBodyResult>;
+
 export function CreateLocalWorkspaceRoot(arg1:string,arg2:string,arg3:string):Promise<api.WorkspaceOpenResult>;
 
 export function DefaultWorkspaceLocation():Promise<api.DefaultWorkspaceLocationResult>;
@@ -371,6 +373,8 @@ export function ReadOpenAPIBaseSpec(arg1:string):Promise<api.OpenAPISpecFileResu
 export function ReadOpenAPISourceFile(arg1:string):Promise<api.OpenAPISpecFileResult>;
 
 export function ReadProxyResponseFile(arg1:string):Promise<string>;
+
+export function ReadResponseBodyPage(arg1:string,arg2:number,arg3:number):Promise<api.ResponseBodyPageResult>;
 
 export function ReadTextFile(arg1:string):Promise<string>;
 

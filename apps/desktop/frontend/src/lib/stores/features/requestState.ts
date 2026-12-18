@@ -199,6 +199,7 @@ type RequestStateHost = {
   requestsById: Map<string, SavedRequest>;
   response: HttpResponse | null;
   responseBodyPage: number;
+  setResponseBodyPage?: (page: number) => void;
   responseSearchOpen?: boolean;
   responseSearch?: string;
   responseSearchOptions?: ResponseSearchOptions;
@@ -598,7 +599,12 @@ export const requestStateFeature = {
       this.responseFilterOpen = savedView?.filterOpen ?? false;
       this.responseFilter = savedView?.filter ?? '';
       this.responseFilterQuery = savedView?.filter ?? '';
-      this.responseBodyPage = savedView?.bodyPage ?? 0;
+      const restoredPage = savedView?.bodyPage ?? 0;
+      if (restoredPage > 0 && this.response?.bodyPaged && this.setResponseBodyPage) {
+        this.setResponseBodyPage(restoredPage);
+      } else {
+        this.responseBodyPage = restoredPage;
+      }
     } else {
       this.responseBodyPage = 0;
     }

@@ -175,3 +175,50 @@ func TestTransportCacheCloseAllEmptiesCache(t *testing.T) {
 		t.Fatalf("expected an empty cache after closeAll, got %d entries", len(cache.entries))
 	}
 }
+
+func TestParallelRequestsToOneHostKeepTheirConnections(t *testing.T) {
+	httpTransports.closeAll()
+	t.Cleanup(httpTransports.closeAll)
+
+	var mu sync.Mutex
+	connections := 0
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			mu.Lock()
+			connections++
+			mu.Unlock()
+		}
+	}
+	server.StartTLS()
+	defer server.Close()
+
+	const workers, perWorker = 8, 25
+	app := NewApp()
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < perWorker; i++ {
+				req := baseTransportTestRequest(server.URL)
+				req.HTTPVersion = "1.1"
+				req.EnableSSLVerification = false
+				if resp := app.SendRequest(req); resp.Error != "" {
+					t.Errorf("request failed: %s", resp.Error)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+
+	mu.Lock()
+	got := connections
+	mu.Unlock()
+	if got > 2*workers {
+		t.Fatalf("%d parallel workers sending %d requests opened %d connections, want at most %d", workers, workers*perWorker, got, 2*workers)
+	}
+}

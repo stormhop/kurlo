@@ -11,7 +11,7 @@ The header sums up the run before you start it: selected requests, iterations, t
 
 Choose **In parallel** under **Order & pacing** only for independent requests. If a test mutates shared environment values, keep the run sequential so each request sees the latest values from the previous request.
 
-**Max concurrent requests** caps how many run at the same time (default 8, maximum 64). Raise it for fast, independent read-only endpoints; lower it when the server rate-limits or when a large collection would otherwise open more sockets than the machine is happy with.
+**Max concurrent requests** caps how many run at the same time (default 8, maximum 64). Raise it for fast, independent read-only endpoints; lower it when the server rate-limits or when a large collection would otherwise open more sockets than the machine is happy with. Kurlo keeps up to 64 idle connections per host between requests, so parallel requests reuse their TCP and TLS connections instead of reconnecting.
 
 ## Iterations
 

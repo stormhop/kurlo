@@ -62,6 +62,6 @@ Values are decoded on your computer. This also works in **History** and in captu
 
 ## Limits and details
 
-- **Format menu.** It is not shown for binary bodies or for responses larger than 10 MB, which are [paged](/docs/guides/response-viewer/large-responses/) as text.
+- **Format menu.** It is not shown for binary bodies or for responses larger than 4 MB, which are [paged](/docs/guides/response-viewer/large-responses/) as text.
 - **Folding.** Plain-text responses cannot be folded. Folds reset when a new response arrives or you change the format.
 - **Wrapping.** Very large responses that Kurlo renders on demand always keep lines on one row.

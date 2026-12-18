@@ -69,27 +69,29 @@
   let dragging = $state(false);
 
   let rawLines = $derived(source.split(/\r\n|\r|\n/));
-  let foldRegions = $derived(responseFoldRegions(source, mode));
-  let displayLines = $derived(visibleResponseLines(rawLines.length, foldRegions, folded));
+  let foldRegions = $derived(responseFoldRegions(source, mode, rawLines));
+  let displayLines = $derived(folded.size ? visibleResponseLines(rawLines.length, foldRegions, folded) : null);
+  let displayLineCount = $derived(displayLines ? displayLines.length : rawLines.length);
   let matchOffsets = $derived(buildResponseMatchOffsets(rawLines, search, searchOptions));
   let currentMatchLine = $derived(responseMatchLine(matchOffsets, searchIndex));
   let virtualWindow = $derived.by(() => {
-    if (!virtualized) return { start: 0, end: displayLines.length, before: 0, after: 0 };
+    if (!virtualized) return { start: 0, end: displayLineCount, before: 0, after: 0 };
     const start = Math.max(0, Math.floor((scrollTop - VIRTUAL_OVERSCAN) / lineHeight));
     const end = Math.min(
-      displayLines.length,
+      displayLineCount,
       Math.ceil((scrollTop + viewportHeight + VIRTUAL_OVERSCAN) / lineHeight),
     );
     return {
       start,
       end,
       before: start * lineHeight,
-      after: Math.max(0, (displayLines.length - end) * lineHeight),
+      after: Math.max(0, (displayLineCount - end) * lineHeight),
     };
   });
-  let visibleLines = $derived.by(() => displayLines
-    .slice(virtualWindow.start, virtualWindow.end)
-    .map(index => {
+  let visibleLines = $derived.by(() => {
+    const out = [];
+    for (let pos = virtualWindow.start; pos < virtualWindow.end; pos += 1) {
+      const index = displayLines ? displayLines[pos] : pos;
       const rendered = renderResponseBodyLine(
         rawLines[index],
         index + 1,
@@ -100,9 +102,15 @@
         searchOptions,
       );
       const region = foldRegions.get(index);
-      if (!region) return { ...rendered, region: null, isFolded: false };
+      if (!region) {
+        out.push({ ...rendered, region: null, isFolded: false });
+        continue;
+      }
       const isFolded = folded.has(index);
-      if (!isFolded) return { ...rendered, region, isFolded };
+      if (!isFolded) {
+        out.push({ ...rendered, region, isFolded });
+        continue;
+      }
       const tail = renderResponseBodyLine(
         rawLines[region.end].trim(),
         region.end + 1,
@@ -111,13 +119,15 @@
         { value: 0 },
         -1,
       );
-      return {
+      out.push({
         ...rendered,
         region,
         isFolded,
         html: `${rendered.html}<span class="rsp-fold-placeholder" data-fold-line="${index}">⋯</span>${tail.html}`,
-      };
-    }));
+      });
+    }
+    return out;
+  });
 
   function setFolded(line: number, fold: boolean) {
     folded = new Set(fold ? [...folded, line] : [...folded].filter(start => start !== line));
@@ -355,7 +365,7 @@
   });
 
   $effect(() => {
-    if (displayLines.length >= 0 && virtualized && viewer) measure(viewer);
+    if (displayLineCount >= 0 && virtualized && viewer) measure(viewer);
   });
 
   $effect(() => {
@@ -378,7 +388,7 @@
     if (line < 0 || !node) return;
     untrack(() => {
       if (virtualized) {
-        const position = displayLines.indexOf(line);
+        const position = displayLines ? displayLines.indexOf(line) : line;
         if (position < 0) return;
         const targetTop = position * lineHeight;
         const targetBottom = targetTop + lineHeight;
@@ -430,7 +440,7 @@
     oncontextmenu={onContextMenu}
   >
     {#if virtualized}
-      <div class="response-virtual" style={`height: ${displayLines.length * lineHeight}px`}>
+      <div class="response-virtual" style={`height: ${displayLineCount * lineHeight}px`}>
         <div class="response-gutter">
           <div class="response-lines-spacer" style={`height: ${virtualWindow.before}px`}></div>
           {#each visibleLines as line (line.number)}

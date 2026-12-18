@@ -105,6 +105,7 @@ export const requestDirtyFeature = {
     const next = new Map(this.savedRequestSnapshots);
     for (const req of requestsForStore) {
       if (req.isDraft) continue;
+      if (next.get(req.id) === req) continue;
       const known = snapshotSources.get(req);
       if (known && next.get(req.id) === known) continue;
       const snapshot = this.savedRequestSnapshot(req);

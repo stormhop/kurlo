@@ -20,6 +20,8 @@ pm.environment.set("userId", body.user.id)
 pm.log("captured userId:", body.user.id)
 ```
 
+Each call to `pm.response.json()` parses the body again and returns a new object, as in Postman, so changing one result never affects another test. On large responses, parse once into a variable, as `body` above, instead of calling `pm.response.json()` inside every `pm.test`: a 1 MB body takes tens of milliseconds to parse.
+
 ![Passing test result and script output after an HTTP request](../../../../../assets/screenshots/response-viewer-tests.png)
 
 To find a line in a long script, press `Cmd/Ctrl F` in the editor. The search bar has the same **Aa**, **ab** and **.\*** options as the response search, `Enter` and `Shift+Enter` move between matches, and the arrow on its left, or `Ctrl+H` (`Cmd+Option+F` on macOS), opens a row that replaces them. It works the same in pre-request scripts.

@@ -190,6 +190,10 @@ export function CookieSyncStatus() {
   return window['go']['api']['App']['CookieSyncStatus']();
 }
 
+export function CopyPagedResponseBody(arg1) {
+  return window['go']['api']['App']['CopyPagedResponseBody'](arg1);
+}
+
 export function CreateLocalWorkspaceRoot(arg1, arg2, arg3) {
   return window['go']['api']['App']['CreateLocalWorkspaceRoot'](arg1, arg2, arg3);
 }
@@ -736,6 +740,10 @@ export function ReadOpenAPISourceFile(arg1) {
 
 export function ReadProxyResponseFile(arg1) {
   return window['go']['api']['App']['ReadProxyResponseFile'](arg1);
+}
+
+export function ReadResponseBodyPage(arg1, arg2, arg3) {
+  return window['go']['api']['App']['ReadResponseBodyPage'](arg1, arg2, arg3);
 }
 
 export function ReadTextFile(arg1) {

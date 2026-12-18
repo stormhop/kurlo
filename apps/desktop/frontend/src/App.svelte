@@ -441,6 +441,7 @@
     vm.responseSearch;
     vm.responseSearchOptions;
     vm.responseBodyPage;
+    vm.responseBodyPageVersion;
     vm.responseBodyIsPaged;
     vm.responseFilterOpen;
     vm.responseFilter;

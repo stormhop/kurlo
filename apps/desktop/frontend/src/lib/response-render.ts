@@ -103,6 +103,41 @@ function lineMatchRanges(line: string, plan: SearchPlan): Array<[number, number]
   return ranges;
 }
 
+function countLineMatchesPlan(line: string, plan: SearchPlan): number {
+  if (plan.kind === 'literal') {
+    const needleLen = plan.needle.length;
+    if (line.length < needleLen) return 0;
+    const haystack = plan.caseSensitive ? line : line.toLowerCase();
+    let count = 0;
+    let pos = 0;
+    while (true) {
+      const idx = haystack.indexOf(plan.needle, pos);
+      if (idx === -1) break;
+      count += 1;
+      pos = idx + needleLen;
+    }
+    return count;
+  }
+  if (plan.kind === 'pattern') {
+    const re = plan.re;
+    re.lastIndex = 0;
+    let count = 0;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(line)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (end === start) {
+        re.lastIndex = start + ((line.codePointAt(start) ?? 0) > 0xffff ? 2 : 1);
+        if (re.lastIndex > line.length) break;
+        continue;
+      }
+      count += 1;
+    }
+    return count;
+  }
+  return 0;
+}
+
 function countPatternLines(source: string, plan: SearchPlan, from: number, budget: number) {
   let count = 0;
   let pos = from;
@@ -111,7 +146,7 @@ function countPatternLines(source: string, plan: SearchPlan, from: number, budge
     if (next === -1) next = source.length;
     let end = next;
     if (end > pos && source.charCodeAt(end - 1) === 13) end -= 1;
-    count += lineMatchRanges(source.slice(pos, end), plan).length;
+    count += countLineMatchesPlan(source.slice(pos, end), plan);
     budget -= end - pos + 1;
     pos = next + 1;
   }
@@ -347,7 +382,7 @@ export function shouldVirtualizeResponseBody(source: string, mode: ResponseRende
 }
 
 export function countLineMatches(line: string, query: string, options?: ResponseSearchOptions) {
-  return lineMatchRanges(line, searchPlan(query, options)).length;
+  return countLineMatchesPlan(line, searchPlan(query, options));
 }
 
 export function buildResponseMatchOffsets(lines: string[], query: string, options?: ResponseSearchOptions) {
@@ -356,7 +391,7 @@ export function buildResponseMatchOffsets(lines: string[], query: string, option
   const offsets = new Array<number>(lines.length + 1);
   offsets[0] = 0;
   for (let i = 0; i < lines.length; i += 1) {
-    offsets[i + 1] = offsets[i] + lineMatchRanges(lines[i], plan).length;
+    offsets[i + 1] = offsets[i] + countLineMatchesPlan(lines[i], plan);
   }
   return offsets;
 }

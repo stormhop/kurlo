@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -98,14 +99,66 @@ func (j *saveJournal) close() {
 	}
 }
 
+func flushDirs(dirs map[string]bool) error {
+	if len(dirs) == 0 {
+		return nil
+	}
+	if len(dirs) <= 16 {
+		for dir := range dirs {
+			if err := flushDir(dir); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	list := make([]string, 0, len(dirs))
+	for dir := range dirs {
+		list = append(list, dir)
+	}
+	workers := runtime.GOMAXPROCS(0)
+	if workers < 2 {
+		workers = 2
+	}
+	if workers > 8 {
+		workers = 8
+	}
+	if workers > len(list) {
+		workers = len(list)
+	}
+	ch := make(chan string, len(list))
+	for _, dir := range list {
+		ch <- dir
+	}
+	close(ch)
+	var firstErr error
+	var errMu sync.Mutex
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wg.Done()
+			for dir := range ch {
+				if err := flushDir(dir); err != nil {
+					errMu.Lock()
+					if firstErr == nil {
+						firstErr = err
+					}
+					errMu.Unlock()
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	return firstErr
+}
+
 func (j *saveJournal) finish() error {
 	if j.file == nil {
 		return nil
 	}
-	for dir := range j.dirs {
-		if err := syncDir(dir); err != nil {
-			return err
-		}
+	if err := flushDirs(j.dirs); err != nil {
+		return err
 	}
 	if err := j.file.Sync(); err != nil {
 		return err

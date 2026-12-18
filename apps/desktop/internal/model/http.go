@@ -259,6 +259,8 @@ type HttpResponse struct {
 	BodyIsBinary    bool   `json:"bodyIsBinary,omitempty"`
 	BodySniffedType string `json:"bodySniffedType,omitempty"`
 	BodyOmitted     bool   `json:"bodyOmitted,omitempty"`
+	BodyPaged       bool   `json:"bodyPaged,omitempty"`
+	BodyTotalBytes  int64  `json:"bodyTotalBytes,omitempty"`
 
 	CollectionVariableUpdates  map[string]string `json:"collectionVariableUpdates,omitempty"`
 	CollectionVariablesRemoved []string          `json:"collectionVariablesRemoved,omitempty"`

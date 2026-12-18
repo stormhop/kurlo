@@ -64,7 +64,7 @@ export default defineConfig({
           if (normalizedId.includes('/node_modules/@codemirror/') || normalizedId.includes('/node_modules/codemirror/')) return 'editor-extensions';
           if (normalizedId.includes('/node_modules/@lezer/')) return 'editor-parsers';
           if (normalizedId.includes('/node_modules/style-mod/') || normalizedId.includes('/node_modules/w3c-keyname/') || normalizedId.includes('/node_modules/crelt/')) return 'editor-runtime';
-          if (normalizedId.includes('/src/lib/stores/features/')) return 'app-features';
+          if (normalizedId.includes('/src/lib/stores/features/') && !normalizedId.endsWith('/postmanImport.ts')) return 'app-features';
           if (normalizedId.includes('/src/lib/stores/app.svelte.ts') || normalizedId.includes('/src/lib/stores/lazyComponents.svelte.ts')) return 'app-state';
           if (normalizedId.includes('/src/lib/backend.ts')) return 'backend-api';
         }

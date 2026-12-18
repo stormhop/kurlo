@@ -64,6 +64,8 @@ function historyResponseSnapshot(response: HttpResponse): HttpResponse {
     timeline: [],
     sentRequests: [],
     body: response.bodyIsBinary ? '' : response.body,
+    bodyPaged: false,
+    bodyTotalBytes: undefined,
     previewImageBase64: '',
   };
 }
@@ -76,7 +78,7 @@ export function historyResponsePayload(response: HttpResponse, maxBytes = HISTOR
   const snapshot = historyResponseSnapshot(response);
   let payload = JSON.stringify(snapshot);
   let size = utf8Length(payload);
-  if (size <= maxBytes) return { payload, truncated: false };
+  if (size <= maxBytes) return { payload, truncated: Boolean(response.bodyPaged) };
   let body = snapshot.body ?? '';
   for (let attempt = 0; attempt < 8 && size > maxBytes && body; attempt += 1) {
     body = body.slice(0, Math.floor(body.length * (maxBytes / size) * 0.97));

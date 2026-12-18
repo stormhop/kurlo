@@ -1337,12 +1337,12 @@ class AppVM {
   responseSearchReveal = $state(0);
   responseSearchTotal = $state(0);
   responseSearchCounting = $state(false);
-  response = $state<HttpResponse | null>(null);
-  responses = $state<Map<string, HttpResponse>>(new Map());
-  previousResponses = $state<Map<string, HttpResponse>>(new Map());
-  diffBaselineExampleIds = $state<Map<string, string>>(new Map());
-  responseTabs = $state<Map<string, ResponseTab>>(new Map());
-  scriptResultsFilters = $state<Map<string, string>>(new Map());
+  response = $state.raw<HttpResponse | null>(null);
+  responses = $state.raw<Map<string, HttpResponse>>(new Map());
+  previousResponses = $state.raw<Map<string, HttpResponse>>(new Map());
+  diffBaselineExampleIds = $state.raw<Map<string, string>>(new Map());
+  responseTabs = $state.raw<Map<string, ResponseTab>>(new Map());
+  scriptResultsFilters = $state.raw<Map<string, string>>(new Map());
   scriptResultsScrollTops = new Map<string, number>();
   httpResponseViewStates = new Map<string, HttpResponseViewState>();
   aiPanelStates = new Map<string, AiPanelViewState>();
@@ -1708,6 +1708,7 @@ class AppVM {
   globalsPersistTimer: ReturnType<typeof setTimeout> | null = null;
   globalsSavedTimer: ReturnType<typeof setTimeout> | null = null;
   responseBodyPage = $state(0);
+  responseBodyPageVersion = $state(0);
   quitReviewInProgress = $state(false);
   autosave = $state(false);
   autosaveDelayMs = $state(DEFAULT_AUTOSAVE_DELAY_MS);
@@ -1995,8 +1996,9 @@ class AppVM {
         parsed = raw.trim() ? JSON.parse(raw) as Partial<RequestStore> : null;
       }
       if (parsed) {
-        lReqs = (parsed.requests ?? []).map(r => normalizeSavedRequest(r, lCols, lWsId));
-        lHistory = (parsed.history ?? []).map(e => normalizeHistoryEntry(e, lCols, lWsId)).filter((e): e is RequestHistoryEntry => Boolean(e));
+        const collectionsById = new Map(lCols.map(c => [c.id, c]));
+        lReqs = (parsed.requests ?? []).map(r => normalizeSavedRequest(r, lCols, lWsId, collectionsById));
+        lHistory = (parsed.history ?? []).map(e => normalizeHistoryEntry(e, lCols, lWsId, collectionsById)).filter((e): e is RequestHistoryEntry => Boolean(e));
         lWorkspaceCookies = this.normalizeWorkspaceCookieStore(parsed.workspaceCookies);
         lCollectionRuns = normalizeCollectionRuns(parsed.collectionRuns, new Set(lCols.map(collection => collection.id)));
         lGlobals = withTrailingGlobalRow(restoreRows(parsed.globals ?? []));
@@ -2021,7 +2023,7 @@ class AppVM {
     this.requests = lReqs; this.requestHistory = this.pruneHistory(lHistory);
     this.collectionLastRuns = lCollectionRuns;
     this.draftRequestIds = new Set(lReqs.filter(r => r.isDraft).map(r => r.id));
-    this.savedRequestSnapshots = new Map(lReqs.filter(r => !r.isDraft).map(r => [r.id, this.savedRequestSnapshot(r)]));
+    this.savedRequestSnapshots = new Map(lReqs.filter(r => !r.isDraft).map(r => [r.id, r]));
     this.syncDirtyRequestIds(new Set());
     this.unsavedRequestSnapshots = new Map();
     this.folderCollapseState = lFolderCollapsed; this.starredRequestIds = new Set(lStarredIds); this.activeWorkspaceId = lWsId; this.activeEnvironmentId = lEnvId;

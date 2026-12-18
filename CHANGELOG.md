@@ -18,7 +18,10 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Changed
 
+- **Faster large workspaces and large responses.** Workspaces with thousands of requests use less memory in the window and save up to 6× faster during bulk writes. Text responses over 4 MB stay on the backend and stream to the viewer one 512 KiB page at a time (while **Save** and **Copy** still use the full body), response search is faster on multi-megabyte bodies, and cached responses are bounded and cleared when large tabs close.
 - **Collection import and export.** The format picker uses the logos of supported apps and specifications. The header shows the selected format and the direction of the transfer.
+- **Faster scripts.** Pre-request and test scripts start about ten times faster and allocate about a sixth of the memory per run, so collection runs with scripts on every request finish sooner.
+- **Connection reuse in parallel runs.** Kurlo keeps up to 64 idle connections per host instead of 2, so parallel collection runs reuse TLS connections instead of reconnecting for most requests.
 - **One proxy for every connection.** A proxy set in **Settings → Proxy** (**On**) now also carries AI connections and the Kurlo agent, secret managers, API specs fetched from a URL, MCP sign-in, OAuth 2.0 token calls and update checks, which used to ignore it. With the proxy **Off** they keep following the proxy environment variables.
 
 ### Fixed

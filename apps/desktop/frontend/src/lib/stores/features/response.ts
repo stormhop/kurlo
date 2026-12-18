@@ -1,4 +1,4 @@
-import { openFileDialog, readTextFile, saveFileDialog, saveResponseBody } from '../../backend';
+import { copyPagedResponseBody, openFileDialog, readResponseBodyPage, readTextFile, saveFileDialog, saveResponseBody } from '../../backend';
 import { emptyHttpResponse } from '../../wire';
 import type { HttpResponse, ScriptResult } from '../../backend';
 import { countMatchesAsync, shouldVirtualizeResponseBody, type ResponseSearchOptions } from '../../response-render';
@@ -20,7 +20,62 @@ export function findNextDirection(e: KeyboardEvent): 'next' | 'previous' | null 
   return null;
 }
 const RESPONSE_PAGE_CHARS = 512 * 1024;
-const LARGE_RESPONSE_BYTES = 10 * 1024 * 1024;
+export const LARGE_RESPONSE_BYTES = 4 * 1024 * 1024;
+export const RESPONSE_CACHE_MAX_CHARS = 48 * 1024 * 1024;
+export const RESPONSE_CACHE_MAX_ENTRIES = 24;
+export const PREVIOUS_RESPONSE_CACHE_MAX_CHARS = 16 * 1024 * 1024;
+export const PREVIOUS_RESPONSE_CACHE_MAX_ENTRIES = 12;
+export const CLOSED_TAB_KEEP_RESPONSE_MAX_CHARS = 1024 * 1024;
+
+function responseBodyChars(resp: HttpResponse | null | undefined) {
+  return resp?.body?.length ?? 0;
+}
+
+function pruneResponseCache(
+  map: Map<string, HttpResponse>,
+  maxEntries: number,
+  maxChars: number,
+  protectedIds: Set<string>,
+) {
+  let totalChars = 0;
+  for (const resp of map.values()) totalChars += responseBodyChars(resp);
+  if (map.size <= maxEntries && totalChars <= maxChars) return;
+  for (const [id, resp] of map) {
+    if (map.size <= maxEntries && totalChars <= maxChars) break;
+    if (protectedIds.has(id)) continue;
+    map.delete(id);
+    totalChars -= responseBodyChars(resp);
+  }
+}
+const pagedBodySlices = new WeakMap<HttpResponse, Map<number, string>>();
+const MAX_CACHED_REMOTE_PAGES = 2;
+
+function cacheRemoteResponsePage(resp: HttpResponse, page: number, body: string) {
+  let pages = pagedBodySlices.get(resp);
+  if (!pages) {
+    pages = new Map<number, string>();
+    pagedBodySlices.set(resp, pages);
+  }
+  pages.delete(page);
+  pages.set(page, body);
+  while (pages.size > MAX_CACHED_REMOTE_PAGES) {
+    const oldest = pages.keys().next().value;
+    if (oldest === undefined) break;
+    pages.delete(oldest);
+  }
+}
+
+function remoteResponsePageSlice(resp: HttpResponse, page: number): string {
+  if (page === 0) return resp.body ?? '';
+  return pagedBodySlices.get(resp)?.get(page) ?? '';
+}
+
+function responseTotalLength(resp: HttpResponse | null | undefined) {
+  if (!resp) return 0;
+  if (resp.bodyPaged) return resp.bodyTotalBytes ?? resp.size ?? (resp.body?.length ?? 0);
+  return resp.body?.length ?? 0;
+}
+
 const responseDisplayCache = new WeakMap<HttpResponse, {
   body: string;
   page: number;
@@ -65,6 +120,7 @@ type ResponseHost = {
   responseBodyIsPaged: boolean;
   responseBodyVirtualized: boolean;
   responseBodyPage: number;
+  responseBodyPageVersion?: number;
   responseBodyPageCount: number;
   responseDisplayBody: string;
   responseFilter: string;
@@ -94,6 +150,7 @@ type ResponseHost = {
   savedResponse: boolean;
   safeResponseSearchIndex: number;
   activeRequestId: string;
+  sideRequestId?: string;
   clampResponseSearchIndex: () => void;
   copyGrpcResponseBody: () => Promise<void>;
   copyResponseBody: () => Promise<void>;
@@ -158,7 +215,7 @@ export const responseFeature = {
 
   get responseBodyIsPaged(): boolean {
     const host = this as unknown as ResponseHost;
-    return Boolean(host.response && host.response.size > LARGE_RESPONSE_BYTES);
+    return Boolean(host.response && (host.response.bodyPaged || host.response.size > LARGE_RESPONSE_BYTES));
   },
 
   get responseBodyVirtualized(): boolean {
@@ -169,14 +226,14 @@ export const responseFeature = {
   get responseBodyPageCount(): number {
     const host = this as unknown as ResponseHost;
     if (!host.responseBodyIsPaged) return 1;
-    return Math.max(1, Math.ceil(host.responseFullBody().length / RESPONSE_PAGE_CHARS));
+    return Math.max(1, Math.ceil(responseTotalLength(host.response) / RESPONSE_PAGE_CHARS));
   },
 
   get responseBodyPageLabel(): string {
     const host = this as unknown as ResponseHost;
     if (!host.responseBodyIsPaged) return '';
     const start = host.responseBodyPage * RESPONSE_PAGE_CHARS + 1;
-    const total = host.responseFullBody().length;
+    const total = responseTotalLength(host.response);
     const end = Math.min(total, (host.responseBodyPage + 1) * RESPONSE_PAGE_CHARS);
     return `${formatSize(start - 1)}-${formatSize(end)} of ${formatSize(total)}`;
   },
@@ -215,7 +272,7 @@ export const responseFeature = {
     if (!resp?.body || resp.bodyIsBinary) return { format: 'text', detected: 'text', fallback: false };
     const contentType = responseContentType(resp);
     const choice = this.responseFormatChoiceFor(resp);
-    const paged = resp.size > LARGE_RESPONSE_BYTES;
+    const paged = Boolean(resp.bodyPaged || resp.size > LARGE_RESPONSE_BYTES);
     const cached = responseFormatCache.get(resp);
     if (cached && cached.body === resp.body && cached.contentType === contentType && cached.choice === choice && cached.paged === paged) {
       return cached.value;
@@ -258,9 +315,11 @@ export const responseFeature = {
   },
 
   responseRawBody(this: ResponseHost, resp: HttpResponse | null = this.response) {
+    void this.responseBodyPageVersion;
     const body = this.responseFullBody(resp);
     if (!body) return '';
     if (this.responseBodyIsPaged) {
+      if (resp?.bodyPaged) return remoteResponsePageSlice(resp, this.responseBodyPage);
       const start = this.responseBodyPage * RESPONSE_PAGE_CHARS;
       return body.slice(start, start + RESPONSE_PAGE_CHARS);
     }
@@ -268,11 +327,15 @@ export const responseFeature = {
   },
 
   formatResponseBody(this: ResponseHost, resp: HttpResponse | null) {
+    void this.responseBodyPageVersion;
     if (!resp?.body) return '';
     const paged = resp === this.response
       ? this.responseBodyIsPaged
-      : resp.size > LARGE_RESPONSE_BYTES;
+      : Boolean(resp.bodyPaged || resp.size > LARGE_RESPONSE_BYTES);
     const page = paged ? this.responseBodyPage : 0;
+    if (paged && resp.bodyPaged) {
+      return remoteResponsePageSlice(resp, page);
+    }
     const choice = this.responseFormatChoiceFor(resp);
     const cached = responseDisplayCache.get(resp);
     if (cached && cached.body === resp.body && cached.page === page && cached.paged === paged && cached.choice === choice) {
@@ -295,14 +358,28 @@ export const responseFeature = {
     const replaced = requestId ? this.responses.get(requestId) : null;
     if (!requestId || requestId === this.activeRequestId) this.response = response;
     if (!requestId) return;
+    const protectedIds = new Set<string>([requestId]);
+    if (this.activeRequestId) protectedIds.add(this.activeRequestId);
+    if (this.sideRequestId) protectedIds.add(this.sideRequestId);
+
     const next = new Map(this.responses);
+    next.delete(requestId);
     if (response) next.set(requestId, response);
-    else next.delete(requestId);
+    pruneResponseCache(next, RESPONSE_CACHE_MAX_ENTRIES, RESPONSE_CACHE_MAX_CHARS, protectedIds);
     this.responses = next;
 
     const previous = new Map(this.previousResponses);
-    if (response && replaced && replaced !== response) previous.set(requestId, replaced);
-    else if (!response) previous.delete(requestId);
+    if (response && replaced && replaced !== response) {
+      previous.delete(requestId);
+      if (responseBodyChars(replaced) <= PREVIOUS_RESPONSE_CACHE_MAX_CHARS) {
+        previous.set(requestId, replaced);
+      }
+      const prevProtected = new Set<string>();
+      if (previous.has(requestId)) prevProtected.add(requestId);
+      pruneResponseCache(previous, PREVIOUS_RESPONSE_CACHE_MAX_ENTRIES, PREVIOUS_RESPONSE_CACHE_MAX_CHARS, prevProtected);
+    } else if (!response) {
+      previous.delete(requestId);
+    }
     this.previousResponses = previous;
   },
 
@@ -503,8 +580,21 @@ export const responseFeature = {
   },
 
   setResponseBodyPage(this: ResponseHost, page: number) {
-    this.responseBodyPage = clamp(page, 0, this.responseBodyPageCount - 1);
+    const target = clamp(page, 0, this.responseBodyPageCount - 1);
+    this.responseBodyPage = target;
     this.responseSearchIndex = 0;
+    const resp = this.response;
+    const requestId = this.activeRequestId;
+    if (!resp?.bodyPaged || !requestId || target === 0 || pagedBodySlices.get(resp)?.has(target)) return;
+    void readResponseBodyPage(requestId, target, RESPONSE_PAGE_CHARS).then((result) => {
+      if (this.response !== resp) return;
+      if (result.error) {
+        this.requestError = result.error;
+        return;
+      }
+      cacheRemoteResponsePage(resp, result.page, result.body);
+      this.responseBodyPageVersion = (this.responseBodyPageVersion ?? 0) + 1;
+    });
   },
 
   previousResponseBodyPage(this: ResponseHost) {
@@ -554,6 +644,16 @@ export const responseFeature = {
     if (!this.response) return;
     if (this.responseFilterQuery !== this.responseFilter) this.applyResponseFilterNow();
     const filtered = this.responseFilterResult;
+    if (this.response.bodyPaged && !this.response.error && !filtered?.ok && this.activeRequestId) {
+      const result = await copyPagedResponseBody(this.activeRequestId);
+      if (result.error) {
+        this.requestError = result.error;
+        return;
+      }
+      this.copiedBody = true;
+      setTimeout(() => (this.copiedBody = false), 2000);
+      return;
+    }
     const body = this.resolvedResponseFormat(this.response).format === 'json' ? unescapeJsonUnicode(this.response.body) : this.response.body;
     await clipboardCopy(this.response.error || (filtered?.ok ? filtered.text : body));
     this.copiedBody = true;
@@ -583,7 +683,7 @@ export const responseFeature = {
 
   async saveResponseFile(this: ResponseHost) {
     if (!this.response) return;
-    if (this.response.bodyIsBinary) {
+    if (this.response.bodyIsBinary || this.response.bodyPaged) {
       const result = await saveResponseBody(this.activeRequestId, 'response');
       if (result.error) this.requestError = result.error;
       if (result.savedPath) {

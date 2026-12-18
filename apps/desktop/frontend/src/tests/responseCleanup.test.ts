@@ -50,4 +50,31 @@ describe('responses of removed requests', () => {
     expect([...vm.scriptResultsFilters.keys()].sort()).toEqual(['gone', 'keep']);
     expect([...vm.scriptResultsScrollTops.keys()].sort()).toEqual(['gone', 'keep']);
   });
+
+  it('evicts oldest responses when exceeding cache memory budget and drops large bodies on tab close', async () => {
+    seed();
+    vm.responses = new Map();
+    vm.previousResponses = new Map();
+    const bigChunk = 'a'.repeat(12 * 1024 * 1024);
+    for (let i = 0; i < 6; i += 1) {
+      const id = `r-${i}`;
+      vm.activeRequestId = id;
+      vm.setActiveResponse({ ...emptyHttpResponse(), body: bigChunk, size: bigChunk.length }, id);
+    }
+    expect(vm.responses.size).toBeLessThanOrEqual(4);
+    expect(vm.responses.has('r-5')).toBe(true);
+    expect(vm.responses.has('r-0')).toBe(false);
+
+    vm.activeRequestId = 'keep';
+    vm.openRequestIds = ['keep', 'gone'];
+    const large = { ...emptyHttpResponse(), body: 'x'.repeat(2 * 1024 * 1024), size: 2 * 1024 * 1024 };
+    const small = { ...emptyHttpResponse(), body: 'ok', size: 2 };
+    vm.responses = new Map([['keep', small], ['gone', large]]);
+    vm.previousResponses = new Map([['keep', small], ['gone', small]]);
+    vi.spyOn(vm, 'persistRequestStoreView').mockResolvedValue(true);
+    await vm.closeRequestTab('gone', true);
+    expect(vm.responses.has('gone')).toBe(false);
+    expect(vm.previousResponses.has('gone')).toBe(false);
+    expect(vm.responses.has('keep')).toBe(true);
+  });
 });

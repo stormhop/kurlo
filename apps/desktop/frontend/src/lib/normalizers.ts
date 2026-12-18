@@ -31,7 +31,7 @@ import { normalizeEnvironmentColor } from './environmentColors';
 import { normalizeOpenApiSource } from './openapiSource';
 import { normalizeWorkspaceApiSpecs } from './apiSpecs';
 import { normalizeSecretSources } from './linkedSecrets';
-import { defaultSocketIOArgs, requestBodyDefaultsFor } from './requestBodyDefaults';
+import { requestBodyDefaultsFor } from './requestBodyDefaults';
 import {
     asText,
     cloneRowsForStore,
@@ -69,8 +69,73 @@ function sanitizeFields<T>(input: Partial<T> | null | undefined, fields: FieldTy
     return clean as Partial<T>;
 }
 
+const EMPTY_AUTH_NONE = Object.freeze(emptyAuthState());
+const EMPTY_AUTH_INHERIT = Object.freeze({ ...EMPTY_AUTH_NONE, type: 'inherit' as const });
+const DEFAULT_SETTINGS_FROZEN = Object.freeze({ ...DEFAULT_REQUEST_SETTINGS });
+const EMPTY_SETTINGS_OVERRIDES = Object.freeze({}) as RequestSettingsOverrides;
+const EMPTY_KV_ROWS = Object.freeze([]) as unknown as KVRow[];
+const EMPTY_STRINGS = Object.freeze([]) as unknown as string[];
+const EMPTY_SAVED_MESSAGES = Object.freeze([]) as unknown as NonNullable<SavedRequest['savedMessages']>;
+const DEFAULT_SIO_ARGS_FROZEN = Object.freeze([
+    Object.freeze({ id: '1', content: '', bodyType: 'json' as const, encoding: 'base64' as const }),
+]) as unknown as SIOArg[];
+
+function hasAnyKey(obj: Record<string, unknown> | undefined): boolean {
+    if (!obj) return false;
+    for (const _ in obj) return true;
+    return false;
+}
+
+function normalizedAuthState(raw: unknown) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return EMPTY_AUTH_NONE;
+    const patch = sanitizeLike(raw, EMPTY_AUTH_NONE);
+    let differsFromNone = false;
+    let differsFromInherit = false;
+    for (const key in patch) {
+        const val = (patch as Record<string, unknown>)[key];
+        if (val !== (EMPTY_AUTH_NONE as Record<string, unknown>)[key]) differsFromNone = true;
+        if (val !== (EMPTY_AUTH_INHERIT as Record<string, unknown>)[key]) differsFromInherit = true;
+        if (differsFromNone && differsFromInherit) break;
+    }
+    if (!differsFromNone) return EMPTY_AUTH_NONE;
+    if (!differsFromInherit && (patch as Record<string, unknown>).type === 'inherit') return EMPTY_AUTH_INHERIT;
+    return { ...EMPTY_AUTH_NONE, ...patch };
+}
+
+function normalizedRequestSettings(raw: unknown, legacyGrpcUseReflection: unknown) {
+    const patch = sanitizeLike(raw, DEFAULT_SETTINGS_FROZEN);
+    const hasLegacy = typeof legacyGrpcUseReflection === 'boolean'
+        && !Object.prototype.hasOwnProperty.call(raw ?? {}, 'grpcUseReflection');
+    let differs = false;
+    for (const key in patch) {
+        if ((patch as Record<string, unknown>)[key] !== (DEFAULT_SETTINGS_FROZEN as Record<string, unknown>)[key]) {
+            differs = true;
+            break;
+        }
+    }
+    if (!differs && (!hasLegacy || legacyGrpcUseReflection === DEFAULT_SETTINGS_FROZEN.grpcUseReflection)) {
+        return DEFAULT_SETTINGS_FROZEN;
+    }
+    const settings = { ...DEFAULT_SETTINGS_FROZEN, ...patch };
+    if (hasLegacy) settings.grpcUseReflection = legacyGrpcUseReflection;
+    return settings;
+}
+
+function normalizedRows(rows: KVRow[] | undefined): KVRow[] {
+    if (!rows || !rows.length) return EMPTY_KV_ROWS;
+    const cloned = cloneRowsForStore(rows);
+    return cloned.length ? cloned : EMPTY_KV_ROWS;
+}
+
+function normalizedStringList(values: unknown): string[] {
+    if (!Array.isArray(values) || !values.length) return EMPTY_STRINGS;
+    const out = values.map(asText).filter(Boolean);
+    return out.length ? out : EMPTY_STRINGS;
+}
+
 function optionalRows<K extends 'vars' | 'postResponseVars'>(key: K, rows: KVRow[] | undefined): Partial<Record<K, KVRow[]>> {
-    const cleaned = cloneRowsForStore(rows ?? []);
+    if (!rows || !rows.length) return {};
+    const cleaned = cloneRowsForStore(rows);
     return cleaned.length ? { [key]: cleaned } as Partial<Record<K, KVRow[]>> : {};
 }
 
@@ -101,7 +166,13 @@ const managedRequestFields = new Set([
 
 export function extraRequestFileFields(request?: Partial<SavedRequest>): Record<string, unknown> {
     if (!request) return {};
-    return Object.fromEntries(Object.entries(request).filter(([key]) => !managedRequestFields.has(key)));
+    let extra: Record<string, unknown> | null = null;
+    for (const key in request) {
+        if (!Object.prototype.hasOwnProperty.call(request, key) || managedRequestFields.has(key)) continue;
+        if (!extra) extra = {};
+        extra[key] = (request as Record<string, unknown>)[key];
+    }
+    return extra ?? {};
 }
 
 export function normalizeRequestType(input: { requestType?: string; bodyType?: string; url?: string }): RequestType {
@@ -118,8 +189,10 @@ export function normalizeRequestType(input: { requestType?: string; bodyType?: s
 }
 
 export function normalizeSioArgs(input: Partial<SIOArg>[] | undefined): SIOArg[] {
-    const valid = Array.isArray(input) ? input.filter(arg => Boolean(arg) && typeof arg === 'object' && !Array.isArray(arg)) : [];
-    const source = valid.length > 0 ? valid : defaultSocketIOArgs();
+    if (!Array.isArray(input) || !input.length) return DEFAULT_SIO_ARGS_FROZEN;
+    const valid = input.filter(arg => Boolean(arg) && typeof arg === 'object' && !Array.isArray(arg));
+    if (!valid.length) return DEFAULT_SIO_ARGS_FROZEN;
+    const source = valid;
     const seen = new Set<string>();
     return source.map((arg, index) => {
         const fallbackId = String(index + 1);
@@ -241,15 +314,19 @@ export function normalizeSavedRequest(
     raw: Partial<SavedRequest>,
     collections: Collection[],
     defaultWorkspaceId: string,
+    collectionsById?: Map<string, Collection>,
 ): SavedRequest {
     const input = sanitizeFields(raw, REQUEST_FIELDS);
     const isDraft = input.isDraft ?? false;
-    const collectionId = isDraft ? '' : input.collectionId
-        || collections.find(c => c.name === input.collection)?.id
-        || collections.find(c => c.workspaceId === defaultWorkspaceId)?.id
-        || collections[0]?.id
-        || '';
-    const collectionName = collections.find(c => c.id === collectionId)?.name || DEFAULT_COLLECTION;
+    const matchedCollection = isDraft
+        ? undefined
+        : (input.collectionId ? (collectionsById?.get(input.collectionId) ?? collections.find(c => c.id === input.collectionId)) : undefined)
+            ?? (input.collection ? collections.find(c => c.name === input.collection) : undefined)
+            ?? collections.find(c => c.workspaceId === defaultWorkspaceId)
+            ?? collections[0];
+    const collectionId = isDraft ? '' : input.collectionId || matchedCollection?.id || '';
+    const collectionByResolvedId = isDraft ? undefined : (matchedCollection?.id === collectionId ? matchedCollection : (collectionsById?.get(collectionId) ?? collections.find(c => c.id === collectionId)));
+    const collectionName = collectionByResolvedId?.name || DEFAULT_COLLECTION;
     const normalizedRequestType = normalizeRequestType(input);
     const isGraphQL = normalizedRequestType === 'graphql';
     const isGrpc = normalizedRequestType === 'grpc';
@@ -258,20 +335,17 @@ export function normalizeSavedRequest(
     const bodyDefaults = requestBodyDefaultsFor(normalizedRequestType);
     const realtimeLabel = normalizedRequestType === 'mqtt' ? 'MQTT' : normalizedRequestType === 'kafka' ? 'Kafka' : normalizedRequestType === 'ai' ? 'AI' : normalizedRequestType === 'mcp' ? 'MCP' : normalizedRequestType === 'grpc' ? 'gRPC' : normalizedRequestType === 'socketio' ? 'Socket.IO' : normalizedRequestType === 'ws' ? 'WS' : normalizedRequestType === 'graphql' ? 'GraphQL' : '';
     const normalizedName = input.name || requestTitleFrom(realtimeLabel || (input.method || 'GET'), input.url || '');
-    const folderPath = Array.isArray(input.folderPath) ? input.folderPath.map(asText).filter(Boolean) : [];
+    const folderPath = normalizedStringList(input.folderPath);
     const id = input.id || newRequestId();
-    const settings = {...DEFAULT_REQUEST_SETTINGS, ...sanitizeLike(input.settings, DEFAULT_REQUEST_SETTINGS)};
-    if (
-        typeof input.grpcUseReflection === 'boolean'
-        && !Object.prototype.hasOwnProperty.call(input.settings ?? {}, 'grpcUseReflection')
-    ) {
-        settings.grpcUseReflection = input.grpcUseReflection;
-    }
-    const inheritedSettings = collections.find(c => c.id === collectionId)?.defaults?.settings;
-    const settingsOverrides = normalizeRequestSettingsOverrides(input.settingsOverrides as RequestSettingsOverrides | undefined, settings, inheritedSettings);
+    const settings = normalizedRequestSettings(input.settings, input.grpcUseReflection);
+    const inheritedSettings = collectionByResolvedId?.defaults?.settings;
+    const rawOverrides = normalizeRequestSettingsOverrides(input.settingsOverrides as RequestSettingsOverrides | undefined, settings, inheritedSettings);
+    const settingsOverrides = hasAnyKey(rawOverrides as Record<string, unknown>) ? rawOverrides : EMPTY_SETTINGS_OVERRIDES;
     const normalizedExamples = normalizeRequestExamples(input.examples, id);
+    const savedMessages = input.savedMessages?.length ? normalizeSavedMessages(input.savedMessages, normalizedRequestType) : EMPTY_SAVED_MESSAGES;
+    const extraFields = extraRequestFileFields(input);
     return {
-        ...extraRequestFileFields(input),
+        ...(hasAnyKey(extraFields) ? extraFields : {}),
         id,
         name: normalizedName,
         filesystemName: filesystemNameFromName(input.filesystemName || normalizedName, id),
@@ -287,18 +361,18 @@ export function normalizeSavedRequest(
         method: (isGraphQL || isGrpc || isAi ? 'POST' : input.method || 'GET') as Method,
         url: input.url || '',
         requestTab: resolveFormRequestTab(normalizedRequestType, input.method, input.requestTab, undefined, normalizeMcpTransport(input.mcpTransport) === 'stdio'),
-        params: cloneRowsForStore(input.params ?? []),
-        pathParams: cloneRowsForStore(input.pathParams ?? []),
-        headers: cloneRowsForStore(input.headers ?? []),
+        params: normalizedRows(input.params),
+        pathParams: normalizedRows(input.pathParams),
+        headers: normalizedRows(input.headers),
         ...optionalRows('vars', input.vars),
         ...optionalRows('postResponseVars', input.postResponseVars),
-        auth: {...emptyAuthState(), ...sanitizeLike(input.auth, emptyAuthState())},
+        auth: normalizedAuthState(input.auth),
         bodyType: isGraphQL || isGrpc ? bodyDefaults.bodyType : normalizeBodyTypeForUi(input.bodyType ?? bodyDefaults.bodyType),
         rawBodyType: isGraphQL || isGrpc ? bodyDefaults.rawBodyType : normalizeRawBodyTypeForUi(input.rawBodyType ?? bodyDefaults.rawBodyType),
         bodyContent: isGraphQL || isGrpc ? (input.bodyContent || bodyDefaults.bodyContent) : input.bodyContent ?? bodyDefaults.bodyContent,
         bodyFilePath: input.bodyFilePath || bodyDefaults.bodyFilePath,
         bodyFileName: input.bodyFileName || bodyDefaults.bodyFileName,
-        formRows: cloneRowsForStore(input.formRows ?? bodyDefaults.formRows),
+        formRows: normalizedRows(input.formRows ?? bodyDefaults.formRows),
         ...(normalizedRequestType === 'http' ? normalizeBodyVariants(input) : {}),
         graphqlSchema: input.graphqlSchema || '',
         preRequestScriptJs: input.preRequestScriptJs || '',
@@ -306,25 +380,25 @@ export function normalizeSavedRequest(
         requestNotes: input.requestNotes || '',
         settings,
         settingsOverrides,
-        sioEvents: cloneRowsForStore(input.sioEvents ?? []),
+        sioEvents: normalizedRows(input.sioEvents),
         sioEventName: input.sioEventName || '',
         sioArgs: normalizeSioArgs(input.sioArgs),
         sioAck: input.sioAck ?? false,
-        savedMessages: normalizeSavedMessages(input.savedMessages, normalizedRequestType),
+        savedMessages,
         ...(requestTypeSupportsAssertions(normalizedRequestType) && Array.isArray(input.assertions) && input.assertions.length ? { assertions: normalizeAssertions(input.assertions) } : {}),
         grpcMethod: input.grpcMethod || '',
-        grpcMetadata: cloneRowsForStore(input.grpcMetadata ?? []),
+        grpcMetadata: normalizedRows(input.grpcMetadata),
         grpcUseReflection: settings.grpcUseReflection,
         grpcProtoFilePath: input.grpcProtoFilePath || '',
         grpcProtoFileName: input.grpcProtoFileName || '',
-        grpcProtoImportPaths: Array.isArray(input.grpcProtoImportPaths) ? input.grpcProtoImportPaths.map(asText).filter(Boolean) : [],
+        grpcProtoImportPaths: normalizedStringList(input.grpcProtoImportPaths),
         mcpMethod: input.mcpMethod || (isMcp ? 'tools/list' : ''),
         mcpName: input.mcpName || '',
         mcpArguments: input.mcpArguments || '',
         mcpProtocolVersion: input.mcpProtocolVersion || '',
         mcpTransport: normalizeMcpTransport(input.mcpTransport),
         mcpCommand: input.mcpCommand || '',
-        mcpEnv: cloneRowsForStore(input.mcpEnv ?? []),
+        mcpEnv: normalizedRows(input.mcpEnv),
         aiProvider: input.aiProvider || (isAi ? 'openai' : ''),
         aiModel: input.aiModel || '',
         aiSystem: input.aiSystem || '',
@@ -336,7 +410,7 @@ export function normalizeSavedRequest(
         aiIdleTimeoutSec: input.aiIdleTimeoutSec || '',
         aiThinking: input.aiThinking || '',
         aiStream: input.aiStream ?? true,
-        aiToolRequestIds: Array.isArray(input.aiToolRequestIds) ? input.aiToolRequestIds.map(asText).filter(Boolean) : [],
+        aiToolRequestIds: normalizedStringList(input.aiToolRequestIds),
         aiKurloTools: input.aiKurloTools === true,
         aiConnectionId: input.aiConnectionId || '',
         ...(normalizedExamples ? { examples: normalizedExamples } : {}),
@@ -353,12 +427,13 @@ export function normalizeHistoryEntry(
     input: Partial<RequestHistoryEntry>,
     collections: Collection[],
     defaultWorkspaceId: string,
+    collectionsById?: Map<string, Collection>,
 ): RequestHistoryEntry | null {
     if (!input.request) return null;
     const createdAt = finiteNumber(input.createdAt, Date.now());
     return {
         id: input.id || newEntityId('history'),
-        request: normalizeSavedRequest(input.request, collections, defaultWorkspaceId),
+        request: normalizeSavedRequest(input.request, collections, defaultWorkspaceId, collectionsById),
         ...(typeof input.sourceRequestId === 'string' && input.sourceRequestId ? { sourceRequestId: input.sourceRequestId } : {}),
         statusCode: finiteNumber(input.statusCode),
         status: input.status || '',

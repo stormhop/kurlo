@@ -12,6 +12,7 @@ import {
 } from '../../graphql';
 import { resolveFormRequestTab } from '../../requestTabPreferences';
 import { makeCollection } from '../../normalizers';
+import { CLOSED_TAB_KEEP_RESPONSE_MAX_CHARS } from './response';
 import { requestMatchesSidebarQuery } from './collections';
 import { AI_DEFAULT_PRESET, aiDefaultAuthFor, type AiTurn } from './ai';
 import { defaultBodyContentFor, newRequestBodyDefaultsFor } from '../../requestBodyDefaults';
@@ -833,6 +834,19 @@ export const requestCrudFeature = {
     this.openRequestIds = nextOpenIds;
     this.keepRequestTab(id);
     this.disposeRealtimeSession(id);
+    if (!isDraft && id !== this.sideRequestId) {
+      if (this.previousResponses?.has(id)) {
+        const nextPrevious = new Map(this.previousResponses);
+        nextPrevious.delete(id);
+        this.previousResponses = nextPrevious;
+      }
+      const cached = this.responses?.get(id);
+      if (cached && (cached.body?.length ?? 0) > CLOSED_TAB_KEEP_RESPONSE_MAX_CHARS) {
+        const nextResponses = new Map(this.responses);
+        nextResponses.delete(id);
+        this.responses = nextResponses;
+      }
+    }
     if (id === this.activeRequestId) {
       const sideId = nextOpenIds.includes(this.sideRequestId) ? this.sideRequestId : undefined;
       const fallbackId = sideId ?? nextOpenIds[Math.max(0, idx - 1)] ?? nextOpenIds[0] ?? '';
