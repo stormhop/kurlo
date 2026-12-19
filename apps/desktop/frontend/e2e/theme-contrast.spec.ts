@@ -214,3 +214,55 @@ test.describe('controls in every theme', () => {
     if (shots) await page.screenshot({ path: `${shots}/disabled-primary.png` });
   });
 });
+
+test('keeps the active SSE badge and schema link readable in every theme', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'SSE');
+  const badge = '.saved-request-tab.active .method-sse .request-kind-text';
+  await expect(page.locator(badge)).toHaveText('SSE');
+  expect(await audit(page, 'sse-tab', badge)).toEqual([]);
+  await chooseRequestType(page, 'GraphQL');
+  await chooseRequestSection(page, 'Schema');
+  await expect(page.locator('.graphql-import-link-btn')).toBeVisible();
+  expect(await audit(page, 'schema-link', '.graphql-import-link-btn')).toEqual([]);
+});
+
+test('keeps MQTT topics and selected Kafka topic labels readable in every theme', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await installKurloBridge(page);
+  await page.goto('/');
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'MQTT');
+  await page.getByLabel('Broker URL').fill('mqtt://broker.local:1883');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByTestId('mqtt-panel')).toContainText('Connected');
+  await page.evaluate(() => {
+    const { sessionId } = window.__kurloE2E.mqttConnects[0];
+    const messages = Array.from({ length: 8 }, (_, i) => ({
+      id: String(i + 1), topic: 'devices/' + i, direction: 'incoming', payload: '1', size: 1, qos: 0, timestamp: Date.now(),
+    }));
+    window.__kurloE2E.emit('mqtt:messages', { sessionId, messages });
+  });
+  const topics = '.topic-chip';
+  await expect(page.locator(topics)).toHaveCount(8);
+  expect(await everyTheme(page, async variant => (await paints(page, topics))
+    .filter(chip => below(contrastRatio(chip.text, chip.fill), 4.5))
+    .map(chip => variant + ' ' + chip.label))).toEqual([]);
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'Kafka');
+  await page.evaluate(() => {
+    (window as E2EWindow).go.api.App.SendRequest = async () => ({
+      statusCode: 200, status: 'Produced', headers: [], duration: 5,
+      body: JSON.stringify([{ topic: 'orders.created', value: '1', partition: 0, offset: '1', timestamp: '2026-01-01T00:00:00Z' }]),
+    });
+  });
+  await page.getByLabel('Bootstrap brokers').fill('localhost:9092');
+  await page.getByLabel('Producer topic').fill('orders.created');
+  await page.getByRole('button', { name: 'Produce', exact: true }).click();
+  const topic = '.kafka-record.chosen .record-topic';
+  await expect(page.locator(topic)).toHaveText('orders.created');
+  expect(await audit(page, 'kafka-topic', topic)).toEqual([]);
+});

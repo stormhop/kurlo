@@ -328,7 +328,7 @@
     padding: 0 var(--space-1-5);
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--topic-color) 14%, transparent);
-    color: var(--topic-color);
+    color: color-mix(in srgb, var(--topic-color) 75%, var(--text));
     font-family: var(--font-mono);
     font-size: var(--text-caption);
     text-overflow: ellipsis;

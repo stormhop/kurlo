@@ -1167,7 +1167,7 @@
 
 .loadtest-chip-accent {
   border-color: var(--accent-mix-48);
-  color: var(--accent-hover);
+  color: var(--accent-badge-text);
 }
 
 .loadtest-chip-warning {

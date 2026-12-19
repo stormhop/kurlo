@@ -760,7 +760,7 @@
       <button class="segmented-item" type="button" role="radio" aria-checked={layout === 'timeline'} onclick={() => (layout = 'timeline')}>Timeline</button>
       <button class="segmented-item" type="button" role="radio" aria-checked={layout === 'structure'} onclick={() => (layout = 'structure')}>By host</button>
     </div>
-    <input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} class="field field-md capture-filter" aria-label="Filter traffic" placeholder="Search URL, headers or body" bind:value={filter}>
+    <input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} class="field field-md capture-filter" aria-label="Filter traffic" placeholder="Filter by URL, headers or body…" bind:value={filter}>
     <Select bind:value={method} options={methodOptions} ariaLabel="Method filter" className="capture-select" />
     <Select bind:value={code} options={statusOptions} ariaLabel="Status filter" className="capture-select" />
     <span class="capture-toolbar-spacer"></span>

@@ -227,7 +227,7 @@
   .kafka-record.chosen { background: var(--accent-dim); }
   .kafka-record > span, .kafka-record > time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kafka-record time, .record-pos { color: var(--text-3); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-  .record-topic { color: var(--accent-text); }
+  .record-topic { color: var(--accent-badge-text); }
   .record-key, .record-preview { font-family: var(--font-mono); }
   .muted { color: var(--text-3); }
   .validation { color: var(--success); font-size: var(--text-micro); text-align: end; }

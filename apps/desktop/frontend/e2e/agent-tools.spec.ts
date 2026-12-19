@@ -544,7 +544,7 @@ test.describe("Agent", () => {
     const workspace = page.locator('.agent-workspace');
     await expect(workspace).toContainText('What should we check?');
     await expect(page.locator('[title]:not(iframe)')).toHaveCount(0);
-    await expect(page.locator('.agent-sidebar')).toContainText('No chats yet.');
+    await expect(page.locator('.agent-sidebar')).toContainText('No chats yet');
     await expect(page.locator('.agent-sidebar').getByRole('button', { name: 'New chat' })).toBeVisible();
     const composer = page.getByRole('textbox', { name: 'Message the agent' });
     const emptyHeight = (await composer.boundingBox())!.height;
@@ -787,7 +787,7 @@ test.describe("Agent", () => {
     await page.keyboard.press('ArrowDown');
     await expect(sidebar.getByRole('menuitem', { name: 'Archive', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(sidebar).toContainText('No chats yet.');
+    await expect(sidebar).toContainText('No chats yet');
     await sidebar.getByRole('button', { name: 'Archived', exact: true }).click();
     await sidebar.locator('.agent-chat-main').click();
     await expect(workspace).toContainText('Archived chat. Restore it from the chat menu to continue.');

@@ -39,6 +39,14 @@ test.describe('UI primitives', () => {
     await expect(history.locator('.kurlo-bird')).toBeVisible();
     expect(await titleStyle(history.locator('.empty-state-title'))).toEqual(TITLE);
     await reviewShot(page, { path: join(tmpdir(), 'kurlo-ui-empty-states.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: 'Agent', exact: true }).click();
+    for (const title of ['No chats yet', 'No archived chats']) {
+      if (title === 'No archived chats') await page.getByRole('button', { name: 'Archived', exact: true }).click();
+      const empty = page.locator('.agent-sidebar .empty-state-sidebar');
+      await expect(empty.locator('.kurlo-bird')).toBeVisible();
+      await expect(empty.locator('.empty-state-title')).toHaveText(title);
+      expect(await titleStyle(empty.locator('.empty-state-title'))).toEqual(TITLE);
+    }
   });
 
   test('lines up every switch of the request settings at the right edge', async ({ page }) => {

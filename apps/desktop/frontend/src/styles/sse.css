@@ -493,7 +493,7 @@
   min-height: 0;
 }
 
-.method-sse { color: var(--success); }
+.method-sse { color: color-mix(in srgb, var(--success) 60%, var(--text)); }
 .method-menu button.method-sse {
   color: var(--s2xx);
 }

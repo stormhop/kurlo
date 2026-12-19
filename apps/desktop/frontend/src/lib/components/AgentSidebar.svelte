@@ -13,6 +13,7 @@
   import { agentChatGroups, agentFilterChats } from '../agent';
   import { exportAgentChat, type AgentChatSummary } from '../backend';
   import { vm } from '../stores/app.svelte';
+  import EmptyState from './EmptyState.svelte';
   import AgentActivityList from './AgentActivityList.svelte';
   import { agentActivityStore } from '../stores/agentActivity.svelte';
 
@@ -304,15 +305,17 @@
       {/each}
     </div>
   {:else if visibleChats.length > 0}
-    <div class="empty-state history-empty">
-      <span class="empty-state-title">No chat matches this filter</span>
+    <EmptyState size="sidebar" title="No chat matches this filter" className="history-empty">
       <button class="btn btn-secondary" type="button" onclick={() => (query = '')}>Clear filter</button>
-    </div>
+    </EmptyState>
   {:else if loaded}
-    <div class="empty-state history-empty">
-      <span class="empty-state-title">{archived ? 'No archived chats.' : 'No chats yet.'}</span>
-      {#if !archived}<small class="empty-state-text">Ask the agent to run requests, explain failures or add tests. Chats stay on this computer.</small>{/if}
-    </div>
+    <EmptyState
+      size="sidebar"
+      icon="bird"
+      title={archived ? 'No archived chats' : 'No chats yet'}
+      text={archived ? undefined : 'Ask the agent to run requests, explain failures or add tests. Chats stay on this computer.'}
+      className="history-empty"
+    />
   {/if}
   {/if}
 </div>
