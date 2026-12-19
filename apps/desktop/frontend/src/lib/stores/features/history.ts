@@ -95,6 +95,18 @@ export function historyContentType(response: HttpResponse): string {
 
 let historyDetailToken = 0;
 
+type HistoryWrites = { saving: number; prune: Promise<void> | null; prunePending: boolean };
+const historyWrites = new WeakMap<object, HistoryWrites>();
+
+function historyWritesFor(host: object): HistoryWrites {
+  let writes = historyWrites.get(host);
+  if (!writes) {
+    writes = { saving: 0, prune: null, prunePending: false };
+    historyWrites.set(host, writes);
+  }
+  return writes;
+}
+
 export const historyFeature = {
   get historyDetailEntry(): RequestHistoryEntry | null {
     const host = this as unknown as HistoryHost;
@@ -198,24 +210,48 @@ export const historyFeature = {
       responseContentType: historyContentType(httpResponse),
     };
 
+    const writes = historyWritesFor(this);
+    writes.saving++;
     try {
-      const { payload, truncated } = historyResponsePayload(httpResponse);
-      const result = await saveHistoryResponse(entry.id, payload);
-      entry.responseStored = result.stored;
-      entry.responseTruncated = truncated || result.truncated;
-    } catch {
-      entry.responseStored = false;
+      if (writes.prune) await writes.prune;
+      try {
+        const { payload, truncated } = historyResponsePayload(httpResponse);
+        const result = await saveHistoryResponse(entry.id, payload);
+        entry.responseStored = result.stored;
+        entry.responseTruncated = truncated || result.truncated;
+      } catch {
+        entry.responseStored = false;
+      }
+      this.requestHistory = this.pruneHistory([entry, ...this.requestHistory]);
+    } finally {
+      writes.saving--;
     }
-
-    this.requestHistory = this.pruneHistory([entry, ...this.requestHistory]);
     await this.persistRequestStore(this.requests, this.activeRequestId, this.openRequestIds, this.workspaces, this.collections, this.activeWorkspaceId, this.requestHistory);
     void this.pruneStoredResponses();
   },
 
   async pruneStoredResponses(this: HistoryHost) {
+    const writes = historyWritesFor(this);
+    if (writes.saving > 0) return;
+    if (writes.prune) {
+      writes.prunePending = true;
+      return;
+    }
+    const keep = this.requestHistory.map(entry => entry.id);
+    writes.prune = (async () => {
+      try {
+        await pruneHistoryResponses(keep);
+      } catch {
+      }
+    })();
     try {
-      await pruneHistoryResponses(this.requestHistory.map(entry => entry.id));
-    } catch {
+      await writes.prune;
+    } finally {
+      writes.prune = null;
+    }
+    if (writes.prunePending) {
+      writes.prunePending = false;
+      await this.pruneStoredResponses();
     }
   },
 

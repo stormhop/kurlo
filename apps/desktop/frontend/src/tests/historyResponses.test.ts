@@ -190,6 +190,33 @@ describe('cleaning up stored responses', () => {
     expect(mockPrune).toHaveBeenCalledWith(['keep-1', 'keep-2']);
   });
 
+  it('keeps every stored response when several requests finish at once', async () => {
+    const stored = new Set<string>();
+    const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    let call = 0;
+    mockSave.mockImplementation(async (id: string) => {
+      await pause([12, 1, 6, 3][call++ % 4]);
+      stored.add(id);
+      return { stored: true, truncated: false };
+    });
+    mockPrune.mockImplementation(async (keep: string[]) => {
+      await pause(2);
+      for (const id of [...stored]) if (!keep.includes(id)) stored.delete(id);
+      return '';
+    });
+    const host = makeHost();
+    await Promise.all([1, 2, 3, 4].map(n => host.recordRequestHistory(response({ body: `{"n":${n}}` }))));
+    await vi.waitFor(() => expect(mockPrune).toHaveBeenCalled());
+    await pause(20);
+    const ids = host.requestHistory.map((entry: { id: string }) => entry.id);
+    expect(ids).toHaveLength(4);
+    expect([...stored].sort()).toEqual([...ids].sort());
+    await Promise.all([5, 6].map(n => host.recordRequestHistory(response({ body: `{"n":${n}}` }))));
+    await pause(30);
+    expect(host.requestHistory).toHaveLength(6);
+    expect(stored.size).toBe(6);
+  });
+
   it('prunes after an entry is deleted', async () => {
     const host = makeHost({ requestHistory: [{ id: 'history-1' }, { id: 'history-2' }] });
     await host.deleteHistoryEntry('history-1');

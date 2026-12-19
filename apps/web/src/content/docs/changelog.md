@@ -45,6 +45,7 @@ shorter.
 - **Secret providers.** Refuse HTTP redirects and oversized responses across REST providers, validate Vault OIDC sign-in URLs, GCP `token_uri` values and CLI arguments, serialize concurrent cloud logins (fixing parallel reads with one-time AWS MFA codes), show LDAP and Userpass in Vault summaries, avoid duplicate keys when listing multiple imported secret sources, show linked secret chips (and allow editing links) in the environment Matrix view and inherited rows instead of showing `empty`, keep status banners in place while retesting a connection, link or source, remove the native browser suggestion popup on the link **Field** input, and keep large lists of secret fields and imported keys bounded and filterable.
 - **Beautify** and the formatted JSON response keep large numbers exactly, so IDs above 2^53 are no longer rounded.
 - Request shortcuts no longer act on the request behind Settings, the command palette or other dialogs, and `Cmd/Ctrl+Enter` on the palette's documentation entry no longer sends the request.
+- History keeps the stored response of every request when several finish at once.
 
 ## 3.3.3
 
