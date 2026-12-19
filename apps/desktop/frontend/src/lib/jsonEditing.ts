@@ -485,6 +485,86 @@ function formatJsonWithComments(source: string) {
   return lines.join('\n').trimEnd();
 }
 
+const JSON_INDENTS = [''];
+
+function jsonIndent(depth: number) {
+  while (JSON_INDENTS.length <= depth) JSON_INDENTS.push(`${JSON_INDENTS[JSON_INDENTS.length - 1]}  `);
+  return JSON_INDENTS[depth];
+}
+
+function isJsonSpace(code: number) {
+  return code === 32 || code === 10 || code === 13 || code === 9;
+}
+
+export function formatJsonText(source: string): string | null {
+  try {
+    JSON.parse(source);
+  } catch {
+    return null;
+  }
+  const out: string[] = [];
+  const n = source.length;
+  let depth = 0;
+  let i = 0;
+  while (i < n) {
+    const code = source.charCodeAt(i);
+    if (isJsonSpace(code)) {
+      i += 1;
+      continue;
+    }
+    const ch = source[i];
+    if (ch === '{' || ch === '[') {
+      let next = i + 1;
+      while (next < n && isJsonSpace(source.charCodeAt(next))) next += 1;
+      if (source[next] === (ch === '{' ? '}' : ']')) {
+        out.push(ch === '{' ? '{}' : '[]');
+        i = next + 1;
+        continue;
+      }
+      depth += 1;
+      out.push(ch, '\n', jsonIndent(depth));
+      i += 1;
+      continue;
+    }
+    if (ch === '}' || ch === ']') {
+      depth -= 1;
+      out.push('\n', jsonIndent(depth), ch);
+      i += 1;
+      continue;
+    }
+    if (ch === ',') {
+      out.push(',\n', jsonIndent(depth));
+      i += 1;
+      continue;
+    }
+    if (ch === ':') {
+      out.push(': ');
+      i += 1;
+      continue;
+    }
+    const start = i;
+    if (ch === '"') {
+      i += 1;
+      while (i < n) {
+        const c = source.charCodeAt(i);
+        if (c === 92) i += 2;
+        else if (c === 34) {
+          i += 1;
+          break;
+        } else i += 1;
+      }
+    } else {
+      while (i < n) {
+        const c = source[i];
+        if (c === ',' || c === ':' || c === '}' || c === ']' || isJsonSpace(source.charCodeAt(i))) break;
+        i += 1;
+      }
+    }
+    out.push(source.slice(start, i));
+  }
+  return out.join('');
+}
+
 export function formatJsonDocument(source: string) {
   const prepared = prepareJsonForParse(source);
   if (prepared.unterminatedBlockCommentAt !== null || !prepared.source.trim()) return null;
@@ -493,7 +573,8 @@ export function formatJsonDocument(source: string) {
   if (!result.ok) return null;
 
   try {
-    const formatted = JSON.stringify(JSON.parse(prepared.source), null, 2);
+    const formatted = formatJsonText(prepared.source);
+    if (formatted === null) return null;
     if (!prepared.removedComments) return formatted;
 
     const hasCommentInsideValue = prepared.commentRanges.some(range => overlaps(range, result.start, result.end));

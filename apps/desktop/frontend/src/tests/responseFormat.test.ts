@@ -120,3 +120,9 @@ describe('response feature format', () => {
     expect(binary.responseFormat.format).toBe('text');
   });
 });
+
+describe('formatted JSON responses', () => {
+  it('shows large IDs exactly as the server sent them', () => {
+    expect(formatResponseText('{"id":12345678901234567891,"n":[1.50,2e3]}', 'json')).toBe('{\n  "id": 12345678901234567891,\n  "n": [\n    1.50,\n    2e3\n  ]\n}');
+  });
+});

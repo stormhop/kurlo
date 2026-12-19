@@ -2,6 +2,7 @@ import type { KVRow, SecretRef, BodyType, AuthType, JwtAddTo, JwtAlgorithm, OAut
 import { JWT_ALGORITHMS, mkRow, reserveRowIds } from './constants';
 import { clipboardSet } from './backend';
 import { isLinkedSecretMarker, normalizeSecretRef } from './linkedSecrets';
+import { formatJsonText } from './jsonEditing';
 
 export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(value, max));
@@ -151,7 +152,7 @@ export function formatSize(bytes: number) {
 }
 
 export function prettyJson(raw: string) {
-  try { return JSON.stringify(JSON.parse(raw), null, 2); } catch { return raw; }
+  return formatJsonText(raw) ?? raw;
 }
 
 function printableJsonChar(code: number) {

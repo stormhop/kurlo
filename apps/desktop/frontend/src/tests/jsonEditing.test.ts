@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatJsonDocument, stripJsonComments, validateJsonDocument } from '../lib/jsonEditing';
+import { formatJsonDocument, formatJsonText, stripJsonComments, validateJsonDocument } from '../lib/jsonEditing';
 
 describe('jsonEditing', () => {
   it('formats JSON while preserving comments outside the active value', () => {
@@ -73,5 +73,39 @@ describe('jsonEditing', () => {
 
     expect(error?.position).toBe(source.indexOf('"b"'));
     expect(error?.message).toContain('Expected comma');
+  });
+
+  it('keeps every number and string exactly as written when formatting', () => {
+    const source = '{"id":12345678901234567890,"ratio":1.10,"big":1e400,"neg":-0,"name":"caf\\u00e9 \\/ \\"q\\"","list":[ ],"map":{ }}';
+    expect(formatJsonDocument(source)).toBe(`{
+  "id": 12345678901234567890,
+  "ratio": 1.10,
+  "big": 1e400,
+  "neg": -0,
+  "name": "caf\\u00e9 \\/ \\"q\\"",
+  "list": [],
+  "map": {}
+}`);
+    expect(formatJsonDocument('// note\n{"id":9007199254740993}')).toBe('// note\n{\n  "id": 9007199254740993\n}');
+  });
+
+  it('formats ordinary JSON the same way JSON.stringify does', () => {
+    const samples = [
+      '{"a":1,"b":[1,2,{"c":null,"d":[]}],"e":{"f":true,"g":"x, y: z"}}',
+      '[]',
+      '"text"',
+      '  42 ',
+      '[{"nested":[[{}],[]]}, false]',
+      '{"unicode":"ключ ✓","escape":"line\\nbreak"}',
+    ];
+    for (const sample of samples) {
+      expect(formatJsonText(sample)).toBe(JSON.stringify(JSON.parse(sample), null, 2));
+    }
+  });
+
+  it('refuses to format text that is not JSON', () => {
+    expect(formatJsonText('{"id": {{id}}}')).toBeNull();
+    expect(formatJsonText('{"a":1,}')).toBeNull();
+    expect(formatJsonDocument('{"id": {{id}}}')).toBeNull();
   });
 });
