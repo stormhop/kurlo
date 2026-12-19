@@ -44,6 +44,7 @@ shorter.
 - **GraphQL requests in [manual-save mode](/docs/guides/settings/saving/).** A GraphQL request imported from Postman, saved by an AI agent or stored as compact JSON no longer looks unsaved, or asks to save when you open its **File** tab or close it, after you only switched tabs.
 - **Secret providers.** Refuse HTTP redirects and oversized responses across REST providers, validate Vault OIDC sign-in URLs, GCP `token_uri` values and CLI arguments, serialize concurrent cloud logins (fixing parallel reads with one-time AWS MFA codes), show LDAP and Userpass in Vault summaries, avoid duplicate keys when listing multiple imported secret sources, show linked secret chips (and allow editing links) in the environment Matrix view and inherited rows instead of showing `empty`, keep status banners in place while retesting a connection, link or source, remove the native browser suggestion popup on the link **Field** input, and keep large lists of secret fields and imported keys bounded and filterable.
 - **Beautify** and the formatted JSON response keep large numbers exactly, so IDs above 2^53 are no longer rounded.
+- Request shortcuts no longer act on the request behind Settings, the command palette or other dialogs, and `Cmd/Ctrl+Enter` on the palette's documentation entry no longer sends the request.
 
 ## 3.3.3
 

@@ -79,6 +79,21 @@ const REQUEST_SCOPED_SHORTCUTS = new Set<ShortcutId>([
   'next-item', 'previous-item', 'expand-item', 'collapse-item', 'expand-all', 'collapse-all',
 ]);
 
+const MODAL_SAFE_SHORTCUTS = new Set<ShortcutId>(['zoom-in', 'zoom-out', 'zoom-reset']);
+
+export function shortcutBlockedByModal(id: ShortcutId, root: Pick<Document, 'querySelectorAll' | 'activeElement'> | undefined = typeof document === 'undefined' ? undefined : document) {
+  if (!root) return false;
+  const modals = root.querySelectorAll('[aria-modal="true"]');
+  const modal = modals[modals.length - 1];
+  if (!modal) return false;
+  if (MODAL_SAFE_SHORTCUTS.has(id)) return false;
+  if (id === 'beautify-code') {
+    const editor = root.activeElement?.closest('.cm-editor');
+    return !(editor && modal.contains(editor));
+  }
+  return true;
+}
+
 function dismissOnEscape(host: UiShellHost) {
   host.closeFloatingMenus();
   if (host.requestSelection.ids.length) host.requestSelection = EMPTY_SELECTION;
@@ -652,7 +667,7 @@ export const uiShellFeature = {
     }
     if (!e.defaultPrevented && this.findInFocusedResponse(e)) return;
     const shortcutId = this.shortcutForEvent(e);
-    if (shortcutId === 'send-request' && document.querySelector('[aria-modal="true"]')) return;
+    if (shortcutId && shortcutBlockedByModal(shortcutId)) return;
     if (shortcutId && this.topView === 'agent' && REQUEST_SCOPED_SHORTCUTS.has(shortcutId)) {
       if (e.key === 'Escape') dismissOnEscape(this);
       return;

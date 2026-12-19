@@ -122,6 +122,7 @@
       void select(selectedIndex - 1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
+      event.stopPropagation();
       run(items[selectedIndex]);
     }
   }

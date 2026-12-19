@@ -41,6 +41,41 @@ test.describe("Kurlo desktop browser E2E", () => {
     }
   });
 
+  test('keeps editor shortcuts away from the request behind Settings and the command palette', async ({ page }) => {
+    await installKurloBridge(page, '', 'windows/e2e');
+    await page.goto('/');
+    await page.getByLabel('New unsaved request').click();
+    await chooseRequestType(page, 'HTTP Request');
+    const url = page.getByLabel('Request URL');
+    await url.fill('https://api.kurlo.test/users');
+
+    await page.keyboard.press('Control+,');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    const search = settings.getByLabel('Search settings');
+    await search.click();
+    await page.keyboard.press('Control+l');
+    await page.waitForTimeout(100);
+    await page.keyboard.type('proxy');
+    await page.keyboard.press('Control+b');
+    await page.keyboard.press('Control+Enter');
+    await expect(settings).toBeVisible();
+    await expect(search).toHaveValue('proxy');
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
+    await expect(url).toHaveValue('https://api.kurlo.test/users');
+
+    await url.click();
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Search requests, chats and commands' });
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('Control+Enter');
+    await expect(palette).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.__kurloE2E.calls.filter(call => call.startsWith('open:')).length)).toBe(1);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.__kurloE2E.sentRequests.length)).toBe(0);
+    await expect(url).toHaveValue('https://api.kurlo.test/users');
+  });
+
   test('runs the request, view, create and tab shortcuts', async ({ page }) => {
     await installKurloBridge(page, '', 'windows/e2e');
     await page.goto('/');
