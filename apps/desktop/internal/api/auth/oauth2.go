@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"io"
 	"net"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stormhop/kurlo/apps/desktop/internal/callbackpage"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
 	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
@@ -357,25 +357,12 @@ func writeCallbackPage(w http.ResponseWriter, ok bool, detail string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	title := "Authorization complete"
 	body := "You can close this window and return to Kurlo."
-	accent := "#5865f2"
 	if !ok {
 		title = "Authorization failed"
 		body = detail
 		if body == "" {
 			body = "Something went wrong during authorization."
 		}
-		accent = "#e5484d"
 	}
-	fmt.Fprintf(w, `<!doctype html><html><head><meta charset="utf-8"><title>%s</title>
-<style>
-  html,body{height:100%%;margin:0}
-  body{display:flex;align-items:center;justify-content:center;background:#0f1014;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#e6e6ea}
-  .card{text-align:center;max-width:380px;padding:40px 32px}
-  .dot{width:48px;height:48px;border-radius:50%%;margin:0 auto 20px;background:%s}
-  h1{font-size:18px;font-weight:600;margin:0 0 8px}
-  p{font-size:14px;line-height:1.5;color:#a0a0ab;margin:0;word-break:break-word}
-</style></head>
-<body><div class="card"><div class="dot"></div><h1>%s</h1><p>%s</p></div></body></html>`,
-		html.EscapeString(title), accent, html.EscapeString(title), html.EscapeString(body))
+	_, _ = io.WriteString(w, callbackpage.Render(ok, title, body, false))
 }

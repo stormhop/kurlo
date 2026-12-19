@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"log"
 	"net"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stormhop/kurlo/apps/desktop/internal/callbackpage"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -212,18 +212,7 @@ func saveOpenRouterKey(key string) (model.AiConnection, error) {
 }
 
 func openRouterCallbackPage(ok bool, title, detail string) string {
-	mark := "&#10007;"
-	color := "#f85149"
-	if ok {
-		mark = "&#10003;"
-		color = "#3fb950"
-	}
-	return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Kurlo</title>" +
-		"<style>body{font-family:-apple-system,system-ui,sans-serif;background:#111113;color:#ececef;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}" +
-		"main{max-width:26rem;padding:2rem;text-align:center}.mark{width:3rem;height:3rem;border-radius:50%;margin:0 auto 1.25rem;display:flex;align-items:center;justify-content:center;font-size:1.5rem;border:1px solid #2d2d32;color:" + color + "}" +
-		"h1{font-size:1.25rem;font-weight:600;margin:0 0 .5rem}p{color:#a6a6ae;line-height:1.5;margin:0}.brand{margin-top:2rem;color:#85858e;font-size:.8rem;letter-spacing:.04em}</style></head>" +
-		"<body><main><div class=\"mark\">" + mark + "</div><h1>" + html.EscapeString(title) + "</h1><p>" + html.EscapeString(detail) + "</p><div class=\"brand\">KURLO</div></main>" +
-		"<script>setTimeout(function(){window.close()},1500)</script></body></html>"
+	return callbackpage.Render(ok, title, detail, true)
 }
 
 func (c *openRouterConnector) callbackHandler(a *App, seq uint64, ctx context.Context, verifier, state string) http.Handler {
