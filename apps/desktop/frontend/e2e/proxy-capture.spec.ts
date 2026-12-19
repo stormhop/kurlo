@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { installKurloBridge } from './support/bridge';
 import { expectResizeHandle, expectUnobstructed, zoomToMaximum } from './support/layout';
+import { reviewShot } from './support/reviewShot';
 import { connection, installAgentBridge } from './support/agent';
 import type { ProxyConfig, ProxyEntry, ProxyRule } from '../src/lib/wire';
 
@@ -301,6 +304,33 @@ test('switching captured rows never shows the previous response', async ({ page 
   expect(back[0].viewer).toContain('body-1');
 });
 
+test('highlights only Capture proxy in the rail while switching sidebar panels', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  await installSlowCapture(page, 0);
+  const rail = page.getByRole('navigation', { name: 'Kurlo' });
+  const active = rail.locator('.activity-rail-btn.active');
+  const expectCaptureActive = async (panel: string) => {
+    await expect(active).toHaveCount(1);
+    await expect(active).toHaveAccessibleName('Capture proxy');
+    await expect(rail.locator('.activity-rail-btn.panel-open')).toHaveAccessibleName(panel);
+  };
+
+  await rail.getByRole('button', { name: 'Environments' }).click();
+  await expect(active).toHaveAccessibleName('Environments');
+  await rail.getByRole('button', { name: 'Capture proxy' }).click();
+  await expectCaptureActive('Environments');
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-capture-rail.png'), animations: 'disabled' });
+  for (const name of ['Collections', 'History']) {
+    await rail.getByRole('button', { name }).click();
+    await expectCaptureActive(name);
+  }
+  await page.getByRole('tab', { name: /New Request/ }).first().click();
+  await expect(active).toHaveAccessibleName('History');
+  await page.getByRole('tab', { name: /^Capture/ }).click();
+  await expectCaptureActive('History');
+});
+
 test('opening the capture tab does not flash an empty screen', async ({ page }) => {
   await installKurloBridge(page);
   await page.goto('/');
@@ -342,6 +372,7 @@ test('search captured bodies and clear the list while recording', async ({ page 
   await page.getByRole('button', { name: 'Capture proxy' }).click();
   await expect(page.locator('.capture-row')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Open HAR', exact: true })).toBeDisabled();
+  await expect(page.getByLabel('Filter traffic')).toHaveAttribute('placeholder', 'Filter by URL, headers or body…');
   await page.getByLabel('Filter traffic').fill('inv-42');
   await expect(page.locator('.capture-row')).toHaveCount(1);
   await expect(page.locator('.capture-row')).toContainText('/orders');

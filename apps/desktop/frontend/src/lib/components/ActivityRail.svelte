@@ -40,7 +40,7 @@
     sidebarHidden = false;
   }
 
-  let railViewOpen = $derived(topView === 'runner' || topView === 'mock' || topView === 'cookies');
+  let railViewOpen = $derived(topView === 'runner' || topView === 'mock' || topView === 'proxy' || topView === 'cookies');
   let sidebarActive = (view: SidebarView) => !sidebarHidden && sidebarView === view;
 </script>
 
