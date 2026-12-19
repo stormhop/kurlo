@@ -47,6 +47,7 @@ shorter.
 - Request shortcuts no longer act on the request behind Settings, the command palette or other dialogs, and `Cmd/Ctrl+Enter` on the palette's documentation entry no longer sends the request.
 - History keeps the stored response of every request when several finish at once.
 - Find and replace treats non-Latin letters as part of a whole word, waits for the results to update before replacing and previews regex replacements accurately.
+- [Server-Sent Events](/docs/guides/request-types/sse/) resume from the last complete event after a drop, ignore blocks without data and keep the server's retry interval across reconnects.
 
 ## 3.3.3
 

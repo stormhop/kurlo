@@ -587,6 +587,64 @@ func TestSSEReconnect_LastEventIDResent(t *testing.T) {
 	}
 }
 
+func TestSSEReconnect_KeepsTheLastCompleteEventID(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		fmt.Fprint(w, "id: 41\ndata: a\n\nid: 42\ndata: b")
+	}))
+	defer srv.Close()
+
+	m := newSSEManager(nil)
+	var events []model.SSEEvent
+	res := m.runStreamAttempt(context.Background(), "s", model.HttpRequest{URL: srv.URL, EnableSSLVerification: true}, "", noopOpen, func(ev model.SSEEvent) {
+		events = append(events, ev)
+	})
+	if res.lastEventID != "41" {
+		t.Fatalf("lastEventID = %q, want 41 after the stream ended inside event 42", res.lastEventID)
+	}
+	if len(events) != 1 || events[0].ID != "41" {
+		t.Fatalf("events = %+v, want only event 41", events)
+	}
+}
+
+func TestSSEReconnect_KeepsTheServerRetryAcrossReconnects(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	requests := 0
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		requests++
+		n := requests
+		mu.Unlock()
+		if n >= 3 {
+			cancel()
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		if n == 1 {
+			fmt.Fprint(w, "retry: 40\ndata: first\n\n")
+		} else {
+			fmt.Fprint(w, "data: next\n\n")
+		}
+	}))
+	defer srv.Close()
+
+	m := newSSEManager(nil)
+	var delays []int
+	m.runStreamEvents(ctx, "s", model.HttpRequest{URL: srv.URL, EnableSSLVerification: true}, func(name string, payload any) {
+		if ev, ok := payload.(model.SSEReconnectEvent); ok {
+			delays = append(delays, ev.DelayMs)
+		}
+	}, noopEvent)
+	if len(delays) < 2 || delays[0] != 40 || delays[1] != 40 {
+		t.Fatalf("reconnect delays = %v, want the server retry of 40 ms on both reconnects", delays)
+	}
+}
+
 func TestSSEReconnect_RespectsRetryField(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -676,6 +734,7 @@ func TestSSEStream_FollowsTheEventStreamSpec(t *testing.T) {
 		"bare CR line endings":           {"event: x\rdata: a\r\rdata: b\r\n\r\n", []model.SSEEvent{{Event: "x", Data: "a"}, {Event: "message", Data: "b"}}},
 		"leading BOM":                    {"\uFEFFdata: first\n\n", []model.SSEEvent{{Event: "message", Data: "first"}}},
 		"value without space":            {"data:tight\n\n", []model.SSEEvent{{Event: "message", Data: "tight"}}},
+		"event without data is dropped":  {"event: x\n\ndata: y\n\n", []model.SSEEvent{{Event: "message", Data: "y"}}},
 	}
 	for name, tc := range cases {
 		got := sseEventsFor(t, tc.payload)

@@ -127,10 +127,14 @@ func (m *sseManager) runStream(sseCtx, appCtx context.Context, sessionID string,
 func (m *sseManager) runStreamEvents(sseCtx context.Context, sessionID string, req model.HttpRequest, emit func(string, any), onEvent func(model.SSEEvent)) {
 	onOpen := func(ev model.SSEOpenEvent) { emit("sse:open", ev) }
 	lastEventID := ""
+	serverRetry := time.Duration(-1)
 	attempt := 0
 	for {
 		res := m.runStreamAttempt(sseCtx, sessionID, req, lastEventID, onOpen, onEvent)
 		lastEventID = res.lastEventID
+		if res.retry >= 0 {
+			serverRetry = res.retry
+		}
 
 		if !res.reconnect || req.SSEDisableReconnect || sseCtx.Err() != nil {
 			if res.errorEvent != nil {
@@ -141,7 +145,7 @@ func (m *sseManager) runStreamEvents(sseCtx context.Context, sessionID string, r
 			return
 		}
 
-		delay := sseReconnectDelay(req, res.retry)
+		delay := sseReconnectDelay(req, serverRetry)
 		attempt++
 		emit("sse:reconnecting", model.SSEReconnectEvent{
 			SessionID:   sessionID,
@@ -215,7 +219,7 @@ func (m *sseManager) runStreamAttempt(
 	onEvent func(model.SSEEvent),
 ) sseAttempt {
 	start := time.Now()
-	result := sseAttempt{lastEventID: lastEventID}
+	result := sseAttempt{lastEventID: lastEventID, retry: -1}
 	fail := func(msg string, reconnect bool) sseAttempt {
 		result.errorEvent = &model.SSEErrorEvent{SessionID: sessionID, Message: msg, Timestamp: time.Now().UnixMilli()}
 		result.reconnect = reconnect
@@ -460,6 +464,7 @@ func parseSSEStream(ctx context.Context, r io.Reader, lastEventID string, onEven
 	scanner.Split(newSSELineSplitter())
 
 	var currentEvent, dataLines string
+	idBuffer := lastEventID
 	hasData := false
 	dataTruncated := false
 	firstLine := true
@@ -476,9 +481,10 @@ func parseSSEStream(ctx context.Context, r io.Reader, lastEventID string, onEven
 		}
 
 		if line == "" {
-			if hasData || currentEvent != "" {
+			out.lastEventID = idBuffer
+			if hasData {
 				ev := model.SSEEvent{
-					ID:        out.lastEventID,
+					ID:        idBuffer,
 					Event:     currentEvent,
 					Data:      dataLines,
 					Timestamp: time.Now().UnixMilli(),
@@ -507,7 +513,7 @@ func parseSSEStream(ctx context.Context, r io.Reader, lastEventID string, onEven
 		switch field {
 		case "id":
 			if !strings.ContainsRune(value, '\x00') {
-				out.lastEventID = value
+				idBuffer = value
 			}
 		case "retry":
 			if ms, convErr := strconv.Atoi(strings.TrimSpace(value)); convErr == nil && ms >= 0 {

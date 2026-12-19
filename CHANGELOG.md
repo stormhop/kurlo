@@ -41,6 +41,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Shortcuts behind dialogs.** While Settings, the command palette or another dialog is open, request shortcuts such as `Cmd/Ctrl+L`, `Cmd/Ctrl+B`, `Cmd/Ctrl+S` and `Cmd/Ctrl+W` no longer act on the request behind it, so typing in a dialog can no longer overwrite the saved URL. Opening the documentation from the palette with `Cmd/Ctrl+Enter` no longer sends the active request too.
 - **Request history.** Responses from several requests that finish at the same time are all kept, instead of some history entries reopening without their body.
 - **Find and replace.** **Whole word** respects Cyrillic, accented and other non-Latin letters. **Replace** buttons wait until the results match what you typed, and the regex preview shows the same text the replacement writes, including lookbehind and named groups.
+- **Server-Sent Events.** After a connection drops in the middle of an event, Kurlo resumes from the last complete event so the server sends the interrupted one again. A block with an `event:` line but no `data:` is ignored as the specification requires, and the server's `retry:` interval is kept on later reconnects.
 
 ## [3.3.3] - 2026-12-16
 
