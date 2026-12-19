@@ -471,7 +471,9 @@ test.describe('Audit followup regressions', () => {
     await expect(replaceAll).toHaveText('Replace all (1)');
     await expect(replaceAll).toBeEnabled();
     await replaceAll.click();
-    await page.keyboard.press('Escape');
+    await expect(replaceAll).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(dialog).toBeHidden();
     await page.getByRole('button', { name: 'Users' }).first().click();
     await expect(page.getByLabel('Request URL')).toHaveValue('https://staging.audit.test/v1/users');
     await page.getByRole('button', { name: 'Orders' }).first().click();

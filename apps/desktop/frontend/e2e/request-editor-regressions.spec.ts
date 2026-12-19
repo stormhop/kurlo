@@ -135,7 +135,18 @@ test('keeps GraphQL editable with Performance open and while zooming', async ({ 
   const controls = page.getByRole('group', { name: 'GraphQL panels' });
   const checkEditor = async () => {
     await expect.poll(() => editor.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeGreaterThan(2);
-    await expectUnobstructed(editor.locator('.cm-line').first());
+    await expect.poll(() => editor.evaluate(root => {
+      const line = root.querySelector('.cm-line');
+      const scroller = root.querySelector('.cm-scroller');
+      if (!line || !scroller) return false;
+      const lineBox = line.getBoundingClientRect();
+      const scrollerBox = scroller.getBoundingClientRect();
+      const left = Math.max(lineBox.left, scrollerBox.left);
+      const right = Math.min(lineBox.right, scrollerBox.left + scroller.clientLeft + scroller.clientWidth - 4);
+      const y = lineBox.top + lineBox.height / 2;
+      if (right - left < 40 || y < scrollerBox.top || y > scrollerBox.bottom || y > window.innerHeight) return false;
+      return [left + 2, (left + right) / 2, right - 2].every(x => line.contains(document.elementFromPoint(x, y)));
+    })).toBe(true);
     await expect(page.getByTestId('response-idle')).toBeInViewport();
   };
   await dock.click();
