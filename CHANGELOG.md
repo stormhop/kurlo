@@ -27,6 +27,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Exported API reference.** Switch snippet languages with the arrow keys, Home and End. HTTP method labels are easier to read in the light theme.
 - **Sign-in results.** OAuth and OpenRouter now show the same success and error indicators.
 - **Collection import and export.** The format list scrolls independently so the title and action buttons stay visible in small windows at higher interface scales.
 - **View state isolation and persistence.** Switching response tabs, editor sub-tabs, requests, or workspaces now preserves per-request filters, search queries, scroll positions, folds, and unsaved drafts (including HTTP Body/Headers/Cookies/Diff/Timeline/Tests, gRPC/Kafka/MCP/WebSocket/Socket.IO/SSE/MQTT/AI response panels, CodeEditor cursor/scroll positions, Sidebar lists, Collection/Git/API Reference/Runner/Mock/Environment Matrix/Load Test workspaces) and stops state such as revealed bearer tokens, inherited secrets, open popovers, gRPC/MCP discovery results, or AI reply drafts from leaking across items.

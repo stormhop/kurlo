@@ -108,6 +108,18 @@ try {
   assert.match(command, /--url '\{\{baseUrl\}\}\/books'/);
   assert.doesNotMatch(command, /literal-secret|https:\/\/catalog\.example/);
   const languages = page.getByRole('tablist', { name: 'Snippet language' });
+  const currentLanguage = languages.getByRole('tab', { selected: true });
+  await expect(languages.locator('[tabindex="0"]')).toHaveCount(1);
+  await currentLanguage.focus();
+  for (const [key, name] of [['ArrowRight', 'JavaScript'], ['End', 'Python'], ['ArrowRight', 'cURL'], ['ArrowLeft', 'Python'], ['Home', 'cURL']]) {
+    await page.keyboard.press(key);
+    await expect(currentLanguage).toHaveText(name);
+    await expect(currentLanguage).toBeFocused();
+    await expect(currentLanguage).toHaveAttribute('tabindex', '0');
+    await expect(languages.locator('[tabindex="0"]')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Copy ' + name })).toBeVisible();
+    await expect(page.locator('.code-panel pre:visible')).toHaveAttribute('data-lang', name);
+  }
   await languages.getByRole('tab', { name: 'Python' }).click();
   await expect(languages.getByRole('tab', { name: 'Python' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Copy Python' }).click();

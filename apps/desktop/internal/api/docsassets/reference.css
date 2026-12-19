@@ -171,6 +171,7 @@ small { font: 11px/1.4 var(--mono); color: var(--dim); white-space: nowrap; over
 .picker, .env-picker { min-height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font-size: 12px; }
 
 .verb { --verb: var(--accent); display: inline-block; background: color-mix(in srgb, var(--verb) 13%, transparent); color: var(--verb); padding: 1px 6px; border-radius: 5px; justify-self: start; font: 700 10.5px/1.6 var(--mono); letter-spacing: .02em; flex: none; }
+:root[data-theme="light"] .verb { color: color-mix(in srgb, var(--verb) 85%, var(--text)); }
 .verb[data-kind="GET"] { --verb: var(--get); }
 .verb[data-kind="POST"] { --verb: var(--post); }
 .verb[data-kind="PUT"] { --verb: var(--put); }

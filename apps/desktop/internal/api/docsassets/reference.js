@@ -33,7 +33,11 @@
     const tabs = [...panel.querySelectorAll('[role="tab"]')];
     const tab = tabs.find(item => item.dataset.lang === language) || tabs[0];
     if (!tab) return;
-    for (const item of tabs) item.setAttribute('aria-selected', String(item === tab));
+    for (const item of tabs) {
+      const selected = item === tab;
+      item.setAttribute('aria-selected', String(selected));
+      item.tabIndex = selected ? 0 : -1;
+    }
     for (const pre of panel.querySelectorAll('pre[data-lang]')) pre.hidden = pre.dataset.lang !== tab.dataset.lang;
     panel.querySelector('.code-head .copy').setAttribute('aria-label', 'Copy ' + tab.dataset.lang);
   }
@@ -218,7 +222,18 @@
   methodFilter.addEventListener('change', filter);
   document.addEventListener('keydown', event => {
     if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
-    if (event.key === '/' && document.activeElement !== search) {
+    const tab = event.target.closest('.code-tabs [role="tab"]');
+    if (tab && ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
+      const tabs = [...tab.closest('.code-tabs').querySelectorAll('[role="tab"]')];
+      const index = tabs.indexOf(tab);
+      let next = 0;
+      if (event.key === 'End') next = tabs.length - 1;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      event.preventDefault();
+      tabs[next].focus();
+      tabs[next].click();
+    } else if (event.key === '/' && document.activeElement !== search) {
       event.preventDefault();
       search.focus();
       search.select();
