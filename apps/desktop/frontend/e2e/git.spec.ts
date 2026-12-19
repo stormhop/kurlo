@@ -501,6 +501,140 @@ test.describe("Kurlo desktop browser E2E", () => {
     expect(await list.locator('.git-file-row').count()).toBeLessThan(700);
   });
 
+  test('Git pull asks about unsaved request edits in manual-save mode before it reloads the workspace', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('kurlo.autosave.v1', 'false');
+      const store = window.__kurloE2E.store as Record<string, unknown>;
+      store.collections = [{ id: 'collection-git', workspaceId: 'workspace-e2e', name: 'API', filesystemName: 'API' }];
+      store.requests = [
+        { id: 'first', name: 'First', collectionId: 'collection-git', collection: 'API', folderPath: [], requestType: 'http', method: 'GET', url: 'https://api.example.test/one' },
+        { id: 'second', name: 'Second', collectionId: 'collection-git', collection: 'API', folderPath: [], requestType: 'http', method: 'GET', url: 'https://api.example.test/two' },
+      ];
+      store.activeId = 'first';
+      store.openIds = ['first', 'second'];
+    });
+    await page.goto('/');
+    const url = page.getByLabel('Request URL');
+    await expect(url).toHaveValue('https://api.example.test/one');
+    await url.fill('https://api.example.test/local-draft');
+    await setGitStatus(page, { isRepo: true, workspaceRoot: '/workspace', root: '/workspace', branch: 'main', head: 'a1b2c3d', upstream: 'origin/main', remotes: ['origin'], clean: true, files: [] });
+    await openGitPanel(page);
+    const pull = page.locator('.git-workspace').getByRole('button', { name: /^Pull/ });
+    const dialog = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' });
+    const pulls = () => page.evaluate(() => window.__kurloE2E.calls.filter(call => call.startsWith('GitPullWorkspace')).length);
+    const storedUrl = () => page.evaluate(() => (window.__kurloE2E.store as { requests: Array<{ id: string; url: string }> }).requests.find(request => request.id === 'first')?.url);
+
+    await pull.click();
+    await expect(dialog).toContainText('Save changes to “First”?');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect(await pulls()).toBe(0);
+    await page.locator('.saved-request-tab').filter({ hasText: 'First' }).click();
+    await expect(url).toHaveValue('https://api.example.test/local-draft');
+
+    await openGitPanel(page);
+    await pull.click();
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(pulls).toBe(1);
+    expect(await storedUrl()).toBe('https://api.example.test/local-draft');
+    await page.locator('.saved-request-tab').filter({ hasText: 'First' }).click();
+    await expect(url).toHaveValue('https://api.example.test/local-draft');
+
+    await url.fill('https://api.example.test/thrown-away');
+    await openGitPanel(page);
+    await pull.click();
+    await dialog.getByRole('button', { name: "Don't Save" }).click();
+    await expect.poll(pulls).toBe(2);
+    expect(await storedUrl()).toBe('https://api.example.test/local-draft');
+    await page.locator('.saved-request-tab').filter({ hasText: 'First' }).click();
+    await expect(url).toHaveValue('https://api.example.test/local-draft');
+  });
+
+  test('Git conflict resolver keeps each file’s choices and never turns a repeated hunk click into a whole-file pick', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+    const first = 'workspaces/Main/collections/API/requests/First.yml';
+    const second = 'workspaces/Main/collections/API/requests/Second.yml';
+    await page.evaluate(([firstPath, secondPath]) => {
+      const conflictText = (name: string) => [
+        `name: ${name}`,
+        '<<<<<<< HEAD',
+        'body: note=local',
+        '=======',
+        'body: note=incoming',
+        '>>>>>>> origin/main',
+        'method: POST',
+        '<<<<<<< HEAD',
+        'url: /local',
+        '=======',
+        'url: /incoming',
+        '>>>>>>> origin/main',
+        '',
+      ].join('\n');
+      const app = (window as unknown as { go: { api: { App: Record<string, unknown> } } }).go.api.App;
+      const resolved: string[] = [];
+      (window as unknown as { __resolved: string[] }).__resolved = resolved;
+      app.GitConflictFile = async (path: string) => ({
+        ok: true, git: null, path, content: conflictText(path === firstPath ? 'First' : 'Second'),
+        oursContent: 'ours', theirsContent: 'theirs', oursAvailable: true, theirsAvailable: true,
+        binary: false, truncated: false, oursTruncated: false, theirsTruncated: false, error: '', output: '',
+      });
+      app.GitResolveConflictFile = async (path: string, resolution: string, content: string) => {
+        resolved.push(`${path}|${resolution}|${content}`);
+        return { ok: true, git: null, error: '', output: '' };
+      };
+      void secondPath;
+    }, [first, second]);
+    await setGitStatus(page, {
+      isRepo: true, workspaceRoot: '/workspace', root: '/workspace', branch: 'main', head: 'a1b2c3d', upstream: 'origin/main', remotes: ['origin'],
+      clean: false, operation: 'merge',
+      files: [
+        { path: first, index: 'U', worktree: 'U', status: 'conflicted' },
+        { path: second, index: 'U', worktree: 'U', status: 'conflicted' },
+      ],
+    });
+    await openGitPanel(page);
+    await page.locator('.git-file-open').filter({ hasText: 'First.yml' }).click();
+    const resolver = page.locator('.git-review-modal');
+    await expect(page.getByRole('dialog', { name: /Resolve conflict · First\.yml/ })).toBeVisible();
+    const actions = resolver.locator('.git-conflict-resolver-actions');
+    await expect(resolver.locator('.git-conflict-file-rail-foot')).toHaveText('2 unresolved hunks');
+    await actions.getByRole('button', { name: 'Use ours' }).click();
+    await expect(resolver.locator('.git-conflict-file-rail-foot')).toHaveText('1 unresolved hunk');
+    await resolver.getByRole('button', { name: 'Raw markers' }).click();
+    const editor = resolver.getByLabel('Resolved conflict content');
+    await expect(editor).toHaveValue(/body: note=local\nmethod: POST/);
+    await editor.fill((await editor.inputValue()).replace('note=local', 'note=my-manual-edit'));
+
+    await resolver.locator('.git-conflict-file-pill').filter({ hasText: 'Second.yml' }).click();
+    await expect(page.getByRole('dialog', { name: /Resolve conflict · Second\.yml/ })).toBeVisible();
+    await expect(editor).toHaveValue(/note=local\n=======/);
+    await resolver.locator('.git-conflict-file-pill').filter({ hasText: 'First.yml' }).click();
+    await expect(page.getByRole('dialog', { name: /Resolve conflict · First\.yml/ })).toBeVisible();
+    await expect(editor).toHaveValue(/body: note=my-manual-edit\nmethod: POST/);
+
+    await resolver.getByLabel('Close review').click();
+    await page.locator('.git-file-open').filter({ hasText: 'First.yml' }).click();
+    await expect(editor).toHaveValue(/body: note=my-manual-edit\nmethod: POST/);
+    await expect(resolver.locator('.git-conflict-file-rail-foot')).toHaveText('1 unresolved hunk');
+
+    const useTheirs = actions.getByRole('button', { name: 'Use theirs' });
+    await useTheirs.click();
+    await expect(resolver.locator('.git-conflict-file-rail-foot')).toHaveText('All hunks chosen');
+    await expect(useTheirs).toBeDisabled();
+    await expect(actions.getByRole('button', { name: 'Use ours' })).toBeDisabled();
+    await expect(resolver).toContainText('Every hunk is chosen');
+    await expect(actions.getByRole('button', { name: 'Save resolved' })).toHaveCSS('opacity', '1');
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-git-conflict-all-chosen.png') });
+    expect(await page.evaluate(() => (window as unknown as { __resolved: string[] }).__resolved)).toEqual([]);
+
+    await actions.getByRole('button', { name: 'Save resolved' }).click();
+    await expect(resolver).toBeHidden();
+    expect(await page.evaluate(() => (window as unknown as { __resolved: string[] }).__resolved)).toEqual([
+      `${first}|manual|name: First\nbody: note=my-manual-edit\nmethod: POST\nurl: /incoming\n`,
+    ]);
+  });
+
   test('Git panel refuses to switch branches while the workspace has local changes', async ({ page }) => {
     await installKurloBridge(page);
     await page.goto('/');

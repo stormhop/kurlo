@@ -48,6 +48,8 @@ shorter.
 - History keeps the stored response of every request when several finish at once.
 - Find and replace treats non-Latin letters as part of a whole word, waits for the results to update before replacing and previews regex replacements accurately.
 - [Server-Sent Events](/docs/guides/request-types/sse/) resume from the last complete event after a drop, ignore blocks without data and keep the server's retry interval across reconnects.
+- In manual-save mode, Git actions that reload the workspace ask to save or discard unsaved requests first, so Pull, Stash and branch switches no longer drop edits.
+- The [Git conflict resolver](/docs/guides/git-workspaces/) keeps your choices and typed text for each file and no longer replaces the whole file on a repeated **Use theirs** click. Commit diffs always match the selected commit.
 
 ## 3.3.3
 

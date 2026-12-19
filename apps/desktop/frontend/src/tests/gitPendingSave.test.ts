@@ -54,6 +54,7 @@ function makeHost(overrides: Record<string, unknown> = {}) {
     openConfirmDialog: vi.fn().mockResolvedValue(true),
     openAlertDialog: vi.fn().mockResolvedValue(undefined),
     openSelectDialog: vi.fn().mockResolvedValue('feature'),
+    reviewUnsavedChanges: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -135,6 +136,55 @@ describe('Git operations and the editor’s pending write', () => {
     const host = makeHost({ guardGitWorkspaceMutable: vi.fn(() => false) });
     await call('checkoutGitBranch', host, 'feature');
     expect(host.persistActiveRequestNow).not.toHaveBeenCalled();
+    expect(host.applyWorkspaceOpenResult).not.toHaveBeenCalled();
+  });
+});
+
+describe('commit diffs', () => {
+  it('keeps the diff of the commit that is selected when an older diff arrives late', async () => {
+    const backend = await import('../lib/backend');
+    let releaseRed: (value: unknown) => void = () => {};
+    vi.mocked(backend.gitCommitDiff)
+      .mockImplementationOnce(() => new Promise(resolve => { releaseRed = resolve; }) as never)
+      .mockResolvedValueOnce({ path: 'Commit diff', diff: '+/endpoint-blue', error: '' } as never);
+    const host = makeHost({ gitSelectedCommit: '', gitDiff: {}, gitDiffLoading: false }) as Host & { gitSelectedCommit: string; gitDiff: { diff?: string }; gitDiffLoading: boolean };
+    const red = call('selectGitCommit', host, 'red');
+    await call('selectGitCommit', host, 'blue');
+    expect(host.gitDiff.diff).toBe('+/endpoint-blue');
+    releaseRed({ path: 'Commit diff', diff: '+/endpoint-red', error: 'red failed' });
+    await red;
+    expect(host.gitSelectedCommit).toBe('blue');
+    expect(host.gitDiff.diff).toBe('+/endpoint-blue');
+    expect(host.gitError).toBe('');
+    expect(host.gitDiffLoading).toBe(false);
+  });
+});
+
+describe('unsaved edits before Git reloads the workspace', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const reloading: Array<[string, string, (host: Host) => Promise<unknown>]> = [
+    ['pullGitWorkspace', 'gitPullWorkspace', host => call('pullGitWorkspace', host)],
+    ['pullGitBranch', 'gitPullBranch', host => call('pullGitBranch', host, 'feature')],
+    ['stashGitWorkspace', 'gitStashWorkspace', host => call('stashGitWorkspace', host)],
+    ['popGitStash', 'gitStashPopWorkspace', host => call('popGitStash', host, 'stash@{0}')],
+    ['checkoutGitBranch', 'gitCheckoutBranch', host => call('checkoutGitBranch', host, 'feature')],
+    ['createGitBranch', 'gitCreateBranch', host => call('createGitBranch', host)],
+    ['discardSelectedGitFile', 'gitDiscardWorkspaceFile', host => call('discardSelectedGitFile', host)],
+    ['continueGitOperation', 'gitContinueOperation', host => call('continueGitOperation', host)],
+    ['abortGitOperation', 'gitAbortOperation', host => call('abortGitOperation', host)],
+  ];
+
+  it.each(reloading)('%s asks about unsaved edits and stops when the user cancels', async (_name, backendCall, run) => {
+    const backend = await import('../lib/backend') as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    const operation = _name === 'continueGitOperation' || _name === 'abortGitOperation' ? 'merge' : '';
+    const host = makeHost({
+      reviewUnsavedChanges: vi.fn().mockResolvedValue(false),
+      gitStatus: { ...makeHost().gitStatus, operation },
+    });
+    await run(host);
+    expect(host.reviewUnsavedChanges).toHaveBeenCalled();
+    expect(backend[backendCall]).not.toHaveBeenCalled();
     expect(host.applyWorkspaceOpenResult).not.toHaveBeenCalled();
   });
 });

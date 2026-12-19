@@ -1041,7 +1041,6 @@
         branches={vm.gitBranches}
         diff={vm.gitDiff}
         conflict={vm.gitConflict}
-        conflictContent={vm.gitConflictContent}
         commits={vm.gitLog}
         selectedCommit={vm.gitSelectedCommit}
         selectedPath={vm.gitSelectedPath}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gitConflictHunks, replaceAllGitConflictHunks, replaceGitConflictHunk } from '../lib/gitConflicts';
+import { gitConflictHunks, replaceAllGitConflictHunks, replaceGitConflictHunk, conflictDraftFor, forgetConflictDraft, rememberConflictDraft } from '../lib/gitConflicts';
 
 const sample = [
   'version: 1',
@@ -72,5 +72,26 @@ describe('git conflict helpers with diff3 style', () => {
     }
     expect(replaceAllGitConflictHunks(diff3Sample, 'ours')).toContain('description: local');
     expect(replaceAllGitConflictHunks(diff3Sample, 'theirs')).toContain('description: remote');
+  });
+});
+
+describe('conflict drafts per file', () => {
+  it('restores a file’s draft only while its conflict on disk is unchanged', () => {
+    let drafts = rememberConflictDraft({}, 'a.yml', 'source-a', 'edited-a', 1);
+    drafts = rememberConflictDraft(drafts, 'b.yml', 'source-b', 'edited-b', 0);
+    expect(conflictDraftFor(drafts, 'a.yml', 'source-a')).toEqual({ draft: 'edited-a', index: 1 });
+    expect(conflictDraftFor(drafts, 'b.yml', 'source-b')).toEqual({ draft: 'edited-b', index: 0 });
+    expect(conflictDraftFor(drafts, 'a.yml', 'changed on disk')).toEqual({ draft: 'changed on disk', index: 0 });
+    expect(conflictDraftFor(drafts, 'c.yml', 'source-c')).toEqual({ draft: 'source-c', index: 0 });
+  });
+
+  it('drops a draft that matches the file again or was resolved', () => {
+    const drafts = rememberConflictDraft({}, 'a.yml', 'source', 'edited', 0);
+    expect(rememberConflictDraft(drafts, 'a.yml', 'source', 'source', 0)).toEqual({});
+    expect(forgetConflictDraft(drafts, 'a.yml')).toEqual({});
+    expect(rememberConflictDraft(drafts, 'a.yml', 'source', 'edited', 0)).toBe(drafts);
+    const empty = {};
+    expect(rememberConflictDraft(empty, 'a.yml', 'source', 'source', 0)).toBe(empty);
+    expect(forgetConflictDraft(empty, 'a.yml')).toBe(empty);
   });
 });

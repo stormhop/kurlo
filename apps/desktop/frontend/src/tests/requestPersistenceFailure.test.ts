@@ -89,6 +89,9 @@ describe('request persistence failures', () => {
       requests: [current],
       topView: 'request',
       persistActiveRequestNow: vi.fn().mockResolvedValue(undefined),
+      reviewUnsavedChanges: requestCrudFeature.reviewUnsavedChanges,
+      hasUnsavedRequestChanges: () => true,
+      reviewWorkspaceEditsBeforeQuit: vi.fn().mockResolvedValue(true),
       requestForEditing: () => current,
       removeDirtyRequest: vi.fn(),
       openSaveChangesDialog: vi.fn().mockResolvedValue('save'),
@@ -106,5 +109,60 @@ describe('request persistence failures', () => {
     expect(cancelQuit).toHaveBeenCalledTimes(1);
     expect(confirmQuit).not.toHaveBeenCalled();
     expect(host.persistRequestStore).not.toHaveBeenCalled();
+  });
+
+  describe('reviewing unsaved changes before the workspace reloads', () => {
+    function reviewHost(choice: 'save' | 'discard' | 'cancel', saved = true) {
+      const edited = request('Edited');
+      return {
+        autosave: false,
+        dirtyRequestIds: new Set([edited.id, 'gone']),
+        requestFiles: { review: vi.fn().mockResolvedValue(true) },
+        persistActiveRequestNow: vi.fn().mockResolvedValue(undefined),
+        hasUnsavedRequestChanges: vi.fn(() => true),
+        requestForEditing: (id: string) => (id === edited.id ? edited : undefined),
+        removeDirtyRequest: vi.fn(),
+        openSaveChangesDialog: vi.fn().mockResolvedValue(choice),
+        saveRequestById: vi.fn().mockResolvedValue(saved),
+        discardRequestChanges: vi.fn().mockResolvedValue(undefined),
+        reviewWorkspaceEditsBeforeQuit: vi.fn().mockResolvedValue(true),
+      };
+    }
+    const review = (host: object) => requestCrudFeature.reviewUnsavedChanges.call(host as never);
+
+    it('saves an edited request when asked and goes on', async () => {
+      const host = reviewHost('save');
+      expect(await review(host)).toBe(true);
+      expect(host.openSaveChangesDialog).toHaveBeenCalledWith('Edited');
+      expect(host.saveRequestById).toHaveBeenCalledWith('request-1');
+      expect(host.removeDirtyRequest).toHaveBeenCalledWith('gone');
+      expect(host.reviewWorkspaceEditsBeforeQuit).toHaveBeenCalled();
+    });
+
+    it('discards an edited request when asked and goes on', async () => {
+      const host = reviewHost('discard');
+      expect(await review(host)).toBe(true);
+      expect(host.discardRequestChanges).toHaveBeenCalledWith('request-1');
+    });
+
+    it('stops when the user cancels or the save fails', async () => {
+      const cancelled = reviewHost('cancel');
+      expect(await review(cancelled)).toBe(false);
+      expect(cancelled.reviewWorkspaceEditsBeforeQuit).not.toHaveBeenCalled();
+      expect(await review(reviewHost('save', false))).toBe(false);
+    });
+
+    it('stops before asking about requests when an open file is not reviewed', async () => {
+      const host = reviewHost('save');
+      host.requestFiles.review.mockResolvedValue(false);
+      expect(await review(host)).toBe(false);
+      expect(host.openSaveChangesDialog).not.toHaveBeenCalled();
+    });
+
+    it('asks nothing about requests in autosave mode', async () => {
+      const host = { ...reviewHost('cancel'), autosave: true };
+      expect(await review(host)).toBe(true);
+      expect(host.openSaveChangesDialog).not.toHaveBeenCalled();
+    });
   });
 });

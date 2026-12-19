@@ -42,6 +42,9 @@ All notable changes to Kurlo are documented here. This project follows
 - **Request history.** Responses from several requests that finish at the same time are all kept, instead of some history entries reopening without their body.
 - **Find and replace.** **Whole word** respects Cyrillic, accented and other non-Latin letters. **Replace** buttons wait until the results match what you typed, and the regex preview shows the same text the replacement writes, including lookbehind and named groups.
 - **Server-Sent Events.** After a connection drops in the middle of an event, Kurlo resumes from the last complete event so the server sends the interrupted one again. A block with an `event:` line but no `data:` is ignored as the specification requires, and the server's `retry:` interval is kept on later reconnects.
+- **Unsaved requests and Git.** In manual-save mode, Pull, Stash, switching or creating a branch, discarding files, finishing or aborting a merge and opening another workspace first ask whether to save or discard each edited request, environment and README, or cancel, instead of reloading the workspace and dropping the edits.
+- **Git conflict resolver.** Each conflicted file keeps the sides you chose and the text you typed when you switch files or close and reopen the resolver. Once every hunk is chosen, **Use ours** and **Use theirs** are turned off, so a repeated click can no longer replace the whole file and skip **Save resolved**.
+- **Git history.** A commit diff that arrives late no longer replaces the diff of the commit you selected after it.
 
 ## [3.3.3] - 2026-12-16
 

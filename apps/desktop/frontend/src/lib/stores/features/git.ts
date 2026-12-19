@@ -204,6 +204,7 @@ type GitHost = {
   openAlertDialog: (title: string, message: string) => Promise<void>;
   defaultWorkspaceParentForDialogs: () => Promise<string>;
   applyWorkspaceOpenResult: (result: WorkspaceOpenResult, successMessage: string) => Promise<boolean>;
+  reviewUnsavedChanges: () => Promise<boolean>;
   cancelPendingPersistTimers: () => void;
   guardGitWorkspaceMutable: (action?: string) => boolean;
   collectionImportToast: string;
@@ -361,13 +362,17 @@ export const gitFeature = {
     this.gitConflictContent = '';
     this.gitDiffLoading = true;
     this.gitDiff = { ...EMPTY_GIT_DIFF, path: 'Commit diff' };
+    const current = () => this.gitSelectedCommit === commit && !this.gitSelectedPath;
     try {
-      this.gitDiff = await gitCommitDiff(commit);
-      if (this.gitDiff.error) this.gitError = this.gitDiff.error;
+      const diff = await gitCommitDiff(commit);
+      if (!current()) return;
+      this.gitDiff = diff;
+      if (diff.error) this.gitError = diff.error;
     } catch (error) {
+      if (!current()) return;
       this.gitDiff = { ...EMPTY_GIT_DIFF, path: 'Commit diff', error: error instanceof Error ? error.message : String(error) };
     } finally {
-      this.gitDiffLoading = false;
+      if (current()) this.gitDiffLoading = false;
     }
   },
   async loadGitConflictFile(this: GitHost, path = this.gitSelectedPath) {
@@ -443,7 +448,7 @@ export const gitFeature = {
   async beginGitMutation(this: GitHost, action: string, options: { guard?: boolean; refreshStatus?: boolean; reviewFiles?: boolean } = {}) {
     const { guard = true, refreshStatus = false } = options;
     if (guard && !this.guardGitWorkspaceMutable(action)) return false;
-    if (options.reviewFiles && this.requestFiles && !await this.requestFiles.review()) return false;
+    if (options.reviewFiles && !await this.reviewUnsavedChanges()) return false;
     await this.persistActiveRequestNow(true);
     if (refreshStatus) await this.refreshGitStatus();
     return true;
@@ -453,7 +458,7 @@ export const gitFeature = {
     await this.persistActiveRequestNow(true);
     const path = await openDirectoryDialog('Open Kurlo workspace repository');
     if (!path) return;
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.gitLoading = true;
     this.gitAction = 'open';
     this.gitError = '';
@@ -492,7 +497,7 @@ export const gitFeature = {
     if (!initMode) return;
     const parentDir = await openDirectoryDialog(`Choose parent folder for ${directoryName}`, await this.defaultWorkspaceParentForDialogs());
     if (!parentDir) return;
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.gitLoading = true;
     this.gitAction = 'clone';
     this.gitError = '';
@@ -713,7 +718,7 @@ export const gitFeature = {
   async resolveGitConflict(this: GitHost, resolution: string, path = this.gitSelectedPath, content = this.gitConflictContent) {
     path = path.trim();
     if (!path) return false;
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (this.requestFiles && !await this.requestFiles.review()) return false;
     this.cancelPendingPersistTimers();
     this.gitLoading = true;
     this.gitAction = `resolve-${resolution}`;
@@ -744,7 +749,7 @@ export const gitFeature = {
       if (!mergeMessage) return;
       message = mergeMessage;
     }
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.cancelPendingPersistTimers();
     this.gitLoading = true;
     this.gitAction = 'operation-continue';
@@ -777,7 +782,7 @@ export const gitFeature = {
       true,
     );
     if (!confirmed) return;
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.cancelPendingPersistTimers();
     this.gitLoading = true;
     this.gitAction = 'operation-abort';
@@ -1189,7 +1194,7 @@ export const gitFeature = {
       true,
     );
     if (!confirmed) return;
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.cancelPendingPersistTimers();
     this.gitLoading = true;
     this.gitAction = 'discard-file';
@@ -1217,7 +1222,7 @@ export const gitFeature = {
       true,
     );
     if (!confirmed) return;
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.cancelPendingPersistTimers();
     this.gitLoading = true;
     this.gitAction = 'discard-selected';
@@ -1245,7 +1250,7 @@ export const gitFeature = {
       true,
     );
     if (!confirmed) return;
-    if (this.requestFiles && !await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.cancelPendingPersistTimers();
     this.gitLoading = true;
     this.gitAction = 'discard-all';
@@ -1354,7 +1359,7 @@ export const gitFeature = {
           return;
         }
         this.gitAction = '';
-        if (this.requestFiles && !await this.requestFiles.review()) return;
+        if (!await this.reviewUnsavedChanges()) return;
         await this.pullThenPushGitWorkspace(strategy, remoteName);
         return;
       }

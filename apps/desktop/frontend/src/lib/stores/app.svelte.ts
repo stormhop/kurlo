@@ -683,6 +683,7 @@ class AppVM {
   declare hasUnsavedDrafts: typeof requestCrudFeature.hasUnsavedDrafts;
   declare hasUnsavedRequestChanges: typeof requestCrudFeature.hasUnsavedRequestChanges;
   declare reviewDraftsBeforeQuit: typeof requestCrudFeature.reviewDraftsBeforeQuit;
+  declare reviewUnsavedChanges: typeof requestCrudFeature.reviewUnsavedChanges;
   declare revealRequestInSidebar: typeof requestCrudFeature.revealRequestInSidebar;
   declare showActiveRequestInSidebar: typeof requestCrudFeature.showActiveRequestInSidebar;
   declare switchRequest: typeof requestCrudFeature.switchRequest;
@@ -2213,7 +2214,7 @@ class AppVM {
       'Close'
     );
     if (!confirmed) return;
-    if (!await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.gitLoading = true;
     this.gitAction = 'close-repo';
     this.gitError = '';
@@ -2228,7 +2229,7 @@ class AppVM {
 
   async useAppStorage() {
     this.closeFloatingMenus();
-    if (!await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.gitLoading = true;
     this.gitAction = 'use-app-storage';
     this.gitError = '';
@@ -2254,7 +2255,7 @@ class AppVM {
     if (!initMode) return;
     const parentDir = await openDirectoryDialog(`Choose parent folder for ${directoryName}`, await this.defaultWorkspaceParentForDialogs());
     if (!parentDir) return;
-    if (!await this.requestFiles.review()) return;
+    if (!await this.reviewUnsavedChanges()) return;
     this.gitLoading = true;
     this.gitAction = 'local-create';
     this.gitError = '';

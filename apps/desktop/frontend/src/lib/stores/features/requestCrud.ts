@@ -58,6 +58,7 @@ type RequestCrudHost = {
   trashRequests: (requests: import('../../types/models').SavedRequest[], workspaceId: string) => void;
   starredRequestIds: Set<string>;
   reviewWorkspaceEditsBeforeQuit: () => Promise<boolean>;
+  reviewUnsavedChanges: () => Promise<boolean>;
   unsavedRequestSnapshots: Map<string, SavedRequest>;
   activeRequest: SavedRequest | undefined;
   activeRequestId: string;
@@ -652,37 +653,35 @@ export const requestCrudFeature = {
     return Boolean(this.requestFiles?.dirtyIds.length) || (!this.autosave && this.dirtyRequestIds.size > 0);
   },
 
+  async reviewUnsavedChanges(this: RequestCrudHost) {
+    if (this.requestFiles && !await this.requestFiles.review()) return false;
+    await this.persistActiveRequestNow();
+    if (!this.autosave) {
+      this.hasUnsavedRequestChanges();
+      for (const dirtyId of [...this.dirtyRequestIds]) {
+        const req = this.requestForEditing(dirtyId);
+        if (!req || req.isDraft) {
+          this.removeDirtyRequest(dirtyId);
+          continue;
+        }
+        const choice = await this.openSaveChangesDialog(requestTabLabel(req));
+        if (choice === 'save') {
+          if (!(await this.saveRequestById(dirtyId))) return false;
+        } else if (choice === 'discard') {
+          await this.discardRequestChanges(dirtyId);
+        } else {
+          return false;
+        }
+      }
+    }
+    return await this.reviewWorkspaceEditsBeforeQuit();
+  },
+
   async reviewDraftsBeforeQuit(this: RequestCrudHost) {
     if (this.quitReviewInProgress) return;
     this.quitReviewInProgress = true;
     try {
-      if (this.requestFiles && !await this.requestFiles.review()) {
-        await cancelQuit();
-        return;
-      }
-      await this.persistActiveRequestNow();
-      if (!this.autosave) {
-        for (const dirtyId of [...this.dirtyRequestIds]) {
-          const req = this.requestForEditing(dirtyId);
-          if (!req || req.isDraft) {
-            this.removeDirtyRequest(dirtyId);
-            continue;
-          }
-          const choice = await this.openSaveChangesDialog(requestTabLabel(req));
-          if (choice === 'save') {
-            if (!(await this.saveRequestById(dirtyId))) {
-              await cancelQuit();
-              return;
-            }
-          } else if (choice === 'discard') {
-            await this.discardRequestChanges(dirtyId);
-          } else {
-            await cancelQuit();
-            return;
-          }
-        }
-      }
-      if (!(await this.reviewWorkspaceEditsBeforeQuit())) {
+      if (!(await this.reviewUnsavedChanges())) {
         await cancelQuit();
         return;
       }

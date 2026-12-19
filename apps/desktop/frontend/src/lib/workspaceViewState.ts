@@ -1,4 +1,5 @@
 import type { AuthState, KVRow, RequestSettings } from './types/models';
+import type { ConflictDrafts } from './gitConflicts';
 
 export type CollectionUnsavedDraft = {
   baseFingerprint: string;
@@ -17,10 +18,8 @@ export type CollectionUnsavedDraft = {
 export type GitWorkspaceViewState = {
   sideTab: 'changes' | 'history';
   selectedFilePaths: string[];
-  conflictDraftKey: string;
-  conflictDraft: string;
+  conflictDrafts: ConflictDrafts;
   conflictRawMode: boolean;
-  currentConflictIndex: number;
 };
 
 export type ApiReferenceViewState = {

@@ -11,7 +11,7 @@
   import { gitPullRequestUrl } from '../backend';
   import { openExternalURL } from '../externalLinks';
   import type { GitBranchEntry, GitBranchListResult, GitConflictFileResult, GitDiffResult, GitLogResult, GitWorkspaceStatus, WorkspaceDiagnostic } from '../backend';
-  import { gitConflictHunks, parseGitConflictBlocks, replaceAllGitConflictHunks, replaceGitConflictHunk, type ConflictSide, type GitConflictBlock } from '../gitConflicts';
+  import { conflictDraftFor, forgetConflictDraft, gitConflictHunks, parseGitConflictBlocks, rememberConflictDraft, replaceAllGitConflictHunks, replaceGitConflictHunk, type ConflictDrafts, type ConflictSide, type GitConflictBlock } from '../gitConflicts';
   import { gitWorkspaceViews } from '../workspaceViewState';
 
   let {
@@ -19,7 +19,6 @@
     branches,
     diff,
     conflict,
-    conflictContent,
     commits,
     selectedCommit,
     selectedPath,
@@ -72,7 +71,6 @@
     branches: GitBranchListResult;
     diff: GitDiffResult;
     conflict: GitConflictFileResult;
-    conflictContent: string;
     commits: GitLogResult;
     selectedCommit: string;
     selectedPath: string;
@@ -154,10 +152,12 @@
   let branchFilter = $state('');
   let yamlVisibleCount = $state(YAML_PAGE_SIZE);
   let selectedFilePaths = $state<string[]>(initialGitView ? [...initialGitView.selectedFilePaths] : []);
-  let conflictDraft = $state(initialGitView?.conflictDraft ?? '');
-  let conflictDraftKey = $state(initialGitView?.conflictDraftKey ?? '');
+  let conflictDraft = $state('');
+  let conflictDraftPath = $state('');
+  let conflictDraftSource = $state('');
+  let conflictDrafts = $state.raw<ConflictDrafts>(initialGitView?.conflictDrafts ?? {});
   let expandedPanel = $state<'diff' | 'conflict' | 'output' | ''>('');
-  let currentConflictIndex = $state(initialGitView?.currentConflictIndex ?? 0);
+  let currentConflictIndex = $state(0);
   let conflictRawMode = $state(initialGitView?.conflictRawMode ?? false);
   let conflictResultEditor = $state<HTMLTextAreaElement | null>(null);
   let branchPickerOpen = $state(false);
@@ -257,11 +257,13 @@
   let conflictHunks = $derived(gitConflictHunks(conflictDraft));
   let currentConflict = $derived(conflictHunks[Math.min(currentConflictIndex, Math.max(0, conflictHunks.length - 1))]);
   let hasInlineConflictMarkers = $derived(conflictHunks.length > 0);
+  let sourceHasConflictMarkers = $derived(gitConflictHunks(conflict.content ?? '').length > 0);
+  let allHunksChosen = $derived(Boolean(sourceHasConflictMarkers && !hasInlineConflictMarkers));
   let hasOursVersion = $derived(Boolean(conflict.oursAvailable || conflict.oursContent || conflict.oursTruncated));
   let hasTheirsVersion = $derived(Boolean(conflict.theirsAvailable || conflict.theirsContent || conflict.theirsTruncated));
   let conflictProgressLabel = $derived(conflictHunks.length
     ? `${conflictHunks.length} unresolved hunk${conflictHunks.length === 1 ? '' : 's'}`
-    : 'No inline markers');
+    : allHunksChosen ? 'All hunks chosen' : 'No inline markers');
   let visibleDiffRows = $derived(diff.diff ? gitDiffRows(diff.diff) : []);
   let stagedDiffRows = $derived(diff.stagedDiff ? gitDiffRows(diff.stagedDiff) : []);
   let unstagedDiffRows = $derived(diff.unstagedDiff ? gitDiffRows(diff.unstagedDiff) : []);
@@ -270,7 +272,7 @@
   let selectedConflictPathMatches = $derived(sameGitPath(conflict.path, selectedPath));
   let conflictLoaded = $derived(Boolean(selectedFileIsConflict && selectedConflictPathMatches && (conflict.ok || conflict.error)));
   let conflictReady = $derived(Boolean(selectedFileIsConflict && selectedConflictPathMatches && conflict.ok));
-  let markerlessConflict = $derived(Boolean(conflictReady && !conflict.binary && !hasInlineConflictMarkers));
+  let markerlessConflict = $derived(Boolean(conflictReady && !conflict.binary && !sourceHasConflictMarkers));
   let hasSplitDiff = $derived(Boolean(selectedChangedFile && (stagedDiffRows.length || unstagedDiffRows.length)));
   let canContinueOperation = $derived(Boolean(status.operation && conflictedFiles.length === 0 && !loading));
   let stashCount = $derived(status.stashes?.length ?? 0);
@@ -295,20 +297,30 @@
     gitWorkspaceViews.set(viewKey, {
       sideTab,
       selectedFilePaths: [...selectedFilePaths],
-      conflictDraftKey,
-      conflictDraft,
+      conflictDrafts,
       conflictRawMode,
-      currentConflictIndex,
     });
   });
 
   $effect(() => {
-    const key = `${conflict.path}\n${conflict.content}`;
-    if (key !== conflictDraftKey) {
-      conflictDraftKey = key;
-      conflictDraft = conflictContent ?? '';
-      currentConflictIndex = 0;
-    }
+    const path = conflict.path;
+    const source = conflict.content ?? '';
+    if (!path || !conflict.ok) return;
+    if (path === conflictDraftPath && source === conflictDraftSource) return;
+    const restored = conflictDraftFor(untrack(() => conflictDrafts), path, source);
+    conflictDraftPath = path;
+    conflictDraftSource = source;
+    conflictDraft = restored.draft;
+    currentConflictIndex = restored.index;
+  });
+
+  $effect(() => {
+    const path = conflictDraftPath;
+    const source = conflictDraftSource;
+    const draft = conflictDraft;
+    const index = currentConflictIndex;
+    if (!path) return;
+    conflictDrafts = rememberConflictDraft(untrack(() => conflictDrafts), path, source, draft, index);
   });
 
   $effect(() => {
@@ -365,7 +377,6 @@
 
   async function openConflictFile(path: string) {
     await onSelectFile(path);
-    currentConflictIndex = 0;
     openConflictResolver();
   }
 
@@ -392,6 +403,7 @@
       acceptCurrentConflict(side);
       return;
     }
+    if (!markerlessConflict) return;
     await resolveAndClose(side);
   }
 
@@ -405,8 +417,18 @@
     await resolveAndClose('manual', conflictDraft);
   }
 
+  async function resolveConflict(resolution: string, content?: string) {
+    const path = selectedPath;
+    const ok = await onResolveConflict(resolution, path, content);
+    if (ok !== false) {
+      conflictDrafts = forgetConflictDraft(conflictDrafts, conflict.path || path);
+      if (conflictDraftPath === (conflict.path || path)) conflictDraftPath = '';
+    }
+    return ok;
+  }
+
   async function resolveAndClose(resolution: string, content?: string) {
-    const ok = await onResolveConflict(resolution, selectedPath, content);
+    const ok = await resolveConflict(resolution, content);
     if (ok !== false) closeExpandedPanel();
   }
 
@@ -1371,15 +1393,15 @@
               <small>{conflict.truncated ? 'Content truncated' : selectedPath}</small>
             </div>
             <div class="git-conflict-buttons">
-              <button class="btn btn-secondary btn-sm git-action-btn" class:loading={isBusy('resolve-ours')} type="button" onclick={() => onResolveConflict('ours', selectedPath)} disabled={loading || !conflictReady} aria-busy={isBusy('resolve-ours')}>
+              <button class="btn btn-secondary btn-sm git-action-btn" class:loading={isBusy('resolve-ours')} type="button" onclick={() => resolveConflict('ours')} disabled={loading || !conflictReady} aria-busy={isBusy('resolve-ours')}>
                 <GitIcon name="pull" busy={isBusy('resolve-ours')} />
                 {fullConflictSideActionLabel('ours')}
               </button>
-              <button class="btn btn-secondary btn-sm git-action-btn" class:loading={isBusy('resolve-theirs')} type="button" onclick={() => onResolveConflict('theirs', selectedPath)} disabled={loading || !conflictReady} aria-busy={isBusy('resolve-theirs')}>
+              <button class="btn btn-secondary btn-sm git-action-btn" class:loading={isBusy('resolve-theirs')} type="button" onclick={() => resolveConflict('theirs')} disabled={loading || !conflictReady} aria-busy={isBusy('resolve-theirs')}>
                 <GitIcon name="fetch" busy={isBusy('resolve-theirs')} />
                 {fullConflictSideActionLabel('theirs')}
               </button>
-              <button class="btn btn-secondary btn-sm git-action-btn" class:loading={isBusy('resolve-manual')} type="button" onclick={() => onResolveConflict('manual', selectedPath, conflictDraft)} disabled={loading || conflict.binary || !conflictReady} aria-busy={isBusy('resolve-manual')}>
+              <button class="btn btn-secondary btn-sm git-action-btn" class:loading={isBusy('resolve-manual')} type="button" onclick={() => resolveConflict('manual', conflictDraft)} disabled={loading || conflict.binary || !conflictReady} aria-busy={isBusy('resolve-manual')}>
                 <GitIcon name="save" busy={isBusy('resolve-manual')} />
                 Save resolved
               </button>
@@ -1500,17 +1522,17 @@
                       <button class="btn btn-secondary btn-icon btn-sm git-action-btn" type="button" onclick={() => jumpConflict(-1)} disabled={!currentConflict || currentConflictIndex === 0} aria-label="Previous conflict hunk">
                         <span aria-hidden="true">&larr;</span>
                       </button>
-                      <span>{currentConflict ? `Hunk ${currentConflictIndex + 1} of ${conflictHunks.length} · lines ${currentConflict.startLine}-${currentConflict.endLine}` : 'Unmerged file without inline markers'}</span>
+                      <span>{currentConflict ? `Hunk ${currentConflictIndex + 1} of ${conflictHunks.length} · lines ${currentConflict.startLine}-${currentConflict.endLine}` : allHunksChosen ? 'Every hunk is chosen · review the result and save it' : 'Unmerged file without inline markers'}</span>
                       <button class="btn btn-secondary btn-icon btn-sm git-action-btn" type="button" onclick={() => jumpConflict(1)} disabled={!currentConflict || currentConflictIndex >= conflictHunks.length - 1} aria-label="Next conflict hunk">
                         <span aria-hidden="true">&rarr;</span>
                       </button>
                     </div>
                     <div class="git-conflict-resolver-actions">
-                      <button class="btn btn-secondary btn-sm git-action-btn" type="button" onclick={() => useConflictSide('ours')} disabled={loading || !selectedPath || (!currentConflict && !conflictReady)}>
+                      <button class="btn btn-secondary btn-sm git-action-btn" type="button" onclick={() => useConflictSide('ours')} disabled={loading || !selectedPath || (!currentConflict && !markerlessConflict)}>
                         <span aria-hidden="true">&larr;</span>
                         {resolverConflictSideActionLabel('ours')}
                       </button>
-                      <button class="btn btn-secondary btn-sm git-action-btn" type="button" onclick={() => useConflictSide('theirs')} disabled={loading || !selectedPath || (!currentConflict && !conflictReady)}>
+                      <button class="btn btn-secondary btn-sm git-action-btn" type="button" onclick={() => useConflictSide('theirs')} disabled={loading || !selectedPath || (!currentConflict && !markerlessConflict)}>
                         {resolverConflictSideActionLabel('theirs')}
                         <span aria-hidden="true">&rarr;</span>
                       </button>

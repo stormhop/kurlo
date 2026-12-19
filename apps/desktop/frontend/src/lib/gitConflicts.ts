@@ -126,3 +126,26 @@ export function replaceAllGitConflictHunks(content: string, side: ConflictSide) 
     })
     .join('\n');
 }
+
+export type ConflictDraft = { source: string; draft: string; index: number };
+export type ConflictDrafts = Record<string, ConflictDraft>;
+
+export function conflictDraftFor(drafts: ConflictDrafts, path: string, source: string): { draft: string; index: number } {
+  const saved = drafts[path];
+  if (saved && saved.source === source) return { draft: saved.draft, index: saved.index };
+  return { draft: source, index: 0 };
+}
+
+export function rememberConflictDraft(drafts: ConflictDrafts, path: string, source: string, draft: string, index: number): ConflictDrafts {
+  const saved = drafts[path];
+  if (draft === source && index === 0) return saved ? forgetConflictDraft(drafts, path) : drafts;
+  if (saved && saved.source === source && saved.draft === draft && saved.index === index) return drafts;
+  return { ...drafts, [path]: { source, draft, index } };
+}
+
+export function forgetConflictDraft(drafts: ConflictDrafts, path: string): ConflictDrafts {
+  if (!(path in drafts)) return drafts;
+  const next = { ...drafts };
+  delete next[path];
+  return next;
+}
