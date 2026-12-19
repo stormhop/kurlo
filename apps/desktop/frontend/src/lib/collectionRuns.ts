@@ -2,6 +2,16 @@ import type { CollectionRunnerResult, CollectionRunnerStatus } from './types/mod
 
 export const LAST_RUN_RESULT_LIMIT = 500;
 
+export type CollectionRunSettings = {
+  iterations: number;
+  delayMs: number;
+  parallel: boolean;
+  concurrency: number;
+  includeTags: string;
+  excludeTags: string;
+  dataFileName: string;
+};
+
 export type CollectionRunRecord = {
   collectionId: string;
   title: string;
@@ -9,10 +19,28 @@ export type CollectionRunRecord = {
   finishedAt: number;
   summary: CollectionRunSummary;
   results: CollectionRunnerResult[];
+  settings?: CollectionRunSettings;
 };
 
 export type CollectionRunTally = { total: number; passed: number; failed: number; skipped: number };
-export type CollectionRunSummary = CollectionRunTally & { testsPassed: number; testsTotal: number };
+export type CollectionRunSummary = CollectionRunTally & { testsPassed: number; testsTotal: number; stopped: number };
+export type CollectionRunVerdict = 'running' | 'passed' | 'failed' | 'stopped' | 'completed';
+
+export function collectionRunVerdict(summary: Pick<CollectionRunSummary, 'total' | 'passed' | 'failed'> & { stopped?: number }, running = false): CollectionRunVerdict {
+  if (running) return 'running';
+  if (summary.failed > 0) return 'failed';
+  if ((summary.stopped ?? 0) > 0) return 'stopped';
+  if (summary.passed > 0) return 'passed';
+  return summary.total > 0 ? 'completed' : 'stopped';
+}
+
+export const COLLECTION_RUN_VERDICT_LABELS: Record<CollectionRunVerdict, string> = {
+  running: 'Running',
+  passed: 'Passed',
+  failed: 'Failed',
+  stopped: 'Stopped',
+  completed: 'Completed',
+};
 
 const FINISHED_STATUSES: CollectionRunnerStatus[] = ['passed', 'failed', 'error', 'skipped'];
 const STATUSES: CollectionRunnerStatus[] = ['queued', 'running', ...FINISHED_STATUSES];
@@ -26,36 +54,41 @@ function limitedResults(results: CollectionRunnerResult[]): CollectionRunnerResu
   return results.filter((_, index) => indexes.has(index));
 }
 
-export function collectionRunRecord(collectionId: string, title: string, startedAt: number, finishedAt: number, results: CollectionRunnerResult[]): CollectionRunRecord | null {
+export function collectionRunRecord(collectionId: string, title: string, startedAt: number, finishedAt: number, results: CollectionRunnerResult[], settings?: CollectionRunSettings): CollectionRunRecord | null {
   if (!collectionId || !results.some(result => result.status !== 'skipped')) return null;
+  const finished = results.map(result => (FINISHED_STATUSES.includes(result.status) ? result : { ...result, status: 'skipped' as const, stopped: true }));
   return {
     collectionId,
     title,
     startedAt,
     finishedAt,
-    summary: summarizeResults(results),
-    results: limitedResults(results).map(result => ({
+    summary: summarizeResults(finished),
+    results: limitedResults(finished).map(result => ({
       ...result,
-      status: FINISHED_STATUSES.includes(result.status) ? result.status : 'skipped',
       tests: result.tests?.map(test => ({ ...test })),
     })),
+    ...(settings ? { settings: { ...settings } } : {}),
   };
 }
 
-function summarizeResults(results: CollectionRunnerResult[]): CollectionRunSummary {
+export function summarizeResults(results: CollectionRunnerResult[]): CollectionRunSummary {
   let passed = 0;
   let failed = 0;
   let skipped = 0;
+  let stopped = 0;
   let testsPassed = 0;
   let testsTotal = 0;
   for (const result of results) {
     if (result.status === 'passed') passed += 1;
     else if (result.status === 'failed' || result.status === 'error') failed += 1;
-    else skipped += 1;
+    else {
+      skipped += 1;
+      if (result.stopped) stopped += 1;
+    }
     testsPassed += result.testsPassed;
     testsTotal += result.testsTotal;
   }
-  return { total: results.length, passed, failed, skipped, testsPassed, testsTotal };
+  return { total: results.length, passed, failed, skipped, testsPassed, testsTotal, stopped };
 }
 
 export function tallyCollectionRun(record: CollectionRunRecord): CollectionRunTally {
@@ -69,8 +102,9 @@ function normalizeSummary(value: unknown, results: CollectionRunnerResult[]): Co
   const raw = value as Record<string, unknown>;
   const keys = ['total', 'passed', 'failed', 'skipped', 'testsPassed', 'testsTotal'] as const;
   if (!keys.every(key => typeof raw[key] === 'number' && Number.isSafeInteger(raw[key]) && raw[key] >= fallback[key])) return fallback;
-  const summary = Object.fromEntries(keys.map(key => [key, raw[key]])) as CollectionRunSummary;
+  const summary = { ...Object.fromEntries(keys.map(key => [key, raw[key]])), stopped: fallback.stopped } as CollectionRunSummary;
   if (summary.passed + summary.failed + summary.skipped !== summary.total || summary.testsPassed > summary.testsTotal) return fallback;
+  if (typeof raw.stopped === 'number' && Number.isSafeInteger(raw.stopped) && raw.stopped >= fallback.stopped && raw.stopped <= summary.skipped) summary.stopped = raw.stopped;
   return summary;
 }
 
@@ -105,6 +139,21 @@ function normalizeResult(value: unknown): CollectionRunnerResult | null {
     testsTotal: numberOr(raw.testsTotal, 0),
     error: stringOr(raw.error),
     ...(tests ? { tests } : {}),
+    ...(raw.stopped === true ? { stopped: true } : {}),
+  };
+}
+
+function normalizeSettings(value: unknown): CollectionRunSettings | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const raw = value as Record<string, unknown>;
+  return {
+    iterations: Math.max(1, Math.floor(numberOr(raw.iterations, 1))),
+    delayMs: Math.max(0, Math.floor(numberOr(raw.delayMs, 0))),
+    parallel: raw.parallel === true,
+    concurrency: Math.max(1, Math.floor(numberOr(raw.concurrency, 1))),
+    includeTags: stringOr(raw.includeTags),
+    excludeTags: stringOr(raw.excludeTags),
+    dataFileName: stringOr(raw.dataFileName),
   };
 }
 
@@ -126,6 +175,8 @@ export function normalizeCollectionRuns(value: unknown, collectionIds: Set<strin
       summary: normalizeSummary(record.summary, results),
       results: limitedResults(results),
     };
+    const settings = normalizeSettings(record.settings);
+    if (settings) runs[collectionId].settings = settings;
   }
   return runs;
 }

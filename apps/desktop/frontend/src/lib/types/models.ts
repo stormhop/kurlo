@@ -456,6 +456,7 @@ export type CollectionRunnerTestResult = { name: string; passed: boolean; error?
 export type CollectionRunnerResult = {
   runId: string; requestId: string; iteration: number; name: string; method: string; url: string; status: CollectionRunnerStatus;
   statusCode: number; duration: number; testsPassed: number; testsTotal: number; error: string; tests?: CollectionRunnerTestResult[];
+  stopped?: boolean;
 };
 export type RequestHistoryEntry = {
   id: string; request: SavedRequest; statusCode: number; status: string;

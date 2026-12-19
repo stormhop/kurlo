@@ -242,6 +242,48 @@ test.describe("Kurlo desktop browser E2E", () => {
     await reportPage.close();
   });
 
+  test('tells a scripted skip from a stopped run and keeps a failure visible', async ({ page }) => {
+    const row = (index: number, status: string, extra: Record<string, unknown> = {}) => ({
+      runId: `run-${index}`, requestId: `req-${index}`, iteration: 1, name: `Step ${index}`, method: 'GET', url: `https://api.kurlo.test/${index}`,
+      status, statusCode: status === 'passed' ? 200 : status === 'failed' ? 500 : 0, duration: 5, testsPassed: 0, testsTotal: 0,
+      error: status === 'failed' ? '500 Internal Server Error' : '', tests: [], ...extra,
+    });
+    const run = (results: unknown[], settings?: Record<string, unknown>) => ({ collectionId: '', title: '', startedAt: Date.now() - 2000, finishedAt: Date.now(), results, ...(settings ? { settings } : {}) });
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      collections: [
+        { id: 'col-skip', workspaceId: 'workspace-e2e', name: 'Skip API' },
+        { id: 'col-fail', workspaceId: 'workspace-e2e', name: 'Fail API' },
+        { id: 'col-stop', workspaceId: 'workspace-e2e', name: 'Stop API' },
+      ],
+      requests: ['skip', 'fail', 'stop'].map(id => ({ id: `req-${id}`, collectionId: `col-${id}`, name: 'Step', method: 'GET', url: 'https://api.kurlo.test/step' })),
+      collectionRuns: {
+        'col-skip': { ...run([row(1, 'skipped'), row(2, 'passed')], { iterations: 1, delayMs: 0, parallel: false, concurrency: 5, includeTags: '', excludeTags: '', dataFileName: 'items.csv' }), collectionId: 'col-skip', title: 'Skip API' },
+        'col-fail': { ...run([row(1, 'failed'), row(2, 'skipped'), row(3, 'passed')]), collectionId: 'col-fail', title: 'Fail API' },
+        'col-stop': { ...run([row(1, 'passed'), row(2, 'skipped', { stopped: true })]), collectionId: 'col-stop', title: 'Stop API' },
+      },
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Collection runner', exact: true }).click();
+    const runner = page.getByRole('region', { name: 'Collection runner' });
+    const pick = async (name: string) => {
+      await runner.locator('.runner-select .app-select-trigger').click();
+      await runner.getByRole('option', { name }).click();
+    };
+    await pick('Skip API');
+    await expect(runner.locator('.runner-verdict')).toContainText('Passed');
+    await expect(runner.locator('.runner-progress-legend')).toHaveText('1 passed · 1 skipped');
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-runner-scripted-skip.png'), animations: 'disabled' });
+    await runner.getByRole('button', { name: 'Download report' }).click();
+    await expect.poll(() => page.evaluate(() => window.__kurloE2E.savedFiles.length)).toBe(1);
+    const report = await page.evaluate(() => window.__kurloE2E.savedFiles.at(-1)?.content ?? '');
+    expect(report).toContain('items.csv (rows are not kept after the run)');
+    expect(report).toContain('>Passed</span>');
+    await pick('Fail API');
+    await expect(runner.locator('.runner-verdict')).toContainText('Failed');
+    await pick('Stop API');
+    await expect(runner.locator('.runner-verdict')).toContainText('Stopped');
+  });
+
   test('shows only the failed runner results when asked, grouped requests by folder', async ({ page }) => {
     await installKurloBridge(page, '', 'browser/e2e', false, {
       collections: [{ id: 'col-filter', workspaceId: 'workspace-e2e', name: 'Filter API' }],

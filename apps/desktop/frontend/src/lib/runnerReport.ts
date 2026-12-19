@@ -1,6 +1,7 @@
 import type { CollectionRunnerResult } from './types/models';
 import type { RunnerDataRow } from './runnerData';
 import { clampConcurrency } from './concurrency';
+import { COLLECTION_RUN_VERDICT_LABELS, collectionRunVerdict } from './collectionRuns';
 
 export type CollectionRunnerReportSummary = {
   total: number;
@@ -8,6 +9,7 @@ export type CollectionRunnerReportSummary = {
   passed: number;
   failed: number;
   skipped: number;
+  stopped?: number;
   testsPassed: number;
   testsTotal: number;
   duration: number;
@@ -27,6 +29,8 @@ export type CollectionRunnerReportInput = {
   excludeTags: string;
   dataFileName?: string;
   dataRows?: RunnerDataRow[];
+  settingsKnown?: boolean;
+  dataRowsKept?: boolean;
 };
 
 function escapeHtml(value: unknown): string {
@@ -41,16 +45,13 @@ function escapeHtml(value: unknown): string {
 function statusLabel(result: CollectionRunnerResult): string {
   if (result.status === 'queued') return 'Queued';
   if (result.status === 'running') return 'Running';
-  if (result.status === 'skipped') return 'Skipped';
+  if (result.status === 'skipped') return result.stopped ? 'Stopped' : 'Skipped';
   if (result.status === 'error') return 'Error';
   return result.status === 'passed' ? 'Passed' : 'Failed';
 }
 
 function runStatus(summary: CollectionRunnerReportSummary): string {
-  if (summary.allPassed) return 'Passed';
-  if (summary.failed > 0) return 'Failed';
-  if (summary.skipped > 0) return 'Stopped';
-  return 'Completed';
+  return COLLECTION_RUN_VERDICT_LABELS[collectionRunVerdict(summary)];
 }
 
 function formatDate(value: Date | string): string {
@@ -122,7 +123,7 @@ export function buildCollectionRunnerReportHtml(input: CollectionRunnerReportInp
     p { margin: 0; color: #646b78; }
     .badge { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 999px; font-weight: 800; background: #eef2ff; color: #3f46d1; }
     .badge.failed { background: #fff1f2; color: #be123c; }
-    .summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
     .card, table { background: #fff; border: 1px solid #e3e6ed; border-radius: 10px; box-shadow: 0 10px 30px rgba(31, 35, 50, 0.06); }
     .card { padding: 16px; }
     .card small { display: block; color: #757b86; font-size: 12px; font-weight: 700; text-transform: uppercase; }
@@ -164,18 +165,19 @@ export function buildCollectionRunnerReportHtml(input: CollectionRunnerReportInp
       <div class="card"><small>Requests</small><strong>${escapeHtml(input.summary.completed)}/${escapeHtml(input.summary.total)}</strong></div>
       <div class="card"><small>Passed</small><strong>${escapeHtml(input.summary.passed)}</strong></div>
       <div class="card"><small>Failed</small><strong>${escapeHtml(input.summary.failed)}</strong></div>
+      <div class="card"><small>Skipped</small><strong>${escapeHtml(input.summary.skipped)}</strong></div>
       <div class="card"><small>Tests</small><strong>${escapeHtml(input.summary.testsPassed)}/${escapeHtml(input.summary.testsTotal)}</strong></div>
       <div class="card"><small>Duration</small><strong>${escapeHtml(input.summary.duration)} ms</strong></div>
     </section>
     <h2>Run Settings</h2>
-    <section class="settings">
+    ${input.settingsKnown === false ? '<p class="muted">This run was saved before Kurlo recorded its settings.</p>' : `<section class="settings">
       <div class="setting"><small>Iterations</small><span>${escapeHtml(input.iterations)}</span></div>
       <div class="setting"><small>Mode</small><span>${input.parallel ? `Parallel (max ${escapeHtml(clampConcurrency(input.concurrency))} concurrent)` : 'Sequential'}</span></div>
       <div class="setting"><small>Delay</small><span>${escapeHtml(input.delayMs)} ms</span></div>
       <div class="setting"><small>Include tags</small><span>${escapeHtml(input.includeTags || 'None')}</span></div>
       <div class="setting"><small>Exclude tags</small><span>${escapeHtml(input.excludeTags || 'None')}</span></div>
-      <div class="setting"><small>Data file</small><span>${escapeHtml(input.dataFileName ? `${input.dataFileName} (${dataRows.length} rows)` : 'None')}</span></div>
-    </section>
+      <div class="setting"><small>Data file</small><span>${escapeHtml(input.dataFileName ? (input.dataRowsKept === false ? `${input.dataFileName} (rows are not kept after the run)` : `${input.dataFileName} (${dataRows.length} rows)`) : 'None')}</span></div>
+    </section>`}
     <h2>Results</h2>
     ${input.results.length < input.summary.total ? `<p class="muted">Showing ${escapeHtml(input.results.length)} of ${escapeHtml(input.summary.total)} results. Totals include the full run.</p>` : ''}
     <table>

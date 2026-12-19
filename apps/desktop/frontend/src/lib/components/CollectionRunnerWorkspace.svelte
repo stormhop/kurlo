@@ -12,7 +12,7 @@
   import Select from './Select.svelte';
   import { requestKindFromTransportLabel, requestKindShortLabel } from '../utils';
   import RequestTypeIcon from './RequestTypeIcon.svelte';
-  import { relativeTime } from '../collectionRuns';
+  import { COLLECTION_RUN_VERDICT_LABELS, collectionRunVerdict, relativeTime } from '../collectionRuns';
   import BirdSpinner from './BirdSpinner.svelte';
 
   let {
@@ -32,6 +32,7 @@
     concurrency,
     running,
     preflighting = false,
+    dataLoading = false,
     preflightFailures = [],
     heading,
     results,
@@ -76,10 +77,11 @@
     concurrency: number;
     running: boolean;
     preflighting?: boolean;
+    dataLoading?: boolean;
     preflightFailures?: { requestId: string; name: string; failures: LinkedSecretFailure[] }[];
     heading: string;
     results: CollectionRunnerResult[];
-    summary: { total: number; completed: number; passed: number; failed: number; skipped: number; testsPassed: number; testsTotal: number; duration: number; allPassed: boolean };
+    summary: { total: number; completed: number; passed: number; failed: number; skipped: number; stopped?: number; testsPassed: number; testsTotal: number; duration: number; allPassed: boolean };
     lastRunAt?: number;
     methodColor: (method: string) => string;
     requestTabLabel: (request: SavedRequest) => string;
@@ -107,6 +109,7 @@
 
   let selectedSet = $derived(selectedRequestIds);
   let collectionOptions = $derived(collections.map(collection => ({ value: collection.id, label: collection.name })));
+  let locked = $derived(running || preflighting);
   let runnableCount = $derived(filteredRequests.filter(request => !isRequestSkipped(request)).length);
   let runCount = $derived(selectedCount * Math.max(1, iterations));
   let hasResults = $derived(results.length > 0);
@@ -196,23 +199,23 @@
           options={collectionOptions}
           ariaLabel="Collection"
           className="runner-select"
-          disabled={running || !collections.length}
+          disabled={locked || !collections.length}
           onChange={onSelectCollection}
         />
       </div>
       <label class="runner-field">
         <span>Only requests tagged</span>
-        <input class="field" value={includeTags} placeholder="e.g. smoke, regression" aria-label="Include tags" oninput={(event) => onSetIncludeTags(inputValue(event))} disabled={running} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
+        <input class="field" value={includeTags} placeholder="e.g. smoke, regression" aria-label="Include tags" oninput={(event) => onSetIncludeTags(inputValue(event))} disabled={locked} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
       </label>
       <label class="runner-field">
         <span>Skip requests tagged</span>
-        <input class="field" value={excludeTags} placeholder="e.g. slow, local" aria-label="Exclude tags" oninput={(event) => onSetExcludeTags(inputValue(event))} disabled={running} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
+        <input class="field" value={excludeTags} placeholder="e.g. slow, local" aria-label="Exclude tags" oninput={(event) => onSetExcludeTags(inputValue(event))} disabled={locked} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} />
       </label>
     </div>
     <div class="runner-group">
       <div class="runner-section-title">How many times</div>
       <div class="runner-file-row">
-        <button class="btn btn-secondary btn-lg runner-file-btn" type="button" onclick={onSelectDataFile} disabled={running}>
+        <button class="btn btn-secondary btn-lg runner-file-btn" type="button" onclick={onSelectDataFile} disabled={locked}>
           <svg width="0.875rem" height="0.875rem" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <path d="M3 1.5h5l3 3V12H3V1.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
             <path d="M8 1.7V4.5h2.8" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
@@ -222,8 +225,8 @@
             {#if dataFileName}<small>{dataRowCount} row{dataRowCount === 1 ? '' : 's'} loaded</small>{/if}
           </span>
         </button>
-        {#if dataFileName}
-          <button class="btn btn-secondary btn-icon btn-lg runner-file-clear" type="button" aria-label="Remove runner data file" onclick={onClearDataFile} disabled={running}>
+        {#if dataFileName || dataError}
+          <button class="btn btn-secondary btn-icon btn-lg runner-file-clear" type="button" aria-label="Remove runner data file" onclick={onClearDataFile} disabled={locked}>
             <AddCloseIcon />
           </button>
         {/if}
@@ -233,15 +236,15 @@
       {/if}
       <label class="runner-field">
         <span>Iterations</span>
-        <input class="field" type="number" min="1" step="1" value={iterations} oninput={(event) => onSetIterations(inputValue(event))} disabled={running || dataRowCount > 0} />
+        <input class="field" type="number" min="1" step="1" value={iterations} oninput={(event) => onSetIterations(inputValue(event))} disabled={locked || dataRowCount > 0} />
         {#if dataRowCount > 0}<small class="runner-field-note">One iteration per data row.</small>{/if}
       </label>
     </div>
     <div class="runner-group">
       <div class="runner-section-title">Order &amp; pacing</div>
       <div class="segmented runner-order" role="radiogroup" aria-label="Order">
-        <button class="segmented-item" type="button" role="radio" aria-checked={!parallel} disabled={running} onclick={() => onSetParallel(false)}>One by one</button>
-        <button class="segmented-item" type="button" role="radio" aria-checked={parallel} disabled={running} onclick={() => onSetParallel(true)}>In parallel</button>
+        <button class="segmented-item" type="button" role="radio" aria-checked={!parallel} disabled={locked} onclick={() => onSetParallel(false)}>One by one</button>
+        <button class="segmented-item" type="button" role="radio" aria-checked={parallel} disabled={locked} onclick={() => onSetParallel(true)}>In parallel</button>
       </div>
       {#if parallel}
         <label class="runner-field">
@@ -253,7 +256,7 @@
             step="1"
             value={concurrency}
             oninput={(event) => onSetConcurrency(inputValue(event))}
-            disabled={running}
+            disabled={locked}
           />
         </label>
         <p class="runner-hint">
@@ -263,11 +266,11 @@
       {/if}
       <label class="runner-field">
         <span>Delay between requests (ms)</span>
-        <input class="field" type="number" min="0" step="1" value={delayMs || ''} placeholder="0" oninput={(event) => onSetDelayMs(inputValue(event))} disabled={running} />
+        <input class="field" type="number" min="0" step="1" value={delayMs || ''} placeholder="0" oninput={(event) => onSetDelayMs(inputValue(event))} disabled={locked} />
       </label>
     </div>
     <div class="runner-actions">
-      <button class="btn btn-secondary" type="button" onclick={onReset} disabled={running}>Reset settings</button>
+      <button class="btn btn-secondary" type="button" onclick={onReset} disabled={locked}>Reset settings</button>
     </div>
   </aside>
   <section class="collection-runner-main">
@@ -288,7 +291,7 @@
         {:else if preflighting}
           <button class="btn btn-secondary" type="button" onclick={onStop}><BirdSpinner size="1rem" label="Checking linked secrets" /> Cancel check</button>
         {:else}
-          <button class="btn btn-primary runner-run-btn" type="button" onclick={onRun} disabled={!selectedCount || !collections.length}>
+          <button class="btn btn-primary runner-run-btn" type="button" onclick={onRun} disabled={!selectedCount || !collections.length || dataLoading || Boolean(dataError)}>
             <svg width="0.75rem" height="0.75rem" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>
             Run {runCount} request{runCount === 1 ? '' : 's'}
           </button>
@@ -318,7 +321,8 @@
     {/if}
     <div class="runner-page-body" bind:this={pageBody}>
     {#if hasResults}
-      {@const verdict = running ? 'running' : summary.allPassed ? 'pass' : summary.failed > 0 ? 'fail' : 'stopped'}
+      {@const outcome = collectionRunVerdict(summary, running)}
+      {@const verdict = outcome === 'passed' ? 'pass' : outcome === 'failed' ? 'fail' : outcome}
       <section class="runner-results-panel" aria-label="Run results">
         <div class="runner-results-summary">
           <div class="runner-verdict {verdict}">
@@ -335,7 +339,7 @@
             </span>
             <span class="runner-stat">
               <span>Result</span>
-              <strong class:pass={summary.allPassed && !running} class:fail={summary.failed > 0}>{running ? 'Running' : summary.allPassed ? 'Passed' : summary.skipped ? 'Stopped' : 'Failed'}</strong>
+              <strong class:pass={outcome === 'passed'} class:fail={outcome === 'failed'}>{COLLECTION_RUN_VERDICT_LABELS[outcome]}</strong>
             </span>
           </div>
           <div class="runner-stat">
@@ -355,7 +359,7 @@
               <span class="runner-progress-pass" style={`width: ${summary.total ? (summary.passed / summary.total) * 100 : 0}%`}></span>
               <span class="runner-progress-fail" style={`width: ${summary.total ? (summary.failed / summary.total) * 100 : 0}%`}></span>
             </div>
-            <span class="runner-progress-legend"><span class="pass">{summary.passed} passed</span>{#if summary.failed}{' · '}<span class="fail">{summary.failed} failed</span>{/if}</span>
+            <span class="runner-progress-legend"><span class="pass">{summary.passed} passed</span>{#if summary.failed}{' · '}<span class="fail">{summary.failed} failed</span>{/if}{#if summary.skipped}{' · '}<span>{summary.skipped} skipped</span>{/if}</span>
           </div>
         </div>
         <div class="runner-results-toolbar">
@@ -404,8 +408,8 @@
         <strong>Requests to run</strong>
         <span class="runner-selection-count">{selectedCount} of {runnableCount} selected</span>
         <div class="runner-selection-actions">
-          <button class="btn btn-ghost btn-sm" type="button" onclick={onSelectAll} disabled={running || !runnableCount}>Select all</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick={onDeselectAll} disabled={running || !selectedCount}>Deselect all</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick={onSelectAll} disabled={locked || !runnableCount}>Select all</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick={onDeselectAll} disabled={locked || !selectedCount}>Deselect all</button>
         </div>
       </div>
       <div class="runner-request-list">
@@ -430,7 +434,7 @@
                 type="checkbox"
                 class="check"
                 checked={selectedSet.has(request.id)}
-                disabled={running || skipped}
+                disabled={locked || skipped}
                 aria-label={`Select ${requestTabLabel(request)}`}
                 onchange={() => onToggleRequest(request.id)}
               />

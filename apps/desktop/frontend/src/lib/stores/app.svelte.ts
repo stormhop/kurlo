@@ -1618,6 +1618,7 @@ class AppVM {
   collectionRunnerDataFileName = $state('');
   collectionRunnerDataRows = $state<RunnerDataRow[]>([]);
   collectionRunnerDataError = $state('');
+  collectionRunnerDataLoading = $state(false);
   collectionRunnerParallel = $state(false);
   collectionRunnerConcurrency = $state(DEFAULT_RUNNER_CONCURRENCY);
   collectionRunnerTitle = $state('');

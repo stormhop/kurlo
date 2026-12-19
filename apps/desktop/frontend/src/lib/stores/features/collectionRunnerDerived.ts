@@ -15,6 +15,7 @@ type CollectionRunnerDerivedHost = {
     passed: number;
     failed: number;
     skipped: number;
+    stopped: number;
     testsPassed: number;
     testsTotal: number;
     duration: number;

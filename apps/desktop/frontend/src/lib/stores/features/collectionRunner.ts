@@ -8,7 +8,7 @@ import type { Collection, CollectionRunnerResult, GrpcResponse, RequestType, Sav
 import type { RunnerDataRow } from '../../runnerData';
 import { downloadTextFile, requestTabLabel, requestTransportLabel } from '../../utils';
 import type { TopView } from '../ui';
-import { collectionRunRecord, type CollectionRunRecord } from '../../collectionRuns';
+import { collectionRunRecord, collectionRunVerdict, summarizeResults, type CollectionRunRecord, type CollectionRunSettings } from '../../collectionRuns';
 
 const REQUEST_CANCELED_ERROR = 'Request canceled';
 export const RUNNER_MAX_STEPS_PER_ITERATION = 10000;
@@ -43,6 +43,7 @@ type CollectionRunnerHost = {
   collectionRunnerDataFileName: string;
   collectionRunnerDataRows: RunnerDataRow[];
   collectionRunnerDataError: string;
+  collectionRunnerDataLoading: boolean;
   collectionRunnerParallel: boolean;
   collectionRunnerConcurrency: number;
   collectionRunnerTitle: string;
@@ -102,13 +103,30 @@ type CollectionRunnerHost = {
   runnerResultShell: (req: SavedRequest, status?: CollectionRunnerResult['status'], runId?: string, iteration?: number) => CollectionRunnerResult;
   runnerResultFromResponse: (req: SavedRequest, resp: HttpResponse, runId: string, iteration: number) => CollectionRunnerResult;
   runnerResultFromGrpcResponse: (req: SavedRequest, resp: GrpcResponse, runId: string, iteration: number) => CollectionRunnerResult;
-  buildCollectionRunnerSummary: () => { total: number; completed: number; passed: number; failed: number; skipped: number; testsPassed: number; testsTotal: number; duration: number; allPassed: boolean };
+  buildCollectionRunnerSummary: () => { total: number; completed: number; passed: number; failed: number; skipped: number; stopped: number; testsPassed: number; testsTotal: number; duration: number; allPassed: boolean };
   updateCollectionRunnerResult: (runId: string, patch: Partial<CollectionRunnerResult>) => void;
   waitForCollectionRunnerDelay: (ms: number) => Promise<void>;
   executeCollectionRunnerRequest: (req: SavedRequest, runId: string, iteration: number, envValues: Record<string, string>, secretValues: string[], secretKeys: string[], dataRow?: RunnerDataRow, context?: RunnerRequestContext) => Promise<RunnerResponse | undefined>;
 };
 
 type RunnerRequestContext = { globals?: Record<string, string>; iterationCount?: number; workspaceId?: string };
+
+type RunnerRunSnapshot = { startedAt: number; settings: CollectionRunSettings; dataRows: RunnerDataRow[] };
+type RunnerControl = { dataFileRead: number; delayWakers: Set<() => void>; lastRun?: RunnerRunSnapshot };
+const runnerControls = new WeakMap<object, RunnerControl>();
+
+function runnerControl(host: object): RunnerControl {
+  let control = runnerControls.get(host);
+  if (!control) {
+    control = { dataFileRead: 0, delayWakers: new Set() };
+    runnerControls.set(host, control);
+  }
+  return control;
+}
+
+export function runnerPlanKey(requests: Pick<SavedRequest, 'id' | 'url' | 'method' | 'requestType' | 'name'>[]) {
+  return JSON.stringify(requests.map(request => [request.id, requestTransportLabel(request as SavedRequest), request.url]));
+}
 
 const runnerResultIndexes = new WeakMap<CollectionRunnerResult[], Map<string, number>>();
 
@@ -129,6 +147,10 @@ function spliceRunnerResults(results: CollectionRunnerResult[], start: number, d
   if (!indexes) return;
   for (const result of removed) indexes.delete(result.runId);
   for (let index = start; index < results.length; index += 1) indexes.set(results[index].runId, index);
+}
+
+function runnerPlanLocked(host: Pick<CollectionRunnerHost, 'collectionRunnerRunning' | 'collectionRunnerPreflighting'>) {
+  return host.collectionRunnerRunning || host.collectionRunnerPreflighting;
 }
 
 export const collectionRunnerFeature = {
@@ -165,6 +187,7 @@ export const collectionRunnerFeature = {
   },
   openCollectionRunner(this: CollectionRunnerHost, collectionId = '', selectedRequestIds?: string[]) {
     this.closeFloatingMenus();
+    if (this.topView !== 'runner') void this.persistActiveRequestNow();
     const previousCollectionId = this.collectionRunnerCollectionId;
     const nextCollectionId = this.ensureCollectionRunnerCollection(collectionId);
     const collectionChanged = previousCollectionId !== nextCollectionId;
@@ -180,7 +203,7 @@ export const collectionRunnerFeature = {
     }
   },
   closeCollectionRunnerTab(this: CollectionRunnerHost) {
-    if (this.collectionRunnerRunning) this.stopCollectionRunner();
+    if (this.collectionRunnerRunning || this.collectionRunnerPreflighting) this.stopCollectionRunner();
     this.collectionRunnerOpen = false;
     if (this.topView === 'runner') {
       if (this.activeRequestId) this.topView = 'request';
@@ -188,6 +211,7 @@ export const collectionRunnerFeature = {
     }
   },
   setCollectionRunnerCollection(this: CollectionRunnerHost, collectionId: string) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerCollectionId = collectionId;
     this.collectionRunnerTitle = this.collections.find(collection => collection.id === collectionId)?.name || 'Collection runner';
     this.collectionRunnerSelectedRequestIds = new Set();
@@ -203,59 +227,78 @@ export const collectionRunnerFeature = {
     this.collectionRunnerShowingLastRun = Boolean(record);
   },
   setCollectionRunnerDelayMs(this: CollectionRunnerHost, value: string | number) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerDelayMs = Math.max(0, Math.floor(Number(value) || 0));
   },
   setCollectionRunnerIterations(this: CollectionRunnerHost, value: string | number) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerIterations = Math.max(1, Math.floor(Number(value) || 1));
   },
   async selectCollectionRunnerDataFile(this: CollectionRunnerHost) {
+    if (runnerPlanLocked(this)) return;
     const path = await openFileDialog('Select runner data file');
-    if (!path) return;
+    if (!path || runnerPlanLocked(this)) return;
+    const control = runnerControl(this);
+    const read = ++control.dataFileRead;
+    this.collectionRunnerDataLoading = true;
     try {
       const text = await readTextFile(path);
       const { parseRunnerDataFile } = await import('../../runnerData');
       const rows = parseRunnerDataFile(text, path);
-      const fileName = path.split(/[\\/]/).pop() || 'runner-data';
-      this.collectionRunnerDataFileName = fileName;
+      if (read !== control.dataFileRead) return;
+      this.collectionRunnerDataFileName = path.split(/[\\/]/).pop() || 'runner-data';
       this.collectionRunnerDataRows = rows;
       this.collectionRunnerDataError = rows.length ? '' : 'Runner data file has no rows.';
-      if (rows.length) this.collectionRunnerIterations = rows.length;
     } catch (error) {
+      if (read !== control.dataFileRead) return;
       this.collectionRunnerDataRows = [];
       this.collectionRunnerDataFileName = '';
       this.collectionRunnerDataError = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (read === control.dataFileRead) this.collectionRunnerDataLoading = false;
     }
   },
   clearCollectionRunnerDataFile(this: CollectionRunnerHost) {
+    if (runnerPlanLocked(this)) return;
+    runnerControl(this).dataFileRead += 1;
+    this.collectionRunnerDataLoading = false;
     this.collectionRunnerDataFileName = '';
     this.collectionRunnerDataRows = [];
     this.collectionRunnerDataError = '';
   },
   setCollectionRunnerIncludeTags(this: CollectionRunnerHost, value: string) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerIncludeTags = value;
   },
   setCollectionRunnerExcludeTags(this: CollectionRunnerHost, value: string) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerExcludeTags = value;
   },
   setCollectionRunnerParallel(this: CollectionRunnerHost, value: boolean) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerParallel = value;
   },
   setCollectionRunnerConcurrency(this: CollectionRunnerHost, value: string | number) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerConcurrency = clampConcurrency(value);
   },
   selectAllCollectionRunnerRequests(this: CollectionRunnerHost) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerSelectedRequestIds = new Set(this.collectionRunnerSelectableRequests.map(request => request.id));
   },
   deselectAllCollectionRunnerRequests(this: CollectionRunnerHost) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerSelectedRequestIds = new Set();
   },
   toggleCollectionRunnerRequest(this: CollectionRunnerHost, requestId: string) {
+    if (runnerPlanLocked(this)) return;
     const next = new Set(this.collectionRunnerSelectedRequestIds);
     if (next.has(requestId)) next.delete(requestId);
     else next.add(requestId);
     this.collectionRunnerSelectedRequestIds = next;
   },
   resetCollectionRunner(this: CollectionRunnerHost) {
+    if (runnerPlanLocked(this)) return;
     this.collectionRunnerDelayMs = 0;
     this.collectionRunnerIncludeTags = '';
     this.collectionRunnerExcludeTags = '';
@@ -268,8 +311,21 @@ export const collectionRunnerFeature = {
     this.selectAllCollectionRunnerRequests();
   },
   async startCollectionRunnerFromSelection(this: CollectionRunnerHost) {
+    if (runnerPlanLocked(this)) return;
+    if (this.collectionRunnerDataLoading) return;
+    if (this.collectionRunnerDataError) {
+      this.collectionImportToast = 'Fix or remove the runner data file before running';
+      setTimeout(() => (this.collectionImportToast = ''), 3200);
+      return;
+    }
+    const shownPlan = runnerPlanKey(this.collectionRunnerSelectedRequests);
     this.openCollectionRunner(this.collectionRunnerEffectiveCollectionId);
     await this.persistActiveRequestNow();
+    if (runnerPlanKey(this.collectionRunnerSelectedRequests) !== shownPlan) {
+      this.collectionImportToast = 'The requests changed. Check the list and press Run again.';
+      setTimeout(() => (this.collectionImportToast = ''), 3200);
+      return;
+    }
     await this.startCollectionRunner(
       this.collections.find(collection => collection.id === this.collectionRunnerEffectiveCollectionId)?.name || 'Collection runner',
       this.collectionRunnerSelectedRequests,
@@ -351,18 +407,15 @@ export const collectionRunnerFeature = {
         ...record.summary,
         completed: record.summary.total,
         duration: record.finishedAt - record.startedAt,
-        allPassed: record.summary.total > 0 && record.summary.passed === record.summary.total,
+        allPassed: collectionRunVerdict(record.summary) === 'passed',
       };
     }
     const results = this.collectionRunnerResults;
-    const completed = results.filter(result => ['passed', 'failed', 'error', 'skipped'].includes(result.status));
-    const failed = results.filter(result => result.status === 'failed' || result.status === 'error').length;
-    const passed = results.filter(result => result.status === 'passed').length;
-    const skipped = results.filter(result => result.status === 'skipped').length;
-    const testsTotal = results.reduce((sum, result) => sum + result.testsTotal, 0);
-    const testsPassed = results.reduce((sum, result) => sum + result.testsPassed, 0);
+    const completed = results.filter(result => ['passed', 'failed', 'error', 'skipped'].includes(result.status)).length;
+    const tally = summarizeResults(results.filter(result => result.status !== 'queued' && result.status !== 'running'));
+    const summary = { ...tally, total: results.length, skipped: results.filter(result => result.status === 'skipped').length };
     const duration = (this.collectionRunnerFinishedAt || Date.now()) - this.collectionRunnerStartedAt;
-    return { total: results.length, completed: completed.length, passed, failed, skipped, testsPassed, testsTotal, duration: this.collectionRunnerStartedAt ? duration : 0, allPassed: results.length > 0 && results.every(result => result.status === 'passed') };
+    return { ...summary, completed, duration: this.collectionRunnerStartedAt ? duration : 0, allPassed: completed === results.length && collectionRunVerdict(summary) === 'passed' };
   },
   updateCollectionRunnerResult(this: CollectionRunnerHost, runId: string, patch: Partial<CollectionRunnerResult>) {
     const results = this.collectionRunnerResults;
@@ -374,19 +427,25 @@ export const collectionRunnerFeature = {
     if (!this.collectionRunnerResults.length) return;
     const generatedAt = new Date();
     const { buildCollectionRunnerReportHtml, collectionRunnerReportFileName } = await import('../../runnerReport');
+    const lastRun = runnerControl(this).lastRun;
+    const live = lastRun && lastRun.startedAt === this.collectionRunnerStartedAt ? lastRun : undefined;
+    const record = this.collectionRunnerShowingLastRun ? this.collectionLastRuns[this.collectionRunnerCollectionId] : undefined;
+    const settings = live?.settings ?? (record?.startedAt === this.collectionRunnerStartedAt ? record.settings : undefined);
     const html = buildCollectionRunnerReportHtml({
       title: this.collectionRunnerTitle || 'Collection runner',
       generatedAt,
       summary: this.buildCollectionRunnerSummary(),
       results: this.collectionRunnerResults,
-      iterations: this.collectionRunnerRunIterations,
-      delayMs: this.collectionRunnerDelayMs,
-      parallel: this.collectionRunnerParallel,
-      concurrency: this.collectionRunnerConcurrency,
-      includeTags: this.collectionRunnerIncludeTags,
-      excludeTags: this.collectionRunnerExcludeTags,
-      dataFileName: this.collectionRunnerDataFileName,
-      dataRows: this.collectionRunnerDataRows,
+      iterations: settings?.iterations ?? Math.max(1, ...this.collectionRunnerResults.map(result => result.iteration)),
+      delayMs: settings?.delayMs ?? 0,
+      parallel: settings?.parallel ?? false,
+      concurrency: settings?.concurrency,
+      includeTags: settings?.includeTags ?? '',
+      excludeTags: settings?.excludeTags ?? '',
+      dataFileName: settings?.dataFileName ?? '',
+      dataRows: live?.dataRows ?? [],
+      settingsKnown: Boolean(settings),
+      dataRowsKept: Boolean(live),
     });
     const fileName = collectionRunnerReportFileName(this.collectionRunnerTitle || 'collection-runner', generatedAt);
     try {
@@ -416,7 +475,17 @@ export const collectionRunnerFeature = {
     this.collectionRunnerTitle = `${collection.name} / ${folderPath.join(' / ')}`;
   },
   waitForCollectionRunnerDelay(this: CollectionRunnerHost, ms: number) {
-    return new Promise<void>(resolve => setTimeout(resolve, ms));
+    const wakers = runnerControl(this).delayWakers;
+    return new Promise<void>(resolve => {
+      const wake = () => {
+        clearTimeout(timer);
+        wakers.delete(wake);
+        resolve();
+      };
+      const timer = setTimeout(wake, ms);
+      wakers.add(wake);
+      if (this.collectionRunnerCancelRequested) wake();
+    });
   },
   async executeCollectionRunnerRequest(
     this: CollectionRunnerHost,
@@ -430,7 +499,7 @@ export const collectionRunnerFeature = {
     context: RunnerRequestContext = {},
   ) {
     if (this.collectionRunnerCancelRequested) {
-      this.updateCollectionRunnerResult(runId, { status: 'skipped' });
+      this.updateCollectionRunnerResult(runId, { status: 'skipped', stopped: true });
       return;
     }
     this.updateCollectionRunnerResult(runId, { status: 'running' });
@@ -446,7 +515,7 @@ export const collectionRunnerFeature = {
       };
       try { req = await this.ensureValidOAuth2TokenForRequest(req, envValues, dataRow); } catch {}
       if (this.collectionRunnerCancelRequested) {
-        this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '' });
+        this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '', stopped: true });
         return;
       }
       if (this.normalizeRequestTypeValue(req.requestType, req.url) === 'grpc') {
@@ -456,7 +525,7 @@ export const collectionRunnerFeature = {
         }
         const resp = await sendGrpcRequest(this.savedRequestToRunnableGrpcRequest(req, envValues, secretValues, secretKeys, runnerRequestId, context.globals, iterationRun));
         if (this.collectionRunnerCancelRequested && resp.error === REQUEST_CANCELED_ERROR) {
-          this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '' });
+          this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '', stopped: true });
         } else {
           this.updateCollectionRunnerResult(runId, this.runnerResultFromGrpcResponse(req, resp, runId, iteration));
           try {
@@ -477,7 +546,7 @@ export const collectionRunnerFeature = {
           ...iterationRun,
         }));
         if (this.collectionRunnerCancelRequested && resp.error === REQUEST_CANCELED_ERROR) {
-          this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '' });
+          this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '', stopped: true });
         } else {
           this.updateCollectionRunnerResult(runId, this.runnerResultFromResponse(req, resp, runId, iteration));
           try {
@@ -579,6 +648,16 @@ export const collectionRunnerFeature = {
     this.collectionRunnerTitle = title;
     this.collectionRunnerResults = runs.map(run => this.runnerResultShell(run.request, 'queued', run.runId, run.iteration));
     this.collectionRunnerStartedAt = Date.now();
+    const runSettings: CollectionRunSettings = {
+      iterations,
+      delayMs,
+      parallel: Boolean(options.parallel),
+      concurrency: clampConcurrency(options.concurrency ?? this.collectionRunnerConcurrency),
+      includeTags: this.collectionRunnerIncludeTags,
+      excludeTags: this.collectionRunnerExcludeTags,
+      dataFileName: dataRows.length ? this.collectionRunnerDataFileName : '',
+    };
+    runnerControl(this).lastRun = { startedAt: this.collectionRunnerStartedAt, settings: runSettings, dataRows: dataRows.map(row => ({ ...row })) };
     this.collectionRunnerFinishedAt = 0;
     this.collectionRunnerShowingLastRun = false;
     this.collectionRunnerRunning = true;
@@ -634,7 +713,7 @@ export const collectionRunnerFeature = {
       for (let iteration = 1; iteration <= iterations; iteration += 1) {
         const batch = runs.filter(run => run.iteration === iteration);
         if (this.collectionRunnerCancelRequested) {
-          for (const run of batch) this.updateCollectionRunnerResult(run.runId, { status: 'skipped' });
+          for (const run of batch) this.updateCollectionRunnerResult(run.runId, { status: 'skipped', stopped: true });
           continue;
         }
         await forEachWithConcurrency(batch, concurrency, async run => {
@@ -648,13 +727,13 @@ export const collectionRunnerFeature = {
       for (let index = 0; index < runs.length; index += 1) {
         const run = runs[index];
         if (this.collectionRunnerCancelRequested) {
-          this.updateCollectionRunnerResult(run.runId, { status: 'skipped' });
+          this.updateCollectionRunnerResult(run.runId, { status: 'skipped', stopped: true });
           continue;
         }
         if (delayMs > 0 && index > 0) {
           await this.waitForCollectionRunnerDelay(delayMs);
           if (this.collectionRunnerCancelRequested) {
-            this.updateCollectionRunnerResult(run.runId, { status: 'skipped' });
+            this.updateCollectionRunnerResult(run.runId, { status: 'skipped', stopped: true });
             continue;
           }
         }
@@ -677,7 +756,7 @@ export const collectionRunnerFeature = {
     this.collectionRunnerRunning = false;
     void this.refreshCookieJar(true, true, workspaceId);
     const record = options.collectionId
-      ? collectionRunRecord(options.collectionId, title, this.collectionRunnerStartedAt, this.collectionRunnerFinishedAt, this.collectionRunnerResults)
+      ? collectionRunRecord(options.collectionId, title, this.collectionRunnerStartedAt, this.collectionRunnerFinishedAt, this.collectionRunnerResults, runSettings)
       : null;
     if (record) {
       this.collectionLastRuns = { ...this.collectionLastRuns, [record.collectionId]: record };
@@ -686,6 +765,7 @@ export const collectionRunnerFeature = {
   },
   stopCollectionRunner(this: CollectionRunnerHost) {
     this.collectionRunnerCancelRequested = true;
+    for (const wake of [...runnerControl(this).delayWakers]) wake();
     if (this.collectionRunnerPreflighting) return;
     for (const requestId of this.collectionRunnerActiveRequestIds) void cancelHttpRequest(requestId);
     if (this.collectionRunnerActiveRequestId) void cancelHttpRequest(this.collectionRunnerActiveRequestId);

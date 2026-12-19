@@ -50,6 +50,10 @@ shorter.
 - [Server-Sent Events](/docs/guides/request-types/sse/) resume from the last complete event after a drop, ignore blocks without data and keep the server's retry interval across reconnects.
 - In manual-save mode, Git actions that reload the workspace ask to save or discard unsaved requests first, so Pull, Stash and branch switches no longer drop edits.
 - The [Git conflict resolver](/docs/guides/git-workspaces/) keeps your choices and typed text for each file and no longer replaces the whole file on a repeated **Use theirs** click. Commit diffs always match the selected commit.
+- The [collection runner](/docs/guides/collection-runner/) sends the requests its list shows, locks the plan while linked secrets are checked and cancels the check when its tab closes.
+- A runner data file that fails to load blocks **Run**, and a slow read of an earlier file no longer replaces the latest choice.
+- **Stop** ends the delay between runner requests at once.
+- Requests skipped by a script no longer mark the run as stopped or hide a failure, and the HTML report keeps the settings of the run it describes.
 
 ## 3.3.3
 

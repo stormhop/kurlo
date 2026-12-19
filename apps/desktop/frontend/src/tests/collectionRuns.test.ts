@@ -85,7 +85,7 @@ describe('normalizeCollectionRuns', () => {
     };
     collectionRunnerFeature.showCollectionLastRun.call(host as never, 'col-1');
     expect(collectionRunnerFeature.buildCollectionRunnerSummary.call(host as never)).toEqual({
-      total: 501, completed: 501, passed: 500, failed: 1, skipped: 0,
+      total: 501, completed: 501, passed: 500, failed: 1, skipped: 0, stopped: 0,
       testsPassed: 1001, testsTotal: 1002, duration: 1500, allPassed: false,
     });
   });

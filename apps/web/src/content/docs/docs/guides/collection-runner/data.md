@@ -26,4 +26,6 @@ JSON:
 
 Inside a request, use `{{userId}}` or `{{region}}` like any other variable.
 
+If a file can't be read, the runner shows the error and keeps **Run** turned off until you remove the file with its close button or pick another one (unreleased).
+
 The same file works with [`kurlo run --data`](/docs/guides/cli-runner/data/#data-driven-runs) in CI.

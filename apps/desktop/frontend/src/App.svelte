@@ -1290,6 +1290,7 @@
         concurrency={vm.collectionRunnerConcurrency}
         running={vm.collectionRunnerRunning}
         preflighting={vm.collectionRunnerPreflighting}
+        dataLoading={vm.collectionRunnerDataLoading}
         preflightFailures={vm.collectionRunnerPreflightFailures}
         onDismissPreflightFailures={() => (vm.collectionRunnerPreflightFailures = [])}
         results={vm.collectionRunnerResults}
