@@ -647,13 +647,12 @@ code {
 }
 
 .k-send:hover {
-  background: #6b77ff;
+  background: #4f5bda;
 }
 
 .k-send kbd {
   font-family: var(--mono);
   font-size: 0.6875rem;
-  opacity: 0.7;
 }
 
 .k-send.busy {
@@ -2592,7 +2591,7 @@ code {
 }
 
 .k-a3-ask-foot .k-a3-apply:hover {
-  background: #6a76ff;
+  background: #4f5bda;
 }
 
 .k-a3-ask-foot .k-a3-ghost {
@@ -3640,5 +3639,22 @@ code {
 
   .k-star {
     padding: 0 0.7rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .k-nav {
+    gap: 0.5rem;
+    padding-left: max(0.65rem, env(safe-area-inset-left));
+    padding-right: max(0.65rem, env(safe-area-inset-right));
+  }
+
+  .k-star {
+    gap: 0.3rem;
+    padding-inline: 0.5rem;
+  }
+
+  .k-support + .k-star {
+    margin-left: 0;
   }
 }
