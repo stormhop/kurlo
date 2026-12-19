@@ -84,6 +84,10 @@ function dismissOnEscape(host: UiShellHost) {
   if (host.requestSelection.ids.length) host.requestSelection = EMPTY_SELECTION;
 }
 
+export function codePanelNeedsSidebarSpace(viewportWidth: number, sidebarWidth: number): boolean {
+  return viewportWidth - ACTIVITY_RAIL_WIDTH - sidebarWidth < CODE_PANEL_MIN_WIDTH * 2;
+}
+
 export function codePanelMaxWidth(viewportWidth: number, sidebarWidth: number): number {
   const availableWidth = Math.max(0, viewportWidth - ACTIVITY_RAIL_WIDTH - sidebarWidth);
   const balancedWidth = Math.floor(availableWidth / 2);

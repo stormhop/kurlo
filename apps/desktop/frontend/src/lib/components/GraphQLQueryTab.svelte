@@ -9,7 +9,7 @@
   import { FormatFlash } from '../formatFlash.svelte';
   const formatFlash = new FormatFlash();
   import { bodyPlaceholder } from '../bodyTemplates';
-  import { rem, toLogicalPx } from '../uiScale';
+  import { rem, toLogicalPx, uiScale } from '../uiScale';
 
   const vm = editorVm();
 
@@ -17,6 +17,11 @@
   let queryEditor: { format: () => boolean } | undefined = undefined;
   let fileInput = $state<HTMLInputElement | undefined>(undefined);
   let explorerWidth = $state(420);
+  let gridWidth = $state(0);
+  let gridHeight = $state(0);
+  const narrow = $derived(gridWidth / $uiScale <= 720);
+  const compact = $derived(gridHeight / $uiScale < (narrow ? 360 : 144));
+  let explorerOpen = $state(false);
   const schema = $derived(graphQLBuilderSchema(vm.graphqlSchema));
 
 
@@ -27,6 +32,7 @@
   const shownBottomTab = $derived(showConnection ? bottomTab : 'variables');
 
   function openBottom(tab: 'variables' | 'connection') {
+    explorerOpen = false;
     bottomTab = tab;
     activePanel = 'variables';
   }
@@ -110,8 +116,25 @@
 <div
   class="graphql-query-grid"
   bind:this={queryGridRef}
+  bind:clientWidth={gridWidth}
+  bind:clientHeight={gridHeight}
+  class:compact
+  class:exploring={compact && explorerOpen}
   style={`--graphql-explorer-width: ${rem(explorerWidth)};`}
 >
+  {#if compact}
+    <div class="graphql-panel-toolbar graphql-compact-toolbar" class:has-connection={showConnection} role="group" aria-label="GraphQL panels">
+      <button class="graphql-panel-tab-btn" type="button" aria-pressed={!explorerOpen && activePanel === 'query'} onclick={() => { explorerOpen = false; activePanel = 'query'; }}>Query editor</button>
+      <button class="graphql-panel-tab-btn" type="button" aria-pressed={!explorerOpen && activePanel === 'variables' && shownBottomTab === 'variables'} onclick={() => openBottom('variables')}>Variables</button>
+      {#if showConnection}
+        <button class="graphql-panel-tab-btn" type="button" aria-pressed={!explorerOpen && activePanel === 'variables' && shownBottomTab === 'connection'} onclick={() => openBottom('connection')}>Connection payload</button>
+      {/if}
+      <button class="graphql-panel-tab-btn" type="button" aria-pressed={explorerOpen} onclick={() => (explorerOpen = true)}>Explorer</button>
+      {#if !explorerOpen && activePanel === 'query'}
+        <BeautifyButton onbeautify={beautifyQuery} beautified={formatFlash.active} />
+      {/if}
+    </div>
+  {/if}
   <aside class="graphql-explorer-panel">
     {#if schema && schema.types.get(schema.roots.query ?? '')?.fields.length}
       {#key vm.activeRequestId}

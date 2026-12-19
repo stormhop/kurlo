@@ -17,7 +17,7 @@ Auth, headers, scripts, environments, cookies and the response viewer work as fo
 
 ## Build an operation from a schema
 
-1. Open **Query** and select **Use GraphQL introspection**. Kurlo uses the request's auth and headers. You can also import a schema from a local SDL or introspection JSON file; the **Schema** tab holds it.
+1. Open **Query** and select **Use GraphQL introspection**. If the editor is compact, open **Explorer** first. Select **Query editor** to return to the query. Kurlo uses the request's auth and headers. You can also import a schema from a local SDL or introspection JSON file; the **Schema** tab holds it.
 2. In **Query builder**, expand a type to browse its fields and check the fields you want in the response. You can select fields from more than one branch. For an interface or union, expand a concrete type to select fields inside an inline fragment.
 3. Choose **Query** beside the URL to send the operation. The example below asks for a book's title, year and author's name.
 

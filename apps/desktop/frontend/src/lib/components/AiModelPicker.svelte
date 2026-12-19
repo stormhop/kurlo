@@ -237,7 +237,15 @@
   .ai-model-menu {
     display: grid;
     gap: var(--space-1-5);
-    min-width: min(26rem, 82vw);
+    left: auto;
+    right: 0;
+    min-width: min(26rem, 100cqi);
+  }
+  @container composer (max-width: 37.5rem) {
+    .ai-model-menu {
+      left: 0;
+      right: auto;
+    }
   }
   .ai-model-menu :global(.field-label) {
     margin-top: var(--space-1);

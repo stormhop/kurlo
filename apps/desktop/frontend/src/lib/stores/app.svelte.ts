@@ -111,7 +111,10 @@ import type { PerformanceSample } from '../wire';
 import { loadRunFeature } from './features/loadRuns';
 import { preferencesFeature } from './features/preferences';
 import { DEFAULT_STARTUP_VIEW, startupNeedsDraftRequest, startupTopView, type StartupView } from '../startupView';
-import { readResponseLayout, readResponseLayoutChosen, uiShellFeature, type ResponseLayout } from './features/uiShell';
+import { innerWidth } from 'svelte/reactivity/window';
+import { fromStore } from 'svelte/store';
+import { uiScale } from '../uiScale';
+import { codePanelNeedsSidebarSpace, readResponseLayout, readResponseLayoutChosen, uiShellFeature, type ResponseLayout } from './features/uiShell';
 import { workspaceFeature } from './features/workspace';
 import { workspaceDiagnosticsFeature } from './features/workspaceDiagnostics';
 import { starredRequestIdsFromStore } from '../starredRequests';
@@ -1582,7 +1585,23 @@ class AppVM {
   findReplaceScope = $state<FindReplaceScope | null>(null);
   findReplaceUndo = $state<FindReplaceUndo | null>(null);
   copiedRequestItem = $state<SavedRequest | null>(null);
-  sidebarHidden = $state(false);
+  private sidebarHiddenByUser = $state(false);
+  private scale = fromStore(uiScale);
+
+  private get sidebarHiddenByCode(): boolean {
+    return this.codePanelOpen && this.codePanelAvailable &&
+      codePanelNeedsSidebarSpace((innerWidth.current ?? Infinity) / this.scale.current, this.sidebarWidth);
+  }
+
+  get sidebarHidden(): boolean {
+    return this.sidebarHiddenByUser || this.sidebarHiddenByCode;
+  }
+
+  set sidebarHidden(hidden: boolean) {
+    if (!hidden && this.sidebarHiddenByCode) this.codePanelOpen = false;
+    this.sidebarHiddenByUser = hidden;
+  }
+
   globalSearchOpen = $state(false);
   globalSearchQuery = $state('');
   settingsOpen = $state(false);

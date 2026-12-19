@@ -279,3 +279,28 @@ test('opens from the sidebar, closes the menu, keeps preview tabs and ends when 
   await expect(editor(page).getByLabel('Request URL')).toHaveValue(requests[0].url);
   await expect(side(page)).toHaveCount(0);
 });
+
+test('keeps the AI base URL and model picker usable on either side', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 820 });
+  await start(page, {}, [requests[0], { ...requests[1], requestType: 'ai', url: 'https://gateway.example.test/v1' }]);
+  await splitFromTab(page, 'Two');
+  await side(page).getByRole('button', { name: 'Edit Two' }).click();
+  const url = editor(page).getByLabel('Provider base URL');
+  const picker = editor(page).getByRole('button', { name: 'Provider and model' });
+  for (const width of [1120, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expectUnobstructed(url);
+    expect(await url.evaluate(node => node.clientWidth)).toBeGreaterThan(150);
+    await expectUnobstructed(picker);
+    await expectUnobstructed(editor(page).getByRole('button', { name: 'Send', exact: true }));
+    await picker.click();
+    await expect(page.getByRole('dialog', { name: 'Provider and model' })).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeFocused();
+  }
+  await url.fill('https://other.example.test/v1');
+  await side(page).getByRole('button', { name: 'Edit One' }).click();
+  await expect(editor(page).getByLabel('Request URL')).toHaveValue(requests[0].url);
+  await side(page).getByRole('button', { name: 'Edit Two' }).click();
+  await expect(url).toHaveValue('https://other.example.test/v1');
+});

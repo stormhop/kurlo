@@ -27,6 +27,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Request editors.** GraphQL keeps the query editable at higher zoom and with Performance open. In narrow panes, the AI provider URL gets its own row. Opening Code snippet keeps Send clear of the URL and temporarily hides the sidebar if needed.
 - **Exported API reference.** Switch snippet languages with the arrow keys, Home and End. HTTP method labels are easier to read in the light theme.
 - **Sign-in results.** OAuth and OpenRouter now show the same success and error indicators.
 - **Collection import and export.** The format list scrolls independently so the title and action buttons stay visible in small windows at higher interface scales.

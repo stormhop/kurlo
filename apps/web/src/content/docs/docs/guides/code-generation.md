@@ -5,6 +5,8 @@ description: Copy an HTTP, GraphQL or AI request as a runnable snippet in one of
 
 The **Code** side panel turns the currently-open request into a runnable snippet. Open it with the **Code snippet** (`</>`) button next to **Send**, or run **Show code snippet** from the [command palette](/docs/guides/workspaces/command-palette/).
 
+When space is tight, opening **Code snippet** temporarily hides the left sidebar. Close the snippet panel to restore the previous layout, or select **Toggle sidebar** to switch back.
+
 ![Code generation side panel](../../../../assets/screenshots/code-snippets.png)
 
 ## Supported targets

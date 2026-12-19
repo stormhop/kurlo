@@ -321,6 +321,18 @@
 }
 
 @container composer (max-width: 37.5rem) {
+  .request-bar.request-bar-ai {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .request-bar.request-bar-ai.request-bar-code {
+    grid-template-columns: minmax(0, 1fr) auto max-content;
+  }
+
+  .request-bar-ai .url-field {
+    grid-column: 1 / -1;
+  }
+
   .grpc-method-menu {
     left: auto;
   }
@@ -354,7 +366,29 @@
   }
 }
 
+@container composer (max-width: 22rem) {
+  .shell.code-open .request-bar-code:not(.request-bar-ai) {
+    grid-template-columns: minmax(0, 1fr) auto max-content;
+  }
+
+  .shell.code-open .request-bar-code:not(.request-bar-ai) .url-field {
+    grid-column: 1 / -1;
+  }
+
+  .shell.code-open .request-bar-code:not(.request-bar-ai) .request-code-btn {
+    grid-column: 2;
+  }
+}
+
 @container composer (max-width: 20rem) {
+  .request-bar-ai .ai-model-wrap {
+    grid-column: 1 / -1;
+  }
+
+  .request-bar-ai .request-code-btn {
+    grid-column: 2;
+  }
+
   .url-field:has(.kafka-connection) {
     flex-wrap: wrap;
   }
@@ -1325,7 +1359,8 @@
 }
 
 @container editor (max-width: 40rem) {
-  .body-mode-row .btn-label {
+  .body-mode-row .btn-label,
+  .graphql-compact-toolbar.has-connection .btn-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1854,7 +1889,7 @@
   justify-content: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 0;
+  min-height: min-content;
   padding: var(--space-5) var(--space-4);
 }
 
@@ -2418,6 +2453,48 @@
   .graphql-column-resizer {
     display: none;
   }
+}
+
+.graphql-query-grid.compact {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.graphql-query-grid.compact .graphql-column-resizer,
+.graphql-query-grid.compact:not(.exploring) .graphql-explorer-panel,
+.graphql-query-grid.compact.exploring .graphql-editor-stack,
+.graphql-query-grid.compact .graphql-editor-panel.collapsed,
+.graphql-query-grid.compact .graphql-editor-panel .graphql-panel-toolbar {
+  display: none;
+}
+
+.graphql-query-grid.compact:not(.exploring) .graphql-editor-stack {
+  display: flex;
+  min-width: 0;
+}
+
+.graphql-query-grid.compact .graphql-editor-panel {
+  flex: 1;
+}
+
+.graphql-query-grid.compact .graphql-explorer-panel,
+.graphql-explorer-empty {
+  overflow-y: auto;
+}
+
+.graphql-query-grid.compact .graphql-explorer-list {
+  min-height: 8rem;
+}
+
+.graphql-panel-toolbar.graphql-compact-toolbar {
+  min-height: var(--control-lg);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.graphql-compact-toolbar .graphql-panel-tab-btn[aria-pressed="true"] {
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
 }
 
 .graphql-explorer-empty strong {
