@@ -35,6 +35,7 @@ shorter.
 ### Fixed
 
 - The [GraphQL editor](/docs/guides/request-types/graphql/) stays usable at higher zoom. Narrow layouts keep the AI provider URL and [Code snippet](/docs/guides/code-generation/) controls clear of Send.
+- Expanded Git diffs have more space. Git review and Edit YAML keep focus inside. Escape closes the theme, method and Send options menus. The environment switcher has a screen reader label even without a selection.
 - Exported references support the arrow keys, Home and End in snippet tabs and show clearer HTTP method labels.
 - The import and export format lists now scroll at larger interface scales, keeping the action buttons visible.
 - **View state isolation and persistence.** Switching response tabs, editor sub-tabs, requests, or workspaces preserves per-request filters, search queries, scroll positions, folds, and unsaved drafts across HTTP, gRPC, Kafka, MCP, WebSocket, Socket.IO, SSE, MQTT, AI, code editors, sidebar lists, and workspace panels, and prevents revealed tokens/secrets, popovers, discovery results, and AI reply drafts from leaking across items.

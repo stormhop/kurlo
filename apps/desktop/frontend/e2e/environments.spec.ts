@@ -148,6 +148,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     const trigger = page.locator('.environment-select');
     const menu = page.locator('.environment-menu');
     const list = menu.locator('.environment-menu-list');
+    await expect(trigger).toHaveAccessibleName('Select environment');
     await trigger.click();
     await expect(menu).toBeVisible();
     const search = menu.getByRole('searchbox', { name: 'Filter environments' });
@@ -168,6 +169,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await search.press('Enter');
     await expect(menu).toHaveCount(0);
     await expect(trigger).toContainText('env-27');
+    await expect(trigger).toHaveAccessibleName('env-27');
 
     await trigger.click();
     await expect(menu.getByRole('searchbox', { name: 'Filter environments' })).toHaveValue('');
@@ -176,6 +178,11 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.keyboard.press('Control+Alt+E');
     await expect(menu.getByRole('searchbox', { name: 'Filter environments' })).toBeFocused();
     await reviewShot(page, { path: join(tmpdir(), 'kurlo-environment-switcher-active.png'), animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(trigger).toHaveAccessibleName('env-27');
+    await trigger.click();
+    await list.getByRole('button', { name: 'No environment', exact: true }).click();
+    await expect(trigger).toHaveAccessibleName('Select environment');
   });
 
   test('keeps environment selects and the matrix usable with many environments', async ({ page }) => {

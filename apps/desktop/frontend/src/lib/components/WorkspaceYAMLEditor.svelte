@@ -3,6 +3,7 @@
   import AddCloseIcon from './AddCloseIcon.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import { checkWorkspaceYAML } from '../backend';
+  import { trapFocus } from '../a11y';
   import { vm } from '../stores/app.svelte';
 
   let issue = $state<{ line: number; message: string } | null>(null);
@@ -35,7 +36,7 @@
 </script>
 
 <div class="dialog-backdrop" role="presentation">
-  <div class="modal yaml-editor-modal" role="dialog" aria-modal="true" aria-labelledby="yaml-editor-title" tabindex="-1" {onkeydown}>
+  <div class="modal yaml-editor-modal" role="dialog" aria-modal="true" aria-labelledby="yaml-editor-title" tabindex="-1" use:trapFocus {onkeydown}>
     <div class="modal-head modal-header">
       <div class="yaml-editor-title">
         <span class="modal-title" id="yaml-editor-title">{fileName || 'Edit YAML'}</span>

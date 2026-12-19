@@ -1471,7 +1471,7 @@
   }
 }
 
-.yaml-editor-modal {
+.modal.yaml-editor-modal {
   display: flex;
   flex-direction: column;
   width: min(57.5rem, 92vw);
@@ -2742,7 +2742,7 @@
   padding: var(--space-6);
 }
 
-.git-review-modal {
+.modal.git-review-modal {
   display: flex;
   flex-direction: column;
   width: min(82.5rem, calc(100vw - 3rem));
@@ -5553,7 +5553,7 @@
   text-align: center;
 }
 
-.find-replace-modal {
+.modal.find-replace-modal {
   display: flex;
   flex-direction: column;
   width: min(52rem, 100%);

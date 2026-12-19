@@ -142,6 +142,8 @@
   let methodMenuOpen = $state(false);
   let grpcMethodMenuOpen = $state(false);
   let sendMenuOpen = $state(false);
+  let methodButton: HTMLButtonElement | undefined;
+  let sendOptionsButton = $state<HTMLButtonElement>();
   let requestComposerRef: HTMLElement | undefined = undefined;
   let grpcMethodButtonRef = $state<HTMLButtonElement | undefined>();
   let grpcMethodFilter = $state('');
@@ -173,6 +175,19 @@
     document.addEventListener('pointerdown', closeMenusOnOutsidePointerDown, true);
     return () => document.removeEventListener('pointerdown', closeMenusOnOutsidePointerDown, true);
   });
+
+  function onDocumentKeydown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.key !== 'Escape' || (!methodMenuOpen && !sendMenuOpen)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (methodMenuOpen) {
+      methodMenuOpen = false;
+      methodButton?.focus();
+    } else {
+      sendMenuOpen = false;
+      sendOptionsButton?.focus();
+    }
+  }
 
   function keepHostVisible() {
     setTimeout(() => {
@@ -262,6 +277,8 @@
   }
 </script>
 
+<svelte:document onkeydown={onDocumentKeydown} />
+
 <div class="request-composer" bind:this={requestComposerRef}>
   <div class="request-meta">
     {#if requestLocation}
@@ -292,6 +309,7 @@
     <div class="url-field" inert={!!fileDraft && !fileDraft.ready}>
       <div class="method-wrap" onfocusout={closeMethodMenuOnFocusOut}>
         <button
+          bind:this={methodButton}
           class="method-trigger {isHTTP ? methodColor(method) : 'method-trigger--protocol'}"
           class:open={methodMenuOpen}
           type="button"
@@ -530,6 +548,7 @@
         </button>
         {#if !loading}
           <button
+            bind:this={sendOptionsButton}
             class="btn-send-caret"
             class:open={sendMenuOpen}
             type="button"

@@ -3,7 +3,7 @@
   import VirtualList from './VirtualList.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import { tabListKeyboard } from '../a11y';
+  import { tabListKeyboard, trapFocus } from '../a11y';
   import { gitDiffRows } from '../gitDiffRows';
   import GitDiffView from './GitDiffView.svelte';
   import { kurloChangedFiles, otherChangedFileCount } from '../gitFiles';
@@ -1433,7 +1433,7 @@
 
   {#if expandedPanel}
     <div class="dialog-backdrop git-review-backdrop" role="presentation" onmousedown={(event) => event.target === event.currentTarget && closeExpandedPanel()}>
-      <div class="modal git-review-modal" class:conflict={expandedPanel === 'conflict'} class:output={expandedPanel === 'output'} role="dialog" aria-modal="true" aria-labelledby="git-review-title" tabindex="-1" onkeydown={(event) => event.key === 'Escape' && closeExpandedPanel()}>
+      <div class="modal git-review-modal" class:conflict={expandedPanel === 'conflict'} class:output={expandedPanel === 'output'} role="dialog" aria-modal="true" aria-labelledby="git-review-title" tabindex="-1" use:trapFocus onkeydown={(event) => event.key === 'Escape' && closeExpandedPanel()}>
         <div class="modal-head dialog-head git-review-head">
           <div>
             {#if expandedPanel === 'diff'}

@@ -44,7 +44,8 @@
   {/if}
 {/snippet}
 
-<div class="git-diff-code" class:expanded bind:this={scroller} role="region" aria-label={ariaLabel}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="git-diff-code" class:expanded bind:this={scroller} role="region" tabindex={expanded ? 0 : undefined} aria-label={ariaLabel}>
   {#if virtual}
     <VirtualList rows={items} row={diffItem} rowHeight={expanded ? 18 : 16.5} {scroller} className="git-diff-virtual" />
   {:else}

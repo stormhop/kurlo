@@ -48,6 +48,15 @@
   } = $props();
 
   let themeMenuOpen = $state(false);
+  let themeButton: HTMLButtonElement | undefined;
+
+  function onDocumentKeydown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.key !== 'Escape' || !themeMenuOpen) return;
+    event.preventDefault();
+    event.stopPropagation();
+    themeMenuOpen = false;
+    themeButton?.focus();
+  }
   const THEME_MODE_OPTIONS: { value: AppThemeMode; label: string }[] = [
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
@@ -82,6 +91,8 @@
   let storageMode = $derived(gitStatus.isRepo ? 'Git' : (workspaceMissing ? 'Missing' : 'Local'));
   let storageLabel = $derived(gitStatus.isRepo ? branchLabel : (workspaceMissing ? 'Missing folder' : 'Local storage'));
 </script>
+
+<svelte:document onkeydown={onDocumentKeydown} />
 
 <div class="status-bar">
   <div class="status-bar-left">
@@ -217,6 +228,7 @@
         </div>
       {/if}
       <button
+        bind:this={themeButton}
         class="btn btn-ghost btn-icon btn-xs layout-btn"
         class:active={themeMenuOpen}
         type="button"
