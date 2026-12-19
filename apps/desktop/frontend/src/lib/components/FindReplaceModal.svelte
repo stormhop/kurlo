@@ -2,7 +2,7 @@
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { onMount } from 'svelte';
   import { trapFocus } from '../a11y';
-  import { FIND_DEBOUNCE_MS, buildFindRegExp, expandReplacement, findInRequests, replaceMatches, type FindMatch, type FindOptions } from '../findReplace';
+  import { FIND_DEBOUNCE_MS, findInRequests, previewMatchReplacement, replaceMatches, type FindMatch, type FindOptions } from '../findReplace';
   import type { FindReplaceUndo } from '../stores/features/findReplace';
   import type { SavedRequest } from '../types/models';
   import RequestTypeBadge from './RequestTypeBadge.svelte';
@@ -44,6 +44,7 @@
     .map(request => ({ request, matches: result.matches.filter(match => match.requestId === request.id) }))
     .filter(group => group.matches.length));
   let matchedRequests = $derived(new Set(result.matches.map(match => match.requestId)).size);
+  let pending = $derived(query !== searchQuery);
 
   onMount(() => {
     setTimeout(() => findInput?.focus(), 0);
@@ -60,13 +61,7 @@
   });
 
   function previewReplacement(match: FindMatch) {
-    if (!options.regex) return replacement;
-    try {
-      const exec = new RegExp(buildFindRegExp(searchQuery, options).source, options.matchCase ? '' : 'i').exec(match.text);
-      return exec ? expandReplacement(replacement, exec) : replacement;
-    } catch {
-      return replacement;
-    }
+    return previewMatchReplacement(match, replacement, options);
   }
 
   function toggle(option: keyof FindOptions) {
@@ -74,7 +69,7 @@
   }
 
   async function apply(scope: SavedRequest[], matches?: FindMatch[]) {
-    if (busy || !searchQuery) return;
+    if (busy || !searchQuery || pending) return;
     const replaced = replaceMatches(scope, searchQuery, replacement, options, matches);
     if (replaced.error || !replaced.requests.length) {
       notice = replaced.error || 'Nothing changed: the text moved since it was found.';
@@ -128,7 +123,7 @@
       </div>
       <div class="find-replace-row">
         <input class="field field-input" bind:value={replacement} placeholder="Replace" aria-label="Replace" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
-        <button type="button" class="btn btn-primary" disabled={busy || !result.total || Boolean(result.error)} onclick={() => apply(searchable)}>
+        <button type="button" class="btn btn-primary" disabled={busy || pending || !result.total || Boolean(result.error)} onclick={() => apply(searchable)}>
           Replace all{result.total ? ` (${result.total})` : ''}
         </button>
       </div>
@@ -160,13 +155,13 @@
             <RequestTypeBadge request={group.request} variant="search" />
             <button type="button" class="btn-link find-replace-request" onclick={() => onOpenRequest(group.request.id)}>{requestLabel(group.request)}</button>
             <span class="find-replace-count">{group.matches.length}</span>
-            <button type="button" class="btn btn-ghost btn-sm" disabled={busy} onclick={() => apply([group.request])}>Replace in request</button>
+            <button type="button" class="btn btn-ghost btn-sm" disabled={busy || pending} onclick={() => apply([group.request])}>Replace in request</button>
           </div>
           {#each group.matches as match (match.key)}
             <div class="find-replace-match">
               <span class="find-replace-field">{match.fieldLabel}{match.line > 1 ? ` · line ${match.line}` : ''}</span>
               <code class="find-replace-context">{match.before}<mark class:replaced={replacement !== ''}>{match.text}</mark>{#if replacement !== ''}<ins>{previewReplacement(match)}</ins>{/if}{match.after}</code>
-              <button type="button" class="btn btn-ghost btn-sm" disabled={busy} onclick={() => apply([group.request], [match])}>Replace</button>
+              <button type="button" class="btn btn-ghost btn-sm" disabled={busy || pending} onclick={() => apply([group.request], [match])}>Replace</button>
             </div>
           {/each}
         </section>

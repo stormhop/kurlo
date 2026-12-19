@@ -17,6 +17,8 @@ export type FindMatch = {
   line: number;
   before: string;
   after: string;
+  captures: (string | undefined)[];
+  named?: Record<string, string | undefined>;
 };
 
 export type FindResult = { matches: FindMatch[]; total: number; truncated: boolean; error: string };
@@ -142,9 +144,14 @@ function escapeRegExp(source: string) {
 }
 
 export function buildFindRegExp(query: string, options: FindOptions): RegExp {
-  let source = options.regex ? query : escapeRegExp(query);
-  if (options.wholeWord) source = `(?<![A-Za-z0-9_])(?:${source})(?![A-Za-z0-9_])`;
-  return new RegExp(source, options.matchCase ? 'g' : 'gi');
+  const source = options.regex ? query : escapeRegExp(query);
+  const flags = options.matchCase ? 'g' : 'gi';
+  if (!options.wholeWord) return new RegExp(source, flags);
+  try {
+    return new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_])(?:${source})(?![\\p{L}\\p{N}\\p{M}_])`, `${flags}u`);
+  } catch {
+    return new RegExp(`(?<![\\w\\u00C0-\\u1FFF\\u2C00-\\uD7FF])(?:${source})(?![\\w\\u00C0-\\u1FFF\\u2C00-\\uD7FF])`, flags);
+  }
 }
 
 function forEachMatch(value: string, re: RegExp, visit: (match: RegExpExecArray) => boolean | void) {
@@ -208,6 +215,8 @@ export function findInRequests(requests: SavedRequest[], query: string, options:
           start,
           end,
           text: match[0],
+          captures: [...match],
+          ...(match.groups ? { named: { ...match.groups } } : {}),
           ...lineContext(field.value, start, end, lineAt(start)),
         });
       });
@@ -229,6 +238,12 @@ export function expandReplacement(template: string, match: RegExpExecArray): str
     }
     return whole;
   });
+}
+
+export function previewMatchReplacement(match: FindMatch, replacement: string, options: FindOptions): string {
+  if (!options.regex) return replacement;
+  const exec = Object.assign([...match.captures], { index: match.start, input: '', groups: match.named }) as unknown as RegExpExecArray;
+  return expandReplacement(replacement, exec);
 }
 
 function replaceInValue(value: string, re: RegExp, replacement: string, options: FindOptions, onlyAt?: number) {

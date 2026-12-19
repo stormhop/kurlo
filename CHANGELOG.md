@@ -40,6 +40,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Large numbers in JSON.** **Beautify** and the formatted response view keep numbers and strings exactly as written, so IDs above 2^53 such as `12345678901234567890` are no longer rounded in the request body you send or in the response you read.
 - **Shortcuts behind dialogs.** While Settings, the command palette or another dialog is open, request shortcuts such as `Cmd/Ctrl+L`, `Cmd/Ctrl+B`, `Cmd/Ctrl+S` and `Cmd/Ctrl+W` no longer act on the request behind it, so typing in a dialog can no longer overwrite the saved URL. Opening the documentation from the palette with `Cmd/Ctrl+Enter` no longer sends the active request too.
 - **Request history.** Responses from several requests that finish at the same time are all kept, instead of some history entries reopening without their body.
+- **Find and replace.** **Whole word** respects Cyrillic, accented and other non-Latin letters. **Replace** buttons wait until the results match what you typed, and the regex preview shows the same text the replacement writes, including lookbehind and named groups.
 
 ## [3.3.3] - 2026-12-16
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_REQUEST_SETTINGS, mkRow } from '../lib/constants';
-import { expandReplacement, findFields, findInRequests, replaceMatches, type FindOptions } from '../lib/findReplace';
+import { expandReplacement, findFields, findInRequests, previewMatchReplacement, replaceMatches, type FindOptions } from '../lib/findReplace';
 import { parseGraphQLPayload, serializeGraphQLPayload } from '../lib/graphql';
 import type { SavedRequest } from '../lib/types/models';
 import { emptyAuthState } from '../lib/utils';
@@ -114,6 +114,29 @@ describe('find and replace', () => {
 
     const moved = { ...second, start: second.start + 1, end: second.end + 1 };
     expect(replaceMatches([req], 'a', 'b', { ...plain, matchCase: true }, [moved]).replaced).toBe(0);
+  });
+
+  it('treats letters of every script as part of a whole word', () => {
+    const req = request('r1', { requestNotes: 'кот котик Котёнок' });
+    const whole = { ...plain, wholeWord: true };
+    expect(findInRequests([req], 'кот', whole).total).toBe(1);
+    expect(replaceMatches([req], 'кот', 'пёс', whole).requests[0].requestNotes).toBe('пёс котик Котёнок');
+    expect(findInRequests([request('r2', { requestNotes: 'café cafés' })], 'caf', whole).total).toBe(0);
+    expect(findInRequests([request('r3', { requestNotes: 'id_1 id' })], 'id', whole).total).toBe(1);
+    expect(findInRequests([request('r4', { requestNotes: 'a-b a\\-b' })], 'a\\-b', { ...whole, regex: true }).error).toBe('');
+  });
+
+  it('previews a regex replacement with the groups and context of the real match', () => {
+    const req = request('r1', { requestNotes: 'xid=1 id=2' });
+    const options = { ...plain, regex: true };
+    const found = findInRequests([req], '(?<=x)id=(\\d)', options);
+    expect(found.total).toBe(1);
+    expect(previewMatchReplacement(found.matches[0], 'key=$1', options)).toBe('key=1');
+    const replaced = replaceMatches([req], '(?<=x)id=(\\d)', 'key=$1', options, found.matches);
+    expect(replaced.requests[0].requestNotes).toBe('xkey=1 id=2');
+    const named = findInRequests([req], 'id=(?<n>\\d)', options);
+    expect(previewMatchReplacement(named.matches[1], '$<n>!', options)).toBe('2!');
+    expect(previewMatchReplacement(named.matches[1], '$<n>!', plain)).toBe('$<n>!');
   });
 
   it('expands capture groups only in regex mode', () => {

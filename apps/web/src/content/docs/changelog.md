@@ -46,6 +46,7 @@ shorter.
 - **Beautify** and the formatted JSON response keep large numbers exactly, so IDs above 2^53 are no longer rounded.
 - Request shortcuts no longer act on the request behind Settings, the command palette or other dialogs, and `Cmd/Ctrl+Enter` on the palette's documentation entry no longer sends the request.
 - History keeps the stored response of every request when several finish at once.
+- Find and replace treats non-Latin letters as part of a whole word, waits for the results to update before replacing and previews regex replacements accurately.
 
 ## 3.3.3
 

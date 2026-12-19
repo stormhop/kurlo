@@ -452,6 +452,32 @@ test.describe('Audit followup regressions', () => {
     await expect(page.getByRole('button', { name: 'Workspace switcher' })).toContainText('Workspace-14');
   });
 
+  test('replaces only what the find results show while the query is still settling', async ({ page }) => {
+    await installKurloBridge(page, '', undefined, undefined, {
+      collections: [collection],
+      requests: [request('audit-fr-1', 'Orders', 'https://staging.audit.test/v1/orders'), request('audit-fr-2', 'Users', 'https://staging.audit.test/v1/users')],
+    });
+    await page.goto('/');
+    await collectionRow(page, 'Audit').getByLabel('Collection menu').click();
+    await page.getByRole('button', { name: 'Find and replace…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Find and replace' });
+    const find = dialog.getByLabel('Find', { exact: true });
+    const replaceAll = dialog.getByRole('button', { name: /^Replace all/ });
+    await find.fill('staging');
+    await dialog.getByLabel('Replace', { exact: true }).fill('prod');
+    await expect(replaceAll).toHaveText('Replace all (2)');
+    await find.fill('orders');
+    await expect(replaceAll).toBeDisabled();
+    await expect(replaceAll).toHaveText('Replace all (1)');
+    await expect(replaceAll).toBeEnabled();
+    await replaceAll.click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Users' }).first().click();
+    await expect(page.getByLabel('Request URL')).toHaveValue('https://staging.audit.test/v1/users');
+    await page.getByRole('button', { name: 'Orders' }).first().click();
+    await expect(page.getByLabel('Request URL')).toHaveValue('https://staging.audit.test/v1/prod');
+  });
+
   for (const kind of ['error', 'sse', 'mcp', 'grpc']) {
     test(`retains a background ${kind} result in its source tab`, async ({ page }) => {
       const source = { ...request('source', 'Source', 'https://audit.test/source'), requestType: kind === 'grpc' || kind === 'mcp' ? kind : 'http', mcpMethod: 'tools/call', mcpName: 'audit', mcpArguments: '{}', grpcMethod: 'audit.Service/Call', bodyContent: '{}' };
