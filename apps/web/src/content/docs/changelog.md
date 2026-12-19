@@ -18,7 +18,7 @@ shorter.
 
 - The [Windows installer and uninstaller](/docs/getting-started/installation/windows/) follow your system theme. Choose the folder and desktop shortcut or retry a failed WebView2 installation. Uninstalling keeps your workspaces and settings.
 - Install the [signed and notarized macOS app](/docs/getting-started/installation/macos/) without a Gatekeeper exception. Automatic updates include the same notarized app.
-- The [Postman import report](/docs/guides/import-export/postman/#check-the-import-report) recognizes Vault keys with escaped quotes or backslashes and shows the import time in 24-hour format. Filter skipped items, unsupported script calls and settings without autocorrect.
+- The [Postman import report](/docs/guides/import-export/postman/#check-the-import-report) recognizes Vault keys with escaped quotes or backslashes and shows the import time in 24-hour format. Filter skipped items, unsupported script calls and settings without autocorrect. Issue counts and selected issues stay readable in every theme.
 - Link environment variables to [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by ID and field in the app and CI.
 - Disable update checks centrally with `KURLO_DISABLE_UPDATES=1` or `policy.json` (`{"disableUpdates": true}`), or serve signed updates from an internal mirror, for [air-gapped and restricted networks](/docs/getting-started/installation/air-gapped/).
 - Trust a corporate CA for internal servers in [Settings → Certificates](/docs/guides/settings/certificates/) or for every user through `policy.json`.

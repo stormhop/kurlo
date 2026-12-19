@@ -1,3 +1,4 @@
+import { ALL_THEMES, applyTheme, lowContrastText } from './support/contrast';
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -248,4 +249,17 @@ test('keeps import controls visible at 150% and scrolls through 300 Postman issu
   await expect(issues.getByRole('button')).toHaveCount(1);
   await expect(detail).toContainText('Order 154');
   expect(await page.evaluate(() => window.__kurloE2E.sentRequests)).toHaveLength(0);
+});
+
+test('keeps the issue count and selected Postman issue readable in every theme', async ({ page }) => {
+  await importJson(page, { info: { name: 'Orders' }, item: [
+    { ...item('Get order'), event: [{ listen: 'test', script: { exec: ['pm.visualizer.set("Order");'] } }] },
+  ] });
+  await expect(report(page).locator('.postman-report-issue.selected')).toBeVisible();
+  await expect(report(page).getByRole('button', { name: 'Issues 1' })).toBeVisible();
+  for (const { theme, variant } of ALL_THEMES) {
+    await applyTheme(page, theme, variant);
+    expect(await lowContrastText(page, '.postman-report-tabs b'), variant).toEqual([]);
+    expect(await lowContrastText(page, '.postman-report-issue.selected'), variant).toEqual([]);
+  }
 });

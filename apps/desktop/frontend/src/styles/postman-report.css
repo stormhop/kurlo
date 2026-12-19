@@ -32,7 +32,7 @@
 .postman-report-tabs > button { position: relative; display: flex; align-items: center; gap: var(--space-2); height: 2.5rem; padding: 0 var(--space-1); color: var(--text-2); border-radius: 0; }
 .postman-report-tabs > button.active { color: var(--text); }
 .postman-report-tabs > button.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 0.125rem; content: ''; background: var(--accent); }
-.postman-report-tabs b { padding: 0 var(--space-1-5); color: var(--accent-text); background: var(--accent-dim); border-radius: var(--radius-sm); }
+.postman-report-tabs b { padding: 0 var(--space-1-5); color: var(--text); background: var(--accent-dim); border-radius: var(--radius-sm); }
 .postman-report-search { display: flex; align-items: center; gap: var(--space-2); width: 15rem; height: var(--control-md); margin: 0 0 var(--space-1) auto; padding: 0 var(--space-2); color: var(--text-2); background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .postman-report-search input { min-width: 0; width: 100%; color: var(--text); background: transparent; border: 0; outline: 0; }
 .postman-report-content { display: grid; min-height: 0; grid-template-columns: minmax(15rem, 38%) minmax(0, 1fr); }
@@ -44,7 +44,7 @@
 .postman-report-group[data-kind='unsupported'],.postman-report-group[data-kind='failed'] { color: var(--danger-text); }
 .postman-report-group[data-kind='review'] { color: var(--warning); }
 .postman-report-issue { position: relative; display: flex; align-items: flex-start; flex-direction: column; justify-content: center; width: 100%; height: 3.125rem; gap: var(--space-1); padding: 0 var(--space-2); text-align: left; color: var(--text); background: transparent; border: 0; border-radius: var(--radius-md); cursor: pointer; }
-.postman-report-list .btn.postman-report-issue.selected { color: var(--accent-text); background: var(--accent-dim); }
+.postman-report-list .btn.postman-report-issue.selected { color: var(--accent-badge-text); background: var(--accent-dim); }
 .postman-report-issue strong { overflow: hidden; max-width: 100%; font-weight: var(--weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
 .postman-report-issue small { max-width: 100%; overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
 .postman-report-detail { min-width: 0; overflow: auto; padding: var(--space-4); }
