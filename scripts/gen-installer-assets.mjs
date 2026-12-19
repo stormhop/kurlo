@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -38,6 +38,29 @@ async function bmp(input, path) {
 }
 
 const windows = join(build, 'windows/installer/assets');
+const panorama = join(build, 'windows/installer/panorama/art');
+const frontend = join(root, 'apps/desktop/frontend/src/lib');
+mkdirSync(panorama, { recursive: true });
+copyFileSync(join(frontend, 'assets/about-night.webp'), join(panorama, 'night.webp'));
+const shapes = readFileSync(join(frontend, 'bird.ts'), 'utf8');
+const shape = name => shapes.match(new RegExp(name + " =\\s*'([^']+)'"))[1];
+const bird = (i) => `<g transform="translate(${i * 232 - 88} -116) scale(.4)">
+  ${i ? `<g transform="translate(495 752) rotate(-5)">
+    <rect x="-62" width="124" height="82" rx="6" fill="#f7f3ea" stroke="#d9cfb8" stroke-width="4"/>
+    <path d="M-62 2L0 44L62 2" fill="none" stroke="#b9ad93" stroke-width="6"/>
+  </g>` : ''}
+  <g fill="#8f98ff">
+    <rect x="450" y="640" width="24" height="95" rx="12"/>
+    <rect x="516" y="640" width="24" height="95" rx="12"/>
+    <path d="${shape('BIRD_BODY')}"/>
+  </g>
+  <path d="${shape('BIRD_STRIPE')}" fill="none" stroke="#c4caff" stroke-width="34" stroke-linecap="round"/>
+  <circle cx="660" cy="366" r="19" fill="white"/>
+  <path d="${shape('BIRD_WING')}" fill="#c4caff" transform="rotate(${i ? -10 + (i - 1) * 6.5 : 0} 574 502)"/>
+</g>`;
+await sharp(svg(2320, 224, Array.from({ length: 10 }, (_, i) => bird(i)).join('')))
+  .png().toFile(join(panorama, 'bird.png'));
+if (process.argv.includes('--panorama')) process.exit(0);
 const darwin = join(build, 'darwin/assets');
 mkdirSync(windows, { recursive: true });
 mkdirSync(darwin, { recursive: true });

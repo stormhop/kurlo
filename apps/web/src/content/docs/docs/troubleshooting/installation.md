@@ -19,6 +19,10 @@ Discard the downloaded copy and download the DMG again. Check its SHA-256 hash a
 
 Confirm the installer or the portable app came from the official release repository and verify its SHA-256 checksum, then click **More info** → **Run anyway**. Neither the NSIS installer nor the portable `.exe` is currently Authenticode-signed. In-app updater binaries are separately verified by SHA-256 and minisign before installation.
 
+## WebView2 setup paused on Windows
+
+Kurlo needs Microsoft Edge WebView2. If setup pauses, check your internet connection and select **Try again**. On a managed PC, ask your administrator to install the [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) and run the Kurlo installer again.
+
 ## Linux: AppImage won't launch
 
 The most common cause is a missing executable bit:

@@ -8,7 +8,7 @@ description: "Choose an installer, MSIX package, or portable build."
 <div class="kurlo-tiles">
   <div class="kurlo-tile">
     <span class="kurlo-tile-title">Installer (recommended)</span>
-    <span class="kurlo-tile-text"><code>kurlo-&lt;version&gt;-windows-amd64-installer.exe</code> installs for you alone into <code>%LOCALAPPDATA%\Programs\Kurlo</code>. No administrator rights, and the in-app updater can replace the app later.</span>
+    <span class="kurlo-tile-text">The installer sets up Kurlo for your Windows account. The default folder is <code>%LOCALAPPDATA%\Programs\Kurlo</code>. It needs no administrator rights and lets Kurlo update itself.</span>
   </div>
   <div class="kurlo-tile">
     <span class="kurlo-tile-title">MSIX package</span>
@@ -20,6 +20,14 @@ description: "Choose an installer, MSIX package, or portable build."
   </div>
 </div>
 
+Open the file ending in `-installer.exe` and select **Install** to accept the defaults. To use another location, select **Change…** and choose a parent folder you can write to. Check the displayed path before installing. Clear **Create a desktop shortcut** if you only want a Start menu entry. Select **Launch Kurlo** when setup finishes.
+
 The portable app adds no Start menu entry and keeps your workspaces and settings in your user profile, in the same place as an installed Kurlo, so the two share data. It needs the Microsoft Edge WebView2 Runtime, which Windows 11 and up-to-date Windows 10 already include; the installer adds it when it is missing. Releases up to 3.0.4 publish the same program as `kurlo-windows-amd64.exe`.
 
 If an older copy installed for all users in Program Files is found, the installer offers to remove it; Windows asks for permission once for that, and your data is kept. SmartScreen may warn because the installer is not Authenticode-signed yet. The MSIX package is signed only when the release job had the publisher certificate; an unsigned package needs extra trust setup before Windows installs it.
+
+## Uninstall Kurlo
+
+If you used the installer, close Kurlo and select **Uninstall** for Kurlo in **Windows Settings → Apps**. You can also open `uninstall.exe` in the installation folder. Check the path, then select **Uninstall**. If the app is still running, close it and select **Try again**.
+
+The uninstaller removes the app and its shortcuts. Your workspaces, settings and unrelated files in the installation folder stay on the PC.

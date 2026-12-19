@@ -9,6 +9,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **New Windows installer and uninstaller.** Both follow your Windows theme. Choose the install folder and desktop shortcut on one screen, see file progress and retry a failed WebView2 installation. When uninstalling, review the folder and retry if Kurlo is still open. Your workspaces, settings and other files stay on the PC.
 - **Signed macOS releases.** Kurlo and its disk image are signed with Developer ID and notarized by Apple. The app in the automatic update also includes the notarization ticket.
 - **Postman import report.** Review what was saved or skipped after importing Postman v2 JSON or v3 folders. Review Vault references, including keys with escaped quotes or backslashes. Filter issues without autocorrect and jump to the affected scripts, auth, settings and variables. Reopen the last report in each workspace, check the import time in 24-hour format and copy a summary without names or values.
 - **Passwork.** Link environment variables to a password, login or custom field by item ID in the app and use the same links in CI.

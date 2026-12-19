@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- The [Windows installer and uninstaller](/docs/getting-started/installation/windows/) follow your system theme. Choose the folder and desktop shortcut or retry a failed WebView2 installation. Uninstalling keeps your workspaces and settings.
 - Install the [signed and notarized macOS app](/docs/getting-started/installation/macos/) without a Gatekeeper exception. Automatic updates include the same notarized app.
 - The [Postman import report](/docs/guides/import-export/postman/#check-the-import-report) recognizes Vault keys with escaped quotes or backslashes and shows the import time in 24-hour format. Filter skipped items, unsupported script calls and settings without autocorrect.
 - Link environment variables to [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by ID and field in the app and CI.
