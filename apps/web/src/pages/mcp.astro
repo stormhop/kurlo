@@ -14,9 +14,9 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
 const pageUrl = new URL('mcp/', site).href;
 
 const title = 'MCP client for testing MCP servers — Kurlo';
-const description = 'Kurlo is a free desktop MCP client: discover a server’s tools, call them with arguments from their schema, and read the raw JSON-RPC exchange. It is also an MCP server that lets your AI agent run and write your API requests.';
+const description = 'Kurlo is a free desktop MCP client: discover a server’s tools, call them with arguments from their schema, and read the raw JSON-RPC exchange, over HTTP or with a local server started as a command. It is also an MCP server that lets your AI agent run and write your API requests.';
 
-const terms = /(tools\/call|resources\/read|prompts\/get|subscriptions\/listen|structuredContent|outputSchema|x-mcp-header|Mcp-Session-Id|initialize|pm\.\*|pm\.test|npx some-server|--read-only|\[secret\]|list_requests|get_request|list_environments|list_history|get_history_entry|run_request|run_collection|send_request|import_preview|import_apply|--project-root|search_code|start_load_test|compare_load_runs|start_mock_server|mock_server_log|create_collection|save_request|delete_request|save_example|set_variable|generate_tests|diagnose_last_failure|git_status|git_diff|git_commit|git_push|pull_request_url|sync_collection|cover_endpoint|debug_last_failure|kurlo mcp|@kurlo\/cli|dev\.kurlo\/kurlo)/g;
+const terms = /(tools\/call|resources\/read|prompts\/get|subscriptions\/listen|structuredContent|outputSchema|x-mcp-header|Mcp-Session-Id|initialize|pm\.\*|pm\.test|npx some-server|--read-only|\[secret\]|list_requests|get_request|list_environments|list_globals|check_openapi_sync|code_snippet|patch_request|apply_changes|save_docs|git_create_branch|list_captured|get_captured|check_captured_openapi|create_captured_collection|--capture-har|list_history|get_history_entry|run_request|run_collection|send_request|import_preview|import_apply|--project-root|search_code|start_load_test|compare_load_runs|start_mock_server|mock_server_log|create_collection|save_request|delete_request|save_example|set_variable|generate_tests|diagnose_last_failure|git_status|git_diff|git_commit|git_push|pull_request_url|sync_collection|cover_endpoint|debug_last_failure|kurlo mcp|@kurlo\/cli|dev\.kurlo\/kurlo)/g;
 
 const clientAbilities = [
   { title: 'Discover', text: 'Press Discover and Kurlo shows the server’s name, version, tools, resources and prompts. It only asks for the capabilities the server declares.' },
@@ -25,16 +25,17 @@ const clientAbilities = [
   { title: 'Notifications', text: 'The progress and log notifications a streamed answer carried before its result.' },
   { title: 'Spec checks', text: 'A tool whose structuredContent does not match its own outputSchema is flagged, and a tool whose x-mcp-header annotations the specification forbids is named with the reason instead of quietly hidden.' },
   { title: 'Old and new servers', text: 'Kurlo tries the stateless 2026-07-28 revision first. Servers on 2025-11-25, 2025-06-18 or 2025-03-26 get a session with initialize and Mcp-Session-Id, and the panel names the revision.' },
+  { title: 'Local servers too', text: 'Start a server as a command, such as npx some-server, with its own Env. Its stderr shows in Server log, the process stays up between calls, and Restart server starts it fresh.' },
   { title: 'Saved like any request', text: 'An MCP call lives in your collection as YAML in Git, with environment variables, pm.* pre-request and test scripts, auth, proxy and client certificates.' },
 ];
 
 const agentTools = [
   { title: 'Capture', text: 'With --capture-har, list_captured finds observed endpoints and get_captured reads an exchange with headers, bodies and timings. check_captured_openapi compares the capture to a saved specification. create_captured_collection builds request templates for one host.' },
-  { title: 'Read', text: 'list_requests, get_request, list_environments, and list_history with get_history_entry for the requests you just sent from the app. diagnose_last_failure says why one failed.' },
+  { title: 'Read', text: 'list_requests, get_request, list_environments and list_globals, and list_history with get_history_entry for the requests you just sent from the app. diagnose_last_failure says why one failed, check_openapi_sync compares a collection with its spec, and code_snippet writes the call in 14 languages.' },
   { title: 'Run', text: 'run_request sends saved HTTP, GraphQL, unary gRPC, MCP and AI requests. Use run_collection for data-driven runs, start_load_test and compare_load_runs for k6, or start_mock_server and mock_server_log to serve examples.' },
-  { title: 'Write', text: 'create_collection, save_request, delete_request, save_example and set_variable change the same YAML files the app writes. generate_tests turns a response into status and JSON schema tests.' },
+  { title: 'Write', text: 'create_collection, save_request, patch_request, delete_request, save_example and set_variable change the same YAML files the app writes, and apply_changes sends a batch for one review. generate_tests turns a response into status and JSON schema tests, and save_docs writes request docs.' },
   { title: 'Project and imports', text: 'Connect source with --project-root and find routes with search_code. Review the workspace diff with import_preview before saving a collection with import_apply.' },
-  { title: 'Git', text: 'git_status and git_diff show what changed in the workspace files, git_commit commits only those files, git_push pushes when you ask, and pull_request_url opens the pull request page.' },
+  { title: 'Git', text: 'git_status and git_diff show what changed in the workspace files, git_create_branch starts a branch, git_commit commits only those files, git_push pushes when you ask, and pull_request_url opens the pull request page.' },
   { title: 'Prompts', text: 'sync_collection adds a request with tests for every route in your code the collection lacks, cover_endpoint does it for one, and debug_last_failure explains your last failed request.' },
   { title: 'Guardrails', text: 'Secrets reach your API but come back to the model as [secret]. Environments marked protected are refused, and --read-only leaves out every write tool.' },
 ];
@@ -154,10 +155,6 @@ const ldJson = structuredData({
     <ul class="k-chips" aria-label="Works with">
       {clients.map(client => <li>{client}</li>)}
     </ul>
-    <figure class="k-video k-video-wide" style="margin-top: 3rem">
-      <video src={href('media/agent-demo.mp4')} poster={href('media/agent-demo.jpg')} width="1600" height="1214" autoplay muted loop playsinline preload="metadata" data-motion aria-label="Claude Code adds tests to a Kurlo collection over MCP, finds that an order total ignores quantity, fixes the server and runs the collection again while the tests appear in Kurlo"></video>
-    </figure>
-    <p class="k-caption">A real run, sped up 4×. Claude Code gets one prompt, writes the tests over <code>kurlo mcp</code>, finds that the order total ignores quantity and fixes the server. The tests appear in Kurlo as they are saved.</p>
     <div class="k-tool-groups">
       {agentTools.map(item => (
         <div>
@@ -206,7 +203,6 @@ const ldJson = structuredData({
     <script is:inline>
       (() => {
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (still) document.querySelectorAll('video[data-motion]').forEach(video => { video.removeAttribute('autoplay'); video.pause(); video.controls = true; });
 
         const tools = [
           { name: 'search_orders', about: 'Find orders by status', args: { status: 'refunded', limit: 2 }, ms: 112,

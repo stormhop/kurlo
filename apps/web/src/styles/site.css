@@ -1334,34 +1334,6 @@ code {
   text-underline-offset: 3px;
 }
 
-.k-video {
-  width: 100%;
-  max-width: 40rem;
-  margin: 0;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--con);
-  box-shadow: 0 30px 60px -30px rgba(10, 10, 40, 0.7);
-}
-
-.k-video video {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.k-video-wide {
-  max-width: none;
-  border: 1px solid var(--line);
-}
-
-.k-caption {
-  max-width: 44rem;
-  margin: 1rem 0 0;
-  color: var(--ink-3);
-  font-size: 0.875rem;
-}
-
 .k-vs-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));

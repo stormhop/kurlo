@@ -16,8 +16,8 @@ const site = Astro.site ? new URL(base, Astro.site).toString() : base;
 const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
 
 const title = 'Kurlo — free, open-source API client and Postman alternative';
-const description = 'A free, open-source desktop API client for HTTP, GraphQL, gRPC streams, Kafka, MQTT, SOAP, WebSocket, Socket.IO, SSE, MCP and AI requests. Link variables to Vault, 1Password, AWS, Google Cloud or Azure secret managers, and let the Kurlo agent with any model, Claude Code or Codex run your requests, explain failures and write tests, asking before every change. Saved as YAML in your repo. No account, no cloud, no telemetry.';
-const terms = /(\?wsdl|op:\/\/|pm\.sendRequest|pm\.response\.llm\(\)|kurlo run|kurlo mcp|pm\.\*|\[secret\]|\.proto|\bGET\b|\bHEAD\b|\bOPTIONS\b)/g;
+const description = 'A free, open-source desktop API client for HTTP, GraphQL, gRPC streams, Kafka, MQTT, SOAP, WebSocket, Socket.IO, SSE, MCP and AI requests. Capture browser traffic, browse the OpenAPI specs you depend on, link variables to Vault, 1Password, AWS, Google Cloud, Azure or Passwork, and let the Kurlo agent with any model, Claude Code or Codex run your requests, explain failures and write tests, asking before every change. Saved as YAML in your repo. No account, no cloud, no telemetry.';
+const terms = /(policy\.json|pm\.execution\.setNextRequest\(\)|\?wsdl|op:\/\/|pm\.sendRequest|pm\.response\.llm\(\)|kurlo run|kurlo mcp|pm\.\*|\[secret\]|\.proto|\bGET\b|\bHEAD\b|\bOPTIONS\b)/g;
 
 const wires = [
   {
@@ -130,6 +130,22 @@ const features = [
     visual: 'yaml',
   },
   {
+    title: 'Catch the real traffic.',
+    text: 'Point a browser at Capture and every call your app makes lands in Kurlo. Decrypt HTTPS for the hosts you pick, map a response to a local file or rewrite it, and turn what you caught into saved requests, examples or a HAR file.',
+    link: 'docs/guides/capture-proxy/',
+    linkLabel: 'Capture proxy guide',
+    plate: 'b',
+    visual: 'capture',
+  },
+  {
+    title: 'Know the specs you depend on.',
+    text: 'List the OpenAPI specs your workspace uses, from a Git repository, a URL or a file, pinned to a version, tag or branch. Read them as a reference with schemas and Try it, and hear when a new version changes the contract.',
+    link: 'docs/guides/openapi-sync/api-specs/',
+    linkLabel: 'API specs guide',
+    plate: 'a',
+    visual: 'specs',
+  },
+  {
     title: 'Or hand it to your terminal.',
     text: 'Prefer to stay in Claude Code, Codex or Cursor? kurlo mcp gives them the same tools: run saved requests, write new ones with tests, read the response you just got. Tokens reach your API, never the model.',
     link: 'mcp/',
@@ -173,6 +189,10 @@ const features = [
 
 const also = [
   { title: 'Postman moves in', text: 'Import Postman v2 JSON, v3 folders, Insomnia, Bruno, OpenAPI, HAR, or cURL. Common pm.* tests carry over.', link: 'docs/getting-started/migrating/' },
+  { title: 'Two at once', text: 'Open a second request to the side and compare them, or copy from one into the other.', link: 'docs/guides/settings/start-and-tabs/#two-requests-side-by-side' },
+  { title: 'Picks the next step', text: 'pm.execution.setNextRequest() branches or loops a collection run, in the app, in kurlo run and over MCP.', link: 'docs/guides/collection-runner/execution/#choose-the-next-request' },
+  { title: 'Says what moved in', text: 'After a Postman import, a report lists what was saved, what was skipped and which scripts or Vault links need a look.', link: 'docs/guides/import-export/postman/#check-the-import-report' },
+  { title: 'Fits a locked-down network', text: 'One policy.json turns off updates or points them at an internal mirror, and adds your company’s CA certificates.', link: 'docs/getting-started/installation/air-gapped/' },
   { title: 'Folders set the rules', text: 'Headers, auth, scripts and tests on a folder apply to every request inside it.', link: 'docs/guides/collection-defaults/folders/' },
   { title: 'Finishes your URLs', text: 'Completes URLs from history and saved requests, and the next JSON key from your examples.', link: 'docs/guides/request-types/http/#suggestions-while-you-type' },
   { title: 'Environments that inherit', text: 'Staging takes what it does not set from Base, and one table shows every variable in every environment.', link: 'docs/guides/environments/manage/#inheriting-from-another-environment' },
@@ -198,6 +218,8 @@ const parts = [
   { part: 'Realtime', details: 'WebSocket, Socket.IO and SSE sessions.', status: 'Yes', tone: 'yes' },
   { part: 'AI requests', details: 'OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio and any compatible API.', status: 'Yes', tone: 'yes' },
   { part: 'MCP servers', details: 'Streamable HTTP, every revision since 2025-03-26, and local servers over stdio.', status: 'Yes', tone: 'yes' },
+  { part: 'Capture proxy', details: 'HTTP and HTTPS traffic from a browser or device, Map local and Rewrite rules, HAR in and out.', status: 'Yes', tone: 'yes' },
+  { part: 'API specs', details: 'OpenAPI from Git, a URL or a file, pinned to a version, tag or branch, with a reference, Try it and OpenAPI sync.', status: 'Yes', tone: 'yes' },
   { part: 'Load tests', details: 'k6 under the hood: run locally, export a script or use the CLI.', status: 'Yes', tone: 'yes' },
   { part: 'Mock server', details: 'Saved examples served on localhost, with a request log.', status: 'Yes', tone: 'yes' },
   { part: 'CI', details: 'kurlo run with JUnit and JSON reports, from npm as @kurlo/cli.', status: 'Yes', tone: 'yes' },
@@ -206,7 +228,8 @@ const parts = [
   { part: 'Git', details: 'Clone, branch, commit, pull, push and open a pull request without leaving the app.', status: 'Yes', tone: 'yes' },
   { part: 'Account', details: 'There is no Kurlo server to have one on.', status: 'None', tone: 'yes' },
   { part: 'Telemetry', details: 'Update checks ask GitHub for one file. That’s it.', status: 'None', tone: 'yes' },
-  { part: 'Platforms', details: 'macOS 15+, Windows 10+ on x64 and Arm64, Linux x64.', status: 'Yes', tone: 'yes' },
+  { part: 'Managed machines', details: 'policy.json or environment variables to turn off updates, use an internal mirror and add CA certificates.', status: 'Yes', tone: 'yes' },
+  { part: 'Platforms', details: 'macOS 15+ signed and notarized, Windows 10+ on x64 and Arm64, Linux x64.', status: 'Yes', tone: 'yes' },
 ];
 
 const faq = [
@@ -217,8 +240,9 @@ const faq = [
   { q: 'Do I need an account?', a: 'No. There is no Kurlo server, so there is nothing to sign in to.' },
   { q: 'What does it collect?', a: 'Nothing. On launch it asks GitHub whether a newer release exists, with no usage data in the request. Everything else goes only where you send it.', link: 'privacy/' },
   { q: 'Does my agent see my tokens?', a: 'No. Secrets reach your API, but the agent sees [secret]. Environments you protect are off limits to it entirely.', link: 'docs/guides/mcp-server/' },
-  { q: 'Coming from Postman?', a: 'Drop a v2.1 JSON export or a v3 Native Git collection folder into Kurlo. Use v3 to bring native gRPC requests.', link: 'docs/getting-started/migrating/postman/' },
-  { q: 'Why does macOS ask before opening Kurlo?', a: 'macOS asks for confirmation the first time you open a downloaded app. If it says it cannot verify Kurlo, check the download before opening it.', link: 'docs/getting-started/installation/macos/' },
+  { q: 'Coming from Postman?', a: 'Drop a v2.1 JSON export or a v3 Native Git collection folder into Kurlo. Use v3 to bring native gRPC requests. A report then shows what was saved and what needs a look.', link: 'docs/getting-started/migrating/postman/' },
+  { q: 'Can our IT team roll it out?', a: 'Yes. Kurlo needs no account to manage. A policy.json file turns off updates or serves them from an internal mirror, adds your CA certificates, and every release is signed so you can verify it.', link: 'docs/getting-started/installation/air-gapped/' },
+  { q: 'Is the macOS app signed?', a: 'Yes. Kurlo and its disk image are signed with Developer ID and notarized by Apple, and so is every automatic update.', link: 'docs/getting-started/installation/macos/' },
 ];
 
 const kurloApp = apps[0];
@@ -324,7 +348,7 @@ const ldJson = structuredData({
     <div class="k-features-head">
       <p class="k-label">Everything around the request</p>
       <h2 class="k-display" id="features-title">Not just Send.</h2>
-      <p class="k-sub">An agent, your vaults, load tests, mocks and CI, in the same app and the same YAML.</p>
+      <p class="k-sub">An agent, your vaults, captured traffic, specs, load tests, mocks and CI, in the same app and the same YAML.</p>
     </div>
     {features.map((feature, i) => (
       <article class={`k-feature ${i % 2 ? 'k-feature-flip' : ''}`}>
@@ -384,6 +408,28 @@ Cursor        <span class="ok">added</span>
   <span class="dim">⎿</span> 11 passed, <span class="err">1 failed</span>
 <b class="ok">●</b> kurlo · run_request <span class="dim">Create order</span>
   <span class="dim">⎿</span> <span class="ok">201</span> · tests 3/3</pre>
+            </figure>
+          )}
+          {feature.visual === 'capture' && (
+            <figure class="k-card">
+              <figcaption><span>Capture · shop.test</span><span class="k-live-dot">Recording</span></figcaption>
+<pre><span class="ok">GET</span>  /orders             <span class="ok">200</span>  12 ms
+<span class="ok">GET</span>  /orders/184         <span class="ok">200</span>  15 ms
+<span class="ok">POST</span> /orders/184/payment <span class="ok">202</span>  23 ms
+<span class="dim">TLS</span>  cdn.test:443        <span class="dim">tunnel</span>
+<span class="ok">GET</span>  /orders/184/receipt <span class="err">404</span>  31 ms</pre>
+              <div class="k-out"><span class="dim">Map local · receipt → receipt.json</span><span><b class="ok">Save as request</b> · Export HAR</span></div>
+            </figure>
+          )}
+          {feature.visual === 'specs' && (
+            <figure class="k-card">
+              <figcaption><span>API specs · Billing</span><span>git · v2.4.0</span></figcaption>
+<pre><span class="k">Billing API</span> <span class="dim">· contracts/billing.yaml</span>
+├─ <span class="ok">GET</span>  /invoices          <span class="dim">2 requests</span>
+├─ <span class="ok">POST</span> /invoices          <span class="dim">1 request</span>
+├─ <span class="ok">POST</span> /invoices/&#123;id&#125;/pay <span class="err">none</span>
+└─ <span class="k">Schemas</span> Invoice · Money · Error</pre>
+              <div class="k-out"><span class="dim">v2.5.0 is out · 1 operation changed</span><span><b class="ok">Review</b> · Stay on v2.4.0</span></div>
             </figure>
           )}
           {feature.visual === 'load' && (

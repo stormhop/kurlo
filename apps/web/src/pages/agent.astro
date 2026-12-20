@@ -26,7 +26,7 @@ const agents = [
     name: 'Kurlo agent',
     runs: 'Any model you connect in Settings → AI: sign in with OpenRouter, add an Anthropic, OpenAI or compatible key, or pick Ollama or LM Studio on this machine.',
     pays: 'Your provider, or nothing at all with a local model.',
-    extras: ['Pick a model per chat', 'Models good at tools are marked Recommended', 'Keys encrypted with your system keychain'],
+    extras: ['Pick a model per chat', 'Models good at tools are marked Recommended', 'Extra MCP servers, over HTTP or as a local command', 'Keys encrypted with your system keychain'],
   },
   {
     id: 'claude',
@@ -51,6 +51,8 @@ const asks = [
   { prompt: 'Cover POST /orders/{id}/refund.', does: 'Adds a request to the collection with a body, variables and tests, ready to apply.' },
   { prompt: 'Explain the Login request.', does: 'Walks through its auth, headers, scripts and which variables it sets for the next call.' },
   { prompt: 'Point Staging at the new host.', does: 'Proposes the variable change in the environment file, so you see the exact line first.' },
+  { prompt: 'What did the checkout page call?', does: 'Reads the exchanges you captured from the browser and saves the ones you pick as requests.' },
+  { prompt: 'Which Billing operations have no request yet?', does: 'Compares the collection with its API spec and adds requests with tests for what is missing.' },
 ];
 
 const rules = [
@@ -118,7 +120,7 @@ const ldJson = structuredData({
   <section class="k-wrap" id="agents" aria-labelledby="agents-title">
     <p class="k-label">Three agents, one chat list</p>
     <h2 class="k-display" id="agents-title">Bring your own.</h2>
-    <p class="k-sub">Pick who answers in the message box. Kurlo has no credits of its own, so you use the model or the plan you already have.</p>
+    <p class="k-sub">Pick who answers in the message box. Settings → AI shows all three as cards, each with its status, model and account. Kurlo has no credits of its own, so you use the model or the plan you already have.</p>
     <div class="k-agents">
       {agents.map(agent => (
         <article class="k-agent">

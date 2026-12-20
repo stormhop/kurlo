@@ -17,7 +17,7 @@ export type Competitor = {
   sources: { label: string; url: string }[];
 };
 
-export const CHECKED_ON = '28 November 2026';
+export const CHECKED_ON = '20 December 2026';
 
 const kurlo = {
   price: { mark: 'yes', text: 'Free, every feature', note: 'No paid plan to grow into' },
@@ -34,6 +34,7 @@ const kurlo = {
   secrets: { mark: 'yes', text: 'Free, thirteen providers', note: 'Vault, 1Password, AWS, Google Cloud, Azure, Passwork and more' },
   protocols: { mark: 'yes', text: 'Kafka, MQTT and SOAP too', note: 'Plus HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MCP and AI' },
   agent: { mark: 'yes', text: 'Any model, Claude Code or Codex', note: 'Your key, a local model or the plan you have' },
+  capture: { mark: 'yes', text: 'Built in, with Map local and Rewrite' },
 } satisfies Record<string, Cell>;
 
 export const competitors: Competitor[] = [
@@ -53,7 +54,7 @@ export const competitors: Competitor[] = [
       { label: 'Source code', kurlo: kurlo.license, other: { mark: 'no', text: 'Closed' } },
       { label: 'Built on', kurlo: kurlo.runtime, other: { mark: 'part', text: 'Electron' } },
       { label: 'Postman scripts', kurlo: kurlo.scripts, other: { mark: 'yes', text: 'Native' } },
-      { label: 'Mock server', kurlo: kurlo.mock, other: { mark: 'part', text: 'Cloud-hosted', note: 'Needs an account' } },
+      { label: 'Mock server', kurlo: kurlo.mock, other: { mark: 'part', text: 'Cloud-hosted, billed per call', note: 'Hosted mocks draw Postman Credit Units' } },
       { label: 'Secret managers', kurlo: kurlo.secrets, other: { mark: 'part', text: 'Enterprise', note: 'Vault integrations need the Advanced Security add-on' } },
       { label: 'AI agent', kurlo: kurlo.agent, other: { mark: 'part', text: 'Agent Mode on AI credits', note: 'Pay as you go past the monthly allowance' } },
       { label: 'MCP', kurlo: kurlo.mcp, other: { mark: 'yes', text: 'MCP client' } },
@@ -66,7 +67,7 @@ export const competitors: Competitor[] = [
       { title: 'No account in between', text: 'Open the app and send. Collections, environments and history stay on your machine, and secrets stay in an encrypted local file instead of a cloud vault.' },
       { title: 'Collections reviewed in pull requests', text: 'Every request is a readable YAML file in your repository, so an API change and the requests that test it land in the same commit.' },
       { title: 'Vaults without Enterprise', text: 'Postman connects to Vault and cloud secret managers on Enterprise with a security add-on. In Kurlo a variable links to Vault, 1Password, AWS, Google Cloud or Azure in the free app, and kurlo run fetches it in CI.' },
-      { title: 'Mocks without the cloud', text: 'Saved responses from your Postman collection become examples, and Kurlo serves them on localhost while the real endpoint is still being built.' },
+      { title: 'Mocks without the meter', text: 'Postman now bills hosted mocks per call. Saved responses from your Postman collection become examples, and Kurlo serves them on localhost for free while the real endpoint is still being built.' },
     ],
     migrate: {
       intro: 'Kurlo imports Postman collection JSON and Postman v3 Native Git folders.',
@@ -102,6 +103,7 @@ export const competitors: Competitor[] = [
       { label: 'MCP', kurlo: kurlo.mcp, other: { mark: 'yes', text: 'MCP client' } },
       { label: 'Browser CORS and CSP checks', kurlo: kurlo.cors, other: { mark: 'no', text: 'No' } },
       { label: 'Sync cookies from your browser', kurlo: kurlo.cookies, other: { mark: 'no', text: 'No' } },
+      { label: 'Capture browser traffic', kurlo: kurlo.capture, other: { mark: 'no', text: 'No' } },
     ],
     reasons: [
       { title: 'No account, ever', text: 'Collections, environments and history work from the first launch, with nothing to sign in to and no organization to create.' },
@@ -139,7 +141,7 @@ export const competitors: Competitor[] = [
       { label: 'Commit and push in the app', kurlo: { mark: 'yes', text: 'Included' }, other: { mark: 'part', text: 'Pro', note: 'Free can clone, diff and pull' } },
       { label: 'Workspaces', kurlo: { mark: 'yes', text: 'Unlimited' }, other: { mark: 'part', text: '2 on free' } },
       { label: 'Data-driven runs', kurlo: { mark: 'yes', text: 'CSV and JSON data files' }, other: { mark: 'part', text: 'Pro' } },
-      { label: 'OpenAPI sync from a URL or file', kurlo: { mark: 'yes', text: 'Unlimited, with review' }, other: { mark: 'part', text: '5 syncs a month on free', note: 'Beta; unlimited on Pro' } },
+      { label: 'OpenAPI sync from a URL or file', kurlo: { mark: 'yes', text: 'Unlimited, with review' }, other: { mark: 'part', text: '5 syncs a month on free', note: 'Unlimited on Pro' } },
       { label: 'Secret managers', kurlo: kurlo.secrets, other: { mark: 'part', text: 'Ultimate', note: '$11 per user a month' } },
       { label: 'Protocols', kurlo: kurlo.protocols, other: { mark: 'part', text: 'No Kafka, MQTT or SOAP' } },
       { label: 'Source code', kurlo: kurlo.license, other: { mark: 'yes', text: 'MIT core', note: 'Paid editions on top' } },

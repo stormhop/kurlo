@@ -1,4 +1,4 @@
-export const RECEIPTS_CHECKED_ON = '23 October 2026';
+export const RECEIPTS_CHECKED_ON = '20 December 2026';
 
 export type Platform = 'macos' | 'windows' | 'linux';
 export type Download = { file: string; bytes: number };
@@ -23,12 +23,12 @@ export const apps: App[] = [
   },
   {
     name: 'Bruno',
-    version: '4.3.0',
-    source: 'https://github.com/usebruno/bruno/releases/tag/v4.3.0',
+    version: '4.4.0',
+    source: 'https://github.com/usebruno/bruno/releases/tag/v4.4.0',
     downloads: {
-      macos: { file: 'Apple Silicon DMG', bytes: 167922780 },
-      windows: { file: 'x64 installer', bytes: 123071368 },
-      linux: { file: 'x64 AppImage', bytes: 174598148 },
+      macos: { file: 'Apple Silicon DMG', bytes: 183254552 },
+      windows: { file: 'x64 installer', bytes: 149932640 },
+      linux: { file: 'x64 AppImage', bytes: 174813608 },
     },
   },
   {
@@ -43,12 +43,12 @@ export const apps: App[] = [
   },
   {
     name: 'Insomnia',
-    version: '13.3.1',
-    source: 'https://github.com/Kong/insomnia/releases/tag/core%4013.3.1',
+    version: '13.5.0',
+    source: 'https://github.com/Kong/insomnia/releases/tag/core%4013.5.0',
     downloads: {
-      macos: { file: 'DMG', bytes: 380798951 },
-      windows: { file: 'x64 NSIS installer', bytes: 524800080 },
-      linux: { file: 'x64 AppImage', bytes: 620026081 },
+      macos: { file: 'DMG', bytes: 405713650 },
+      windows: { file: 'x64 NSIS installer', bytes: 575459512 },
+      linux: { file: 'x64 AppImage', bytes: 677456481 },
     },
   },
 ];
