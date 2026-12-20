@@ -580,8 +580,10 @@ test.describe('Startup screen', () => {
     const searchFirst = await menu.evaluate(node => node.firstElementChild?.classList.contains('ai-combo-search'));
     expect(searchFirst).toBe(true);
     await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-models-loading-${testInfo.project.name}.png`), animations: 'disabled' });
+    const loadingBox = await menu.boundingBox();
     await page.evaluate(() => (window as unknown as { releaseModels: () => void }).releaseModels());
     await expect(menu.getByRole('option')).toHaveCount(2);
+    expect(await menu.boundingBox()).toEqual(loadingBox);
     await trigger.click();
     await expect(menu).toHaveCount(0);
     await trigger.click();
@@ -656,10 +658,10 @@ test.describe('Startup screen', () => {
         : { ok: false, models: [], error: 'The API key was not accepted' };
       app.DiscoverLocalAiServers = async () => ({ servers: [] });
       app.AgentMcpServers = async () => ({ servers: [] });
-      app.OpenRouterConnectStatus = async () => ({ status: 'idle', authUrl: '' });
-      app.StartOpenRouterConnect = async () => ({ status: 'waiting', authUrl: 'https://openrouter.ai/auth?callback_url=x' });
-      app.CancelOpenRouterConnect = async () => ({ status: 'cancelled', authUrl: '' });
-      app.ReopenOpenRouterConnect = async () => ({ status: 'waiting', authUrl: 'https://openrouter.ai/auth?callback_url=x' });
+      app.AiConnectStatus = async () => ({ status: 'idle', authUrl: '' });
+      app.StartAiConnect = async (kind: string) => ({ kind, status: 'waiting', authUrl: 'https://openrouter.ai/auth?callback_url=x' });
+      app.CancelAiConnect = async () => ({ status: 'cancelled', authUrl: '' });
+      app.ReopenAiConnect = async () => ({ kind: 'openrouter', status: 'waiting', authUrl: 'https://openrouter.ai/auth?callback_url=x' });
       (window as unknown as { __aiStore: typeof store }).__aiStore = store;
     });
     await page.goto('/');
@@ -701,7 +703,6 @@ test.describe('Startup screen', () => {
     expect(await page.evaluate(() => (window as unknown as { __aiStore: { saved: Array<{ kind: string; key: string; model: string }> } }).__aiStore.saved))
       .toEqual([expect.objectContaining({ kind: 'anthropic', key: 'set', model: 'claude-sonnet-4-5' })]);
     await expect(panel).not.toContainText('only available in the desktop app');
-    await captureDocsScreenshot(page, 'settings-ai-models');
     await panel.getByRole('button', { name: 'AI', exact: true }).click();
     const agents = panel.getByRole('region', { name: 'Agents' });
     await expect(agents.getByRole('button', { name: 'Kurlo agent: claude-sonnet-4-5, in the Agent tab' })).toBeFocused();
@@ -727,7 +728,7 @@ test.describe('Startup screen', () => {
     await page.evaluate(() => {
       const store = (window as unknown as { __aiStore: { connections: Array<Record<string, unknown>> } }).__aiStore;
       store.connections.push({ id: 'or', kind: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: '', hasKey: true, keyHint: 'sk-or-v1-…789', default: false, provider: 'openai' });
-      window.__kurloE2E.emit('ai:openrouter-connect', { status: 'connected', authUrl: '' });
+      window.__kurloE2E.emit('ai:connect', { kind: 'openrouter', status: 'connected', authUrl: '' });
     });
     await expect(list.getByRole('listitem').filter({ hasText: 'OpenRouter' })).toContainText('sk-or-v1-…789');
     await expect(panel.getByText('Finish signing in in your browser')).toHaveCount(0);

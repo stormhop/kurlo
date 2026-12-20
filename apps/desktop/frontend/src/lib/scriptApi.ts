@@ -155,6 +155,7 @@ for (const [name, keys] of [['usage', ['input', 'output', 'cacheRead', 'cacheWri
   llm.property(name, 'object', `pm.log(${path}.${keys[0]})`, path);
   const fields = group(path);
   for (const key of keys) fields.property(key, 'number');
+  if (name === 'usage') fields.property('costCurrency', 'string');
 }
 
 const assertion = group('assertion', 'pm.expect(value)');

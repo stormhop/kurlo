@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import AiProviderIcon from './AiProviderIcon.svelte';
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
@@ -41,12 +42,18 @@
     filter && !models.includes(modelName.trim()) ? models.filter(model => model.toLowerCase().includes(filter)) : models,
   );
 
-  function autoLoadModels() {
+  $effect(() => {
+    if (!open || !modelName || !models.includes(modelName)) return;
+    const root = wrapEl;
+    void tick().then(() => root?.querySelector('.ai-model-options .active')?.scrollIntoView({ block: 'nearest' }));
+  });
+
+  function autoLoadModels(allow = true) {
     if (!canLoadModels) return;
     const key = `${vm.aiProvider}|${vm.url.trim()}`;
     if (vm.aiProvider === 'kurlo' || !vm.url.trim() || vm.aiModelOptions().length || vm.aiModelsLoading || autoLoaded.has(key)) return;
     autoLoaded.add(key);
-    void vm.loadAiModels();
+    if (allow) void vm.loadAiModels();
   }
 
   async function toggle() {
@@ -74,14 +81,15 @@
   }
 
   async function choosePreset(id: AiPresetId) {
+    let autoLoad = false;
     if (fileDraft) {
       const next = AI_PRESETS.find(entry => entry.id === id);
       if (!next) return;
       fileDraft.currentBarValues();
       fileDraft.editBar({ aiProvider: next.provider, url: next.url, ...(preset.id !== id && modelName ? { aiModel: '' } : {}) });
-    } else vm.selectAiPreset(id);
+    } else autoLoad = Boolean(vm.selectAiPreset(id));
     vm.aiModelsError = null;
-    autoLoadModels();
+    autoLoadModels(autoLoad);
     await tick();
     modelInput?.focus();
   }
@@ -136,7 +144,7 @@
             aria-checked={preset.id === entry.id}
             type="button"
             onclick={() => choosePreset(entry.id)}
-          >{entry.label}</button>
+          ><AiProviderIcon kind={entry.id} />{entry.label}</button>
         {/each}
       </div>
 
@@ -235,7 +243,8 @@
     color: var(--text-3);
   }
   .ai-model-menu {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-1-5);
     left: auto;
     right: 0;
@@ -247,6 +256,9 @@
       right: auto;
     }
   }
+  .ai-model-menu > :global(:not(.ai-model-options)) {
+    flex-shrink: 0;
+  }
   .ai-model-menu :global(.field-label) {
     margin-top: var(--space-1);
   }
@@ -256,6 +268,8 @@
     gap: var(--space-1-5);
   }
   .ai-provider-option {
+    --provider-icon-size: 0.875rem;
+    gap: var(--space-1-5);
     justify-content: flex-start;
   }
   .ai-provider-option.active {
@@ -269,6 +283,7 @@
     font-size: var(--text-caption);
   }
   .ai-model-options {
+    min-height: min(6rem, 24vh);
     max-height: 14rem;
     overflow: auto;
   }
@@ -276,7 +291,7 @@
     min-height: var(--control-lg);
   }
   .ai-model-retry {
-    justify-self: start;
+    align-self: flex-start;
   }
   .ai-model-problem {
     display: grid;

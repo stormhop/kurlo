@@ -21,7 +21,7 @@
   } = $props();
 
   const agents = [
-    { id: 'kurlo', name: 'Kurlo agent', text: 'Any model: OpenRouter, your own key, or Ollama and LM Studio on this computer.' },
+    { id: 'kurlo', name: 'Kurlo agent', text: 'Use OpenRouter, RouterAI, your own API key or a local model.' },
     { id: 'claude-code', name: 'Claude Code', text: 'The CLI you already use, signed in with your Claude plan.' },
     { id: 'codex', name: 'Codex', text: 'The CLI you already use, signed in with your ChatGPT plan.' },
   ];

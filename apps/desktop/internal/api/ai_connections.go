@@ -15,6 +15,7 @@ import (
 
 const (
 	openRouterAPIBase = "https://openrouter.ai/api/v1"
+	routerAIAPIBase   = "https://routerai.ru/api/v1"
 	anthropicAPIBase  = "https://api.anthropic.com/v1"
 	openAIAPIBase     = "https://api.openai.com/v1"
 )
@@ -40,7 +41,7 @@ var errAiConnectionLimit = fmt.Errorf("You can keep up to %d AI connections. Rem
 
 func aiConnectionKindKnown(kind string) bool {
 	switch kind {
-	case model.AiConnectionOpenRouter, model.AiConnectionAnthropic, model.AiConnectionOpenAI,
+	case model.AiConnectionOpenRouter, model.AiConnectionRouterAI, model.AiConnectionAnthropic, model.AiConnectionOpenAI,
 		model.AiConnectionCompatible, model.AiConnectionLocal:
 		return true
 	}
@@ -51,6 +52,8 @@ func aiConnectionDefaultLabel(kind string) string {
 	switch kind {
 	case model.AiConnectionOpenRouter:
 		return "OpenRouter"
+	case model.AiConnectionRouterAI:
+		return "RouterAI"
 	case model.AiConnectionAnthropic:
 		return "Anthropic"
 	case model.AiConnectionOpenAI:
@@ -65,6 +68,8 @@ func aiConnectionDefaultBaseURL(kind string) string {
 	switch kind {
 	case model.AiConnectionOpenRouter:
 		return openRouterAPIBase
+	case model.AiConnectionRouterAI:
+		return routerAIAPIBase
 	case model.AiConnectionAnthropic:
 		return anthropicAPIBase
 	case model.AiConnectionOpenAI:
@@ -75,7 +80,7 @@ func aiConnectionDefaultBaseURL(kind string) string {
 
 func aiConnectionNeedsKey(kind string) bool {
 	switch kind {
-	case model.AiConnectionOpenRouter, model.AiConnectionAnthropic, model.AiConnectionOpenAI:
+	case model.AiConnectionOpenRouter, model.AiConnectionRouterAI, model.AiConnectionAnthropic, model.AiConnectionOpenAI:
 		return true
 	}
 	return false

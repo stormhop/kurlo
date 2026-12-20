@@ -319,6 +319,7 @@ type fakeOpenRouter struct {
 	state      string
 	bridgeUp   bool
 	bridgeHits int
+	callback   string
 }
 
 func startFakeOpenRouter(t *testing.T, bridgeUp bool) *fakeOpenRouter {
@@ -333,7 +334,8 @@ func startFakeOpenRouter(t *testing.T, bridgeUp bool) *fakeOpenRouter {
 			}
 			return
 		}
-		if r.URL.Path != "/api/v1/auth/keys" || r.Method != http.MethodPost {
+		routerAI := r.URL.Path == "/routerai/api/v1/auth/keys"
+		if (!routerAI && r.URL.Path != "/api/v1/auth/keys") || r.Method != http.MethodPost {
 			http.NotFound(w, r)
 			return
 		}
@@ -345,26 +347,44 @@ func startFakeOpenRouter(t *testing.T, bridgeUp bool) *fakeOpenRouter {
 			_, _ = w.Write([]byte(`{"error":{"message":"Invalid code or code_verifier"}}`))
 			return
 		}
+		if routerAI {
+			if body["callback_url"] == "" || body["callback_url"] != fake.callback {
+				t.Errorf("wrong callback: %s", body["callback_url"])
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = w.Write([]byte(`{"key":"sk-routerai-fromoauth-0123456321"}`))
+			return
+		}
+		if body["callback_url"] != "" {
+			t.Error("unexpected callback_url on OpenRouter")
+		}
 		_, _ = w.Write([]byte(`{"key":"sk-or-v1-fromoauth-0123456789"}`))
 	}))
-	previousAuth, previousKeys, previousBridge, previousOpen, previousTimeout := openRouterAuthURL, openRouterKeysURL, openRouterBridgeURL, openRouterOpenBrowser, openRouterConnectTimeout
+	previousAuth, previousKeys, previousBridge, previousOpen, previousTimeout := openRouterAuthURL, openRouterKeysURL, openRouterBridgeURL, aiSignInOpenBrowser, aiConnectTimeout
+	previousRouterAIKeys := routerAIKeysURL
+	routerAIKeysURL = fake.server.URL + "/routerai/api/v1/auth/keys"
 	openRouterAuthURL = fake.server.URL + "/auth"
 	openRouterKeysURL = fake.server.URL + "/api/v1/auth/keys"
 	openRouterBridgeURL = fake.server.URL + "/connect/openrouter/"
-	openRouterOpenBrowser = func(_ *App, target string) error {
+	aiSignInOpenBrowser = func(_ *App, target string) error {
 		fake.opened <- target
 		return nil
 	}
 	t.Cleanup(func() {
-		openRouterConnect.cancelConnect(nil)
-		openRouterAuthURL, openRouterKeysURL, openRouterBridgeURL, openRouterOpenBrowser, openRouterConnectTimeout = previousAuth, previousKeys, previousBridge, previousOpen, previousTimeout
+		aiConnect.cancelConnect(nil)
+		routerAIKeysURL = previousRouterAIKeys
+		openRouterAuthURL, openRouterKeysURL, openRouterBridgeURL, aiSignInOpenBrowser, aiConnectTimeout = previousAuth, previousKeys, previousBridge, previousOpen, previousTimeout
 		fake.server.Close()
 	})
 	return fake
 }
 
-func (f *fakeOpenRouter) authorize(t *testing.T, state model.OpenRouterConnectState) *url.URL {
+func (f *fakeOpenRouter) authorize(t *testing.T, state model.AiConnectState) *url.URL {
 	t.Helper()
+	if state.Status != model.AiConnectWaiting {
+		t.Fatalf("unexpected start: %+v", state)
+	}
 	opened := <-f.opened
 	if opened != state.AuthURL {
 		t.Fatalf("opened %q, state has %q", opened, state.AuthURL)
@@ -383,7 +403,11 @@ func (f *fakeOpenRouter) authorize(t *testing.T, state model.OpenRouterConnectSt
 	if !ok || port == "" {
 		t.Fatalf("state %q does not carry the port", f.state)
 	}
-	if f.bridgeUp {
+	f.callback = query.Get("callback_url")
+	if state.Kind == model.AiConnectionRouterAI && (parsed.Host != "routerai.ru" || parsed.Path != "/auth" || query.Get("app_name") != "Kurlo" || parsed.Scheme != "https") {
+		t.Fatalf("wrong RouterAI authorization URL: %s", opened)
+	}
+	if f.bridgeUp && state.Kind == model.AiConnectionOpenRouter {
 		if query.Get("callback_url") != openRouterBridgeURL {
 			t.Fatalf("callback_url = %q, want the bridge", query.Get("callback_url"))
 		}
@@ -398,8 +422,13 @@ func (f *fakeOpenRouter) authorize(t *testing.T, state model.OpenRouterConnectSt
 
 func getCallback(t *testing.T, callback *url.URL, code, state string) (int, string) {
 	t.Helper()
+	return getSignInResponse(t, callback, url.Values{"code": {code}, "state": {state}})
+}
+
+func getSignInResponse(t *testing.T, callback *url.URL, query url.Values) (int, string) {
+	t.Helper()
 	target := *callback
-	target.RawQuery = url.Values{"code": {code}, "state": {state}}.Encode()
+	target.RawQuery = query.Encode()
 	resp, err := http.Get(target.String())
 	if err != nil {
 		t.Fatalf("callback request: %v", err)
@@ -413,8 +442,8 @@ func TestOpenRouterConnectExchangesTheCodeAndSavesTheKey(t *testing.T) {
 	fake := startFakeOpenRouter(t, false)
 	app := NewApp()
 
-	state := app.StartOpenRouterConnect()
-	if state.Status != model.OpenRouterConnectWaiting || state.AuthURL == "" {
+	state := app.StartAiConnect(model.AiConnectionOpenRouter)
+	if state.Status != model.AiConnectWaiting || state.AuthURL == "" {
 		t.Fatalf("start state = %+v", state)
 	}
 	callback := fake.authorize(t, state)
@@ -423,8 +452,8 @@ func TestOpenRouterConnectExchangesTheCodeAndSavesTheKey(t *testing.T) {
 		t.Fatalf("callback page %d: %s", status, page)
 	}
 
-	final := app.OpenRouterConnectStatus()
-	if final.Status != model.OpenRouterConnectConnected || final.Connection == nil || final.Connection.Kind != model.AiConnectionOpenRouter {
+	final := app.AiConnectStatus()
+	if final.Status != model.AiConnectConnected || final.Connection == nil || final.Connection.Kind != model.AiConnectionOpenRouter {
 		t.Fatalf("final state = %+v", final)
 	}
 	connections := app.AiConnections().Connections
@@ -441,13 +470,13 @@ func TestOpenRouterConnectUsesTheKurloBridgeWhenItIsUp(t *testing.T) {
 	fake := startFakeOpenRouter(t, true)
 	app := NewApp()
 
-	callback := fake.authorize(t, app.StartOpenRouterConnect())
+	callback := fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	if fake.bridgeHits == 0 {
 		t.Fatal("Kurlo did not check the bridge")
 	}
 	status, _ := getCallback(t, callback, "good-code", fake.state)
-	if status != http.StatusOK || app.OpenRouterConnectStatus().Status != model.OpenRouterConnectConnected {
-		t.Fatalf("bridge sign-in did not finish: %d %+v", status, app.OpenRouterConnectStatus())
+	if status != http.StatusOK || app.AiConnectStatus().Status != model.AiConnectConnected {
+		t.Fatalf("bridge sign-in did not finish: %d %+v", status, app.AiConnectStatus())
 	}
 }
 
@@ -455,17 +484,17 @@ func TestOpenRouterConnectIgnoresACallbackWithAnotherState(t *testing.T) {
 	fake := startFakeOpenRouter(t, false)
 	app := NewApp()
 
-	callback := fake.authorize(t, app.StartOpenRouterConnect())
+	callback := fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	status, page := getCallback(t, callback, "good-code", "1234.not-this-sign-in-state")
 	if status != http.StatusBadRequest || !strings.Contains(page, "not for this Kurlo window") {
 		t.Fatalf("foreign state page %d: %s", status, page)
 	}
-	if state := app.OpenRouterConnectStatus(); state.Status != model.OpenRouterConnectWaiting {
+	if state := app.AiConnectStatus(); state.Status != model.AiConnectWaiting {
 		t.Fatalf("a foreign callback changed the state: %+v", state)
 	}
 	status, _ = getCallback(t, callback, "good-code", fake.state)
-	if status != http.StatusOK || app.OpenRouterConnectStatus().Status != model.OpenRouterConnectConnected {
-		t.Fatalf("the real callback did not finish the sign-in: %+v", app.OpenRouterConnectStatus())
+	if status != http.StatusOK || app.AiConnectStatus().Status != model.AiConnectConnected {
+		t.Fatalf("the real callback did not finish the sign-in: %+v", app.AiConnectStatus())
 	}
 }
 
@@ -473,17 +502,17 @@ func TestOpenRouterConnectWorksAgainAfterTheConnectionIsRemoved(t *testing.T) {
 	fake := startFakeOpenRouter(t, false)
 	app := NewApp()
 
-	callback := fake.authorize(t, app.StartOpenRouterConnect())
+	callback := fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	getCallback(t, callback, "good-code", fake.state)
 	id := app.AiConnections().Connections[0].ID
 	if state := app.RemoveAiConnection(id); len(state.Connections) != 0 {
 		t.Fatalf("remove left %+v", state.Connections)
 	}
 
-	callback = fake.authorize(t, app.StartOpenRouterConnect())
+	callback = fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	status, _ := getCallback(t, callback, "good-code", fake.state)
-	if status != http.StatusOK || app.OpenRouterConnectStatus().Status != model.OpenRouterConnectConnected {
-		t.Fatalf("second sign-in did not finish: %d %+v", status, app.OpenRouterConnectStatus())
+	if status != http.StatusOK || app.AiConnectStatus().Status != model.AiConnectConnected {
+		t.Fatalf("second sign-in did not finish: %d %+v", status, app.AiConnectStatus())
 	}
 	if connections := app.AiConnections().Connections; len(connections) != 1 {
 		t.Fatalf("connections after the second sign-in = %+v", connections)
@@ -495,7 +524,7 @@ func TestOpenRouterConnectReusesTheExistingConnection(t *testing.T) {
 	app := NewApp()
 	before := app.SaveAiConnection(model.AiConnectionInput{Kind: model.AiConnectionOpenRouter, Key: "sk-or-v1-old-0000000000", Model: "anthropic/claude-sonnet-4.5"})
 
-	callback := fake.authorize(t, app.StartOpenRouterConnect())
+	callback := fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	getCallback(t, callback, "good-code", fake.state)
 
 	connections := app.AiConnections().Connections
@@ -511,13 +540,13 @@ func TestOpenRouterConnectReportsARejectedCode(t *testing.T) {
 	fake := startFakeOpenRouter(t, false)
 	app := NewApp()
 
-	callback := fake.authorize(t, app.StartOpenRouterConnect())
+	callback := fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	status, page := getCallback(t, callback, "wrong-code", fake.state)
 	if status != http.StatusOK || !strings.Contains(page, "did not finish") {
 		t.Fatalf("callback page %d: %s", status, page)
 	}
-	final := app.OpenRouterConnectStatus()
-	if final.Status != model.OpenRouterConnectFailed || !strings.Contains(final.Error, "did not accept the sign-in code") {
+	final := app.AiConnectStatus()
+	if final.Status != model.AiConnectFailed || !strings.Contains(final.Error, "did not accept the sign-in code") {
 		t.Fatalf("final state = %+v", final)
 	}
 	if len(app.AiConnections().Connections) != 0 {
@@ -529,16 +558,16 @@ func TestOpenRouterConnectCanBeCancelledAndTimesOut(t *testing.T) {
 	fake := startFakeOpenRouter(t, false)
 	app := NewApp()
 
-	fake.authorize(t, app.StartOpenRouterConnect())
-	if state := app.CancelOpenRouterConnect(); state.Status != model.OpenRouterConnectCancelled {
+	fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
+	if state := app.CancelAiConnect(); state.Status != model.AiConnectCancelled {
 		t.Fatalf("cancel state = %+v", state)
 	}
 
-	openRouterConnectTimeout = 50 * time.Millisecond
-	fake.authorize(t, app.StartOpenRouterConnect())
+	aiConnectTimeout = 50 * time.Millisecond
+	fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		if state := app.OpenRouterConnectStatus(); state.Status == model.OpenRouterConnectFailed {
+		if state := app.AiConnectStatus(); state.Status == model.AiConnectFailed {
 			if !strings.Contains(state.Error, "timed out") {
 				t.Fatalf("timeout error = %q", state.Error)
 			}
@@ -546,16 +575,82 @@ func TestOpenRouterConnectCanBeCancelledAndTimesOut(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("connect did not time out: %+v", app.OpenRouterConnectStatus())
+	t.Fatalf("connect did not time out: %+v", app.AiConnectStatus())
 }
 
 func TestOpenRouterConnectCallbackRejectsAMissingCode(t *testing.T) {
 	fake := startFakeOpenRouter(t, false)
 	app := NewApp()
-	callback := fake.authorize(t, app.StartOpenRouterConnect())
+	callback := fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
 	getCallback(t, callback, "", fake.state)
-	if state := app.OpenRouterConnectStatus(); state.Status != model.OpenRouterConnectFailed || !strings.Contains(state.Error, "did not return a sign-in code") {
+	if state := app.AiConnectStatus(); state.Status != model.AiConnectFailed || !strings.Contains(state.Error, "did not return a sign-in code") {
 		t.Fatalf("state = %+v", state)
+	}
+}
+
+func TestRouterAIConnectUsesLocalCallbackAndKeepsOpenRouter(t *testing.T) {
+	fake := startFakeOpenRouter(t, true)
+	app := NewApp()
+	original := app.SaveAiConnection(model.AiConnectionInput{Kind: model.AiConnectionOpenRouter, Key: "sk-or-v1-existing-0123456789", Model: "openai/gpt-4o-mini"}).Connections[0]
+	start := app.StartAiConnect(model.AiConnectionRouterAI)
+	callback := fake.authorize(t, start)
+	if start.Kind != model.AiConnectionRouterAI || fake.bridgeHits != 0 {
+		t.Fatalf("unexpected sign-in: %+v, bridge hits %d", start, fake.bridgeHits)
+	}
+	if reopened := app.ReopenAiConnect(); reopened.AuthURL != start.AuthURL || <-fake.opened != start.AuthURL {
+		t.Fatal("reopen did not reuse the original authorization URL")
+	}
+	query := url.Values{"code": {"good-code"}, "state": {fake.state}, "iss": {"https://openrouter.ai"}}
+	if status, _ := getSignInResponse(t, callback, query); status != http.StatusBadRequest || app.AiConnectStatus().Status != model.AiConnectWaiting {
+		t.Fatalf("wrong issuer was accepted: %d", status)
+	}
+	query.Set("iss", "https://routerai.ru")
+	status, page := getSignInResponse(t, callback, query)
+	state := app.AiConnectStatus()
+	if status != http.StatusOK || !strings.Contains(page, "connected to RouterAI") || state.Kind != model.AiConnectionRouterAI || state.Status != model.AiConnectConnected || state.Connection == nil {
+		t.Fatalf("callback %d: %+v", status, state)
+	}
+	saved := *state.Connection
+	if saved.Kind != model.AiConnectionRouterAI || saved.Label != "RouterAI" || saved.BaseURL != "https://routerai.ru/api/v1" || saved.Default || !strings.HasSuffix(saved.KeyHint, "…321") {
+		t.Fatalf("wrong RouterAI connection: %+v", saved)
+	}
+	if res := app.SaveAiConnection(model.AiConnectionInput{ID: saved.ID, Kind: saved.Kind, Model: "anthropic/claude-sonnet-4.5"}); res.Error != "" {
+		t.Fatal(res.Error)
+	}
+	callback = fake.authorize(t, app.StartAiConnect(model.AiConnectionRouterAI))
+	getCallback(t, callback, "good-code", fake.state)
+	connections := app.AiConnections().Connections
+	if len(connections) != 2 || connections[0] != original || connections[1].ID != saved.ID || connections[1].Model != "anthropic/claude-sonnet-4.5" {
+		t.Fatalf("reconnect changed saved connections: %+v", connections)
+	}
+	raw, _ := readAiConnectionPreferences(t)
+	if strings.Contains(raw, "fromoauth") || strings.Contains(page, "fromoauth") {
+		t.Fatal("plaintext key exposed")
+	}
+}
+
+func TestRouterAIConnectCanDeclineOrCancelAndRejectsLateResults(t *testing.T) {
+	fake := startFakeOpenRouter(t, false)
+	app := NewApp()
+	if state := app.StartAiConnect("unknown"); state.Status != model.AiConnectFailed {
+		t.Fatalf("unknown provider: %+v", state)
+	}
+	callback := fake.authorize(t, app.StartAiConnect(model.AiConnectionRouterAI))
+	getSignInResponse(t, callback, url.Values{"state": {fake.state}, "error": {"access_denied"}, "code": {"good-code"}})
+	if state := app.AiConnectStatus(); state.Status != model.AiConnectFailed || !strings.Contains(state.Error, "declined") {
+		t.Fatalf("decline: %+v", state)
+	}
+	fake.authorize(t, app.StartAiConnect(model.AiConnectionRouterAI))
+	if state := app.CancelAiConnect(); state.Status != model.AiConnectCancelled || state.Kind != model.AiConnectionRouterAI {
+		t.Fatalf("cancel: %+v", state)
+	}
+	fake.authorize(t, app.StartAiConnect(model.AiConnectionOpenRouter))
+	aiConnect.mu.Lock()
+	seq := aiConnect.seq
+	aiConnect.mu.Unlock()
+	aiConnect.finish(app, seq-1, model.AiConnectConnected, "", "sk-old-code-1234567")
+	if state := app.AiConnectStatus(); state.Status != model.AiConnectWaiting || state.Kind != model.AiConnectionOpenRouter || len(app.AiConnections().Connections) != 0 {
+		t.Fatalf("late sign-in: %+v", state)
 	}
 }
 

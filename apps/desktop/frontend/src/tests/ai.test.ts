@@ -75,6 +75,25 @@ describe('ai request type', () => {
 });
 
 describe('ai presets', () => {
+  it('uses a distinct RouterAI key and only lists models with text output', () => {
+    const host = {
+      url: 'https://openrouter.ai/api/v1', aiProvider: 'openai', aiModel: 'previous',
+      authType: 'bearer', bearerToken: '{{openrouterApiKey}}', apiKeyName: '', apiKeyValue: '', apiKeyIn: 'header',
+    };
+    aiFeature.selectAiPreset.call(host as never, 'routerai');
+    expect(host).toMatchObject({ url: 'https://routerai.ru/api/v1', aiModel: '', bearerToken: '{{routeraiApiKey}}' });
+    expect(aiPresetFor(host.url + '/', host.aiProvider).id).toBe('routerai');
+    const data = [
+      { id: 'a', architecture: { output_modalities: ['text', 'image'] } },
+      { id: 'b', architecture: { output_modalities: ['embeddings'] } },
+      { id: 'c' },
+    ];
+    expect(parseModelList(JSON.stringify({ data }), true)).toEqual(['a', 'c']);
+    expect(parseModelList(JSON.stringify({ data }))).toEqual(['a', 'b', 'c']);
+    aiFeature.selectAiPreset.call(host as never, 'openrouter');
+    expect(host.bearerToken).toBe('{{openrouterApiKey}}');
+  });
+
   it('recognizes a preset from its base URL', () => {
     expect(aiPresetFor('https://api.anthropic.com/v1/', 'anthropic').id).toBe('anthropic');
     expect(aiPresetFor('http://localhost:11434/v1', 'openai').id).toBe('ollama');

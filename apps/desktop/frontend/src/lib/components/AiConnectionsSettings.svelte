@@ -13,14 +13,14 @@
   import ClaudeConnectionSettings from './ClaudeConnectionSettings.svelte';
   import CodexConnectionSettings from './CodexConnectionSettings.svelte';
   import AiModelCombobox from './AiModelCombobox.svelte';
-  import { agentKindMonogram } from '../agent';
+  import AiProviderIcon from './AiProviderIcon.svelte';
   import { aiConnectionsStore } from '../stores/aiConnections.svelte';
   import {
     aiConnections, saveAiConnection, removeAiConnection, setDefaultAiConnection, testAiConnection,
-    discoverLocalAiServers, startOpenRouterConnect, cancelOpenRouterConnect, reopenOpenRouterConnect,
-    openRouterConnectStatus, onOpenRouterConnect,
+    discoverLocalAiServers, startAiConnect, cancelAiConnect, reopenAiConnect,
+    aiConnectStatus, onAiConnect,
     type AiConnection, type AiConnectionInput, type AiConnectionModel, type AiConnectionsState,
-    type AiLocalServer, type OpenRouterConnectState,
+    type AiLocalServer, type AiConnectState, type AiSignInKind,
   } from '../backend';
 
   type KeyKind = 'anthropic' | 'openai' | 'compatible';
@@ -30,6 +30,7 @@
 
   const KIND_LABELS: Record<string, string> = {
     openrouter: 'OpenRouter',
+    routerai: 'RouterAI',
     anthropic: 'Anthropic',
     openai: 'OpenAI',
     compatible: 'OpenAI-compatible',
@@ -100,7 +101,7 @@
 
   const cards = $derived([kurloCard(), claudeCard(), codexCard()]);
 
-  let openRouter = $state<OpenRouterConnectState>({ status: 'idle', authUrl: '' });
+  let signIn = $state<AiConnectState>({ status: 'idle', authUrl: '' });
 
   let keyKind = $state<KeyKind>('anthropic');
   let keyValue = $state('');
@@ -120,12 +121,16 @@
   let localError = $state('');
 
   let pendingRemove = $state('');
+  let removing = $state(false);
 
-  const addItems = $derived([
-    { label: 'OpenRouter', hint: 'Sign in once for Claude, GPT, Gemini and more.', onselect: () => void connectOpenRouter() },
-    { label: 'API key', hint: 'Anthropic, OpenAI or any OpenAI-compatible endpoint.', onselect: () => void openAdd('key') },
-    { label: 'Local model', hint: 'Ollama or LM Studio. Nothing leaves your computer.', onselect: () => void openAdd('local') },
-  ]);
+  let starting = $state(false);
+  const waiting = $derived(signIn.status === 'waiting');
+  const addItems = [
+    { kind: 'openrouter', icon: openrouterIcon, label: 'OpenRouter', hint: 'Sign in once for Claude, GPT, Gemini and more.', onselect: () => void connect('openrouter') },
+    { kind: 'routerai', icon: routeraiIcon, label: 'RouterAI', hint: 'Sign in at routerai.ru and pay in rubles.', onselect: () => void connect('routerai') },
+    { kind: 'key', icon: keyIcon, label: 'API key', hint: 'Anthropic, OpenAI or any OpenAI-compatible endpoint.', onselect: () => void openAdd('key') },
+    { kind: 'local', icon: localIcon, label: 'Local model', hint: 'Ollama or LM Studio. Nothing leaves your computer.', onselect: () => void openAdd('local') },
+  ];
 
   function input(fields: Partial<AiConnectionInput>): AiConnectionInput {
     return { id: '', kind: '', label: '', baseUrl: '', key: '', model: '', ...fields };
@@ -166,7 +171,7 @@
     const items = [];
     if (!connection.default) items.push({ label: 'Make default', onselect: () => void makeDefault(connection) });
     items.push({ label: 'Reload models', onselect: () => void aiConnectionsStore.loadModels(connection.id, true) });
-    items.push({ label: 'Remove…', danger: true, separator: true, onselect: () => (pendingRemove = connection.id) });
+    if (!removing) items.push({ label: 'Remove…', danger: true, separator: true, onselect: () => (pendingRemove = connection.id) });
     return items;
   }
 
@@ -179,39 +184,61 @@
   }
 
   async function remove(connection: AiConnection) {
-    pendingRemove = '';
-    apply(await removeAiConnection(connection.id));
+    if (removing) return;
+    removing = true;
+    try {
+      const state = await removeAiConnection(connection.id);
+      if (state.error) {
+        listError = state.error;
+        return;
+      }
+      apply(state);
+      pendingRemove = '';
+    } catch (error) {
+      listError = error instanceof Error ? error.message : String(error);
+    } finally {
+      removing = false;
+    }
   }
 
-  function applyOpenRouter(state: OpenRouterConnectState) {
-    const wasConnected = openRouter.status === 'connected';
-    openRouter = state;
-    if (state.status === 'connected' && !wasConnected) void refresh();
+  function applySignIn(state: AiConnectState) {
+    const connected = state.status === 'connected' && (signIn.status !== 'connected' || state.kind !== signIn.kind);
+    signIn = state;
+    if (connected) {
+      if (state.connection) void aiConnectionsStore.loadModels(state.connection.id, true);
+      void refresh();
+    }
   }
 
-  async function connectOpenRouter() {
+  async function connect(kind: AiSignInKind) {
+    if (starting || waiting) return;
+    starting = true;
     addMode = 'none';
-    applyOpenRouter(await startOpenRouterConnect());
+    try {
+      applySignIn(await startAiConnect(kind));
+    } finally {
+      starting = false;
+    }
   }
 
-  async function cancelOpenRouter() {
-    applyOpenRouter(await cancelOpenRouterConnect());
+  async function cancelSignIn() {
+    applySignIn(await cancelAiConnect());
   }
 
-  async function reopenOpenRouter() {
-    applyOpenRouter(await reopenOpenRouterConnect());
+  async function reopenSignIn() {
+    applySignIn(await reopenAiConnect());
   }
 
-  async function pollOpenRouter() {
-    if (openRouter.status !== 'waiting') return;
-    const state = await openRouterConnectStatus();
-    if (state.status !== 'waiting' || openRouter.status === 'waiting') applyOpenRouter(state);
+  async function pollSignIn() {
+    const previous = signIn;
+    const state = await aiConnectStatus();
+    if (previous === signIn && (waiting || state.status === 'waiting')) applySignIn(state);
   }
 
   $effect(() => {
-    if (openRouter.status !== 'waiting') return;
-    const timer = setInterval(() => void pollOpenRouter(), 1500);
-    const onFocus = () => void pollOpenRouter();
+    if (!waiting) return;
+    const timer = setInterval(() => void pollSignIn(), 1500);
+    const onFocus = () => void pollSignIn();
     window.addEventListener('focus', onFocus);
     return () => {
       clearInterval(timer);
@@ -332,13 +359,20 @@
     else if (revealed === 'models') view = 'kurlo';
     const intent = aiConnectionsStore.intent;
     aiConnectionsStore.intent = '';
-    if (intent) void openAdd(intent);
-    void openRouterConnectStatus().then(state => {
-      if (state.status === 'waiting') openRouter = state;
-    });
-    return onOpenRouterConnect(state => applyOpenRouter(state));
+    const unsubscribe = onAiConnect(applySignIn);
+    if (intent === 'openrouter' || intent === 'routerai') void connect(intent);
+    else {
+      if (intent) void openAdd(intent);
+      void pollSignIn();
+    }
+    return unsubscribe;
   });
 </script>
+
+{#snippet openrouterIcon()}<AiProviderIcon kind="openrouter" />{/snippet}
+{#snippet routeraiIcon()}<AiProviderIcon kind="routerai" />{/snippet}
+{#snippet keyIcon()}<AiProviderIcon kind="key" />{/snippet}
+{#snippet localIcon()}<AiProviderIcon kind="local" />{/snippet}
 
 <div class="settings-body ai-connections" id="settings-panel-ai" role="tabpanel" bind:this={root}>
   {#if view === 'overview'}
@@ -387,7 +421,7 @@
       <section class="settings-block ai-models" aria-labelledby="ai-models-label">
         <div class="ai-section-head">
           <h4 class="settings-group-label" id="ai-models-label">Models <span class="ai-section-sub">also used by AI requests</span></h4>
-          {#if connections.length && !atLimit}<RowMenu label="Add a model" text="Add" items={addItems} />{/if}
+          {#if connections.length && !atLimit && !waiting && !starting}<RowMenu label="Add a model" text="Add" items={addItems} />{/if}
         </div>
         {#if listError}<p class="settings-group-note error" role="alert">{listError}</p>{/if}
 
@@ -397,7 +431,7 @@
           <ul class="settings-group ai-connection-list" aria-label="AI connections">
             {#each connections as connection (connection.id)}
               <li class="settings-row ai-connection-row">
-                <span class="settings-glyph" aria-hidden="true">{agentKindMonogram(connection.kind)}</span>
+                <span class="settings-glyph" aria-hidden="true"><AiProviderIcon kind={connection.kind} /></span>
                 <div class="settings-row-text">
                   <span class="settings-row-title ai-connection-name">
                     {connection.label}
@@ -406,10 +440,10 @@
                   <span class="settings-row-desc ai-connection-meta">{connectionKind(connection)}<span class="ai-mono">{connectionDetail(connection)}</span></span>
                 </div>
                 {#if pendingRemove === connection.id}
-                  <div class="settings-row-control ai-confirm" role="group" aria-label={`Remove ${connection.label}`}>
+                  <div class="settings-row-control ai-confirm" role="group" aria-busy={removing} aria-label={`Remove ${connection.label}`}>
                     <span class="ai-confirm-text">Remove this connection?</span>
-                    <button class="btn btn-ghost btn-sm" type="button" onclick={() => (pendingRemove = '')}>Cancel</button>
-                    <button class="btn btn-secondary btn-danger btn-sm" type="button" onclick={() => void remove(connection)}>Remove</button>
+                    <button class="btn btn-ghost btn-sm" type="button" disabled={removing} onclick={() => (pendingRemove = '')}>Cancel</button>
+                    <button class="btn btn-secondary btn-danger btn-sm" type="button" disabled={removing} onclick={() => void remove(connection)}>Remove</button>
                   </div>
                 {:else}
                   <div class="settings-row-control ai-connection-controls">
@@ -431,39 +465,41 @@
                 {/if}
               </li>
             {/each}
-            {#if openRouter.status === 'waiting'}
+            {#if waiting}
               <li class="settings-row ai-waiting-row" role="status">
                 <BirdSpinner size="0.875rem" />
-                <span class="settings-row-text"><span class="settings-row-title">OpenRouter</span><span class="settings-row-desc">Finish signing in in your browser.</span></span>
+                <span class="settings-row-text"><span class="settings-row-title">{KIND_LABELS[signIn.kind ?? '']}</span><span class="settings-row-desc">Finish signing in in your browser.</span></span>
                 <div class="settings-row-control">
-                  <button class="btn btn-secondary btn-sm" type="button" onclick={reopenOpenRouter}>Reopen browser</button>
-                  <button class="btn btn-ghost btn-sm" type="button" onclick={cancelOpenRouter}>Cancel</button>
+                  <button class="btn btn-secondary btn-sm" type="button" onclick={reopenSignIn}>Reopen browser</button>
+                  <button class="btn btn-ghost btn-sm" type="button" onclick={cancelSignIn}>Cancel</button>
                 </div>
               </li>
             {/if}
           </ul>
         {:else}
           <div class="settings-group ai-options" aria-label="Connect a model">
-            {#each addItems as item, index (item.label)}
+            {#each addItems as item (item.kind)}
+              {@const browser = item.kind === 'openrouter' || item.kind === 'routerai'}
+              {@const pending = waiting && signIn.kind === item.kind}
               <div class="settings-row ai-option">
-                <span class="settings-glyph" class:ai-option-featured={index === 0} aria-hidden="true">
-                  {#if index === 0}OR{:else if index === 1}<svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none"><circle cx="5.5" cy="10.5" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{:else}<svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 13.5h5M8 11v2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{/if}
+                <span class="settings-glyph" aria-hidden="true">
+                  {@render item.icon()}
                 </span>
                 <div class="settings-row-text">
                   <span class="settings-row-title">{item.label}</span>
-                  {#if index === 0 && openRouter.status === 'waiting'}
+                  {#if pending}
                     <span class="settings-row-desc ai-waiting" role="status"><BirdSpinner size="0.75rem" /> Finish signing in in your browser.</span>
                   {:else}
                     <span class="settings-row-desc">{item.hint}</span>
                   {/if}
                 </div>
                 <div class="settings-row-control">
-                  {#if index === 0 && openRouter.status === 'waiting'}
-                    <button class="btn btn-secondary btn-sm" type="button" onclick={reopenOpenRouter}>Reopen browser</button>
-                    <button class="btn btn-ghost btn-sm" type="button" onclick={cancelOpenRouter}>Cancel</button>
+                  {#if pending}
+                    <button class="btn btn-secondary btn-sm" type="button" onclick={reopenSignIn}>Reopen browser</button>
+                    <button class="btn btn-ghost btn-sm" type="button" onclick={cancelSignIn}>Cancel</button>
                   {:else}
-                    <button class={index === 0 ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'} type="button" aria-expanded={index === 0 ? undefined : addMode === (index === 1 ? 'key' : 'local')} onclick={item.onselect}>
-                      {index === 0 ? 'Connect OpenRouter' : index === 1 ? 'Add key' : 'Find local models'}
+                    <button class={browser ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'} type="button" disabled={starting || waiting} aria-expanded={browser ? undefined : addMode === item.kind} onclick={item.onselect}>
+                      {browser ? `Connect ${item.label}` : item.kind === 'key' ? 'Add key' : 'Find local models'}
                     </button>
                   {/if}
                 </div>
@@ -472,7 +508,7 @@
           </div>
         {/if}
 
-        {#if openRouter.status === 'failed' && openRouter.error}<p class="settings-group-note error" role="alert">{openRouter.error}</p>{/if}
+        {#if signIn.error}<p class="settings-group-note error" role="alert">{signIn.error}</p>{/if}
         {#if atLimit}
           <p class="settings-group-note ai-limit" role="status">You have {AI_CONNECTION_LIMIT} connections, the most Kurlo keeps. Remove one to add another.</p>
         {/if}
@@ -487,7 +523,9 @@
             </div>
             <div class="ai-form-row">
               <span class="ai-form-label">Provider</span>
-              <Select value={keyKind} options={KEY_KINDS} className="ai-form-select" ariaLabel="Provider" onChange={value => { keyKind = value as KeyKind; keyModels = []; keyModel = ''; keyError = ''; }} />
+              <Select value={keyKind} options={KEY_KINDS} ariaLabel="Provider" onChange={value => { keyKind = value as KeyKind; keyModels = []; keyModel = ''; keyError = ''; }}>
+                {#snippet optionIcon(kind: string)}<AiProviderIcon {kind} />{/snippet}
+              </Select>
             </div>
             {#if keyKind === 'compatible'}
               <div class="ai-form-row">
@@ -630,7 +668,7 @@
   .ai-confirm-text { margin-right: var(--space-1); color: var(--text-2); font-size: var(--text-label); }
   .ai-waiting-row { gap: var(--space-3); }
 
-  .ai-option-featured { background: var(--accent-dim); color: var(--accent-badge-text); }
+  .ai-models .settings-glyph { --provider-icon-size: 1.25rem; }
 
   .ai-form {
     gap: var(--space-2-5);
@@ -640,7 +678,6 @@
   .ai-form-row { display: flex; align-items: center; gap: var(--space-2-5); }
   .ai-form-label { flex: 0 0 6rem; color: var(--text-2); font-size: var(--text-label); }
   .ai-form-input { flex: 1; min-width: 0; }
-  .ai-form-row :global(.ai-form-select) { flex: 1; min-width: 0; }
   .ai-form-row :global(.ai-combo) { flex: 1; }
   .ai-form-note { padding-left: calc(6rem + var(--space-2-5)); }
   .ai-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1-5); }

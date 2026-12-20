@@ -5,7 +5,7 @@ import type { AuthType, RequestTab, RequestType, SavedRequest } from '../../type
 import { newRequestId } from '../../utils';
 import { listenRuntime } from '../../runtimeEvents';
 
-export type AiPresetId = 'kurlo' | 'openai' | 'anthropic' | 'openrouter' | 'groq' | 'ollama' | 'lmstudio' | 'custom';
+export type AiPresetId = 'kurlo' | 'openai' | 'anthropic' | 'openrouter' | 'routerai' | 'groq' | 'ollama' | 'lmstudio' | 'custom';
 
 export type AiPreset = {
   id: AiPresetId;
@@ -20,6 +20,7 @@ export const AI_PRESETS: AiPreset[] = [
   { id: 'openai', label: 'OpenAI', provider: 'openai', url: 'https://api.openai.com/v1', auth: { type: 'bearer', variable: 'openaiApiKey' }, modelExample: 'gpt-4o-mini' },
   { id: 'anthropic', label: 'Anthropic', provider: 'anthropic', url: 'https://api.anthropic.com/v1', auth: { type: 'apikey', variable: 'anthropicApiKey' }, modelExample: 'claude-sonnet-5-5' },
   { id: 'openrouter', label: 'OpenRouter', provider: 'openai', url: 'https://openrouter.ai/api/v1', auth: { type: 'bearer', variable: 'openrouterApiKey' }, modelExample: 'openai/gpt-4o-mini' },
+  { id: 'routerai', label: 'RouterAI', provider: 'openai', url: 'https://routerai.ru/api/v1', auth: { type: 'bearer', variable: 'routeraiApiKey' }, modelExample: 'openai/gpt-4o-mini' },
   { id: 'groq', label: 'Groq', provider: 'openai', url: 'https://api.groq.com/openai/v1', auth: { type: 'bearer', variable: 'groqApiKey' }, modelExample: 'llama-3.3-70b-versatile' },
   { id: 'ollama', label: 'Ollama', provider: 'openai', url: 'http://localhost:11434/v1', auth: { type: 'none' }, modelExample: 'llama3.2' },
   { id: 'lmstudio', label: 'LM Studio', provider: 'openai', url: 'http://localhost:1234/v1', auth: { type: 'none' }, modelExample: 'qwen2.5-7b-instruct' },
@@ -290,6 +291,7 @@ export const aiFeature = {
     this.url = preset.url;
     if (authUntouched) applyPresetAuth(this, preset);
     if (previous.id !== preset.id) this.aiModel = '';
+    return authUntouched || previous.id === preset.id;
   },
 
   aiCurrentPreset(this: AiHost): AiPreset {
@@ -308,6 +310,7 @@ export const aiFeature = {
       return;
     }
     const key = aiModelsKey(this.url, this.aiProvider);
+    const textOnly = aiPresetFor(base, this.aiProvider).id === 'routerai';
     const snapshot = this.snapshotActiveRequest();
     const envValues = this.activeEnvironmentValues();
     const runnable = this.savedRequestToRunnableHttpRequest(
@@ -346,7 +349,7 @@ export const aiFeature = {
         this.aiModelsError = aiModelsProblem({ kind: 'status', url, statusCode: response.statusCode, status: response.status, body: response.body });
         return;
       }
-      const models = parseModelList(response.body);
+      const models = parseModelList(response.body, textOnly);
       if (!models.length) {
         this.aiModelsError = aiModelsProblem({ kind: 'empty', url });
         return;
@@ -688,12 +691,17 @@ export function aiDefaultAuthFor(presetId: AiPresetId = 'openai'): { type: AuthT
   };
 }
 
-export function parseModelList(body: string): string[] {
+export function parseModelList(body: string, textOnly = false): string[] {
   try {
-    const parsed = JSON.parse(body) as { data?: { id?: unknown }[]; models?: { id?: unknown; name?: unknown }[] };
+    type Row = { id?: unknown; name?: unknown; architecture?: { output_modalities?: unknown } };
+    const parsed = JSON.parse(body) as { data?: Row[]; models?: Row[] };
     const rows = Array.isArray(parsed.data) ? parsed.data : Array.isArray(parsed.models) ? parsed.models : [];
     const ids = rows
-      .map(row => (typeof row?.id === 'string' ? row.id : typeof (row as { name?: unknown })?.name === 'string' ? String((row as { name?: unknown }).name) : ''))
+      .filter(row => {
+        const outputs = row?.architecture?.output_modalities;
+        return !textOnly || !Array.isArray(outputs) || !outputs.length || outputs.includes('text');
+      })
+      .map(row => typeof row?.id === 'string' ? row.id : typeof row?.name === 'string' ? row.name : '')
       .filter(Boolean);
     return [...new Set(ids)].sort((a, b) => a.localeCompare(b));
   } catch {

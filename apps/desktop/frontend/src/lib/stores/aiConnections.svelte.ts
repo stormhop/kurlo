@@ -1,9 +1,9 @@
-import { aiConnections, testAiConnection, type AiConnection, type AiConnectionModel } from '../backend';
+import { aiConnections, testAiConnection, type AiConnection, type AiConnectionModel, type AiSignInKind } from '../backend';
 
 class AiConnectionsStore {
   list = $state<AiConnection[]>([]);
   loaded = $state(false);
-  intent = $state<'' | 'key' | 'local'>('');
+  intent = $state<'' | 'key' | 'local' | AiSignInKind>('');
   reveal = $state<'' | 'codex' | 'claude' | 'kurlo' | 'models'>('');
   models = $state<Record<string, AiConnectionModel[]>>({});
   modelsLoading = $state<Record<string, boolean>>({});

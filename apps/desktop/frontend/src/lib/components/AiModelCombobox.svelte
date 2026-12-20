@@ -34,9 +34,12 @@
   let open = $state(false);
   let upward = $state(false);
   let query = $state('');
+  let fixedHeight = $state('');
+  let menu = $state<HTMLDivElement>();
   let highlighted = $state(0);
   let wrap = $state<HTMLDivElement>();
   let search = $state<HTMLInputElement>();
+  let trigger = $state<HTMLButtonElement>();
 
   const selected = $derived(models.find(model => model.id === value));
   const label = $derived(selected?.name || value);
@@ -89,35 +92,72 @@
   async function toggle() {
     open = !open;
     if (!open) return;
-    if (wrap) placeMenu(wrap);
     query = '';
-    highlighted = Math.max(0, models.findIndex(model => model.id === value));
     onOpen();
+    fixedHeight = loading ? `${MENU_HEIGHT}px` : '';
     await tick();
     search?.focus({ preventScroll: true });
   }
 
-  function choose(model: AiConnectionModel) {
+  function filterModels(value: string) {
+    if (!fixedHeight && menu) fixedHeight = `${menu.getBoundingClientRect().height}px`;
+    query = value;
+  }
+
+  function close() {
     open = false;
+    trigger?.focus({ preventScroll: true });
+  }
+
+  function choose(model: AiConnectionModel) {
+    close();
     onChange(model.id);
   }
 
   function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       event.stopPropagation();
-      open = false;
-    } else if (event.key === 'ArrowDown') {
+      close();
+    } else if (event.key === 'ArrowDown' && filtered.length) {
       event.preventDefault();
       highlighted = Math.min(filtered.length - 1, highlighted + 1);
+      void revealHighlighted();
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       highlighted = Math.max(0, highlighted - 1);
+      void revealHighlighted();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const model = filtered[highlighted];
       if (model) choose(model);
     }
   }
+
+  async function revealHighlighted() {
+    await tick();
+    const item = wrap?.querySelector<HTMLElement>('.ai-combo-option.active');
+    const list = item?.parentElement;
+    if (!item || !list) return;
+    const rect = item.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    if (rect.top < box.top) list.scrollTop += Math.floor(rect.top - box.top);
+    else if (rect.bottom > box.bottom) list.scrollTop += Math.ceil(rect.bottom - box.bottom);
+  }
+
+  $effect(() => {
+    if (!open || loading) return;
+    highlighted = query ? 0 : Math.max(0, models.findIndex(model => model.id === value));
+    void revealHighlighted();
+  });
+
+  $effect(() => {
+    if (!open || !wrap) return;
+    const element = wrap;
+    const update = () => placeMenu(element);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  });
 
   function closeOnFocusOut(event: FocusEvent) {
     const next = event.relatedTarget;
@@ -137,17 +177,27 @@
 </script>
 
 <div class="ai-combo" bind:this={wrap} onfocusout={closeOnFocusOut}>
-  <button class="field ai-combo-trigger" type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}>
+  <button class="field ai-combo-trigger" bind:this={trigger} type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onclick={toggle}>
     <span class="ai-combo-value" class:ai-combo-placeholder={!label}>{label || placeholder}</span>
     <Chevron />
   </button>
   {#if open}
-    <div class="ai-combo-menu" class:ai-combo-up={upward} style={menuStyle} role="dialog" aria-label={ariaLabel} tabindex="-1" onkeydown={onKeydown}>
+    <div
+      class="ai-combo-menu"
+      class:ai-combo-up={upward}
+      bind:this={menu}
+      style={menuStyle}
+      style:height={fixedHeight || undefined}
+      role="dialog"
+      aria-label={ariaLabel}
+      tabindex="-1"
+      onkeydown={onKeydown}
+      onwheel={event => event.stopPropagation()}
+    >
       <input
         class="field ai-combo-search"
         bind:this={search}
-        bind:value={query}
-        oninput={() => (highlighted = 0)}
+        bind:value={() => query, filterModels}
         placeholder="Filter models…"
         aria-label="Filter models"
         autocomplete="off"
@@ -177,7 +227,7 @@
               role="option"
               aria-selected={model.id === value}
               type="button"
-              onmouseenter={() => (highlighted = index)}
+              onmousemove={() => (highlighted = index)}
               onclick={() => choose(model)}
             >
               <span class="ai-combo-option-main">
@@ -247,7 +297,9 @@
     flex: 1 1 auto;
     min-height: 0;
     max-height: 20rem;
+    padding-bottom: 1px;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     display: flex;
     flex-direction: column;
   }
@@ -272,7 +324,7 @@
     display: flex;
     flex-direction: column;
   }
-  .ai-combo-option-name { line-height: 1.4; }
+  .ai-combo-option-name { line-height: 1.4; overflow-wrap: anywhere; }
   .ai-combo-option-id {
     word-break: break-all;
     line-height: 1.35;

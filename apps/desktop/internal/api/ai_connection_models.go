@@ -143,15 +143,30 @@ func aiConnectionStatusMessage(status int, body []byte) string {
 }
 
 type aiModelListEntry struct {
-	ID                  string   `json:"id"`
-	Name                string   `json:"name"`
-	DisplayName         string   `json:"display_name"`
-	SupportedParameters []string `json:"supported_parameters"`
-	ContextLength       int      `json:"context_length"`
-	MaxInputTokens      int      `json:"max_input_tokens"`
+	Architecture        json.RawMessage `json:"architecture"`
+	ID                  string          `json:"id"`
+	Name                string          `json:"name"`
+	DisplayName         string          `json:"display_name"`
+	SupportedParameters []string        `json:"supported_parameters"`
+	ContextLength       int             `json:"context_length"`
+	MaxInputTokens      int             `json:"max_input_tokens"`
+}
+
+func (entry aiModelListEntry) supportsTextOutput() bool {
+	var architecture struct {
+		OutputModalities []string `json:"output_modalities"`
+	}
+	if json.Unmarshal(entry.Architecture, &architecture) != nil || len(architecture.OutputModalities) == 0 {
+		return true
+	}
+	return containsFold(architecture.OutputModalities, "text")
 }
 
 func parseAiConnectionModels(body []byte) ([]model.AiConnectionModel, error) {
+	return parseAiModelCatalog(body, false)
+}
+
+func parseAiModelCatalog(body []byte, textOnly bool) ([]model.AiConnectionModel, error) {
 	var payload struct {
 		Data   []aiModelListEntry `json:"data"`
 		Models []aiModelListEntry `json:"models"`
@@ -167,7 +182,7 @@ func parseAiConnectionModels(body []byte) ([]model.AiConnectionModel, error) {
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		id := strings.TrimSpace(entry.ID)
-		if id == "" || seen[id] {
+		if id == "" || seen[id] || (textOnly && !entry.supportsTextOutput()) {
 			continue
 		}
 		seen[id] = true
@@ -250,11 +265,17 @@ func listAiConnectionModelsRaw(ctx context.Context, client *http.Client, kind, b
 			return model.AiConnectionTestResult{Models: []model.AiConnectionModel{}, Error: err.Error()}
 		}
 	}
-	body, err := aiConnectionGet(ctx, client, base+"/models", aiConnectionHeaders(kind, key))
+	headers := aiConnectionHeaders(kind, key)
+	if kind == model.AiConnectionRouterAI {
+		if _, err := aiConnectionGet(ctx, client, base+"/credits", headers); err != nil {
+			return model.AiConnectionTestResult{Models: []model.AiConnectionModel{}, Error: err.Error()}
+		}
+	}
+	body, err := aiConnectionGet(ctx, client, base+"/models", headers)
 	if err != nil {
 		return model.AiConnectionTestResult{Models: []model.AiConnectionModel{}, Error: err.Error()}
 	}
-	models, err := parseAiConnectionModels(body)
+	models, err := parseAiModelCatalog(body, kind == model.AiConnectionRouterAI || isRouterAIURL(base))
 	if err != nil {
 		return model.AiConnectionTestResult{Models: []model.AiConnectionModel{}, Error: err.Error()}
 	}

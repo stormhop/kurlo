@@ -16,7 +16,7 @@ Inspect the status code, headers, timing, size, and parsed JSON or text body of 
 | `pm.response.body` | Raw body as string |
 | `pm.response.json()` | Body parsed as JSON (map/array) |
 | `pm.response.headers.get(name)` | Get response header (case-insensitive) |
-| `pm.response.llm()` | AI requests only: the answer as `{ text, thinking, toolCalls, stopReason, model, usage, timing, steps, error }`, the same for every provider. `toolCalls` items have `id`, `name`, `input` and `server`; `usage` has `input`, `output`, `cacheRead`, `cacheWrite` and `reasoning`; `timing` has `firstToken` and `total` in milliseconds. |
+| `pm.response.llm()` | AI requests return `{ text, thinking, toolCalls, stopReason, model, usage, timing, steps, error }`. Each tool call has `id`, `name`, `input` and `server`. Token counts in `usage` include `input`, `output`, `cacheRead`, `cacheWrite` and `reasoning`. If the provider reports a nonzero price, `usage.cost` holds the amount. RouterAI also sets `usage.costCurrency` to `RUB`. The `timing` fields `firstToken` and `total` are in milliseconds. |
 
 ## See also
 

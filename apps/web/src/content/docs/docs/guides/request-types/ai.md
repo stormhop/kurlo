@@ -26,6 +26,7 @@ An AI request sends a prompt to a language model and shows the answer as a conve
 | **OpenAI** | Bearer token from `{{openaiApiKey}}` |
 | **Anthropic** | `x-api-key` from `{{anthropicApiKey}}` |
 | **OpenRouter** | Bearer token from `{{openrouterApiKey}}` |
+| **RouterAI** | Bearer token from `{{routeraiApiKey}}` |
 | **Groq** | Bearer token from `{{groqApiKey}}` |
 | **Ollama**, **LM Studio** | None |
 | **Custom URL** | Anything that speaks the OpenAI Chat Completions API, such as vLLM or your own gateway |
@@ -38,6 +39,8 @@ The URL is the provider's base URL. Kurlo adds `/chat/completions` to it, or `/m
 ### Use a Kurlo connection
 
 **Kurlo connection** uses the default connection from [Settings → AI](/docs/guides/settings/ai/#ai) instead of a URL and an Auth tab. Kurlo adds the connection's address and key when it sends, so the key never reaches the request, its history or the YAML. This is the easiest choice for a shared collection: each teammate's copy uses their own default connection.
+
+If you signed in to RouterAI in Settings, choose **Kurlo connection** to use that key. The **RouterAI** preset uses the request's own credentials. When RouterAI reports a nonzero cost, `pm.response.llm().usage.cost` is in rubles and `usage.costCurrency` is `RUB`.
 
 The request bar then shows the connection and its model instead of a model field. Change either in Settings → AI and open requests follow at once. **Open Settings → AI** in the model box, or a click on the connection in the request bar, opens the **Kurlo agent** page in Settings → AI with its models. To use a connection other than the default, choose it in the request's **Settings → Connection**.
 

@@ -22,6 +22,11 @@ func openAIUsesCompletionTokens(base string) bool {
 	return strings.EqualFold(u.Hostname(), "api.openai.com")
 }
 
+func isRouterAIURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	return err == nil && strings.EqualFold(u.Hostname(), "routerai.ru")
+}
+
 func openAIIsOpenRouter(base string) bool {
 	u, err := url.Parse(strings.TrimSpace(base))
 	if err != nil {

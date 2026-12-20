@@ -76,12 +76,13 @@ type AiRequest struct {
 }
 
 type AiUsage struct {
-	Input      int     `json:"input"`
-	Output     int     `json:"output"`
-	CacheRead  int     `json:"cacheRead"`
-	CacheWrite int     `json:"cacheWrite"`
-	Reasoning  int     `json:"reasoning"`
-	Cost       float64 `json:"cost,omitempty"`
+	Input        int     `json:"input"`
+	Output       int     `json:"output"`
+	CacheRead    int     `json:"cacheRead"`
+	CacheWrite   int     `json:"cacheWrite"`
+	Reasoning    int     `json:"reasoning"`
+	Cost         float64 `json:"cost,omitempty"`
+	CostCurrency string  `json:"costCurrency,omitempty"`
 }
 
 func (u *AiUsage) Add(other AiUsage) {
@@ -90,7 +91,13 @@ func (u *AiUsage) Add(other AiUsage) {
 	u.CacheRead += other.CacheRead
 	u.CacheWrite += other.CacheWrite
 	u.Reasoning += other.Reasoning
-	u.Cost += other.Cost
+	if u.CostCurrency == "mixed" || other.CostCurrency == "mixed" || (u.Cost != 0 && other.Cost != 0 && u.CostCurrency != other.CostCurrency) {
+		u.Cost = 0
+		u.CostCurrency = "mixed"
+	} else if other.Cost != 0 {
+		u.Cost += other.Cost
+		u.CostCurrency = other.CostCurrency
+	}
 }
 
 type AiStep struct {

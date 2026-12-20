@@ -2,16 +2,17 @@ package model
 
 const (
 	AiConnectionOpenRouter = "openrouter"
+	AiConnectionRouterAI   = "routerai"
 	AiConnectionAnthropic  = "anthropic"
 	AiConnectionOpenAI     = "openai"
 	AiConnectionCompatible = "compatible"
 	AiConnectionLocal      = "local"
 
-	OpenRouterConnectIdle      = "idle"
-	OpenRouterConnectWaiting   = "waiting"
-	OpenRouterConnectConnected = "connected"
-	OpenRouterConnectFailed    = "failed"
-	OpenRouterConnectCancelled = "cancelled"
+	AiConnectIdle      = "idle"
+	AiConnectWaiting   = "waiting"
+	AiConnectConnected = "connected"
+	AiConnectFailed    = "failed"
+	AiConnectCancelled = "cancelled"
 )
 
 type AiConnection struct {
@@ -66,8 +67,9 @@ type AiLocalDiscovery struct {
 	Servers []AiLocalServer `json:"servers"`
 }
 
-type OpenRouterConnectState struct {
+type AiConnectState struct {
 	Status     string        `json:"status"`
+	Kind       string        `json:"kind,omitempty"`
 	AuthURL    string        `json:"authUrl"`
 	Error      string        `json:"error,omitempty"`
 	Connection *AiConnection `json:"connection,omitempty"`

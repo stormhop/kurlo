@@ -19,6 +19,7 @@ import (
 )
 
 const aiDefaultIdleTimeout = 300 * time.Second
+const aiDeltaBatchWindow = time.Second / 30
 
 const aiMaxSteps = 50
 
@@ -358,9 +359,9 @@ func (r *aiRunner) attemptStep(index int, conversation []model.AiMessage, tools 
 
 	decoder := r.provider.decoder()
 	started := r.now()
-	var firstToken time.Time
+	var firstToken, lastDelta time.Time
 	var firstMu sync.Mutex
-	batcher := newEventBatcher[model.AiDeltaEvent](64, 50*time.Millisecond,
+	batcher := newEventBatcher[model.AiDeltaEvent](64, aiDeltaBatchWindow,
 		func(ev model.AiDeltaEvent) {
 			r.publish("ai:deltas", model.AiDeltaBatch{SessionID: r.sessionID(), TurnID: r.req.TurnID, Deltas: []model.AiDeltaEvent{ev}})
 		},
@@ -369,13 +370,19 @@ func (r *aiRunner) attemptStep(index int, conversation []model.AiMessage, tools 
 		})
 	emit := func(delta model.AiDeltaEvent) {
 		firstMu.Lock()
+		now := r.now()
+		immediate := lastDelta.IsZero() || now.Sub(lastDelta) >= aiDeltaBatchWindow
+		lastDelta = now
 		if firstToken.IsZero() && (delta.Text != "" || delta.Input != "" || delta.Name != "") {
-			firstToken = r.now()
+			firstToken = now
 		}
 		firstMu.Unlock()
 		delta.SessionID = r.sessionID()
 		delta.Step = index
 		batcher.add(delta)
+		if immediate {
+			batcher.flush()
+		}
 	}
 
 	var sink *aiStreamSink
@@ -433,6 +440,9 @@ func (r *aiRunner) attemptStep(index int, conversation []model.AiMessage, tools 
 	step.RawStopReason = result.rawStop
 	step.Model = result.model
 	step.Usage = result.usage
+	if step.Usage.Cost != 0 && isRouterAIURL(step.URL) {
+		step.Usage.CostCurrency = "RUB"
+	}
 	step.HasUsage = result.hasUsage
 	step.DurationMs = finished.Sub(started).Milliseconds()
 	if !firstToken.IsZero() {

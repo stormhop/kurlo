@@ -132,6 +132,32 @@ func aiTestRequest(provider, url string) model.AiRequest {
 	}
 }
 
+func TestAiPublishesTheFirstDeltaBeforeTheRestOfTheBurst(t *testing.T) {
+	t.Parallel()
+	server := newAiTestServer(t, sseScript{events: []string{
+		openAIChunkEvent(`{"choices":[{"delta":{"content":"One"}}]}`),
+		openAIChunkEvent(`{"choices":[{"delta":{"content":" two"}}]}`),
+		openAIChunkEvent(`{"choices":[{"delta":{"content":" three"},"finish_reason":"stop"}]}`),
+		openAIChunkEvent("[DONE]"),
+	}})
+	runner, _ := newTestAiRunner(aiTestRequest(model.AiProviderOpenAI, server.URL), nil)
+	var batches []string
+	runner.emit = func(name string, payload any) {
+		if name != "ai:deltas" {
+			return
+		}
+		var text strings.Builder
+		for _, delta := range payload.(model.AiDeltaBatch).Deltas {
+			text.WriteString(delta.Text)
+		}
+		batches = append(batches, text.String())
+	}
+	out := runner.run()
+	if out.Error != "" || len(batches) < 2 || batches[0] != "One" || strings.Join(batches, "") != "One two three" || out.Text != "One two three" {
+		t.Fatalf("batches = %q, final text = %q, error = %s", batches, out.Text, out.Error)
+	}
+}
+
 func TestAiOpenAIStreamAssemblesTextAndUsage(t *testing.T) {
 	t.Parallel()
 	server := newAiTestServer(t, sseScript{events: []string{
