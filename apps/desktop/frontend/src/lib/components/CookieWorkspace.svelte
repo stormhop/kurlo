@@ -34,7 +34,7 @@
   import { cookieView, selectCookieDomain, selectCookieSync, syncCookieViewWorkspace } from '../stores/cookieView.svelte';
 
   const now = useClock();
-  const COOKIE_SYNC_GUIDE_URL = 'https://kurlo.dev/docs/guides/cookies/#connecting-a-browser';
+  const COOKIE_SYNC_GUIDE_URL = 'https://kurlo.dev/docs/guides/cookies/connect-browser/';
   const COOKIE_ROW_PAGE_SIZE = 50;
   const SAME_SITE_OPTIONS = [
     { value: '', label: 'Not set' },

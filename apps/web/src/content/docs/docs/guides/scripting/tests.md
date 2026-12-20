@@ -27,3 +27,13 @@ Each call to `pm.response.json()` parses the body again and returns a new object
 To find a line in a long script, press `Cmd/Ctrl F` in the editor. The search bar has the same **Aa**, **ab** and **.\*** options as the response search, `Enter` and `Shift+Enter` move between matches, and the arrow on its left, or `Ctrl+H` (`Cmd+Option+F` on macOS), opens a row that replaces them. It works the same in pre-request scripts.
 
 Test results appear in the response **Scripts** panel with pass/fail counts. A `pm.test` in a pre-request script is reported too: it appears in the **Pre-request** block and counts in the collection runner, `kurlo run` and `kurlo mcp`.
+
+## Snippets
+
+The **Snippets** row above both the pre-request and test script editors inserts working code at the caret — setting a variable, adding a header, editing or signing the body, asserting a status, or checking a JSON schema. Hovering a snippet shows the code it will insert.
+
+## See also
+
+- [Pre-request scripts](/docs/guides/scripting/pre-request/)
+- [Assertions](/docs/guides/scripting/assertions/)
+- [Scripting API](/docs/reference/scripting-api/)

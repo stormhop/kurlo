@@ -28,7 +28,7 @@ pm.request.headers.set("X-Signature", sig)
 
 ## `CryptoJS`
 
-A `CryptoJS` global is available for compatibility with scripts imported from Postman: `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`, the matching `Hmac*` functions, and `enc.Hex` / `enc.Base64` / `enc.Utf8`. It covers the digest and encoding calls that appear in real collections, not the whole library — for new scripts prefer `pm.crypto`.
+A `CryptoJS` global is available for compatibility with scripts imported from Postman: `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`, `HmacMD5`, `HmacSHA1`, `HmacSHA256`, `HmacSHA384`, `HmacSHA512`, and `enc.Hex` / `enc.Base64` / `enc.Utf8`. It covers the digest and encoding calls that appear in real collections, not the whole library — for new scripts prefer `pm.crypto`.
 
 ```js
 const sig = CryptoJS.HmacSHA256("payload", pm.environment.get("secret")).toString()

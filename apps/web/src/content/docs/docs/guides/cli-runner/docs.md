@@ -42,7 +42,7 @@ AI requests show their saved provider, model and generation settings. Use the co
 kurlo docs build "Orders API" --workspace ./api --out ./public/reference
 ```
 
-Point `--workspace` at the directory containing `kurlo.yml`. It defaults to the current directory. Select the collection by name or ID. With a single collection, you can omit the selector.
+Point `--workspace` at the directory containing `kurlo.yml`. It defaults to the current directory. Select the collection by name or ID as a positional argument or with `--collection NAME`. With a single collection, you can omit the selector.
 
 Pass a filename such as `--out ./public/orders.html` to choose its name. A directory produces `index.html` inside it. The command prints the absolute path to the saved file. The file includes its styles and works offline. Send it as a file or put it on a static host. The default output is `./kurlo-docs/index.html`. Rebuilding to the same destination replaces that HTML file. Add `--open` to open it after building. Use `--docs-base-url https://docs.example.com` to resolve relative links in the notes.
 

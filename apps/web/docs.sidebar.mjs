@@ -167,6 +167,8 @@ export const DOCS_SECTIONS = [
         label: 'Code & formats',
         items: [
           reference('Glossary', 'glossary'),
+          reference('Feature matrix', 'feature-matrix'),
+          reference('Environment variables', 'environment-variables'),
           guide('Code snippets', 'code-generation'),
           reference('Scripting API', 'scripting-api', true),
           reference('Kurlo YAML format', 'kurlo-yaml-format', true),

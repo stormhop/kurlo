@@ -26,10 +26,6 @@ Assertions run after the test script and show up next to its tests, named after 
 
 Assertions are saved in the request file as `assertions`. A Postman export turns them into `pm.test` code so Postman runs the same checks; importing that export back into Kurlo restores the rows without doubling the tests. Insomnia and OpenCollection exports leave them out.
 
-## Snippets
-
-The **Snippets** row above the editor inserts working code at the end of the current script — setting a variable, adding a header, editing or signing the body, asserting a status, checking a JSON schema. Hovering a snippet shows the code it will insert.
-
 ## See also
 
 - [Test scripts](/docs/guides/scripting/tests/)

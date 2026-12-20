@@ -3,14 +3,18 @@ import { Icon } from '@astrojs/starlight/components';
 import { SITE_URL } from '../../site.config.mjs';
 import ChatGPTLogo from '../assets/icons/chatgpt.svg';
 import ClaudeLogo from '../assets/icons/claude.svg';
-import { cleanBody } from '../lib/llms';
+import { cleanBody, markdownPath } from '../lib/llms';
 
 const { entry } = Astro.locals.starlightRoute;
 const { title, description } = entry.data;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const pathname = Astro.url.pathname.startsWith(`${base}/`) && base ? Astro.url.pathname.slice(base.length) : Astro.url.pathname;
+const mdHref = `${base}${markdownPath(pathname)}`;
 const source = new URL(Astro.url.pathname, SITE_URL).href;
 const markdown = [`# ${title}`, `Source: ${source}`, description, cleanBody(entry.body ?? '')].filter(Boolean).join('\n\n');
 const prompt = new URLSearchParams({ q: `Use this Kurlo documentation page as context for my questions: ${source}` });
 const copyIcon = 'M8 8h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V8ZM15 4H5a1 1 0 0 0-1 1v10';
+const markdownIcon = 'M4 6h16v12H4zM7 15V9l3 3 3-3v6M17 9v6m0 0-2-2m2 2 2-2';
 const chats = [
   { label: 'ChatGPT', logo: ChatGPTLogo, href: `https://chatgpt.com/?${prompt}` },
   { label: 'Claude', logo: ClaudeLogo, href: `https://claude.ai/new?${prompt}` },
@@ -32,6 +36,10 @@ const chats = [
       <span class="page-action-icon"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={copyIcon} /></svg></span>
       <span><strong>Copy page</strong><small>Copy this page as Markdown</small></span>
     </button>
+    <a class="page-action" href={mdHref}>
+      <span class="page-action-icon"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={markdownIcon} /></svg></span>
+      <span><strong>View as Markdown</strong><small>Open plain Markdown for agents</small></span>
+    </a>
     {chats.map(({ label, href, logo: Logo }) => (
       <a class="page-action" href={href} target="_blank" rel="noopener noreferrer">
         <span class="page-action-icon"><Logo class="page-action-brand" aria-hidden="true" /></span>

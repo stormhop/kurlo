@@ -3,6 +3,8 @@ title: "pm.request"
 description: "Read and change the URL, method, headers, auth and body of the request being sent."
 ---
 
+Inspect or modify the outgoing request from a pre-request script, or read the sent request details from a test script.
+
 | Method | Description |
 |--------|-------------|
 | `pm.request.url` | Current request URL (string) |
@@ -17,14 +19,17 @@ description: "Read and change the URL, method, headers, auth and body of the req
 | `pm.request.pathVariables.set(name, value)` | Set a path variable's value before sending |
 | `pm.request.pathVariables.has(name)` | Whether the request has that path variable |
 | `pm.request.pathVariables.toObject()` | All enabled path variables as `{ name: value }` |
-| `pm.request.set_url(url)` | Override URL before sending |
+| `pm.request.set_url(url)` / `pm.request.setUrl(url)` | Override URL before sending |
+| `pm.request.setBody(value)` | Replace the request body; objects are stringified (alias of `pm.request.body.update(value)`) |
 
 Header and parameter writes are an upsert, matching Postman: the first row with that name takes the new value, further rows with the same name are dropped, and a name the request does not have is appended. A row the script never names is left exactly as it was written — including two rows that share a name, which is how a repeated query parameter (`?tag=a&tag=b`) or a multi-valued header survives a script untouched.
 
-
+| Property or method | Description |
+|--------------------|-------------|
 | `pm.request.body.raw` | Raw request body — readable and writable |
 | `pm.request.body.mode` | Body mode, in Postman's names: `raw`, `urlencoded`, `formdata`, `file`, `graphql`, `none` |
 | `pm.request.body.json()` | Body parsed as JSON |
+| `pm.request.body.toString()` | Body as text |
 | `pm.request.body.update(value)` | Replace the body; objects are stringified |
 | `pm.request.body.urlencoded` | Field list — only when the mode is `urlencoded` |
 | `pm.request.body.formdata` | Field list — only when the mode is `formdata` |
@@ -81,10 +86,10 @@ const fields = pm.request.body.urlencoded.toObject()   // { grant_type: "...", s
 | `.add(field)` | Append `{ key, value, disabled?, type? }` |
 | `.upsert(field)` | Replace the field with that key, or append it |
 | `.remove(key \| predicate)` | Drop matching fields |
-| `.each(fn)` / `.all()` | Iterate / read the whole list |
+| `.each(fn)` / `.all()` / `.toJSON()` | Iterate / read the whole list |
 | `.clear()` / `.toObject()` | Empty the body / read it as an object |
 
-A file field keeps its attachment when a script rewrites its value; `type: "file"` marks it in the list. `pm.request.body.update({ mode: "urlencoded", urlencoded: [...] })` replaces every field at once.
+A file field keeps its attachment when a script rewrites its value; `type: "file"` marks it in the list, with `fileName` and optional `contentType`. `pm.request.body.update({ mode: "urlencoded", urlencoded: [...] })` replaces every field at once.
 
 ## See also
 

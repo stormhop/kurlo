@@ -14,11 +14,12 @@ The command-line flags of `kurlo mcp`, and what it implements of the Model Conte
 | `--insecure`, `-k` | Turn off TLS certificate verification for every request. |
 | `--allow-send-request` | Let scripts call `pm.sendRequest`. Off by default, as in `kurlo run`. |
 | `--project-root <path>` | Connect a read-only source folder for project tools and file imports. |
+| `--capture-har <path>` | Share captured URLs, headers, bodies, and stream messages from a local HAR file. |
 | `--read-only` | Offer only the tools that read and run. |
 
 ## Docs for agents
 
-The whole Kurlo documentation is available in plain text for language models: [llms.txt](https://kurlo.dev/llms.txt) lists the pages, and [llms-full.txt](https://kurlo.dev/llms-full.txt) has all of them in one file.
+The Kurlo documentation is available in plain Markdown for language models: [llms.txt](https://kurlo.dev/llms.txt) indexes every page with links to its standalone `.md` file (replace any doc URL's trailing `/` with `.md`, for example `https://kurlo.dev/docs/guides/mcp-server/tools.md`), and [llms-full.txt](https://kurlo.dev/llms-full.txt) combines all pages in one file.
 
 ## Protocol
 

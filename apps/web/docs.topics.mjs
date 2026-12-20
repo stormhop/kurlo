@@ -270,6 +270,11 @@ export const DOCS_TOPICS = {
   '/docs/troubleshooting/': [
     ['installation', 'Installation'],
     ['connectivity', 'Connectivity'],
+    ['oauth', 'OAuth 2.0'],
+    ['secret-managers', 'Secret managers'],
+    ['capture-proxy', 'Capture proxy'],
+    ['agent-and-mcp', 'Agent mode and MCP'],
+    ['git-workspaces', 'Git workspaces'],
     ['updates', 'Updates'],
     ['storage', 'Data and storage'],
     ['ui', 'Interface issues'],

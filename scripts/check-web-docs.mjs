@@ -121,12 +121,18 @@ function checkFrontDoorDocLinks() {
     }
     return ids.get(href);
   };
+  const desktopSrc = [
+    ...walk(join(root, 'apps/desktop/frontend/src'), path => /\.(svelte|ts)$/.test(path) && !path.includes('.test.')),
+    ...walk(join(root, 'apps/desktop/internal'), path => path.endsWith('.go') && !path.endsWith('_test.go')),
+    ...walk(join(root, 'apps/desktop/cmd'), path => path.endsWith('.go') && !path.endsWith('_test.go')),
+  ];
   const targets = [
     join(root, 'README.md'),
     join(root, 'npm/cli/README.md'),
     join(webRoot, 'src/lib/competitors.ts'),
     ...walk(join(webRoot, 'src/pages'), path => /\.(astro|ts|mjs)$/.test(path)),
     ...walk(join(webRoot, 'src/components'), path => /\.(astro|ts|mjs)$/.test(path)),
+    ...desktopSrc,
   ].filter(existsSync);
 
   const linkRe = /(?:https:\/\/kurlo\.dev(\/docs\/[^)\s"'#?]+)|(?:href\(|link:\s*|href=)["'](\/?docs\/[^)"'#?]+))(?:(?:#([^)\s"'`]+)))?/g;
@@ -155,6 +161,31 @@ function checkLeadParagraphs(contentFiles) {
     const body = read(file).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '').trimStart();
     if (body.startsWith('## ')) {
       fail(`Documentation page starts directly with an H2 heading: ${rel}`);
+    } else if (/^\|.+\|/.test(body)) {
+      fail(`Documentation page starts directly with a table without a lead paragraph: ${rel}`);
+    }
+  }
+}
+
+function checkMarkdownTables(contentFiles) {
+  for (const file of contentFiles.filter(path => /\.mdx?$/i.test(path))) {
+    const rel = relative(contentRoot, file).replaceAll('\\', '/');
+    const lines = read(file).split('\n');
+    let fenced = false;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        continue;
+      }
+      if (fenced) continue;
+      const prevIsPipe = i > 0 && /^\s*\|/.test(lines[i - 1]);
+      if (/^\s*\|.*\|\s*$/.test(line) && !prevIsPipe) {
+        const next = lines[i + 1] ?? '';
+        if (!/^\s*\|[\s:|-]+\|\s*$/.test(next)) {
+          fail(`Malformed Markdown table (missing header separator) in ${rel}:${i + 1}`);
+        }
+      }
     }
   }
 }
@@ -233,6 +264,10 @@ function checkDocumentationNavigation(contentFiles) {
         fail(`Page actions must be in the article heading on ${path}`);
       }
       const actionLinks = [...pageActions.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>/g)];
+      const mdAction = actionLinks.find(([, href]) => href.endsWith('.md'));
+      if (!mdAction || !existsSync(join(distRoot, mdAction[1].slice(base.length).replace(/^\/+/, '')))) {
+        fail(`Page actions are missing a valid Markdown endpoint link for ${path}`);
+      }
       for (const chat of ['https://chatgpt.com/', 'https://claude.ai/new']) {
         const link = actionLinks.find(([, href]) => href.startsWith(`${chat}?`));
         const href = link?.[1];
@@ -380,6 +415,15 @@ function goStringSlice(source, varName) {
   return [...block.matchAll(/"([^"]+)"/g)].map(match => match[1]);
 }
 
+function goFlagNames(source) {
+  const flags = new Set();
+  for (const match of source.matchAll(/fs\.(?:String|Bool|Int|Var|Func)\w*\([^)]*?"([a-zA-Z0-9][a-zA-Z0-9-]*)"/g)) {
+    const name = match[1];
+    if (!['kurlo', 'usage'].includes(name)) flags.add(name);
+  }
+  return [...flags];
+}
+
 function checkCodeBackedDocs() {
   const stripGo = read(join(root, 'apps/desktop/internal/api/file_workspace_store_strip.go'));
   const secretsGo = read(join(root, 'apps/desktop/internal/api/file_workspace_store.go'));
@@ -437,21 +481,70 @@ function checkCodeBackedDocs() {
     }
   }
 
-  const cliRunGo = read(join(root, 'apps/desktop/internal/api/cli.go'));
-  const cliOptionsDoc = read(join(contentRoot, 'docs/guides/cli-runner/options.md'));
-  for (const match of cliRunGo.matchAll(/fs\.(?:String|Bool|Int|Var)\w*\([^,]*,\s*"([^"]+)"/g)) {
-    const flag = match[1].length === 1 ? `-${match[1]}` : `--${match[1]}`;
-    if (!cliOptionsDoc.includes(flag)) {
-      fail(`CLI run flag ${flag} is missing from docs/guides/cli-runner/options.md`);
+  const cliFlagChecks = [
+    ['kurlo run', 'apps/desktop/internal/api/cli.go', 'docs/guides/cli-runner/options.md'],
+    ['kurlo load', 'apps/desktop/internal/api/cli_load.go', 'docs/guides/cli-runner/load.md'],
+    ['kurlo docs', 'apps/desktop/internal/api/cli_docs.go', 'docs/guides/cli-runner/docs.md'],
+    ['kurlo openapi', 'apps/desktop/internal/api/openapi_drift.go', 'docs/guides/cli-runner/openapi.md'],
+    ['kurlo proxy', 'apps/desktop/internal/api/proxy_capture.go', 'docs/guides/cli-runner/proxy.md'],
+    ['kurlo mcp', 'apps/desktop/internal/api/mcp_server.go', 'docs/guides/mcp-server/reference.md'],
+    ['kurlo mcp install', 'apps/desktop/internal/api/mcp_install.go', 'docs/guides/mcp-server/connect.md'],
+  ];
+  for (const [label, goRel, docRel] of cliFlagChecks) {
+    const goText = read(join(root, goRel));
+    const docText = read(join(contentRoot, docRel));
+    for (const name of goFlagNames(goText)) {
+      const flag = name.length === 1 ? `-${name}` : `--${name}`;
+      if (!docText.includes(flag)) {
+        fail(`CLI flag ${flag} (${label}) is missing from ${docRel}`);
+      }
     }
   }
 
-  const cliProxyGo = read(join(root, 'apps/desktop/internal/api/proxy_capture.go'));
-  const cliProxyDoc = read(join(contentRoot, 'docs/guides/cli-runner/proxy.md'));
-  for (const match of cliProxyGo.matchAll(/fs\.(?:String|Bool|Int|Func)\w*\(\s*"([^"]+)"/g)) {
-    const flag = `--${match[1]}`;
-    if (!cliProxyDoc.includes(flag)) {
-      fail(`CLI proxy flag ${flag} is missing from docs/guides/cli-runner/proxy.md`);
+  const dynGo = read(join(root, 'apps/desktop/internal/api/cli_variables.go'));
+  const dynDoc = read(join(contentRoot, 'docs/guides/environments/dynamic-variables.md'));
+  for (const match of dynGo.matchAll(/"(\$[a-zA-Z0-9_]+)"/g)) {
+    if (!dynDoc.includes(match[1])) {
+      fail(`Dynamic variable ${match[1]} is missing from docs/guides/environments/dynamic-variables.md`);
+    }
+  }
+
+  const assertionsGo = read(join(root, 'apps/desktop/internal/api/assertions.go'));
+  const requestFieldsDoc = read(join(contentRoot, 'docs/reference/kurlo-yaml-format/request-fields.md'));
+  for (const match of assertionsGo.matchAll(/case\s+"([a-zA-Z0-9_-]+)"/g)) {
+    if (!requestFieldsDoc.includes(`\`${match[1]}\``)) {
+      fail(`Assertion operator ${match[1]} is missing from docs/reference/kurlo-yaml-format/request-fields.md`);
+    }
+  }
+
+  const envVarsDoc = read(join(contentRoot, 'docs/reference/environment-variables.md'));
+  for (const envGoRel of ['apps/desktop/internal/api/app_policy.go', 'apps/desktop/internal/api/secure_store.go']) {
+    const text = read(join(root, envGoRel));
+    for (const match of text.matchAll(/"(KURLO_[A-Z0-9_]+)"/g)) {
+      if (!envVarsDoc.includes(`\`${match[1]}\``)) {
+        fail(`Environment variable ${match[1]} is missing from docs/reference/environment-variables.md`);
+      }
+    }
+  }
+
+  const scriptApi = read(join(root, 'apps/desktop/frontend/src/lib/scriptApi.ts'));
+  const scriptDocs = walk(join(contentRoot, 'docs/reference/scripting-api'), path => path.endsWith('.md')).map(read).join('\n');
+  let scriptGroup = '';
+  for (const line of scriptApi.split('\n')) {
+    const groupMatch = line.match(/group\(['"]([^'"]+)['"]/);
+    if (groupMatch) scriptGroup = groupMatch[1];
+    if (!scriptGroup.startsWith('pm') && scriptGroup !== 'CryptoJS' && scriptGroup !== 'assertion') continue;
+    const propMatch = line.match(/\.property\(['"]([^'"]+)['"]/);
+    if (propMatch && !scriptDocs.includes(propMatch[1])) {
+      fail(`Scripting API property ${scriptGroup}.${propMatch[1]} is missing from docs/reference/scripting-api/`);
+    }
+    const methodMatch = line.match(/\.method\(['"]([^'"]+)['"]/);
+    if (methodMatch) {
+      for (const method of methodMatch[1].split(' ')) {
+        if (!scriptDocs.includes(method)) {
+          fail(`Scripting API method ${scriptGroup}.${method} is missing from docs/reference/scripting-api/`);
+        }
+      }
     }
   }
 
@@ -595,6 +688,37 @@ function checkScreenshotInventory() {
   }
 }
 
+function checkMarkdownEndpoints() {
+  const llmsFile = join(distRoot, 'llms.txt');
+  const llmsFullFile = join(distRoot, 'llms-full.txt');
+  if (!existsSync(llmsFile) || !read(llmsFile).trim()) {
+    fail('Built llms.txt is missing or empty');
+    return;
+  }
+  if (!existsSync(llmsFullFile) || !read(llmsFullFile).trim()) {
+    fail('Built llms-full.txt is missing or empty');
+  }
+  const llmsText = read(llmsFile);
+  const mdLinks = [...llmsText.matchAll(/\]\(https:\/\/kurlo\.dev(\/[^)\s]+\.md)\)/g)].map(match => match[1]);
+  if (!mdLinks.length) {
+    fail('llms.txt does not link to standalone .md endpoints');
+    return;
+  }
+  const base = (process.env.KURLO_SITE_BASE ?? '/').replace(/\/$/, '');
+  for (const mdPath of new Set(mdLinks)) {
+    const relPath = base && mdPath.startsWith(`${base}/`) ? mdPath.slice(base.length) : mdPath;
+    const built = join(distRoot, relPath.replace(/^\/+/, ''));
+    if (!existsSync(built)) {
+      fail(`llms.txt links to missing Markdown endpoint: ${mdPath}`);
+      continue;
+    }
+    const content = read(built);
+    if (!content.startsWith('# ') || !content.includes('Source: https://')) {
+      fail(`Markdown endpoint is malformed: ${mdPath}`);
+    }
+  }
+}
+
 if (!existsSync(distRoot)) {
   fail('Build output is missing. Run npm run web:build before npm run web:check-docs.');
 } else {
@@ -604,12 +728,14 @@ if (!existsSync(distRoot)) {
   checkInternalFragments(contentFiles);
   checkFrontDoorDocLinks();
   checkLeadParagraphs(contentFiles);
+  checkMarkdownTables(contentFiles);
   checkBasePrefixedLinks();
   checkDocumentationNavigation(contentFiles);
   checkPageDescriptions(contentFiles);
   checkCrossLinks(contentFiles);
   checkLegacyFragments();
   checkPagefind();
+  checkMarkdownEndpoints();
   checkCodeBackedDocs();
   checkFrontDoorDocs();
   checkWinterLandingPages();

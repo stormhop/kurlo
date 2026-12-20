@@ -15,9 +15,12 @@ Check, in order:
 
 ## "TLS handshake failure" / "certificate signed by unknown authority"
 
-Most often a corporate root CA isn't trusted by your OS. Install the CA into your system trust store — Kurlo uses OS trust roots. After installing, restart Kurlo.
+Most often a corporate root CA isn't trusted by your OS. Either:
 
-If you can't install the CA system-wide, you can disable verification just for the offending request in *Per-request settings → Enable SSL certificate verification* (a confirmation dialog explains the risk). Don't ship a request with this off to a server you don't control.
+- Add the corporate root CA file (PEM or DER) in **[Settings → Certificates](/docs/guides/settings/certificates/)** — it applies to requests, AI connections, secret managers, spec URLs, and update checks without restarting Kurlo (unreleased). Administrators can also push CAs with `caCertificates` in `policy.json` or `KURLO_EXTRA_CA_CERTS` (unreleased).
+- Install the CA into your operating system trust store and restart Kurlo.
+
+If you can't add the CA yet, you can disable verification just for the offending request in *Per-request settings → Enable SSL certificate verification* (a confirmation dialog explains the risk). Don't ship a request with this off to a server you don't control.
 
 ## Requests go through a corporate proxy
 
@@ -33,3 +36,9 @@ See [Proxy configuration](/docs/guides/proxy/) for precedence, bypass matching, 
 ## DNS resolution fails inside Kurlo but works in browser
 
 Check whether the browser and Kurlo are taking different proxy paths. In System mode, add the hostname to `NO_PROXY`. In custom On mode, add it to **Proxy Bypass**. Use a hostname only, without protocol or port.
+
+## See also
+
+- [Certificates](/docs/guides/settings/certificates/)
+- [Proxy configuration](/docs/guides/proxy/)
+- [Air-gapped & restricted networks](/docs/getting-started/installation/air-gapped/)

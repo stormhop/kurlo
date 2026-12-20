@@ -271,7 +271,7 @@
     "anatomy-of-a-pre-request-script": "/docs/guides/scripting/pre-request/#anatomy-of-a-pre-request-script",
     "anatomy-of-a-test-script": "/docs/guides/scripting/tests/#anatomy-of-a-test-script",
     "assertions": "/docs/guides/scripting/assertions/",
-    "snippets": "/docs/guides/scripting/assertions/#snippets",
+    "snippets": "/docs/guides/scripting/tests/#snippets",
     "building-the-request-body": "/docs/guides/scripting/request-body/#building-the-request-body",
     "common-patterns": "/docs/guides/scripting/patterns/#common-patterns",
     "limits": "/docs/guides/scripting/patterns/#limits"
