@@ -26,7 +26,10 @@ if [[ $1 == --force ]]; then
     [[ "$*" == *"--timestamp --options runtime"* ]]
     echo signed > "$target/Contents/MacOS/kurlo"
   else
-    echo signed >> "$target"
+    if [[ "${target##*/}" == kurlo ]]; then
+      [[ "$*" == *"--timestamp --options runtime --identifier dev.kurlo.app"* ]]
+    fi
+    echo signed > "$target"
   fi
 fi
 ''')
