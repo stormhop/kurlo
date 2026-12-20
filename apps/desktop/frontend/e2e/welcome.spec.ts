@@ -22,9 +22,14 @@ test('welcome appears once, survives reload as dismissed and reopens from comman
   await expect(bird).toBeVisible();
   const animations = await bird.evaluate(element => element.getAnimations({ subtree: true }).length);
   expect(animations).toBe(0);
+  await expect(page.locator('main.shell')).toHaveClass(/sidebar-hidden/);
+  await expect(page.getByRole('tab', { name: /New Request/ })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'URL or cURL command' })).toBeFocused();
   await reviewShot(page, { path: join(tmpdir(), 'kurlo-welcome-dark.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Kurlo' })).toBeHidden();
+  await expect(page.locator('main.shell')).not.toHaveClass(/sidebar-hidden/);
+  await expect(page.getByRole('tab', { name: /New Request/ })).toHaveCount(1);
   await page.reload();
   await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Welcome to Kurlo' })).toBeHidden();
@@ -35,18 +40,63 @@ test('welcome appears once, survives reload as dismissed and reopens from comman
   await expect(page.getByRole('heading', { name: 'Welcome to Kurlo' })).toBeVisible();
 });
 
-test('welcome new request and example use real drafts without sending or duplicating startup tabs', async ({ page }) => {
+test('welcome sends a pasted URL or cURL through the startup draft and opens a blank one on empty submit', async ({ page }) => {
   await firstLaunch(page);
   await page.goto('/');
-  await page.getByRole('button', { name: /New request Paste a URL/ }).click();
+  const field = page.getByRole('textbox', { name: 'URL or cURL command' });
+  await page.getByRole('button', { name: 'Open editor' }).click();
   await expect(page.locator('.welcome-workspace')).toBeHidden();
-  await expect(page.locator('input.url-input')).toBeVisible();
+  await expect(page.locator('input.url-input')).toHaveValue('');
   expect(await page.evaluate(() => window.__kurloE2E.sentRequests.length)).toBe(0);
   await page.goto('/?welcome=1');
-  await page.getByRole('button', { name: 'Try an example' }).click();
-  await expect(page.locator('input.url-input')).toHaveValue('https://httpbin.org/get');
+  await field.fill('https://api.kurlo.test/orders?status=open');
+  await field.press('Enter');
+  await expect(page.locator('.welcome-workspace')).toBeHidden();
+  await expect(page.locator('input.url-input')).toHaveValue('https://api.kurlo.test/orders?status=open');
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.sentRequests.at(-1))).toMatchObject({ method: 'GET', url: 'https://api.kurlo.test/orders?status=open' });
+  await expect(page.getByRole('tab', { name: /New Request|orders/ })).toHaveCount(1);
+});
+
+test('welcome imports a pasted cURL, keeps a bad one on screen and opens the example without sending', async ({ page }) => {
+  await firstLaunch(page);
+  await page.goto('/');
+  const field = page.getByRole('textbox', { name: 'URL or cURL command' });
+  await field.fill('curl -X');
+  await field.press('Enter');
+  await expect(page.getByText(/Couldn't import cURL/)).toBeVisible();
+  await expect(page.locator('.welcome-workspace')).toBeVisible();
   expect(await page.evaluate(() => window.__kurloE2E.sentRequests.length)).toBe(0);
-  await expect(page.getByRole('tab', { name: /New Request/ })).toHaveCount(1);
+  await field.fill(`curl -X POST https://api.kurlo.test/orders -H 'Content-Type: application/json' -d '{"sku":"mug"}'`);
+  await field.press('Enter');
+  await expect(page.locator('.welcome-workspace')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__kurloE2E.sentRequests.at(-1))).toMatchObject({ method: 'POST', url: 'https://api.kurlo.test/orders', body: '{"sku":"mug"}' });
+  await page.goto('/?welcome=1');
+  const sent = await page.evaluate(() => window.__kurloE2E.sentRequests.length);
+  await page.getByRole('button', { name: /Try an example/ }).click();
+  await expect(page.locator('input.url-input')).toHaveValue('https://httpbin.org/get');
+  expect(await page.evaluate(() => window.__kurloE2E.sentRequests.length)).toBe(sent);
+});
+
+test('welcome closes with Escape, and Escape in a filled field only clears it', async ({ page }) => {
+  await firstLaunch(page);
+  await page.goto('/');
+  const field = page.getByRole('textbox', { name: 'URL or cURL command' });
+  await field.fill('https://api.kurlo.test');
+  await field.press('Escape');
+  await expect(field).toHaveValue('');
+  await expect(page.locator('.welcome-workspace')).toBeVisible();
+  await field.press('Escape');
+  await expect(page.locator('.welcome-workspace')).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
+});
+
+test('showing the sidebar while welcome is open keeps welcome and the user choice', async ({ page }) => {
+  await firstLaunch(page);
+  await page.goto('/');
+  await expect(page.locator('main.shell')).toHaveClass(/sidebar-hidden/);
+  await page.getByRole('button', { name: 'Collections', exact: true }).first().click();
+  await expect(page.locator('main.shell')).not.toHaveClass(/sidebar-hidden/);
+  await expect(page.locator('.welcome-workspace')).toBeVisible();
 });
 
 test('welcome opens real import and agent settings, and canceled workspace selection keeps it visible', async ({ page }) => {
@@ -61,9 +111,9 @@ test('welcome opens real import and agent settings, and canceled workspace selec
   await importer.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Kurlo' })).toBeVisible();
   await page.evaluate(() => { (window as E2EWindow).go.api.App.OpenDirectoryDialog = async () => ''; });
-  await page.getByRole('button', { name: /Open a workspace Use/ }).click();
+  await page.getByRole('button', { name: 'Open a folder' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Kurlo' })).toBeVisible();
-  await page.getByRole('button', { name: 'Set up', exact: true }).click();
+  await page.getByRole('button', { name: /Let an agent help/ }).click();
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   await expect(page.locator('.settings-nav-item.active')).toContainText('AI');
 });
@@ -74,7 +124,7 @@ test('welcome debug override works for returning users and supports a compact li
   await page.setViewportSize({ width: 850, height: 650 });
   await page.goto('/?welcome=1');
   await expect(page.getByRole('heading', { name: 'Welcome to Kurlo' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Try an example' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Try an example/ })).toBeVisible();
   await reviewShot(page, { path: join(tmpdir(), 'kurlo-welcome-light.png'), animations: 'disabled' });
   const overflow = await page.locator('.welcome-workspace').evaluate(element => element.scrollWidth > element.clientWidth);
   expect(overflow).toBe(false);
@@ -117,7 +167,7 @@ test('welcome opens a selected workspace with the real workspace loader', async 
       diagnostics: [],
     });
   });
-  await page.getByRole('button', { name: /Open a workspace Use/ }).click();
+  await page.getByRole('button', { name: 'Open a folder' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Kurlo' })).toBeHidden();
   await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Rename workspace Opened API' })).toBeVisible();

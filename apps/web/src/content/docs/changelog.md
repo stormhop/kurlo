@@ -26,6 +26,7 @@ shorter.
 
 ### Changed
 
+- The [welcome screen](/docs/getting-started/first-request/) sends a pasted URL or cURL command straight away and hides the sidebar and the empty startup tab until you leave it. **Try an example** and **Let an agent help** sit next to **Import a collection**, which now lists AsyncAPI and WSDL, and `Esc` closes the screen.
 - Large workspaces use less memory and save faster during bulk writes, and [large text responses](/docs/guides/response-viewer/large-responses/) over 4 MB page directly from the backend in 512 KiB chunks with bounded response caching and faster search.
 - The collection import and export dialogs show a matching icon for each format and the direction of the transfer.
 - [Pre-request and test scripts](/docs/guides/scripting/tests/) start about ten times faster and use less memory per run.

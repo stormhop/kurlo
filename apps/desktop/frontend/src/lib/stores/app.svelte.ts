@@ -1587,6 +1587,7 @@ class AppVM {
   findReplaceUndo = $state<FindReplaceUndo | null>(null);
   copiedRequestItem = $state<SavedRequest | null>(null);
   private sidebarHiddenByUser = $state(false);
+  welcomeHidesSidebar = $state(false);
   private scale = fromStore(uiScale);
 
   private get sidebarHiddenByCode(): boolean {
@@ -1595,11 +1596,12 @@ class AppVM {
   }
 
   get sidebarHidden(): boolean {
-    return this.sidebarHiddenByUser || this.sidebarHiddenByCode;
+    return this.sidebarHiddenByUser || this.sidebarHiddenByCode || this.welcomeHidesSidebar;
   }
 
   set sidebarHidden(hidden: boolean) {
     if (!hidden && this.sidebarHiddenByCode) this.codePanelOpen = false;
+    if (!hidden) this.welcomeHidesSidebar = false;
     this.sidebarHiddenByUser = hidden;
   }
 

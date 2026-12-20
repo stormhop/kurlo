@@ -120,20 +120,61 @@
     welcomeOpen = false;
   }
 
-  async function welcomeNewRequest(example = false) {
+  async function welcomeOpenDraft() {
     const reusableDraft = vm.activeRequest?.isDraft && !vm.draftWasEdited(vm.activeRequest);
     if (reusableDraft) {
-      if (example) vm.url = 'https://httpbin.org/get';
       vm.topView = 'request';
       dismissWelcome();
-      return;
+      return true;
     }
     const previousId = vm.activeRequestId;
     await vm.createDraftRequest('http');
-    if (vm.activeRequestId === previousId) return;
-    if (example) vm.url = 'https://httpbin.org/get';
+    if (vm.activeRequestId === previousId) return false;
     dismissWelcome();
+    return true;
   }
+
+  async function welcomeExample() {
+    if (await welcomeOpenDraft()) {
+      vm.url = 'https://httpbin.org/get';
+      vm.syncParamsFromUrl();
+    }
+  }
+
+  async function welcomeSend(input: string) {
+    if (!input) {
+      await welcomeOpenDraft();
+      return;
+    }
+    if (/^curl(?:\.exe)?(?:\s|$)/i.test(input)) {
+      const { parseCurl } = await import('./lib/curl');
+      const parsed = parseCurl(input);
+      if (parsed.error || !parsed.url) {
+        vm.showCurlPasteToast(`Couldn't import cURL: ${parsed.error || 'no URL found'}`);
+        return;
+      }
+      if (!(await welcomeOpenDraft())) return;
+      vm.applyParsedCurl(parsed);
+      const cookieHeader = parsed.headers
+        ?.filter(header => header.key.trim().toLowerCase() === 'cookie' && header.value.trim())
+        .map(header => header.value.trim())
+        .join('; ');
+      if (cookieHeader) void vm.importCookieHeaderForUrl(parsed.url, cookieHeader);
+    } else {
+      if (!(await welcomeOpenDraft())) return;
+      vm.url = input;
+      vm.syncParamsFromUrl();
+    }
+    await vm.send();
+  }
+
+  $effect(() => {
+    vm.welcomeHidesSidebar = welcomeOpen;
+  });
+
+  let tabRequests = $derived(welcomeOpen
+    ? vm.openRequestsForTabs.filter(request => !(request.isDraft && !vm.draftWasEdited(request)))
+    : vm.openRequestsForTabs);
 
   async function welcomeImport() {
     const collections = vm.collections;
@@ -922,7 +963,7 @@
       activeWorkspace={vm.activeWorkspace}
       workspaces={vm.workspaces}
       activeWorkspaceId={vm.activeWorkspaceId}
-      openRequests={vm.openRequestsForTabs}
+      openRequests={tabRequests}
       pinnedTabIds={vm.pinnedTabIds}
       toggleTabPin={vm.toggleTabPin}
       previewRequestId={vm.previewRequestId}
@@ -994,11 +1035,11 @@
         shortcut={vm.shortcutCombo('new-request')}
         appRuntime={vm.appRuntime}
         workspaceBlocked={vm.workspaceBlocked}
-        onNewRequest={() => void welcomeNewRequest()}
+        onSend={input => void welcomeSend(input)}
         onImport={() => void welcomeImport()}
         onOpenWorkspace={() => void welcomeOpenWorkspace()}
         onSetUpAgent={() => vm.openSettings('ai')}
-        onExample={() => void welcomeNewRequest(true)}
+        onExample={() => void welcomeExample()}
         onDocumentation={() => openExternalURL(KURLO_DOCS_URL)}
         onDismiss={dismissWelcome}
       />

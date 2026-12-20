@@ -18,7 +18,7 @@ Kurlo only manages its own files. Other project files in the same repository are
 
 ## Opening or cloning
 
-On the Git and storage screen, choose **Open existing repo** to pick a local Git repository, or **Clone from URL** to download one into a new folder. To open an existing Kurlo folder workspace directly, use **Open a workspace** on the welcome screen. Kurlo reads the YAML store, merges local secrets where available, and shows diagnostics for any files it could not load.
+On the Git and storage screen, choose **Open existing repo** to pick a local Git repository, or **Clone from URL** to download one into a new folder. To open an existing Kurlo folder workspace directly, use **Open a folder** on the welcome screen. Kurlo reads the YAML store, merges local secrets where available, and shows diagnostics for any files it could not load.
 
 When the workspace uses secrets this computer does not have yet — after a clone, or on another machine — Kurlo lists them grouped by where they are used: each request by name, method and location, each collection and environment by name, and saved cookies by cookie name. Fill in the values you need now and choose **Later** for the rest; empty ones can be added where they are used.
 
