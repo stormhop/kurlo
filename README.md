@@ -273,8 +273,6 @@ reads the last request you sent from the app, so "why did that fail?" needs no c
 API but masked as `[secret]` in everything the model sees, and environments you mark protected are off limits. One
 command sets up every client on the machine:
 
-![Claude Code adds tests to a Kurlo collection over MCP, finds a pricing bug and fixes it, while the tests appear in Kurlo](.github/assets/demo.gif)
-
 ```bash
 npx -y @kurlo/cli mcp install --env Staging
 ```
