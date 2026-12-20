@@ -484,7 +484,7 @@ test('saves a spec file inside the repository as a relative path and shows where
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
   await page.getByRole('button', { name: 'Add API specs' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add API specs' });
-  await dialog.getByRole('radio', { name: 'File' }).click();
+  await dialog.getByRole('radio', { name: 'File system' }).click();
   const field = dialog.getByPlaceholder('contracts/payments.yaml');
   await field.fill('/Users/dev/partner/openapi.yaml');
   await expect(dialog.locator('.apispec-add-path')).toHaveText('No file at /Users/dev/partner/openapi.yaml');
@@ -713,7 +713,7 @@ test('chooses a spec file in the dialog and fills the dialog with a spec dropped
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
   await page.getByRole('button', { name: 'Add API specs' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add API specs' });
-  await dialog.getByRole('radio', { name: 'File' }).click();
+  await dialog.getByRole('radio', { name: 'File system' }).click();
   await dialog.getByRole('button', { name: 'Choose file…' }).click();
   await expect(dialog.getByPlaceholder('contracts/payments.yaml')).toHaveValue('/Users/dev/services/kurlo/contracts/orders.yaml');
   await expect(dialog.locator('.apispec-add-path')).toHaveText('Reads /Users/dev/services/kurlo/contracts/orders.yaml · saved as contracts/orders.yaml');
@@ -727,7 +727,7 @@ test('chooses a spec file in the dialog and fills the dialog with a spec dropped
   await section.evaluate(element => element.classList.remove('wails-drop-target-active'));
   await dropFiles(page, section, ['/Users/dev/services/kurlo/contracts/orders.yaml']);
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('radio', { name: 'File' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByRole('radio', { name: 'File system' })).toHaveAttribute('aria-checked', 'true');
   await expect(dialog.getByPlaceholder('contracts/payments.yaml')).toHaveValue('/Users/dev/services/kurlo/contracts/orders.yaml');
   await expect(dialog.getByRole('checkbox', { name: 'Create a collection for each spec' })).toBeChecked();
   await expect(dialog.locator('.apispec-add-path')).toHaveText('Reads /Users/dev/services/kurlo/contracts/orders.yaml · saved as contracts/orders.yaml');
@@ -763,4 +763,81 @@ test('adds a spec dropped elsewhere to API specs with a linked collection, and s
   await dropFiles(page, page.getByRole('region', { name: 'API specs' }), ['/Users/dev/shop.postman_collection.json']);
   await expect.poll(async () => (await store()).collections.map(collection => collection.name)).toContain('Shop');
   await expect(page.getByRole('dialog', { name: 'Add API specs' })).toHaveCount(0);
+});
+
+async function installFolderSpecBridge(page: Page) {
+  await installFileSpecBridge(page);
+  await page.addInitScript(({ orders }) => {
+    type Call = (...args: unknown[]) => Promise<unknown>;
+    const app = (window as unknown as { go: { api: { App: Record<string, Call> } } }).go.api.App;
+    const root = '/Users/dev/services/kurlo';
+    const folder = `${root}/contracts`;
+    const titles: Record<string, string> = { 'orders.yaml': 'Orders API', 'billing/openapi.yaml': 'Billing API' };
+    app.OpenDirectoryDialog = async () => folder;
+    app.ResolveAPISpecFilePath = async (source) => {
+      const value = source as string;
+      const path = value.startsWith('/') ? value : `${root}/${value}`;
+      const isDir = !/\.(ya?ml|json)$/.test(path);
+      return { path, relative: path.startsWith(root) ? path.slice(root.length + 1) : '', exists: !isDir, isDir };
+    };
+    app.InspectAPISpecFolder = async (source) => ({
+      path: source,
+      candidates: [
+        { path: 'orders.yaml', file: 'contracts/orders.yaml', kind: 'openapi', title: 'Orders API', version: '2.4.0', formatVersion: '3.0.3', operations: 1, webhooks: 0, refFiles: 0, referencedBy: 0 },
+        { path: 'billing/openapi.yaml', file: 'contracts/billing/openapi.yaml', kind: 'openapi', title: 'Billing API', version: '1.4.0', formatVersion: '3.1.0', operations: 2, webhooks: 0, refFiles: 1, referencedBy: 0 },
+        { path: 'shared/money.yaml', file: 'contracts/shared/money.yaml', kind: 'shared', operations: 0, webhooks: 0, refFiles: 0, referencedBy: 1 },
+        { path: 'events/asyncapi.yaml', file: 'contracts/events/asyncapi.yaml', kind: 'asyncapi', title: 'Events', formatVersion: '2.6.0', operations: 0, webhooks: 0, refFiles: 0, referencedBy: 0 },
+      ],
+    });
+    app.ReadAPISpecFile = async (source) => {
+      const rel = (source as string).replace(/^contracts\//, '');
+      return { content: JSON.stringify({ ...orders, info: { title: titles[rel] ?? 'Orders API', version: '1.0.0' } }), title: titles[rel] ?? 'Orders API', version: '1.0.0', ref: '', commit: '', date: '', files: [rel], fetchedAt: 1 };
+    };
+    const readImport = app.ReadImportFile;
+    app.ReadImportFile = async (path) => (/\.(ya?ml|json)$/.test(path as string) ? readImport(path) : { path, name: '', content: '', error: `${(path as string).split('/').pop()} is a folder` });
+  }, { orders });
+}
+
+test('finds every spec in a chosen or dropped folder and adds the picked ones as files', async ({ page }) => {
+  await installFolderSpecBridge(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await page.getByRole('button', { name: 'Add API specs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add API specs' });
+  await dialog.getByRole('radio', { name: 'File system' }).click();
+  await dialog.getByRole('button', { name: 'Choose folder…' }).click();
+  await expect(dialog.getByPlaceholder('contracts/payments.yaml')).toHaveValue('/Users/dev/services/kurlo/contracts');
+  await expect(dialog.getByText('Specs found in /Users/dev/services/kurlo/contracts')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: /orders\.yaml/ })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: /billing\/openapi\.yaml/ })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: /events\/asyncapi\.yaml/ })).toBeDisabled();
+  await expect(dialog.getByText('Shared file, fetched with the spec that references it')).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Ignore orders.yaml' })).toHaveCount(0);
+  await reviewShot(dialog, { path: test.info().outputPath('api-specs-add-folder.png') });
+  await captureDocsScreenshot(page, 'api-specs-add-folder');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+
+  await dropFiles(page, page.getByRole('region', { name: 'API specs' }), ['/Users/dev/services/kurlo/contracts']);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'File system' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByRole('button', { name: 'Add 2 specs' })).toBeEnabled();
+  await dialog.getByRole('checkbox', { name: /billing\/openapi\.yaml/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
+  await expect(dialog).toBeHidden();
+
+  const store = () => page.evaluate(() => window.__kurloE2E.store);
+  await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.sources).toEqual([{ id: 'orders-api', name: 'Orders API', file: 'contracts/orders.yaml' }]);
+  await expect(page.getByLabel('API reference').getByRole('heading', { name: 'Orders API' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add API specs' }).click();
+  await dialog.getByRole('radio', { name: 'File system' }).click();
+  await dialog.getByPlaceholder('contracts/payments.yaml').fill('contracts');
+  await expect(dialog.getByRole('checkbox', { name: /orders\.yaml/ })).toBeDisabled();
+  await expect(dialog.getByText('Already added')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.sources?.map(source => source.file)).toEqual(['contracts/orders.yaml', 'contracts/billing/openapi.yaml']);
 });

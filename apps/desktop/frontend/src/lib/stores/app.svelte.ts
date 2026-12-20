@@ -363,6 +363,7 @@ class AppVM {
   declare collectionsForApiSpec: typeof apiSpecsFeature.collectionsForApiSpec;
   declare saveWorkspaceApiSpecs: typeof apiSpecsFeature.saveWorkspaceApiSpecs;
   declare addApiSpecSource: typeof apiSpecsFeature.addApiSpecSource;
+  declare addApiSpecSources: typeof apiSpecsFeature.addApiSpecSources;
   declare linkCollectionToApiSpec: typeof apiSpecsFeature.linkCollectionToApiSpec;
   declare createCollectionFromApiSpec: typeof apiSpecsFeature.createCollectionFromApiSpec;
   declare connectCollectionToApiSpec: typeof apiSpecsFeature.connectCollectionToApiSpec;
@@ -385,6 +386,7 @@ class AppVM {
   declare closeApiSpecView: typeof apiSpecsFeature.closeApiSpecView;
   declare openAddApiSpecs: typeof apiSpecsFeature.openAddApiSpecs;
   declare addApiSpecFile: typeof apiSpecsFeature.addApiSpecFile;
+  declare addApiSpecFiles: typeof apiSpecsFeature.addApiSpecFiles;
   declare dropFilesOnApiSpecs: typeof apiSpecsFeature.dropFilesOnApiSpecs;
   declare closeAddApiSpecs: typeof apiSpecsFeature.closeAddApiSpecs;
   declare tryApiOperation: typeof apiSpecsFeature.tryApiOperation;

@@ -183,6 +183,22 @@ export function apiSpecId(name: string, taken: Iterable<string>) {
   return candidate;
 }
 
+export function apiSpecForFile(apiSpecs: WorkspaceApiSpecs | undefined, file: string, absolute = ''): ApiSpec | undefined {
+  const source = apiSpecs?.sources.find(item => item.file && (item.file === file || (absolute && item.file === absolute)));
+  return source ? apiSpecs?.specs.find(spec => spec.source === source.id) : undefined;
+}
+
+export function apiSpecFileEntries(apiSpecs: WorkspaceApiSpecs | undefined, files: { file: string; name: string }[]): { source: ApiSpecSource; specs: ApiSpec[] }[] {
+  const taken = [...(apiSpecs?.sources ?? []).map(source => source.id), ...(apiSpecs?.specs ?? []).map(spec => spec.id)];
+  return files.map(({ file, name }) => {
+    const sourceId = apiSpecId(name, taken);
+    taken.push(sourceId);
+    const specId = apiSpecId(name, taken);
+    taken.push(specId);
+    return { source: { id: sourceId, name, file }, specs: [{ id: specId, name, source: sourceId }] };
+  });
+}
+
 export function apiSpecFollow(source: ApiSpecSource | undefined): ApiSpecFollow {
   return follow(source?.follow);
 }

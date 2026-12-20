@@ -5,9 +5,10 @@ import type { ApiSpec, ApiSpecFollow, ApiSpecSource, Collection, OpenApiSource, 
 import {
   API_SPEC_CHECK_MINUTES,
   API_SPEC_NO_VERSION,
+  apiSpecFileEntries,
   apiSpecFollow,
+  apiSpecForFile,
   apiSpecHasOperations,
-  apiSpecId,
   apiSpecNameFromPath,
   apiSpecOperationCount,
   apiSpecLocation,
@@ -167,10 +168,16 @@ export const apiSpecsFeature = {
     return ok;
   },
 
-  async addApiSpecSource(this: ApiSpecsHost, source: ApiSpecSource, specs: ApiSpec[], options: { createCollections?: boolean } = {}) {
+  async addApiSpecSource(this: ApiSpecsHost & { addApiSpecSources: (entries: { source: ApiSpecSource; specs: ApiSpec[] }[], options?: { createCollections?: boolean }) => Promise<boolean> }, source: ApiSpecSource, specs: ApiSpec[], options: { createCollections?: boolean } = {}) {
+    return this.addApiSpecSources([{ source, specs }], options);
+  },
+
+  async addApiSpecSources(this: ApiSpecsHost, entries: { source: ApiSpecSource; specs: ApiSpec[] }[], options: { createCollections?: boolean } = {}) {
+    if (!entries.length) return false;
     const workspaceId = this.activeWorkspaceId;
-    const next = withApiSpecSource(this.workspaceApiSpecs(workspaceId), source, specs);
-    if (!await this.saveWorkspaceApiSpecs(next, workspaceId)) return false;
+    const next = entries.reduce((current, entry) => withApiSpecSource(current, entry.source, entry.specs), this.workspaceApiSpecs(workspaceId));
+    if (!next || !await this.saveWorkspaceApiSpecs(next, workspaceId)) return false;
+    const specs = entries.flatMap(entry => entry.specs);
     let created = 0;
     const failures: string[] = [];
     for (const spec of specs) {
@@ -192,7 +199,7 @@ export const apiSpecsFeature = {
       : `Added ${specs.length} spec${specs.length === 1 ? '' : 's'}`;
     this.collectionImportToast = toast;
     setTimeout(() => { if (this.collectionImportToast === toast) this.collectionImportToast = ''; }, 3200);
-    this.openApiSpecView(specs.length === 1 ? { kind: 'reference', specId: specs[0].id, collectionId: '', version: '', operation: '', tab: 'operations', schema: '' } : { kind: 'source', sourceId: source.id });
+    this.openApiSpecView(specs.length === 1 || entries.length > 1 ? { kind: 'reference', specId: specs[0].id, collectionId: '', version: '', operation: '', tab: 'operations', schema: '' } : { kind: 'source', sourceId: entries[0].source.id });
     return true;
   },
 
@@ -464,14 +471,12 @@ export const apiSpecsFeature = {
     this.apiSpecDialog = file ? { open: true, sourceId: '', file } : { open: true, sourceId };
   },
 
-  async addApiSpecFile(this: ApiSpecsHost & { addApiSpecSource: (source: ApiSpecSource, specs: ApiSpec[], options?: { createCollections?: boolean }) => Promise<boolean> }, path: string, options: { name?: string; createCollections?: boolean } = {}) {
+  async addApiSpecFile(this: ApiSpecsHost & { addApiSpecSources: (entries: { source: ApiSpecSource; specs: ApiSpec[] }[], options?: { createCollections?: boolean }) => Promise<boolean> }, path: string, options: { name?: string; createCollections?: boolean } = {}) {
     const entered = path.trim();
     if (!entered || !this.guardWorkspaceWritable('Adding API specs')) return false;
     const resolved = entered.includes('{{') ? undefined : await resolveApiSpecFilePath(entered);
     const stored = resolved?.relative || entered;
-    const apiSpecs = this.workspaceApiSpecs();
-    const existing = apiSpecs?.sources.find(source => source.file === stored || (resolved?.path && source.file === resolved.path));
-    const existingSpec = existing ? apiSpecs?.specs.find(spec => spec.source === existing.id) : undefined;
+    const existingSpec = apiSpecForFile(this.workspaceApiSpecs(), stored, resolved?.path);
     if (existingSpec) {
       const toast = `${existingSpec.name} is already in API specs`;
       this.collectionImportToast = toast;
@@ -482,17 +487,31 @@ export const apiSpecsFeature = {
     let label = options.name?.trim() ?? '';
     if (!label && resolved?.exists) label = (await readApiSpecFile(resolved.path)).title?.trim() ?? '';
     if (!label) label = apiSpecNameFromPath(stored);
-    const taken = [...(apiSpecs?.sources ?? []).map(source => source.id), ...(apiSpecs?.specs ?? []).map(spec => spec.id)];
-    const source: ApiSpecSource = { id: apiSpecId(label, taken), name: label, file: stored };
-    taken.push(source.id);
-    const spec: ApiSpec = { id: apiSpecId(label, taken), name: label, source: source.id };
-    return this.addApiSpecSource(source, [spec], { createCollections: options.createCollections });
+    return this.addApiSpecSources(apiSpecFileEntries(this.workspaceApiSpecs(), [{ file: stored, name: label }]), { createCollections: options.createCollections });
+  },
+
+  async addApiSpecFiles(this: ApiSpecsHost & { addApiSpecSources: (entries: { source: ApiSpecSource; specs: ApiSpec[] }[], options?: { createCollections?: boolean }) => Promise<boolean> }, files: { file: string; name: string }[], options: { createCollections?: boolean } = {}) {
+    if (!files.length || !this.guardWorkspaceWritable('Adding API specs')) return false;
+    const apiSpecs = this.workspaceApiSpecs();
+    const fresh = files.filter(file => !apiSpecForFile(apiSpecs, file.file));
+    if (!fresh.length) {
+      const toast = files.length === 1 ? `${files[0].name} is already in API specs` : 'These specs are already in API specs';
+      this.collectionImportToast = toast;
+      setTimeout(() => { if (this.collectionImportToast === toast) this.collectionImportToast = ''; }, 3200);
+      return true;
+    }
+    return this.addApiSpecSources(apiSpecFileEntries(apiSpecs, fresh), options);
   },
 
   async dropFilesOnApiSpecs(this: ApiSpecsHost & { importDroppedFiles: (paths: string[]) => Promise<void>; openAddApiSpecs: (sourceId?: string, file?: string) => void }, paths: string[]) {
     const [path, ...rest] = paths;
     if (!path) return;
     const file = await readImportFile(path);
+    if (file.error && (await resolveApiSpecFilePath(path))?.isDir) {
+      this.openAddApiSpecs('', path);
+      if (rest.length) await this.importDroppedFiles(rest);
+      return;
+    }
     if (file.error || detectImportSource(file.name || path, file.content) !== 'openapi') {
       await this.importDroppedFiles(paths);
       return;

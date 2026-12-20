@@ -97,6 +97,7 @@ type APISpecFilePath struct {
 	Path     string `json:"path"`
 	Relative string `json:"relative"`
 	Exists   bool   `json:"exists"`
+	IsDir    bool   `json:"isDir,omitempty"`
 	Error    string `json:"error,omitempty"`
 }
 
@@ -110,8 +111,9 @@ func resolveAPISpecFilePath(root, source string) APISpecFilePath {
 		return APISpecFilePath{Error: err.Error()}
 	}
 	result := APISpecFilePath{Path: resolved}
-	if info, err := os.Stat(resolved); err == nil && !info.IsDir() {
-		result.Exists = true
+	if info, err := os.Stat(resolved); err == nil {
+		result.Exists = !info.IsDir()
+		result.IsDir = info.IsDir()
 	}
 	value := strings.TrimPrefix(strings.TrimSpace(source), "file://")
 	if filepath.IsAbs(value) || strings.HasPrefix(value, "~/") {

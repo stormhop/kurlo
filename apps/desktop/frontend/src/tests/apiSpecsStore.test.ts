@@ -203,4 +203,31 @@ describe('collections linked to a workspace spec', () => {
     expect(imported).toEqual(['Profile API']);
     expect(host.openAlertDialog).not.toHaveBeenCalled();
   });
+
+  it('adds every file picked in a folder in one save and skips files already added', async () => {
+    const host = makeHost();
+    host.workspaces[0].apiSpecs = { sources: [{ id: 'billing', name: 'Billing', file: 'contracts/billing.yaml' }], specs: [{ id: 'billing-2', name: 'Billing', source: 'billing' }] };
+    const saved: unknown[] = [];
+    Object.assign(host, {
+      guardWorkspaceWritable: () => true,
+      saveWorkspaceApiSpecs: vi.fn(async (next: unknown) => { saved.push(next); host.workspaces[0].apiSpecs = next as typeof host.workspaces[0]['apiSpecs']; return true; }),
+      setApiSpecStatus: vi.fn(),
+      openAlertDialog: vi.fn(),
+      openApiSpecView: vi.fn(),
+      importOpenApiPayload: vi.fn(async () => ({ collectionId: 'col', requestCount: 1 })),
+      linkCollectionToApiSpec: vi.fn(async () => true),
+    });
+    vi.mocked(readApiSpecFile).mockResolvedValue(read('1.0.0'));
+    expect(await host.addApiSpecFiles([
+      { file: 'contracts/billing.yaml', name: 'Billing' },
+      { file: 'contracts/orders/openapi.yaml', name: 'Orders' },
+      { file: '/partner/users.json', name: 'Users' },
+    ], { createCollections: false })).toBe(true);
+    expect(saved).toHaveLength(1);
+    expect(host.workspaces[0].apiSpecs?.sources.map(source => source.file)).toEqual(['contracts/billing.yaml', 'contracts/orders/openapi.yaml', '/partner/users.json']);
+    expect(host.workspaces[0].apiSpecs?.specs.map(spec => spec.name)).toEqual(['Billing', 'Orders', 'Users']);
+    expect(vi.mocked(readApiSpecFile).mock.calls.map(call => call[0])).toEqual(['contracts/orders/openapi.yaml', '/partner/users.json']);
+    expect(host.importOpenApiPayload).not.toHaveBeenCalled();
+    expect(host.openApiSpecView).toHaveBeenCalledWith(expect.objectContaining({ kind: 'reference', specId: 'orders-2' }));
+  });
 });

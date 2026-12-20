@@ -38,13 +38,19 @@ Both changes appear as a yellow dot next to the spec in the sidebar and a note o
 
 The sidebar names each spec by its `info.title`. When several specs from one source share a title, Kurlo adds the folder that tells them apart, such as **Profile API** `user-profile`. Hover over a spec to see its full path. The sidebar filter finds specs by path, name, version or source. Drag the line above **API specs** to resize the section. Kurlo remembers its height.
 
-## Specs from a URL or a file
+<span id="specs-from-a-url-or-a-file"></span>
 
-A spec that is not in a repository you can read, such as a partner's API, can be added by URL or by file path. Choose **URL** or **File** in the same dialog. For a file, click **Choose file…**, drop the file onto the dialog or type its path; **Name** suggests the spec's `info.title`.
+## Specs from a URL, a file or a folder
 
-You can also drop an OpenAPI or Swagger file from your file manager:
+A spec that is not in a repository you can read, such as a partner's API, can be added by URL or by file path. Choose **URL** or **File system** in the same dialog. For a file, click **Choose file…**, drop the file onto the dialog or type its path; **Name** suggests the spec's `info.title`.
 
-- **Onto API specs** in the sidebar: the dialog opens with the file filled in, so you decide whether to create a collection.
+For a folder of specs, click **Choose folder…**, drop the folder onto the dialog or type its path. Kurlo searches the folder and its subfolders the same way it searches a repository: it lists every OpenAPI and Swagger file by its `info.title`, ticks the specs with operations, and shows files that other specs `$ref` as shared. Each spec you tick is added as a file of its own, so it reads the latest content and is checked for changes on its own. The folder is read once: to pick up a spec added to it later, open the dialog with the folder again. Specs that are already in API specs are marked **Already added**.
+
+![The Add API specs dialog listing the specs found in a local folder](../../../../../assets/screenshots/api-specs-add-folder.png)
+
+You can also drop an OpenAPI or Swagger file, or a folder of specs, from your file manager:
+
+- **Onto API specs** in the sidebar: the dialog opens with the file or folder filled in, so you decide which specs to add and whether to create collections.
 - **Anywhere else** in the window: Kurlo adds the spec and creates a collection linked to it at once. A file that is already in API specs opens its reference instead. These specs have no versions to pick: Kurlo reads the latest content. Files the spec `$ref`s are read too.
 
 A URL or a file path may use `{{variables}}` from the active environment.
@@ -78,7 +84,7 @@ A collection created from a spec is linked to it already. To link an existing co
 
 - The list of sources and specs is saved in `workspace.yml` under `apiSpecs`, and a linked collection has `openapi.spec`. Both go to Git with the workspace. The fields are in the [YAML format reference](/docs/reference/kurlo-yaml-format/workspace/#api-specs).
 - Kurlo keeps a partial copy of each repository in its own data folder, not in the workspace. Files over 1 MB are downloaded only when a spec needs them.
-- Spec search looks at the first 400 YAML and JSON files of a branch and skips folders such as `node_modules`, `vendor`, `build` and those starting with a dot.
+- Spec search looks at the first 400 YAML and JSON files of a branch or a local folder and skips folders such as `node_modules`, `vendor`, `build` and those starting with a dot.
 - A `$ref` must stay inside the repository. A `$ref` to a URL is kept as it is and is not followed.
 - The version history covers the latest 1000 commits that touch the spec and the files it `$ref`s.
 - AsyncAPI files are listed but not added; [import them](/docs/guides/import-export/asyncapi/) instead.

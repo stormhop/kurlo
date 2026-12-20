@@ -43,6 +43,7 @@ type APISpecLocation struct {
 
 type APISpecCandidate struct {
 	Path          string `json:"path"`
+	File          string `json:"file,omitempty"`
 	Kind          string `json:"kind"`
 	Title         string `json:"title,omitempty"`
 	Version       string `json:"version,omitempty"`
@@ -578,6 +579,14 @@ func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepo
 			cache[name] = data
 		}
 	}
+	info.Candidates = apiSpecCandidates(names, cache, func(name string) (apiSpecBundle, error) {
+		return bundleAPISpec(name, apiSpecBlobReader(dir, commit, cache))
+	})
+	return info
+}
+
+func apiSpecCandidates(names []string, cache map[string][]byte, bundleOf func(name string) (apiSpecBundle, error)) []APISpecCandidate {
+	var candidates []APISpecCandidate
 	referencedBy := map[string]int{}
 	candidateSet := map[string]bool{}
 	for _, name := range names {
@@ -597,7 +606,7 @@ func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepo
 		candidate := APISpecCandidate{Path: name, Kind: kind, Title: title, Version: version, FormatVersion: apiSpecFormatVersion(node), Operations: apiSpecOperationCount(node), Webhooks: apiSpecWebhookCount(node)}
 		candidateSet[name] = true
 		if kind != "asyncapi" {
-			bundle, err := bundleAPISpec(name, apiSpecBlobReader(dir, commit, cache))
+			bundle, err := bundleOf(name)
 			if err != nil {
 				candidate.Error = err.Error()
 			} else {
@@ -609,10 +618,10 @@ func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepo
 				}
 			}
 		}
-		info.Candidates = append(info.Candidates, candidate)
+		candidates = append(candidates, candidate)
 	}
-	for i := range info.Candidates {
-		candidate := &info.Candidates[i]
+	for i := range candidates {
+		candidate := &candidates[i]
 		if candidate.Kind == "asyncapi" || candidate.Error != "" || candidate.Operations > 0 || candidate.Webhooks > 0 || referencedBy[candidate.Path] == 0 {
 			continue
 		}
@@ -621,15 +630,15 @@ func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepo
 	}
 	var shared []string
 	for file := range referencedBy {
-		if !candidateSet[file] {
+		if !candidateSet[file] && file != ".." && !strings.HasPrefix(file, "../") {
 			shared = append(shared, file)
 		}
 	}
 	sort.Strings(shared)
 	for _, file := range shared {
-		info.Candidates = append(info.Candidates, APISpecCandidate{Path: file, Kind: "shared", ReferencedBy: referencedBy[file]})
+		candidates = append(candidates, APISpecCandidate{Path: file, Kind: "shared", ReferencedBy: referencedBy[file]})
 	}
-	return info
+	return candidates
 }
 
 func (r *apiSpecRepos) fetch(repo string) (int64, error) {

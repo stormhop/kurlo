@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  apiSpecFileEntries,
+  apiSpecForFile,
   apiSpecCandidateGroup,
   apiSpecHasOperations,
   apiSpecOperationCount,
@@ -216,5 +218,26 @@ describe('API spec names and candidates', () => {
     const source = { id: 's', name: 's', git: 'ssh://git@host/repo.git', ignore: ['a.yaml'] };
     expect(withApiSpecIgnore(source, [])).toEqual({ id: 's', name: 's', git: 'ssh://git@host/repo.git' });
     expect(withApiSpecIgnore(source, ['b.yaml', 'a.yaml']).ignore).toEqual(['a.yaml', 'b.yaml']);
+  });
+});
+
+describe('file specs', () => {
+  const apiSpecs = {
+    sources: [{ id: 'billing', name: 'Billing', file: 'contracts/billing.yaml' }, { id: 'repo', name: 'repo', git: 'ssh://git@example.test/repo.git' }],
+    specs: [{ id: 'billing-2', name: 'Billing', source: 'billing' }, { id: 'users', name: 'Users', source: 'repo', path: 'users.yaml' }],
+  };
+
+  it('finds the spec added from a file by its stored or absolute path', () => {
+    expect(apiSpecForFile(apiSpecs, 'contracts/billing.yaml')?.id).toBe('billing-2');
+    expect(apiSpecForFile({ ...apiSpecs, sources: [{ id: 'billing', name: 'Billing', file: '/work/contracts/billing.yaml' }] }, 'contracts/billing.yaml', '/work/contracts/billing.yaml')?.id).toBe('billing-2');
+    expect(apiSpecForFile(apiSpecs, 'users.yaml')).toBeUndefined();
+    expect(apiSpecForFile(undefined, 'contracts/billing.yaml')).toBeUndefined();
+  });
+
+  it('makes a source and a spec with unique ids for each file', () => {
+    expect(apiSpecFileEntries(apiSpecs, [{ file: 'contracts/billing/v2.yaml', name: 'Billing' }, { file: 'contracts/orders.yaml', name: 'Orders' }])).toEqual([
+      { source: { id: 'billing-3', name: 'Billing', file: 'contracts/billing/v2.yaml' }, specs: [{ id: 'billing-4', name: 'Billing', source: 'billing-3' }] },
+      { source: { id: 'orders', name: 'Orders', file: 'contracts/orders.yaml' }, specs: [{ id: 'orders-2', name: 'Orders', source: 'orders' }] },
+    ]);
   });
 });
