@@ -5,7 +5,14 @@ set -euo pipefail
 umask 077
 work="$(mktemp -d)"
 keychain="$work/signing.keychain-db"
+search_list=()
+while IFS= read -r entry; do
+  entry="${entry#"${entry%%[![:space:]]*}"}"
+  entry="${entry%\"}"
+  search_list+=("${entry#\"}")
+done < <(security list-keychains -d user)
 cleanup() {
+  security list-keychains -d user -s "${search_list[@]}" || true
   security delete-keychain "$keychain" || true
   rm -rf "$work"
 }
@@ -16,6 +23,7 @@ printf '%s' "${APPLE_API_KEY_BASE64:?}" | base64 -D > "$work/notary.p8"
 unset APPLE_CERTIFICATE_BASE64 APPLE_API_KEY_BASE64
 security create-keychain -p "$password" "$keychain"
 security set-keychain-settings -lut 7200 "$keychain"
+security list-keychains -d user -s "$keychain" "${search_list[@]}"
 security unlock-keychain -p "$password" "$keychain"
 security import "$work/signing.p12" -k "$keychain" -P "${APPLE_CERTIFICATE_PASSWORD:?}" -T /usr/bin/codesign
 unset APPLE_CERTIFICATE_PASSWORD
