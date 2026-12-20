@@ -22,7 +22,7 @@ Kurlo checks `PATH` and standard install folders (such as `/opt/homebrew/bin` on
 ## Vault returns 403 or 404
 
 - **KV v2 paths:** Vault's KV v2 engine expects `<mount>/data/<path>` for reads and `<mount>/metadata/*` for browsing. If **Browse** works but reading fails (or vice versa), check your policy against the permissions table in [Providers and permissions](/docs/guides/environments/secret-managers/providers/#permissions-each-provider-needs).
-- **Corporate CA:** If Vault uses an internal certificate authority, add the CA in the provider form or in [Settings → Certificates](/docs/guides/settings/certificates/) (unreleased).
+- **Corporate CA:** If Vault uses an internal certificate authority, add the CA in the provider form or in [Settings → Certificates](/docs/guides/settings/certificates/).
 - **OIDC sign-in fails:** Confirm that `http://localhost:8250/oidc/callback` (or your configured redirect URI) is listed in `allowed_redirect_uris` on the Vault OIDC role.
 
 ## KeePassXC variables do not resolve

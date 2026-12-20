@@ -3,8 +3,6 @@ title: "Certificates"
 description: "Trust internal servers signed by a corporate certificate authority without installing its root in the operating system."
 ---
 
-**Unreleased.** Extra CA certificates will be available in a future Kurlo release.
-
 Kurlo trusts the certificates in your operating system's store. When an internal API, Vault server, AI gateway or update mirror is signed by a corporate certificate authority that your system does not trust, add its root certificate in **Settings → Certificates** instead of turning off certificate verification.
 
 ![Certificates settings with a certificate managed by system policy and two added by the user](../../../../../assets/screenshots/settings-certificates.png)

@@ -29,8 +29,6 @@ Postman folders can carry their own auth and scripts. They become the folder's [
 
 ### Check the import report
 
-**Unreleased.** The Postman import report will be available in a future Kurlo release.
-
 Kurlo opens a report when it finds a problem. For a clean import, select **View report** in the notification. To return to the last report for this workspace during the same session, choose **Collections → ⋯ → Last Postman report**.
 
 ![Postman import report with a saved test script and two skipped requests](../../../../../assets/screenshots/postman-import-report.png)

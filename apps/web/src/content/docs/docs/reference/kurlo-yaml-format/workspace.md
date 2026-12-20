@@ -61,11 +61,11 @@ secretProviders:
 | Field | Meaning |
 |---|---|
 | `id` | Lowercase letters, digits, `-` and `_`. Environment files refer to the provider by it. |
-| `type` | `vault`, `1password`, `aws-secrets-manager`, `aws-ssm`, `gcp-secret-manager`, `azure-key-vault`, `bitwarden`, `passwork` (unreleased), `doppler`, `infisical`, `keepassxc`, `command` or `env`. |
+| `type` | `vault`, `1password`, `aws-secrets-manager`, `aws-ssm`, `gcp-secret-manager`, `azure-key-vault`, `bitwarden`, `passwork`, `doppler`, `infisical`, `keepassxc`, `command` or `env`. |
 | `name` | Name shown in Kurlo, up to 80 characters. |
-| `address` | Vault server or Azure Key Vault URL. For Bitwarden, Doppler and Infisical, a self-hosted or regional server. Passwork requires an HTTPS address without a path. (unreleased) |
+| `address` | Vault server or Azure Key Vault URL. For Bitwarden, Doppler and Infisical, a self-hosted or regional server. Passwork requires an HTTPS address without a path. |
 | `namespace`, `caCert`, `skipTlsVerify` | Vault Enterprise namespace, PEM file of a private CA, and whether to skip TLS checks. |
-| `auth.method` | Vault: `token` (default), `approle`, `kubernetes`, `oidc`, `ldap` or `userpass`. Azure: `cli` (default) or `client-secret`. Infisical: `token` (default) or `universal`. For [Passwork](/docs/guides/environments/secret-managers/providers/#passwork), specify `token-master-key` with client-side encryption or `token` without it. (unreleased) |
+| `auth.method` | Vault: `token` (default), `approle`, `kubernetes`, `oidc`, `ldap` or `userpass`. Azure: `cli` (default) or `client-secret`. Infisical: `token` (default) or `universal`. For [Passwork](/docs/guides/environments/secret-managers/providers/#passwork), specify `token-master-key` with client-side encryption or `token` without it. |
 | `auth.roleId`, `auth.role`, `auth.mount` | Vault AppRole role ID; role for `kubernetes` and `oidc`; auth mount, which defaults to the method name. |
 | `auth.tokenPath`, `auth.redirectUri` | Service account token file for Vault `kubernetes`, and the loopback redirect for Vault `oidc` (`http://localhost:8250/oidc/callback` by default). |
 | `auth.username` | Vault `ldap` or `userpass` user name. Usually left out, so each person saves their own on the device or sets `VAULT_USERNAME`. |

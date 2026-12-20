@@ -3,7 +3,7 @@ title: "Proxy"
 description: "Set the device-wide fallback proxy, bypass list, and credentials in Settings."
 ---
 
-Open **Settings → Proxy** to configure the fallback proxy that requests on this device use whenever neither the request nor its collection sets a proxy of its own. In **On** and **System** modes the same proxy carries Kurlo's own connections: AI connections and the Kurlo agent, secret managers, API specs fetched from a URL, MCP sign-in, OAuth 2.0 token calls and update checks (unreleased).
+Open **Settings → Proxy** to configure the fallback proxy that requests on this device use whenever neither the request nor its collection sets a proxy of its own. In **On** and **System** modes the same proxy carries Kurlo's own connections: AI connections and the Kurlo agent, secret managers, API specs fetched from a URL, MCP sign-in, OAuth 2.0 token calls and update checks.
 
 ![Global proxy configured in Kurlo Settings](../../../../../assets/screenshots/settings-proxy.png)
 

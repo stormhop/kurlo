@@ -17,7 +17,7 @@ Choose an **Update mode** for this device.
 
 Development builds created with `make dev` or `go run` have the release updater disabled.
 
-When updates are disabled by administrator policy (`policy.json`) or `KURLO_DISABLE_UPDATES=1`, **About** shows **Updates disabled** and locks **Update mode**. When your organization serves updates from an internal mirror, **About** shows an **Update source** row with the mirror's host. See [Air-gapped & restricted networks](/docs/getting-started/installation/air-gapped/) (unreleased).
+When updates are disabled by administrator policy (`policy.json`) or `KURLO_DISABLE_UPDATES=1`, **About** shows **Updates disabled** and locks **Update mode**. When your organization serves updates from an internal mirror, **About** shows an **Update source** row with the mirror's host. See [Air-gapped & restricted networks](/docs/getting-started/installation/air-gapped/).
 
 For a Windows MSIX installation, download and open the next `.msix` package to upgrade in place. The package directory is managed by Windows.
 

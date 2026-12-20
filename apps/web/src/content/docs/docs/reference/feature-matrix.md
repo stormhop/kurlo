@@ -46,7 +46,7 @@ Kurlo shares one workspace format across the desktop editor, the Collection Runn
 | OAuth 2.0 Client Credentials & Password | Yes | Yes | Yes |
 | OAuth 2.0 Auth Code + PKCE & Device Code | Interactive browser sign-in | Reuses saved refresh token | `authorize_oauth2` (interactive) or refresh token |
 | Client certificates (mTLS, PEM & PFX/P12) | Yes (HTTP, SSE, MCP, gRPC) | Yes | Yes |
-| Extra CA certificates (`Settings → Certificates` / policy) (unreleased) | Yes | System trust store | App agent inherits desktop; CLI uses OS store |
+| Extra CA certificates (`Settings → Certificates` / policy) | Yes | System trust store | App agent inherits desktop; CLI uses OS store |
 | Secret managers (Vault, 1Password, AWS, GCP, Azure, etc.) | Yes (trust prompt per provider) | Yes (`--allow-secret-commands` for `command`) | Yes; values masked as `[secret]` |
 | Vault OIDC sign-in | Yes (browser) | Not supported | Desktop agent only (if already signed in) |
 | Protected environments | Editable & sendable | Allowed (explicit `--env`) | Blocked completely |

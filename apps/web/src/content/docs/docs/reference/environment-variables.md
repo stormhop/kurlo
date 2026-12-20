@@ -9,9 +9,9 @@ Kurlo, the `kurlo` CLI, and built-in secret manager providers read these environ
 
 | Variable | Where it applies | Effect |
 |----------|------------------|--------|
-| `KURLO_DISABLE_UPDATES` | Desktop app | Set to `1` or `true` to turn off update checks and hide update controls. Overrides `policy.json` (unreleased). |
-| `KURLO_UPDATE_URL` | Desktop app | Base `https://` URL of an internal update mirror serving `latest.json` and release binaries. Overrides `policy.json` (unreleased). |
-| `KURLO_EXTRA_CA_CERTS` | Desktop app | Path(s) to extra root CA files (PEM or DER), separated by `:` on macOS/Linux or `;` on Windows. Merged with `caCertificates` from `policy.json` (unreleased). |
+| `KURLO_DISABLE_UPDATES` | Desktop app | Set to `1` or `true` to turn off update checks and hide update controls. Overrides `policy.json`. |
+| `KURLO_UPDATE_URL` | Desktop app | Base `https://` URL of an internal update mirror serving `latest.json` and release binaries. Overrides `policy.json`. |
+| `KURLO_EXTRA_CA_CERTS` | Desktop app | Path(s) to extra root CA files (PEM or DER), separated by `:` on macOS/Linux or `;` on Windows. Merged with `caCertificates` from `policy.json`. |
 | `KURLO_DISABLE_KEYCHAIN` | Desktop app, CLI | Set to `1` or `true` to skip the OS credential store and use only the `0600` recovery file `request-store.key`. Useful in headless CI or containers without a keyring daemon. |
 
 ## Proxy
@@ -38,7 +38,7 @@ When a credential is not saved on the device — or when running `kurlo run`, `k
 | Google Secret Manager | `KURLO_GCP_SERVICE_ACCOUNT_KEY` (full JSON key content), `GOOGLE_APPLICATION_CREDENTIALS` (path to JSON key file), `CLOUDSDK_CONFIG` (gcloud config directory) |
 | Azure Key Vault | `AZURE_CLIENT_SECRET` (for app-registration auth) |
 | Bitwarden Secrets Manager | `BWS_ACCESS_TOKEN` |
-| Passwork (unreleased) | `PASSWORK_HOST`, `PASSWORK_TOKEN`, `PASSWORK_MASTER_KEY` |
+| Passwork | `PASSWORK_HOST`, `PASSWORK_TOKEN`, `PASSWORK_MASTER_KEY` |
 | Doppler | `DOPPLER_TOKEN` |
 | Infisical | `INFISICAL_TOKEN`, `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` |
 | KeePassXC | `KEEPASSXC_ASSOCIATION_ID`, `KEEPASSXC_ASSOCIATION_KEY` |

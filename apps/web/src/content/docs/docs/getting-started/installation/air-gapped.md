@@ -3,8 +3,6 @@ title: "Air-gapped & restricted networks"
 description: "Deploy Kurlo offline, manage updates with policy.json or an internal mirror, and trust a corporate CA and proxy for every connection."
 ---
 
-**Unreleased.** Centralized policies (`policy.json`, `KURLO_DISABLE_UPDATES`, `KURLO_UPDATE_URL` and `KURLO_EXTRA_CA_CERTS`) will be available in a future Kurlo release.
-
 Kurlo runs locally without an account, license server, cloud sync, or telemetry. In an air-gapped or restricted corporate network, the only automatic outbound call is the startup check for new releases on GitHub. You can disable it centrally or point it at an internal mirror before anyone opens the app.
 
 ## Deploy Kurlo offline

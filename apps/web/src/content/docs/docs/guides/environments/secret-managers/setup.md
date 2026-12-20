@@ -31,7 +31,7 @@ Hover a variable row in an environment and click the link icon next to its value
 - Google Secret Manager: the secret name, or `projects/<project>/secrets/<name>` for another project. **Version** is a version number; without it Kurlo reads `latest`.
 - Azure Key Vault: the secret name. **Version** is a version id.
 - Bitwarden: the secret id or its name. For `projects/<project id>`, put the secret name in **Field**.
-- For [Passwork](/docs/guides/environments/secret-managers/providers/#passwork), paste the item identifier into **Item ID**. URLs are rejected. **Field** defaults to `password`. Enter `login` or the exact name of a custom field, or click **Test** to pick a field by name. Passwork has no **Browse** or **Add source** option. (unreleased)
+- For [Passwork](/docs/guides/environments/secret-managers/providers/#passwork), paste the item identifier into **Item ID**. URLs are rejected. **Field** defaults to `password`. Enter `login` or the exact name of a custom field, or click **Test** to pick a field by name. Passwork has no **Browse** or **Add source** option.
 - Doppler: `project/config` with the secret name in **Field**, or `project/config/NAME`.
 - Infisical: the environment slug and an optional folder, such as `prod/backend`, with the secret name in **Field**.
 - KeePassXC: the URL saved in the entry, such as `https://api.example.com`. Without a field, Kurlo uses the password; **Field** can be `username`, `password`, `totp`, `title` or the name of a `KPH:` attribute. If several entries match the URL, put the entry title or UUID in **Entry**.

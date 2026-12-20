@@ -17,7 +17,7 @@ Check, in order:
 
 Most often a corporate root CA isn't trusted by your OS. Either:
 
-- Add the corporate root CA file (PEM or DER) in **[Settings → Certificates](/docs/guides/settings/certificates/)** — it applies to requests, AI connections, secret managers, spec URLs, and update checks without restarting Kurlo (unreleased). Administrators can also push CAs with `caCertificates` in `policy.json` or `KURLO_EXTRA_CA_CERTS` (unreleased).
+- Add the corporate root CA file (PEM or DER) in **[Settings → Certificates](/docs/guides/settings/certificates/)** — it applies to requests, AI connections, secret managers, spec URLs, and update checks without restarting Kurlo. Administrators can also push CAs with `caCertificates` in `policy.json` or `KURLO_EXTRA_CA_CERTS`.
 - Install the CA into your operating system trust store and restart Kurlo.
 
 If you can't add the CA yet, you can disable verification just for the offending request in *Per-request settings → Enable SSL certificate verification* (a confirmation dialog explains the risk). Don't ship a request with this off to a server you don't control.
