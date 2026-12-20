@@ -6,7 +6,6 @@ import { installAgentBridge } from './support/agent';
 const videoDir = process.env.KURLO_README_AGENT_VIDEO ?? '';
 const width = 1280;
 const height = 720;
-const version = execSync('git describe --tags --abbrev=0', { encoding: 'utf8' }).trim().replace(/^v/, '');
 
 const store = {
   collections: [{ id: 'col-shop', workspaceId: 'workspace-e2e', name: 'Shop API' }],
@@ -44,6 +43,7 @@ test.describe('README agent recording', () => {
   test('records the agent adding tests for the README', async ({ browser }) => {
     test.skip(!videoDir, 'Set KURLO_README_AGENT_VIDEO to record the README agent video');
     test.setTimeout(120_000);
+    const version = execSync('git describe --tags --abbrev=0', { encoding: 'utf8' }).trim().replace(/^v/, '');
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: 'dark', recordVideo: { dir: videoDir, size: { width, height } } });
     const page = await context.newPage();
     await installKurloBridge(page, '', 'darwin/e2e', false, store);
