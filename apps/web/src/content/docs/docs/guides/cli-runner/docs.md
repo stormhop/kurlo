@@ -52,7 +52,7 @@ Hover over a highlighted variable in a request, tap it, or focus it with the key
 
 Turn on **Show vars** to read addresses, request bodies and examples with their values filled in. The copy buttons copy the text as displayed. Turn it off to copy the original template.
 
-![Request URL with the saved request-level value of baseUrl open](../../../../../assets/screenshots/collection-docs-inline.png)
+![Request URL with the Staging environment value of baseUrl open](../../../../../assets/screenshots/collection-docs-inline.png)
 
 Open **Variables** to see each name, its saved values, descriptions and scopes. Repeated request definitions share a row. Expand the definition count to see the requests with that value. Expand **Used in** for links to requests. Collection and request definitions appear even when unused. Disabled rows, empty strings and references without a saved definition have separate labels.
 
