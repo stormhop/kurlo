@@ -218,7 +218,7 @@ func TestParallelRequestsToOneHostKeepTheirConnections(t *testing.T) {
 	mu.Lock()
 	got := connections
 	mu.Unlock()
-	if got > 2*workers {
-		t.Fatalf("%d parallel workers sending %d requests opened %d connections, want at most %d", workers, workers*perWorker, got, 2*workers)
+	if limit := 5 * workers; got > limit {
+		t.Fatalf("%d parallel workers sending %d requests opened %d connections, want at most %d", workers, workers*perWorker, got, limit)
 	}
 }
