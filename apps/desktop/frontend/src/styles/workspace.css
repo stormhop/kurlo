@@ -4096,6 +4096,11 @@
   cursor: default;
 }
 
+.environment-workspace:has(> .environment-none-state) {
+  display: flex;
+  flex-direction: column;
+}
+
 .environment-empty-main {
   align-content: center;
   min-height: 20rem;

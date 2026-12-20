@@ -139,6 +139,48 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect.poll(savedPins).toEqual({ ids: ['env-7'], defaultId: '' });
   });
 
+  test('manage environments without one in use offers the existing environments instead of creating one', async ({ page }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      environments: [
+        { id: 'env-local', workspaceId: 'workspace-e2e', name: 'Local', values: [{ key: 'baseUrl', value: 'http://localhost', enabled: true }] },
+        { id: 'env-stage', workspaceId: 'workspace-e2e', name: 'Staging', values: [] },
+      ],
+    });
+    await page.goto('/');
+    const trigger = page.locator('.environment-select');
+    await trigger.click();
+    await page.locator('.environment-menu').getByRole('button', { name: 'Manage environments' }).click();
+    const state = page.getByTestId('environment-none-state');
+    await expect(state).toBeVisible();
+    await expect(state.locator('.kurlo-bird')).toBeVisible();
+    await expect(state).toContainText('No environment in use');
+    await expect(state.getByRole('button', { name: 'Create environment' })).toHaveCount(0);
+    await expect(page.getByTestId('environment-empty-state')).toHaveCount(0);
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-environment-none-state.png'), animations: 'disabled' });
+
+    await state.getByRole('button', { name: 'Compare all in matrix' }).click();
+    await expect(page.locator('.environment-workspace.matrix')).toBeVisible();
+    await page.getByRole('radio', { name: 'Single' }).click();
+    await expect(state).toBeVisible();
+
+    await state.getByRole('button', { name: 'Local', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Environment name' })).toHaveValue('Local');
+    await expect(trigger).toHaveAccessibleName('Local');
+  });
+
+  test('manage environments in a workspace without environments offers to create one', async ({ page }) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, { environments: [] });
+    await page.goto('/');
+    await page.locator('.environment-select').click();
+    await page.locator('.environment-menu').getByRole('button', { name: 'Manage environments' }).click();
+    const empty = page.getByTestId('environment-empty-state');
+    await expect(empty).toContainText('No environments yet');
+    await expect(empty.locator('.kurlo-bird')).toBeVisible();
+    await empty.getByRole('button', { name: 'Create environment' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('textbox', { name: 'Environment name' })).toHaveValue('Environment 1');
+  });
+
   test('scrolls and searches the environment switcher when a workspace has many environments', async ({ page }) => {
     await installKurloBridge(page, '', 'browser/e2e', false, {
       environments: Array.from({ length: 30 }, (_, index) => ({ id: `env-${index + 1}`, workspaceId: 'workspace-e2e', name: `env-${String(index + 1).padStart(2, '0')}`, values: [] })),

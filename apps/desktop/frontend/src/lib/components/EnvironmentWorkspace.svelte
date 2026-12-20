@@ -7,6 +7,7 @@
   import SaveActions from './SaveActions.svelte';
   import PageHeader from './PageHeader.svelte';
   import ShowMore from './ShowMore.svelte';
+  import EmptyState from './EmptyState.svelte';
   import { NAME_MAX_LENGTH, shortName } from '../constants';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -88,6 +89,7 @@
     removeVariable?: (key: string) => void;
   } = $props();
 
+  const ENVIRONMENT_PICK_LIMIT = 6;
   let showMatrix = $derived(environmentView === 'matrix' && environments.length > 1);
   let activeName = $derived(environments.find(environment => environment.id === activeEnvironmentId)?.name ?? '');
   let workspaceVariableCount = $derived(new Set(environments.flatMap(environment => environment.values.map(row => row.key.trim()).filter(Boolean))).size);
@@ -473,12 +475,22 @@
     </div>
     {/if}
     <SecretSourcesSection environment={activeEnvironment} {environments} onChange={sources => setEnvironmentSecretSources(activeEnvironment.id, sources)} />
+  {:else if environments.length}
+    <EmptyState icon="bird" title="No environment in use" text="Requests go out without variables. Pick an environment to edit its variables and send requests with it." className="environment-none-state" testId="environment-none-state">
+      {#each environments.slice(0, ENVIRONMENT_PICK_LIMIT) as environment (environment.id)}
+        <button class="btn btn-secondary" type="button" onclick={() => openEnvironment(environment.id)}>
+          {#if environment.color}<span class="env-color-dot" style:--env-color={environmentColorVar(environment)} aria-hidden="true"></span>{/if}
+          {shortName(environment.name)}
+        </button>
+      {/each}
+      {#if environments.length > 1}
+        <button class="btn btn-ghost" type="button" onclick={() => setEnvironmentView('matrix')}>Compare all in matrix</button>
+      {/if}
+    </EmptyState>
   {:else}
-    <div class="empty-state environment-empty-main">
-      <span class="empty-state-title">No environment selected</span>
-      <small class="empty-state-text">Create an environment to reuse variables in URLs, headers, params, auth, and bodies.</small>
-      <button class="btn btn-primary" type="button" onclick={createEnvironment}>Create environment</button>
-    </div>
+    <EmptyState icon="bird" title="No environments yet" text="Create one to reuse variables in URLs, headers, params, auth, and bodies." className="environment-none-state" testId="environment-empty-state">
+      <button class="btn btn-primary" type="button" onclick={createEnvironment}><AddCloseIcon add /> Create environment</button>
+    </EmptyState>
   {/if}
   {#if linkTarget && linkRow && linkEnvironment}
     <SecretLinkPopover

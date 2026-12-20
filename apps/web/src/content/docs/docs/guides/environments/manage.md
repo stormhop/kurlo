@@ -15,6 +15,8 @@ Edit the environment's name directly in the editor, or double-click its name in 
 
 Use the environment switcher in the title bar. The active environment is per-workspace — switching to a different workspace remembers its last-used environment.
 
+**Manage environments** at the bottom of the switcher opens the environment page. With no environment in use, the page lists the workspace's environments: pick one to edit it and use it for requests, or **Compare all in matrix** to see them side by side. In a workspace without environments it offers **Create environment**.
+
 ## Comparing environments
 
 With two or more environments, the environment page has a **Matrix** view: every variable of the workspace as a row, environments as columns, the one in use highlighted. It answers "what is `baseUrl` in staging?" and "which environment is missing a token?" without opening each environment.

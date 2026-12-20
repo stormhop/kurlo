@@ -37,6 +37,7 @@ shorter.
 ### Fixed
 
 - The [GraphQL editor](/docs/guides/request-types/graphql/) stays usable at higher zoom. Narrow layouts keep the AI provider URL and [Code snippet](/docs/guides/code-generation/) controls clear of Send.
+- [Manage environments](/docs/guides/environments/manage/#switching-environments) with no environment in use lists your environments to open or compare instead of offering to create the first one.
 - Expanded Git diffs have more space. Git review and Edit YAML keep focus inside. Escape closes the theme, method and Send options menus. The environment switcher has a screen reader label even without a selection.
 - Links and protocol labels have better contrast. Empty chat lists, the Capture filter and sign-in results use consistent labels and layouts.
 - Exported references support the arrow keys, Home and End in snippet tabs and show clearer HTTP method labels.
