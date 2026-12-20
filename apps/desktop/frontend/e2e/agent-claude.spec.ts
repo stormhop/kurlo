@@ -11,7 +11,6 @@ import { join } from 'node:path';
 test('offers sign-in when a connected Claude Code CLI is signed out', async ({ page }, testInfo) => {
   await installKurloBridge(page);
   await page.addInitScript(() => {
-    localStorage.setItem('kurlo.disclosure.settings-ai-agents', '1');
     const app = (window as E2EWindow).go!.api!.App as Record<string, unknown>;
     let signedIn = false;
     const rateLimits = [{ limitId: 'claude', limitName: 'Claude', secondary: { usedPercent: 14, windowDurationMins: 10080, resetsAt: 4102444800 } }];
@@ -22,18 +21,19 @@ test('offers sign-in when a connected Claude Code CLI is signed out', async ({ p
   await page.getByLabel('Settings', { exact: true }).click();
   await page.getByRole('tab', { name: 'AI', exact: true }).click();
   const panel = page.locator('#settings-panel-ai');
+  await expect(panel.getByRole('button', { name: 'Claude Code: Signed out' })).toBeVisible();
+  await panel.getByRole('button', { name: /^Claude Code:/ }).click();
   const connection = panel.getByRole('region', { name: 'Claude Code connection' });
   await expect(connection.getByRole('status')).toHaveText('Signed out');
   await expect(connection).toContainText('Signed out. Sign in to use your Claude subscription again.');
   await expect(connection.getByLabel('Claude plan limits')).toHaveCount(0);
-  await expect(panel).toContainText('Claude Code signed out');
-  await expect(panel).not.toContainText('Claude Code connected');
   await reviewShot(page, { path: join(tmpdir(), `kurlo-claude-signed-out-${testInfo.project.name}.png`), animations: 'disabled' });
   await connection.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(connection.getByRole('status')).toHaveText('Connected');
   await expect(connection).toContainText('Signed in: dev@example.com · max');
   await expect(connection.getByLabel('Claude plan limits')).toContainText('86% left');
-  await expect(panel).toContainText('Claude Code connected');
+  await panel.getByRole('button', { name: 'AI', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Claude Code: Opus 5.5' })).toBeVisible();
 });
 
 test('connects Claude Code like Codex and sends a workspace chat', async ({ page }, testInfo) => {
@@ -82,6 +82,7 @@ test('connects Claude Code like Codex and sends a workspace chat', async ({ page
   await picker.click();
   await expect(page.locator('.agent-pick-agent', { hasText: 'Claude Code' })).toContainText('Not signed in');
   await page.getByRole('button', { name: 'Manage connections' }).click();
+  await page.getByRole('button', { name: 'Claude Code: Sign in to use' }).click();
   const connection = page.getByRole('region', { name: 'Claude Code connection' });
   await expect(connection.getByRole('status')).toHaveText('CLI detected');
   await expect(connection).toContainText('Claude Code CLI detected · 2.1.0 (Claude Code)');

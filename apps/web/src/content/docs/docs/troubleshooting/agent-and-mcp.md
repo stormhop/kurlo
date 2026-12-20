@@ -10,7 +10,7 @@ Fix setup, permission, and workspace issues in Agent mode and `kurlo mcp`.
 GUI apps on macOS and Windows sometimes start without the `PATH` entries added in your shell profile (such as `nvm`, `volta`, or a custom global npm prefix).
 
 1. Confirm the CLI is installed (`claude --version` or `codex --version`).
-2. In **Settings → AI → Your agents**, click **Choose executable** and select the full path to the `claude` or `codex` binary.
+2. In **Settings → AI**, click the **Claude Code** or **Codex** card, then **Choose executable** and select the full path to the `claude` or `codex` binary.
 3. If the card shows **Signed out**, click **Sign in** to complete the CLI's official browser login, then click **Reconnect**.
 
 ## Agent refuses to run against an environment

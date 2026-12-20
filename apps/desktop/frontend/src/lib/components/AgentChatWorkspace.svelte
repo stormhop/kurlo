@@ -510,6 +510,7 @@
 
   function openConnectionSettings(intent: '' | 'key' | 'local') {
     aiConnectionsStore.intent = intent;
+    if (!intent) aiConnectionsStore.reveal = 'codex';
     vm.openSettings('ai');
   }
 

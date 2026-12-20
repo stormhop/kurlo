@@ -32,6 +32,7 @@ shorter.
 - [Pre-request and test scripts](/docs/guides/scripting/tests/) start about ten times faster and use less memory per run.
 - [Parallel collection runs](/docs/guides/collection-runner/execution/#timing-and-parallelism) reuse up to 64 connections per host instead of reconnecting for most requests.
 - A proxy set in [Settings → Proxy](/docs/guides/settings/proxy/) now also covers AI connections, secret managers, API specs, MCP sign-in, OAuth 2.0 token calls and update checks. With the proxy **Off** they keep following the proxy environment variables.
+- [Settings → AI](/docs/guides/settings/ai/) shows Claude Code, Codex and the Kurlo agent as cards with their status, and each card opens its own page. Connections and MCP servers use compact lists with one **Add** menu, and model lists load ahead, fit the window and close on a second click.
 
 ### Fixed
 

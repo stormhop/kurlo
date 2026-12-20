@@ -191,7 +191,8 @@ test.describe("Kurlo desktop browser E2E", () => {
 
     await connectionButton.click();
     const panel = page.locator('#settings-panel-ai');
-    await panel.getByRole('listitem').filter({ hasText: 'DeepSeek' }).getByRole('button', { name: 'Make default' }).click();
+    await panel.getByRole('listitem').filter({ hasText: 'DeepSeek' }).getByRole('button', { name: /options$/ }).click();
+    await page.getByRole('menuitem', { name: 'Make default' }).click();
     await expect(panel.getByRole('listitem').filter({ hasText: 'DeepSeek' })).toContainText('Default');
     await page.getByRole('button', { name: 'Close settings' }).click();
     await expect(connectionButton).toContainText('DeepSeek');
@@ -405,21 +406,19 @@ test.describe("Kurlo desktop browser E2E", () => {
 
   test('opens Settings → AI on the connections and models of an AI request', async ({ page }) => {
     await installKurloBridge(page);
-    await page.addInitScript(() => localStorage.setItem('kurlo.disclosure.settings-ai-kurlo', '0'));
+    await page.setViewportSize({ width: 1280, height: 560 });
     await page.goto('/');
     await page.getByLabel('New unsaved request').click();
     await chooseRequestType(page, 'AI Request');
     await page.getByRole('button', { name: 'Provider and model' }).click();
     await page.getByRole('radio', { name: 'Kurlo connection' }).click();
     await page.getByRole('button', { name: 'Open Settings → AI' }).click();
-    const kurlo = page.getByRole('region', { name: 'Kurlo agent' }).getByRole('button', { name: /Kurlo agent/ });
-    const agents = page.getByRole('region', { name: 'Your agents' }).getByRole('button', { name: /Your agents/ });
-    await expect(kurlo).toHaveAttribute('aria-expanded', 'true');
-    await expect(agents).toHaveAttribute('aria-expanded', 'false');
+    const models = page.getByRole('region', { name: /^Models/ });
+    await expect(models).toBeInViewport();
+    await expect(page.getByRole('region', { name: 'Codex connection' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Default AI connection' }).click();
-    await expect(kurlo).toHaveAttribute('aria-expanded', 'true');
-    await expect(agents).toHaveAttribute('aria-expanded', 'false');
+    await expect(models).toBeInViewport();
   });
 
   test('grows the AI prompt field with its text up to the free height', async ({ page }) => {

@@ -142,7 +142,7 @@
   function manage(intent: '' | 'key' = '') {
     close(false);
     aiConnectionsStore.intent = intent;
-    aiConnectionsStore.reveal = agentNavigation.mode === 'kurlo' ? 'kurlo' : 'agents';
+    aiConnectionsStore.reveal = agentNavigation.mode === 'external' ? 'codex' : agentNavigation.mode === 'claude' ? 'claude' : intent ? 'kurlo' : '';
     vm.openSettings('ai');
   }
 

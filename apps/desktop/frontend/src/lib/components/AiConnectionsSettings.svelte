@@ -1,9 +1,13 @@
 <script lang="ts">
   import BirdSpinner from './BirdSpinner.svelte';
   import AgentMcpSettings from './AgentMcpSettings.svelte';
-  import Disclosure from './Disclosure.svelte';
+  import AgentGlyph from './AgentGlyph.svelte';
+  import KurloGlyph from './KurloGlyph.svelte';
+  import RowMenu from './RowMenu.svelte';
+  import Chevron from './Chevron.svelte';
   import { codexConnectionStore } from '../stores/codex.svelte';
   import { claudeConnectionStore } from '../stores/claude.svelte';
+  import { agentNavigation } from '../stores/agent.svelte';
   import { onMount, tick } from 'svelte';
   import Select from './Select.svelte';
   import ClaudeConnectionSettings from './ClaudeConnectionSettings.svelte';
@@ -20,6 +24,9 @@
   } from '../backend';
 
   type KeyKind = 'anthropic' | 'openai' | 'compatible';
+  type AgentView = 'overview' | 'kurlo' | 'codex' | 'claude';
+  type Tone = 'ok' | 'warn' | 'off' | 'error' | 'busy';
+  type AgentCard = { id: 'kurlo' | 'codex' | 'claude'; name: string; status: string; detail: string; tone: Tone; inUse: boolean };
 
   const KIND_LABELS: Record<string, string> = {
     openrouter: 'OpenRouter',
@@ -46,29 +53,52 @@
   let listError = $state('');
   let loaded = $state(false);
   let addMode = $state<'none' | 'key' | 'local'>('none');
+  let view = $state<AgentView>('overview');
+  let root = $state<HTMLElement>();
   const revealed = aiConnectionsStore.reveal;
   aiConnectionsStore.reveal = '';
-  const agentsSummary = $derived.by(() => {
-    const codex = codexConnectionStore.status;
-    const claude = claudeConnectionStore.status;
-    const connected = [
-      codex.connected && codex.authenticated ? 'Codex' : '',
-      claude.connected && claude.authenticated ? 'Claude Code' : '',
-    ].filter(Boolean);
-    const signedOut = [
-      codex.connected && codex.installed && !codex.authenticated ? 'Codex' : '',
-      claude.connected && claude.installed && !claude.authenticated ? 'Claude Code' : '',
-    ].filter(Boolean);
-    const parts = [connected.length ? `${connected.join(' · ')} connected` : '', signedOut.length ? `${signedOut.join(' · ')} signed out` : ''].filter(Boolean);
-    if (parts.length) return parts.join(' · ');
-    return codexConnectionStore.loaded && claudeConnectionStore.loaded ? 'Not connected' : '';
-  });
-  const kurloSummary = $derived.by(() => {
-    if (!loaded) return '';
-    if (!connections.length) return 'No connections';
-    const fallback = connections.find(connection => connection.default) ?? connections[0];
-    return `${connections.length} ${connections.length === 1 ? 'connection' : 'connections'} · ${fallback.label}${fallback.model ? ` · ${fallback.model}` : ''}`;
-  });
+
+  const fallback = $derived(connections.find(connection => connection.default) ?? connections[0]);
+
+  function codexCard(): AgentCard {
+    const store = codexConnectionStore;
+    const status = store.status;
+    const card: AgentCard = { id: 'codex', name: 'Codex', status: '', detail: status.account || (status.installed ? `CLI ${status.version}` : 'Your ChatGPT plan or API billing'), tone: 'off', inUse: agentNavigation.mode === 'external' };
+    const model = status.models.find(item => item.id === status.model)?.name || status.model;
+    if (status.waiting) return { ...card, status: 'Signing in…', tone: 'busy' };
+    if (!store.loaded) return { ...card, status: 'Checking…', tone: 'busy' };
+    if (status.installed && status.error) return { ...card, status: 'Unavailable', tone: 'error' };
+    if (!status.installed) return { ...card, status: 'Not installed', detail: 'Set up in a minute' };
+    if (status.connected && status.authenticated) return { ...card, status: model || 'Connected', tone: 'ok' };
+    if (status.connected) return { ...card, status: 'Signed out', tone: 'warn' };
+    if (status.authenticated) return { ...card, status: 'Ready to connect' };
+    return { ...card, status: 'Sign in to use' };
+  }
+
+  function claudeCard(): AgentCard {
+    const store = claudeConnectionStore;
+    const status = store.status;
+    const card: AgentCard = { id: 'claude', name: 'Claude Code', status: '', detail: status.account || (status.installed ? `CLI ${status.version}` : 'Your Claude plan or API key'), tone: 'off', inUse: agentNavigation.mode === 'claude' };
+    const model = store.models.find(item => item.id === status.model)?.name || status.model;
+    if (store.signingIn) return { ...card, status: 'Signing in…', tone: 'busy' };
+    if (!store.loaded) return { ...card, status: 'Checking…', tone: 'busy' };
+    if (status.installed && status.error) return { ...card, status: 'Unavailable', tone: 'error' };
+    if (!status.installed) return { ...card, status: 'Not installed', detail: 'Set up in a minute' };
+    if (status.connected && status.authenticated) return { ...card, status: model || 'Connected', tone: 'ok' };
+    if (status.connected) return { ...card, status: 'Signed out', tone: 'warn' };
+    if (status.authenticated) return { ...card, status: 'Ready to connect' };
+    return { ...card, status: 'Sign in to use' };
+  }
+
+  function kurloCard(): AgentCard {
+    const card: AgentCard = { id: 'kurlo', name: 'Kurlo agent', status: '', detail: '', tone: 'off', inUse: agentNavigation.mode === 'kurlo' };
+    if (!loaded) return { ...card, status: 'Loading…', tone: 'busy' };
+    if (!fallback) return { ...card, status: 'No model yet', detail: 'Add one below' };
+    const model = (aiConnectionsStore.models[fallback.id] ?? []).find(item => item.id === fallback.model)?.name || fallback.model;
+    return { ...card, status: model || fallback.label, detail: fallback.label, tone: 'ok' };
+  }
+
+  const cards = $derived([kurloCard(), claudeCard(), codexCard()]);
 
   let openRouter = $state<OpenRouterConnectState>({ status: 'idle', authUrl: '' });
 
@@ -89,10 +119,13 @@
   let localManualModel = $state('');
   let localError = $state('');
 
-  let modelLists = $state<Record<string, AiConnectionModel[]>>({});
-  let modelLoading = $state<Record<string, boolean>>({});
-  let modelErrors = $state<Record<string, string>>({});
   let pendingRemove = $state('');
+
+  const addItems = $derived([
+    { label: 'OpenRouter', hint: 'Sign in once for Claude, GPT, Gemini and more.', onselect: () => void connectOpenRouter() },
+    { label: 'API key', hint: 'Anthropic, OpenAI or any OpenAI-compatible endpoint.', onselect: () => void openAdd('key') },
+    { label: 'Local model', hint: 'Ollama or LM Studio. Nothing leaves your computer.', onselect: () => void openAdd('local') },
+  ]);
 
   function input(fields: Partial<AiConnectionInput>): AiConnectionInput {
     return { id: '', kind: '', label: '', baseUrl: '', key: '', model: '', ...fields };
@@ -103,6 +136,7 @@
     if (!state.error) aiConnectionsStore.set(connections);
     listError = state.error ?? '';
     loaded = true;
+    for (const connection of connections) void aiConnectionsStore.loadModels(connection.id);
   }
 
   async function refresh() {
@@ -128,16 +162,12 @@
     return kind === connection.label ? '' : `${kind} · `;
   }
 
-  async function loadModels(connection: AiConnection) {
-    modelLoading = { ...modelLoading, [connection.id]: true };
-    modelErrors = { ...modelErrors, [connection.id]: '' };
-    const result = await testAiConnection(input({ id: connection.id }));
-    modelLoading = { ...modelLoading, [connection.id]: false };
-    if (!result.ok) {
-      modelErrors = { ...modelErrors, [connection.id]: result.error ?? 'Kurlo could not load the models.' };
-      return;
-    }
-    modelLists = { ...modelLists, [connection.id]: result.models };
+  function connectionMenu(connection: AiConnection) {
+    const items = [];
+    if (!connection.default) items.push({ label: 'Make default', onselect: () => void makeDefault(connection) });
+    items.push({ label: 'Reload models', onselect: () => void aiConnectionsStore.loadModels(connection.id, true) });
+    items.push({ label: 'Remove…', danger: true, separator: true, onselect: () => (pendingRemove = connection.id) });
+    return items;
   }
 
   async function chooseModel(connection: AiConnection, model: string) {
@@ -149,10 +179,6 @@
   }
 
   async function remove(connection: AiConnection) {
-    if (pendingRemove !== connection.id) {
-      pendingRemove = connection.id;
-      return;
-    }
     pendingRemove = '';
     apply(await removeAiConnection(connection.id));
   }
@@ -164,6 +190,7 @@
   }
 
   async function connectOpenRouter() {
+    addMode = 'none';
     applyOpenRouter(await startOpenRouterConnect());
   }
 
@@ -273,21 +300,36 @@
 
   let addForm = $state<HTMLElement>();
 
+  function smooth(): 'auto' | 'smooth' {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  }
+
   async function openAdd(mode: 'key' | 'local') {
-    addMode = addMode === mode ? 'none' : mode;
-    if (mode === 'local' && !localSearched && addMode === 'local') void findLocal();
-    if (addMode === 'none') return;
+    view = 'kurlo';
+    addMode = mode;
+    if (mode === 'local' && !localSearched) void findLocal();
     await tick();
     if (!addForm) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    addForm.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+    addForm.scrollIntoView({ behavior: smooth(), block: 'nearest' });
     addForm.querySelector<HTMLElement>(mode === 'key' ? '#ai-key-value' : '#ai-local-url')?.focus({ preventScroll: true });
   }
+
+  async function show(next: AgentView) {
+    view = next;
+    await tick();
+    root?.closest<HTMLElement>('.settings-body, .settings-content')?.scrollTo?.({ top: 0 });
+    root?.scrollTo?.({ top: 0 });
+    root?.querySelector<HTMLElement>(next === 'overview' ? '.ai-agent-card' : '.ai-back')?.focus({ preventScroll: true });
+  }
+
+  const viewName = $derived(view === 'kurlo' ? 'Kurlo agent' : view === 'codex' ? 'Codex' : 'Claude Code');
 
   onMount(() => {
     void refresh();
     if (!codexConnectionStore.loaded) void codexConnectionStore.refresh();
     if (!claudeConnectionStore.loaded) void claudeConnectionStore.refresh();
+    if (revealed === 'codex' || revealed === 'claude' || revealed === 'kurlo') view = revealed;
+    else if (revealed === 'models') view = 'kurlo';
     const intent = aiConnectionsStore.intent;
     aiConnectionsStore.intent = '';
     if (intent) void openAdd(intent);
@@ -298,221 +340,317 @@
   });
 </script>
 
-<div class="settings-body ai-connections" id="settings-panel-ai" role="tabpanel">
-  <header class="settings-page-head">
-    <div class="settings-page-head-text">
-      <h3 class="settings-page-title">AI</h3>
-      <p class="settings-page-desc">Agents and models for the Agent tab and AI requests.</p>
-    </div>
-  </header>
+<div class="settings-body ai-connections" id="settings-panel-ai" role="tabpanel" bind:this={root}>
+  {#if view === 'overview'}
+    <header class="settings-page-head">
+      <div class="settings-page-head-text">
+        <h3 class="settings-page-title">AI</h3>
+        <p class="settings-page-desc">Agents for the Agent tab, and the models behind AI requests.</p>
+      </div>
+    </header>
 
-  <Disclosure title="Your agents" summary={agentsSummary} storageKey="settings-ai-agents" reveal={revealed === 'agents'} conceal={revealed === 'models'} defaultOpen={codexConnectionStore.loaded && claudeConnectionStore.loaded && !codexConnectionStore.status.connected && !claudeConnectionStore.status.connected} variant="settings">
-    <CodexConnectionSettings />
-    <ClaudeConnectionSettings />
-    <p class="settings-group-note">Agents on this computer run with their own account and reach this workspace through Kurlo's tools. Changes still wait for your approval.</p>
-  </Disclosure>
-
-  <Disclosure title="Kurlo agent" summary={kurloSummary} storageKey="settings-ai-kurlo" reveal={revealed === 'kurlo' || revealed === 'models'} defaultOpen={loaded && !connections.length} forceOpen={addMode !== 'none' || openRouter.status === 'waiting'} variant="settings">
-    {#if listError}<p class="settings-group-note error" role="alert">{listError}</p>{/if}
-    {#if loaded && connections.length}
-      <ul class="settings-group ai-connection-list" aria-label="AI connections">
-        {#each connections as connection (connection.id)}
-          <li class="settings-row ai-connection-row">
-            <span class="settings-glyph" aria-hidden="true">{agentKindMonogram(connection.kind)}</span>
-            <div class="settings-row-text">
-              <span class="settings-row-title ai-connection-name">
-                {connection.label}
-                {#if connection.default}<span class="settings-pill accent">Default</span>{/if}
+    <section class="settings-block" aria-labelledby="ai-agents-label">
+      <h4 class="settings-group-label" id="ai-agents-label">Agents</h4>
+      <div class="ai-agent-cards">
+        {#each cards as card (card.id)}
+          <button class="ai-agent-card" type="button" aria-label={`${card.name}: ${card.status}${card.inUse ? ', in the Agent tab' : ''}`} onclick={() => void show(card.id)}>
+            <span class="ai-agent-card-head">
+              <span class="settings-glyph ai-agent-glyph ai-agent-glyph-{card.id}" aria-hidden="true">
+                {#if card.id === 'kurlo'}<KurloGlyph size="1.125rem" />{:else}<AgentGlyph driver={card.id === 'claude' ? 'claude-code' : 'codex'} size="1.125rem" />{/if}
               </span>
-              <span class="settings-row-desc ai-connection-meta">{connectionKind(connection)}<span class="ai-mono">{connectionDetail(connection)}</span></span>
-            </div>
-            <div class="settings-row-control">
-              <div class="ai-connection-model">
-                <AiModelCombobox
-                  models={modelsWithCurrent(modelLists[connection.id] ?? [], connection.model)}
-                  value={connection.model}
-                  loading={modelLoading[connection.id] ?? false}
-                  error={modelErrors[connection.id] ?? ''}
-                  ariaLabel={`Model for ${connection.label}`}
-                  onOpen={() => { if (!modelLists[connection.id]) void loadModels(connection); }}
-                  onChange={value => chooseModel(connection, value)}
-                />
-              </div>
-              <div class="ai-connection-actions">
-                {#if !connection.default}
-                  <button class="btn btn-ghost btn-sm" type="button" onclick={() => makeDefault(connection)}>Make default</button>
-                {/if}
-                <button class="btn btn-ghost btn-sm" class:btn-danger={pendingRemove === connection.id} type="button" onclick={() => remove(connection)} onblur={() => pendingRemove === connection.id && (pendingRemove = '')}>
-                  {pendingRemove === connection.id ? 'Remove?' : 'Remove'}
-                </button>
-              </div>
-            </div>
-          </li>
+              {#if card.inUse}<span class="settings-pill accent">In use</span>{/if}
+              <span class="ai-agent-card-go" aria-hidden="true"><Chevron direction="right" /></span>
+            </span>
+            <span class="ai-agent-card-name">{card.name}</span>
+            <span class="ai-agent-card-status">
+              {#if card.tone === 'busy'}<BirdSpinner size="0.75rem" />{:else}<span class="ai-dot ai-dot-{card.tone}" aria-hidden="true"></span>{/if}
+              <span class="ai-agent-card-status-text">{card.status}</span>
+            </span>
+            {#if card.detail}<span class="ai-agent-card-detail">{card.detail}</span>{/if}
+          </button>
         {/each}
-      </ul>
-    {/if}
-    <p class="settings-group-note">The Kurlo agent and AI requests run on these. Keys are encrypted with the key in your system keychain and never written to workspace files; AI requests can also keep their own URL and key.{#if connections.length}{' '}{connections.length} of {AI_CONNECTION_LIMIT} connections.{/if}</p>
-    <h4 class="settings-group-label ai-add-label">{connections.length ? 'Add another connection' : 'Connect a model'}</h4>
-    {#if atLimit}
-      <p class="settings-group-note ai-limit" role="status">You have {AI_CONNECTION_LIMIT} connections, the most Kurlo keeps. Remove one to add another.</p>
-    {:else}
-      <div class="settings-group ai-options">
-        <div class="settings-row ai-option" class:ai-option-featured={!connections.length && addMode === 'none'}>
-          <span class="settings-glyph" aria-hidden="true">OR</span>
-          <div class="settings-row-text">
-            <span class="settings-row-title">OpenRouter</span>
-            <span class="settings-row-desc">Sign in and pay OpenRouter directly. Claude, GPT, Gemini and more with one account.</span>
-            {#if openRouter.status === 'failed' && openRouter.error}<span class="ai-error" role="alert">{openRouter.error}</span>{/if}
-            {#if openRouter.status === 'connected'}<span class="ai-ok" role="status">Connected to OpenRouter</span>{/if}
-            {#if openRouter.status === 'waiting'}<span class="ai-waiting" role="status"><BirdSpinner /> Finish signing in in your browser</span>{/if}
-          </div>
-          <div class="settings-row-control">
-            {#if openRouter.status === 'waiting'}
-              <button class="btn btn-secondary btn-sm" type="button" onclick={reopenOpenRouter}>Reopen browser</button>
-              <button class="btn btn-ghost btn-sm" type="button" onclick={cancelOpenRouter}>Cancel</button>
-            {:else}
-              <button class={connections.length ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'} type="button" onclick={connectOpenRouter}>
-                {connections.some(connection => connection.kind === 'openrouter') ? 'Reconnect' : 'Connect OpenRouter'}
-              </button>
-            {/if}
-          </div>
-        </div>
+      </div>
+    </section>
 
-        <div class="settings-row ai-option" class:ai-option-open={addMode === 'key'}>
-          <span class="settings-glyph" aria-hidden="true">
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none"><circle cx="5.5" cy="10.5" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          </span>
-          <div class="settings-row-text">
-            <span class="settings-row-title">Your API key</span>
-            <span class="settings-row-desc">Anthropic, OpenAI or any OpenAI-compatible endpoint.</span>
-          </div>
-          <div class="settings-row-control">
-            <button class="btn btn-secondary btn-sm" type="button" aria-expanded={addMode === 'key'} onclick={() => openAdd('key')}>Add key</button>
-          </div>
-          {#if addMode === 'key'}
-            <form class="settings-row-block ai-form" bind:this={addForm} aria-label="Add an API key" onsubmit={(event) => { event.preventDefault(); void saveKey(); }}>
-              <div class="ai-form-row">
-                <span class="ai-form-label">Provider</span>
-                <Select value={keyKind} options={KEY_KINDS} className="ai-form-select" ariaLabel="Provider" onChange={value => { keyKind = value as KeyKind; keyModels = []; keyModel = ''; keyError = ''; }} />
-              </div>
-              {#if keyKind === 'compatible'}
-                <div class="ai-form-row">
-                  <label class="ai-form-label" for="ai-key-base-url">Base URL</label>
-                  <input id="ai-key-base-url" class="field ai-form-input" type="url" spellcheck="false" autocomplete="off" placeholder="https://llm.example.com/v1" bind:value={keyBaseURL} autocorrect="off" autocapitalize="none" />
-                </div>
-              {/if}
-              <div class="ai-form-row">
-                <label class="ai-form-label" for="ai-key-value">API key</label>
-                <input id="ai-key-value" class="field ai-form-input ai-mono" type="password" spellcheck="false" autocomplete="off" placeholder={KEY_PLACEHOLDERS[keyKind]} bind:value={keyValue} oninput={() => { keyModels = []; }} autocorrect="off" autocapitalize="none" />
-              </div>
-              {#if keyModels.length}
-                <div class="ai-form-row">
-                  <span class="ai-form-label">Model</span>
-                  <AiModelCombobox models={keyModels} value={keyModel} ariaLabel="Model" onChange={value => (keyModel = value)} />
-                </div>
-                <span class="ai-ok ai-form-note" role="status">The key works. {keyModels.length} {keyModels.length === 1 ? 'model' : 'models'} available.</span>
-              {/if}
-              {#if keyError}<span class="ai-error ai-form-note" role="alert">{keyError}</span>{/if}
-              <div class="ai-form-actions">
-                <button class="btn btn-ghost btn-sm" type="button" onclick={() => { resetKeyForm(); addMode = 'none'; }}>Cancel</button>
-                <button class="btn btn-secondary btn-sm" type="button" disabled={keyBusy} onclick={testKey}>{#if keyBusy}<BirdSpinner />{/if}Test</button>
-                <button class="btn btn-primary btn-sm" type="submit" disabled={keyBusy}>Save</button>
-              </div>
-            </form>
-          {/if}
+    <p class="settings-group-note">Claude Code and Codex run with their own account and reach this workspace through Kurlo's tools. Every agent's changes wait for your approval.</p>
+  {:else}
+    <header class="settings-page-head">
+      <div class="settings-page-head-text">
+        <nav class="settings-page-title ai-crumbs" aria-label="Breadcrumb">
+          <button class="ai-back" type="button" onclick={() => void show('overview')}>AI</button>
+          <Chevron direction="right" />
+          <span class="ai-crumb-current" aria-current="page">{viewName}</span>
+        </nav>
+      </div>
+    </header>
+    {#if view === 'kurlo'}
+      <section class="settings-block ai-models" aria-labelledby="ai-models-label">
+        <div class="ai-section-head">
+          <h4 class="settings-group-label" id="ai-models-label">Models <span class="ai-section-sub">also used by AI requests</span></h4>
+          {#if connections.length && !atLimit}<RowMenu label="Add a model" text="Add" items={addItems} />{/if}
         </div>
+        {#if listError}<p class="settings-group-note error" role="alert">{listError}</p>{/if}
 
-        <div class="settings-row ai-option" class:ai-option-open={addMode === 'local'}>
-          <span class="settings-glyph" aria-hidden="true">
-            <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 13.5h5M8 11v2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          </span>
-          <div class="settings-row-text">
-            <span class="settings-row-title">Local model</span>
-            <span class="settings-row-desc">Ollama or LM Studio on this machine. Nothing leaves your computer.</span>
-          </div>
-          <div class="settings-row-control">
-            <button class="btn btn-secondary btn-sm" type="button" aria-expanded={addMode === 'local'} onclick={() => openAdd('local')}>Find local models</button>
-          </div>
-          {#if addMode === 'local'}
-            <div class="settings-row-block ai-form" bind:this={addForm} aria-label="Local models">
-              {#if localBusy && !localSearched}
-                <span class="ai-waiting" role="status"><BirdSpinner /> Looking for Ollama and LM Studio…</span>
-              {:else if localSearched && !localServers.length}
-                <span class="ai-option-text">No Ollama or LM Studio found on this machine. Start one, or enter the URL of an OpenAI-compatible server.</span>
-              {/if}
-              {#each localServers as server (server.baseUrl)}
-                <div class="ai-local-server">
-                  <span class="ai-ok">{server.name} <span class="ai-mono">{server.baseUrl}</span></span>
-                  {#if server.models.length}
-                    <div class="ai-form-row">
-                      <span class="ai-form-label">Model</span>
-                      <AiModelCombobox models={server.models} value={localChoice[server.baseUrl] ?? ''} ariaLabel={`${server.name} model`} onChange={value => (localChoice = { ...localChoice, [server.baseUrl]: value })} />
-                      <button class="btn btn-primary btn-sm" type="button" onclick={() => useLocal(server.name, server.baseUrl, localChoice[server.baseUrl] ?? '')}>Use</button>
+        {#if !loaded}
+          <div class="settings-group"><div class="settings-row ai-loading"><BirdSpinner size="0.875rem" label="Loading connections" /></div></div>
+        {:else if connections.length}
+          <ul class="settings-group ai-connection-list" aria-label="AI connections">
+            {#each connections as connection (connection.id)}
+              <li class="settings-row ai-connection-row">
+                <span class="settings-glyph" aria-hidden="true">{agentKindMonogram(connection.kind)}</span>
+                <div class="settings-row-text">
+                  <span class="settings-row-title ai-connection-name">
+                    {connection.label}
+                    {#if connection.default}<span class="settings-pill">Default</span>{/if}
+                  </span>
+                  <span class="settings-row-desc ai-connection-meta">{connectionKind(connection)}<span class="ai-mono">{connectionDetail(connection)}</span></span>
+                </div>
+                {#if pendingRemove === connection.id}
+                  <div class="settings-row-control ai-confirm" role="group" aria-label={`Remove ${connection.label}`}>
+                    <span class="ai-confirm-text">Remove this connection?</span>
+                    <button class="btn btn-ghost btn-sm" type="button" onclick={() => (pendingRemove = '')}>Cancel</button>
+                    <button class="btn btn-secondary btn-danger btn-sm" type="button" onclick={() => void remove(connection)}>Remove</button>
+                  </div>
+                {:else}
+                  <div class="settings-row-control ai-connection-controls">
+                    <div class="ai-connection-model">
+                      <AiModelCombobox
+                        models={modelsWithCurrent(aiConnectionsStore.models[connection.id] ?? [], connection.model)}
+                        value={connection.model}
+                        loading={aiConnectionsStore.modelsLoading[connection.id] ?? false}
+                        error={aiConnectionsStore.modelsError[connection.id] ?? ''}
+                        source={connection.label}
+                        ariaLabel={`Model for ${connection.label}`}
+                        onOpen={() => void aiConnectionsStore.loadModels(connection.id)}
+                        onRetry={() => void aiConnectionsStore.loadModels(connection.id, true)}
+                        onChange={value => chooseModel(connection, value)}
+                      />
                     </div>
+                    <RowMenu label={`${connection.label} options`} items={connectionMenu(connection)} />
+                  </div>
+                {/if}
+              </li>
+            {/each}
+            {#if openRouter.status === 'waiting'}
+              <li class="settings-row ai-waiting-row" role="status">
+                <BirdSpinner size="0.875rem" />
+                <span class="settings-row-text"><span class="settings-row-title">OpenRouter</span><span class="settings-row-desc">Finish signing in in your browser.</span></span>
+                <div class="settings-row-control">
+                  <button class="btn btn-secondary btn-sm" type="button" onclick={reopenOpenRouter}>Reopen browser</button>
+                  <button class="btn btn-ghost btn-sm" type="button" onclick={cancelOpenRouter}>Cancel</button>
+                </div>
+              </li>
+            {/if}
+          </ul>
+        {:else}
+          <div class="settings-group ai-options" aria-label="Connect a model">
+            {#each addItems as item, index (item.label)}
+              <div class="settings-row ai-option">
+                <span class="settings-glyph" class:ai-option-featured={index === 0} aria-hidden="true">
+                  {#if index === 0}OR{:else if index === 1}<svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none"><circle cx="5.5" cy="10.5" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{:else}<svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 13.5h5M8 11v2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{/if}
+                </span>
+                <div class="settings-row-text">
+                  <span class="settings-row-title">{item.label}</span>
+                  {#if index === 0 && openRouter.status === 'waiting'}
+                    <span class="settings-row-desc ai-waiting" role="status"><BirdSpinner size="0.75rem" /> Finish signing in in your browser.</span>
                   {:else}
-                    <span class="ai-option-text">This server has no models yet. Pull one, then search again.</span>
+                    <span class="settings-row-desc">{item.hint}</span>
                   {/if}
                 </div>
-              {/each}
-              <div class="ai-form-row">
-                <label class="ai-form-label" for="ai-local-url">Server URL</label>
-                <input id="ai-local-url" class="field ai-form-input" type="url" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:8080/v1" bind:value={localManualURL} autocorrect="off" autocapitalize="none" />
-                <button class="btn btn-secondary btn-sm" type="button" disabled={localBusy || !localManualURL.trim()} onclick={checkManualLocal}>Check</button>
-              </div>
-              {#if localManualModels.length}
-                <div class="ai-form-row">
-                  <span class="ai-form-label">Model</span>
-                  <AiModelCombobox models={localManualModels} value={localManualModel} ariaLabel="Model" onChange={value => (localManualModel = value)} />
-                  <button class="btn btn-primary btn-sm" type="button" onclick={() => useLocal('Local model', localManualURL, localManualModel)}>Use</button>
+                <div class="settings-row-control">
+                  {#if index === 0 && openRouter.status === 'waiting'}
+                    <button class="btn btn-secondary btn-sm" type="button" onclick={reopenOpenRouter}>Reopen browser</button>
+                    <button class="btn btn-ghost btn-sm" type="button" onclick={cancelOpenRouter}>Cancel</button>
+                  {:else}
+                    <button class={index === 0 ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'} type="button" aria-expanded={index === 0 ? undefined : addMode === (index === 1 ? 'key' : 'local')} onclick={item.onselect}>
+                      {index === 0 ? 'Connect OpenRouter' : index === 1 ? 'Add key' : 'Find local models'}
+                    </button>
+                  {/if}
                 </div>
-              {/if}
-              {#if localError}<span class="ai-error ai-form-note" role="alert">{localError}</span>{/if}
-              <div class="ai-form-actions">
-                <button class="btn btn-ghost btn-sm" type="button" onclick={() => (addMode = 'none')}>Close</button>
-                <button class="btn btn-secondary btn-sm" type="button" disabled={localBusy} onclick={findLocal}>{#if localBusy}<BirdSpinner />{/if}Search again</button>
               </div>
+            {/each}
+          </div>
+        {/if}
+
+        {#if openRouter.status === 'failed' && openRouter.error}<p class="settings-group-note error" role="alert">{openRouter.error}</p>{/if}
+        {#if atLimit}
+          <p class="settings-group-note ai-limit" role="status">You have {AI_CONNECTION_LIMIT} connections, the most Kurlo keeps. Remove one to add another.</p>
+        {/if}
+
+        {#if addMode === 'key'}
+          <form class="settings-group ai-form" bind:this={addForm} aria-label="Add an API key" onsubmit={(event) => { event.preventDefault(); void saveKey(); }}>
+            <div class="ai-form-head">
+              <span class="settings-row-title">Add an API key</span>
+              <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Close" onclick={() => { resetKeyForm(); addMode = 'none'; }}>
+                <svg width="0.75rem" height="0.75rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+              </button>
             </div>
-          {/if}
-        </div>
+            <div class="ai-form-row">
+              <span class="ai-form-label">Provider</span>
+              <Select value={keyKind} options={KEY_KINDS} className="ai-form-select" ariaLabel="Provider" onChange={value => { keyKind = value as KeyKind; keyModels = []; keyModel = ''; keyError = ''; }} />
+            </div>
+            {#if keyKind === 'compatible'}
+              <div class="ai-form-row">
+                <label class="ai-form-label" for="ai-key-base-url">Base URL</label>
+                <input id="ai-key-base-url" class="field ai-form-input" type="url" spellcheck="false" autocomplete="off" placeholder="https://llm.example.com/v1" bind:value={keyBaseURL} autocorrect="off" autocapitalize="none" />
+              </div>
+            {/if}
+            <div class="ai-form-row">
+              <label class="ai-form-label" for="ai-key-value">API key</label>
+              <input id="ai-key-value" class="field ai-form-input ai-mono" type="password" spellcheck="false" autocomplete="off" placeholder={KEY_PLACEHOLDERS[keyKind]} bind:value={keyValue} oninput={() => { keyModels = []; }} autocorrect="off" autocapitalize="none" />
+            </div>
+            {#if keyModels.length}
+              <div class="ai-form-row">
+                <span class="ai-form-label">Model</span>
+                <AiModelCombobox models={keyModels} value={keyModel} ariaLabel="Model" onChange={value => (keyModel = value)} />
+              </div>
+              <span class="ai-ok ai-form-note" role="status">The key works. {keyModels.length} {keyModels.length === 1 ? 'model' : 'models'} available.</span>
+            {/if}
+            {#if keyError}<span class="ai-error ai-form-note" role="alert">{keyError}</span>{/if}
+            <div class="ai-form-actions">
+              <span class="ai-form-hint">Encrypted with your system keychain, never written to workspace files.</span>
+              <button class="btn btn-secondary btn-sm" type="button" disabled={keyBusy} onclick={testKey}>{#if keyBusy}<BirdSpinner />{/if}Test</button>
+              <button class="btn btn-primary btn-sm" type="submit" disabled={keyBusy}>Save</button>
+            </div>
+          </form>
+        {:else if addMode === 'local'}
+          <div class="settings-group ai-form" bind:this={addForm} role="group" aria-label="Local models">
+            <div class="ai-form-head">
+              <span class="settings-row-title">Local models</span>
+              <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Close" onclick={() => (addMode = 'none')}>
+                <svg width="0.75rem" height="0.75rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+              </button>
+            </div>
+            {#if localBusy && !localSearched}
+              <span class="ai-waiting" role="status"><BirdSpinner size="0.875rem" /> Looking for Ollama and LM Studio…</span>
+            {:else if localSearched && !localServers.length}
+              <span class="ai-option-text">No Ollama or LM Studio found on this machine. Start one, or enter the URL of an OpenAI-compatible server.</span>
+            {/if}
+            {#each localServers as server (server.baseUrl)}
+              <div class="ai-local-server">
+                <span class="ai-ok">{server.name} <span class="ai-mono">{server.baseUrl}</span></span>
+                {#if server.models.length}
+                  <div class="ai-form-row">
+                    <span class="ai-form-label">Model</span>
+                    <AiModelCombobox models={server.models} value={localChoice[server.baseUrl] ?? ''} ariaLabel={`${server.name} model`} onChange={value => (localChoice = { ...localChoice, [server.baseUrl]: value })} />
+                    <button class="btn btn-primary btn-sm" type="button" onclick={() => useLocal(server.name, server.baseUrl, localChoice[server.baseUrl] ?? '')}>Use</button>
+                  </div>
+                {:else}
+                  <span class="ai-option-text">This server has no models yet. Pull one, then search again.</span>
+                {/if}
+              </div>
+            {/each}
+            <div class="ai-form-row">
+              <label class="ai-form-label" for="ai-local-url">Server URL</label>
+              <input id="ai-local-url" class="field ai-form-input" type="url" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:8080/v1" bind:value={localManualURL} autocorrect="off" autocapitalize="none" />
+              <button class="btn btn-secondary btn-sm" type="button" disabled={localBusy || !localManualURL.trim()} onclick={checkManualLocal}>Check</button>
+            </div>
+            {#if localManualModels.length}
+              <div class="ai-form-row">
+                <span class="ai-form-label">Model</span>
+                <AiModelCombobox models={localManualModels} value={localManualModel} ariaLabel="Model" onChange={value => (localManualModel = value)} />
+                <button class="btn btn-primary btn-sm" type="button" onclick={() => useLocal('Local model', localManualURL, localManualModel)}>Use</button>
+              </div>
+            {/if}
+            {#if localError}<span class="ai-error ai-form-note" role="alert">{localError}</span>{/if}
+            <div class="ai-form-actions">
+              <button class="btn btn-secondary btn-sm" type="button" disabled={localBusy} onclick={findLocal}>{#if localBusy}<BirdSpinner />{/if}Search again</button>
+            </div>
+          </div>
+        {/if}
+      </section>
+
+      <AgentMcpSettings />
+    {:else}
+      <div class="settings-block">
+        {#if view === 'codex'}<CodexConnectionSettings />{:else}<ClaudeConnectionSettings />{/if}
       </div>
     {/if}
-  </Disclosure>
-
-  <AgentMcpSettings />
+  {/if}
 </div>
 
 <style>
   .ai-mono { font-family: var(--font-mono); font-size: var(--text-caption); }
   .ai-error { color: var(--danger); font-size: var(--text-label); line-height: 1.45; overflow-wrap: anywhere; }
-  .ai-add-label { margin-top: var(--space-3); }
   .ai-ok { color: var(--s2xx); font-size: var(--text-label); }
-  .ai-waiting { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-label); color: var(--text); }
+  .ai-waiting { display: inline-flex; align-items: center; gap: var(--space-1-5); }
   .ai-option-text { color: var(--text-2); font-size: var(--text-label); line-height: 1.5; }
+  .ai-loading { gap: var(--space-2); color: var(--text-2); font-size: var(--text-label); }
+
+  .ai-agent-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    gap: var(--space-2);
+  }
+  .ai-agent-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-0-5);
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--dur-fast), background var(--dur-fast);
+  }
+  .ai-agent-card:hover { background: var(--hover); }
+  .ai-agent-card:focus-visible { outline: var(--focus-outline); outline-offset: 1px; }
+  .ai-agent-card-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+  .ai-agent-card-go { margin-left: auto; color: var(--text-3); display: inline-flex; }
+  .ai-agent-card:hover .ai-agent-card-go { color: var(--text-2); }
+  .ai-agent-glyph { width: 1.75rem; height: 1.75rem; }
+  .ai-agent-glyph-kurlo { background: var(--accent-dim); color: var(--accent-badge-text); }
+  .ai-agent-glyph-claude { background: var(--claude-tile); color: #d97757; }
+  .ai-agent-glyph-codex { background: var(--text); color: var(--bg); }
+  .ai-agent-card-name { font-size: var(--text-body); font-weight: var(--weight-medium); }
+  .ai-agent-card-status { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; color: var(--text-2); font-size: var(--text-label); }
+  .ai-agent-card-status-text, .ai-agent-card-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ai-agent-card-detail { color: var(--text-3); font-size: var(--text-caption); }
+  .ai-dot { flex: 0 0 auto; width: 0.4375rem; height: 0.4375rem; border-radius: var(--radius-full); background: var(--text-3); }
+  .ai-dot-ok { background: var(--s2xx); }
+  .ai-dot-warn { background: var(--s4xx); }
+  .ai-dot-error { background: var(--danger); }
+  .ai-dot-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+
+  .ai-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-md); }
+  .ai-section-sub { margin-left: var(--space-1); color: var(--text-3); font-weight: var(--weight-regular); }
 
   .ai-connection-name { display: inline-flex; align-items: center; gap: var(--space-1-5); }
   .ai-connection-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ai-connection-row .settings-row-text { flex-basis: 9rem; }
-  .ai-connection-model { display: flex; width: 13rem; max-width: 100%; min-width: 0; }
+  .ai-connection-controls { flex-wrap: nowrap; gap: var(--space-1); }
+  .ai-connection-model { display: flex; width: 14rem; max-width: 100%; min-width: 0; }
   .ai-connection-model :global(.ai-combo) { flex: 1; min-width: 0; }
-  .ai-connection-actions { display: flex; justify-content: flex-end; gap: var(--space-1); width: 10rem; }
+  .ai-confirm { gap: var(--space-1); }
+  .ai-confirm-text { margin-right: var(--space-1); color: var(--text-2); font-size: var(--text-label); }
+  .ai-waiting-row { gap: var(--space-3); }
 
-  .ai-option-featured .settings-glyph { background: var(--accent-dim); color: var(--accent-badge-text); }
+  .ai-option-featured { background: var(--accent-dim); color: var(--accent-badge-text); }
 
   .ai-form {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-2-5);
-    margin-top: var(--space-1);
     padding: var(--space-3);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
   }
+  .ai-form-head { display: flex; align-items: center; justify-content: space-between; margin: calc(var(--space-1) * -1) 0 0; }
   .ai-form-row { display: flex; align-items: center; gap: var(--space-2-5); }
   .ai-form-label { flex: 0 0 6rem; color: var(--text-2); font-size: var(--text-label); }
   .ai-form-input { flex: 1; min-width: 0; }
   .ai-form-row :global(.ai-form-select) { flex: 1; min-width: 0; }
   .ai-form-row :global(.ai-combo) { flex: 1; }
   .ai-form-note { padding-left: calc(6rem + var(--space-2-5)); }
-  .ai-form-actions { display: flex; justify-content: flex-end; gap: var(--space-1-5); }
+  .ai-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1-5); }
+  .ai-form-hint { flex: 1; min-width: 0; color: var(--text-3); font-size: var(--text-caption); }
   .ai-local-server { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-2-5); border-bottom: 1px solid var(--border-subtle); }
+
+  .ai-crumbs { display: flex; align-items: center; gap: var(--space-2); color: var(--text-3); }
+  .ai-crumbs :global(.chevron) { flex: 0 0 auto; }
+  .ai-back { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; cursor: pointer; border-radius: var(--radius-sm); }
+  .ai-back:hover { color: var(--text); }
+  .ai-back:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
+  .ai-crumb-current { color: var(--text); }
 </style>

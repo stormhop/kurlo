@@ -197,7 +197,9 @@ test.describe('Codex agent connection', () => {
     await page.goto('/');
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
+    await page.getByRole('button', { name: 'Codex: Not installed' }).click();
     await expect(page.getByRole('region', { name: 'Codex connection' })).toContainText('npm install -g @openai/codex');
+    await expect(page.getByRole('region', { name: 'Codex connection' }).getByRole('alert')).toHaveCount(0);
     await page.getByRole('region', { name: 'Codex connection' }).getByRole('button', { name: 'Choose executable', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Codex executable' })).toHaveValue('/custom/codex');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -227,6 +229,7 @@ test.describe('Codex agent connection', () => {
     await page.goto('/');
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
+    await page.getByRole('button', { name: /^Codex:/ }).click();
     const connection = page.getByRole('region', { name: 'Codex connection' });
     await expect(connection).toContainText('Codex CLI detected');
     await expect(connection).toContainText('Signed in: user@example.test');
@@ -269,6 +272,7 @@ test('reconnects a saved Codex connection after a routing failure and retries th
   await page.goto('/');
   await page.getByLabel('Settings', { exact: true }).click();
   await page.getByRole('tab', { name: 'AI', exact: true }).click();
+  await page.getByRole('button', { name: /^Codex:/ }).click();
   const connection = page.getByRole('region', { name: 'Codex connection' });
   await expect(connection).toContainText('Unavailable');
   await expect(connection.getByRole('alert')).toContainText('Could not reach the provider');
@@ -441,6 +445,7 @@ test('keeps the running Codex chat visible after a disconnected status refresh',
   });
   await page.getByLabel('Settings', { exact: true }).click();
   await page.getByRole('tab', { name: 'AI', exact: true }).click();
+  await page.getByRole('button', { name: /^Codex:/ }).click();
   const connection = page.getByRole('region', { name: 'Codex connection' });
   await connection.getByRole('button', { name: 'Reconnect', exact: true }).click();
   await expect(connection.getByRole('button', { name: 'Remove connection' })).toHaveCount(0);

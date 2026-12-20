@@ -465,7 +465,9 @@ test.describe('Startup screen', () => {
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
     const panel = page.locator('#settings-panel-ai');
-    await panel.getByRole('button', { name: 'Add key' }).click();
+    await panel.getByRole('button', { name: /^Kurlo agent:/ }).click();
+    await panel.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('menuitem', { name: /API key/ }).click();
     const form = panel.getByRole('form', { name: 'Add an API key' });
     await expect(form.getByLabel('API key')).toBeFocused();
     await expect(form.getByRole('button', { name: 'Save' })).toBeInViewport();
@@ -483,9 +485,13 @@ test.describe('Startup screen', () => {
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
     const panel = page.locator('#settings-panel-ai');
+    await panel.getByRole('button', { name: /^Kurlo agent:/ }).click();
     await expect(panel.getByRole('status').filter({ hasText: 'You have 10 connections' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Add key' })).toHaveCount(0);
-    await expect(panel.getByRole('button', { name: 'Make default' })).toHaveCount(9);
+    await panel.getByRole('button', { name: 'OpenAI options' }).nth(1).click();
+    await expect(page.getByRole('menuitem', { name: 'Make default' })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await panel.getByRole('button', { name: /Model for/ }).nth(3).click();
     const error = page.locator('.ai-combo-error');
@@ -496,6 +502,127 @@ test.describe('Startup screen', () => {
       return message.scrollWidth <= message.clientWidth && message.getBoundingClientRect().right <= menu.right;
     });
     expect(contained).toBe(true);
+    await page.keyboard.press('Escape');
+
+    await page.setViewportSize({ width: 1280, height: 600 });
+    const last = panel.getByRole('button', { name: /Model for/ }).last();
+    await last.evaluate(node => node.scrollIntoView({ block: 'end' }));
+    await last.click();
+    await expect(page.locator('.ai-combo-error')).toBeVisible();
+    const upward = await page.evaluate(() => {
+      const menu = document.querySelector('.ai-combo-menu')!;
+      const box = menu.getBoundingClientRect();
+      const body = document.querySelector('#settings-panel-ai')!.getBoundingClientRect();
+      return { up: menu.classList.contains('ai-combo-up'), fits: box.top >= body.top - 1 && box.bottom <= body.bottom + 1 };
+    });
+    expect(upward).toEqual({ up: true, fits: true });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-models-up-${test.info().project.name}.png`), animations: 'disabled' });
+    await last.click();
+    await expect(page.locator('.ai-combo-menu')).toHaveCount(0);
+  });
+
+  test('shows agents as cards with their own page and loads models before the menu opens', async ({ page }, testInfo) => {
+    await installKurloBridge(page);
+    await page.addInitScript(() => {
+      const app = (window as E2EWindow).go.api.App as Record<string, unknown>;
+      const e2e = window as unknown as { releaseModels?: () => void; modelCalls: number };
+      e2e.modelCalls = 0;
+      const gate = new Promise<void>(resolve => { e2e.releaseModels = resolve; });
+      let servers = [{ id: 'gh', name: 'GitHub', kind: 'stdio', url: '', command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], headers: [], env: [], enabled: true, auth: '', oauthClientId: '' }];
+      const connection = { id: 'or', kind: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-haiku-5.5', hasKey: true, keyHint: 'sk-or-v1-…bc7', default: true, provider: 'openai' };
+      app.AiConnections = async () => ({ connections: [connection] });
+      app.SaveAiConnection = async (input: { model: string }) => {
+        connection.model = input.model;
+        return { connections: [connection] };
+      };
+      app.TestAiConnection = async () => {
+        e2e.modelCalls += 1;
+        await gate;
+        return { ok: true, models: [{ id: 'anthropic/claude-haiku-5.5', name: 'Claude Haiku 5.5', recommended: true, weakTools: false }, { id: 'openai/gpt-5.5', name: 'GPT-5.5', recommended: false, weakTools: false }] };
+      };
+      app.ClaudeCodeStatus = async () => ({ installed: false, connected: false, authenticated: false, path: '', version: '', account: '', authMethod: '', model: '', models: [], defaultModel: '', error: 'Claude Code CLI was not found. Install it or choose its executable.' });
+      app.CodexStatus = async () => ({ installed: true, connected: true, authenticated: true, path: '/test/codex', version: '0.179.0', account: 'dev@example.test', authType: 'chatgpt', model: 'gpt-5.5', models: [{ id: 'gpt-5.5', name: 'GPT-5.5', recommended: true, weakTools: false }], authUrl: '', waiting: false });
+      app.AgentMcpServers = async () => ({ servers });
+      app.SaveAgentMcpServer = async (server: { enabled: boolean }) => {
+        servers = servers.map(item => ({ ...item, enabled: server.enabled }));
+        return { servers };
+      };
+    });
+    await page.goto('/');
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'AI', exact: true }).click();
+    const panel = page.locator('#settings-panel-ai');
+    await expect(panel.getByRole('button', { name: 'Kurlo agent: anthropic/claude-haiku-5.5, in the Agent tab' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Codex: GPT-5.5' })).toBeVisible();
+    await expect(panel).not.toContainText('Claude Code CLI was not found');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { modelCalls: number }).modelCalls)).toBe(1);
+
+    const title = await panel.getByRole('heading', { name: 'AI', exact: true }).evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      return { x: Math.round(box.left), y: Math.round(box.top), size: getComputedStyle(node).fontSize };
+    });
+    await panel.getByRole('button', { name: /^Kurlo agent:/ }).click();
+    await expect(panel.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText(/AI\s*Kurlo agent/);
+    const crumb = await panel.getByRole('button', { name: 'AI', exact: true }).evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      return { x: Math.round(box.left), y: Math.round(box.top), size: getComputedStyle(node).fontSize };
+    });
+    expect(crumb).toEqual(title);
+    await expect(panel.getByRole('region', { name: 'Agents' })).toHaveCount(0);
+    const trigger = panel.getByRole('button', { name: 'Model for OpenRouter' });
+    await trigger.click();
+    const menu = page.getByRole('dialog', { name: 'Model for OpenRouter' });
+    await expect(menu.getByRole('status', { name: 'Loading models from OpenRouter' })).toBeVisible();
+    const searchFirst = await menu.evaluate(node => node.firstElementChild?.classList.contains('ai-combo-search'));
+    expect(searchFirst).toBe(true);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-models-loading-${testInfo.project.name}.png`), animations: 'disabled' });
+    await page.evaluate(() => (window as unknown as { releaseModels: () => void }).releaseModels());
+    await expect(menu.getByRole('option')).toHaveCount(2);
+    await trigger.click();
+    await expect(menu).toHaveCount(0);
+    await trigger.click();
+    await expect(menu.getByRole('option')).toHaveCount(2);
+    expect(await page.evaluate(() => (window as unknown as { modelCalls: number }).modelCalls)).toBe(1);
+    await menu.getByRole('option', { name: /GPT-5.5/ }).click();
+    await expect(menu).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await trigger.evaluate(node => node.scrollIntoView({ block: 'end' }));
+    await trigger.click();
+    await expect(menu.getByRole('option').first()).toBeVisible();
+    const fits = await page.evaluate(() => {
+      const menu = document.querySelector('.ai-combo-menu')!.getBoundingClientRect();
+      const body = document.querySelector('#settings-panel-ai')!.getBoundingClientRect();
+      return menu.top >= body.top - 1 && menu.bottom <= body.bottom + 1;
+    });
+    expect(fits).toBe(true);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-models-upward-${testInfo.project.name}.png`), animations: 'disabled' });
+    await trigger.click();
+    await expect(menu).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    const github = panel.getByRole('switch', { name: 'Use GitHub' });
+    await expect(github).toBeChecked();
+    await github.locator('..').click();
+    await expect(github).not.toBeChecked();
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-kurlo-${testInfo.project.name}.png`), animations: 'disabled' });
+    await panel.getByRole('button', { name: 'AI', exact: true }).click();
+
+    await panel.getByRole('button', { name: 'Claude Code: Not installed' }).click();
+    const claude = panel.getByRole('region', { name: 'Claude Code connection' });
+    await expect(claude).toContainText('npm install -g @anthropic-ai/claude-code');
+    await expect(claude.getByRole('alert')).toHaveCount(0);
+    await expect(panel.getByRole('region', { name: 'Agents' })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'AI', exact: true })).toBeFocused();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-claude-detail-${testInfo.project.name}.png`), animations: 'disabled' });
+    await panel.getByRole('button', { name: 'AI', exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Claude Code: Not installed' })).toBeVisible();
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-ai-overview-dark-${testInfo.project.name}.png`), animations: 'disabled' });
   });
 
   test('connects AI models with a key, OpenRouter and removal', async ({ page }) => {
@@ -528,6 +655,7 @@ test.describe('Startup screen', () => {
         ? { ok: true, models: [{ id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5', recommended: true, weakTools: false }, { id: 'claude-3-haiku', name: 'Claude 3 Haiku', recommended: false, weakTools: false }] }
         : { ok: false, models: [], error: 'The API key was not accepted' };
       app.DiscoverLocalAiServers = async () => ({ servers: [] });
+      app.AgentMcpServers = async () => ({ servers: [] });
       app.OpenRouterConnectStatus = async () => ({ status: 'idle', authUrl: '' });
       app.StartOpenRouterConnect = async () => ({ status: 'waiting', authUrl: 'https://openrouter.ai/auth?callback_url=x' });
       app.CancelOpenRouterConnect = async () => ({ status: 'cancelled', authUrl: '' });
@@ -539,7 +667,9 @@ test.describe('Startup screen', () => {
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
     const panel = page.locator('#settings-panel-ai');
-    await expect(panel.getByText('Connect a model')).toBeVisible();
+    await panel.getByRole('button', { name: /^Kurlo agent:/ }).click();
+    await expect(panel.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Kurlo agent');
+    await expect(panel.getByRole('button', { name: 'Connect OpenRouter' })).toBeVisible();
 
     await panel.getByRole('button', { name: 'Add key' }).click();
     const form = panel.getByRole('form', { name: 'Add an API key' });
@@ -570,19 +700,16 @@ test.describe('Startup screen', () => {
     await expect(anthropic).toContainText('sk-ant-…XYZ');
     expect(await page.evaluate(() => (window as unknown as { __aiStore: { saved: Array<{ kind: string; key: string; model: string }> } }).__aiStore.saved))
       .toEqual([expect.objectContaining({ kind: 'anthropic', key: 'set', model: 'claude-sonnet-4-5' })]);
-    await expect(panel.getByText('Add another connection')).toBeVisible();
-    await expect(panel.getByText('Kurlo agent', { exact: true })).toBeVisible();
-    await expect(panel.getByText('Your agents', { exact: true })).toBeVisible();
-    const order = await panel.evaluate(element => {
-      const agents = element.querySelector('[aria-label="Your agents"] .disclosure-heading')!.getBoundingClientRect();
-      const list = element.querySelector('.ai-connection-list')!.getBoundingClientRect();
-      const options = element.querySelector('.ai-options')!.getBoundingClientRect();
-      return { agentsFirst: agents.bottom < list.top, optionsLast: list.bottom + 20 <= options.top };
-    });
-    expect(order).toEqual({ agentsFirst: true, optionsLast: true });
     await expect(panel).not.toContainText('only available in the desktop app');
-    await panel.getByRole('region', { name: 'Claude Code connection' }).evaluate(node => node.scrollIntoView({ block: 'start' }));
+    await captureDocsScreenshot(page, 'settings-ai-models');
+    await panel.getByRole('button', { name: 'AI', exact: true }).click();
+    const agents = panel.getByRole('region', { name: 'Agents' });
+    await expect(agents.getByRole('button', { name: 'Kurlo agent: claude-sonnet-4-5, in the Agent tab' })).toBeFocused();
+    await expect(agents.getByRole('button', { name: 'Claude Code: Ready to connect' })).toBeVisible();
+    await expect(agents.getByRole('button', { name: 'Codex: Not installed' })).toBeVisible();
+    await expect(panel.getByRole('list', { name: 'AI connections' })).toHaveCount(0);
     await captureDocsScreenshot(page, 'settings-ai');
+    await agents.getByRole('button', { name: /^Kurlo agent:/ }).click();
     await anthropic.getByRole('button', { name: /Model for/ }).click();
     await expect(page.getByRole('textbox', { name: 'Filter models' })).toBeFocused();
     const placement = await page.evaluate(() => {
@@ -594,7 +721,8 @@ test.describe('Startup screen', () => {
     expect(placement).toEqual({ scrollLeft: 0, fits: true });
     await page.keyboard.press('Escape');
 
-    await panel.getByRole('button', { name: 'Connect OpenRouter' }).click();
+    await panel.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('menuitem', { name: /OpenRouter/ }).click();
     await expect(panel.getByText('Finish signing in in your browser')).toBeVisible();
     await page.evaluate(() => {
       const store = (window as unknown as { __aiStore: { connections: Array<Record<string, unknown>> } }).__aiStore;
@@ -602,13 +730,13 @@ test.describe('Startup screen', () => {
       window.__kurloE2E.emit('ai:openrouter-connect', { status: 'connected', authUrl: '' });
     });
     await expect(list.getByRole('listitem').filter({ hasText: 'OpenRouter' })).toContainText('sk-or-v1-…789');
-    await expect(panel.locator('.ai-options').getByRole('button', { name: 'Reconnect' })).toBeVisible();
+    await expect(panel.getByText('Finish signing in in your browser')).toHaveCount(0);
     const fieldLefts = await panel.getByRole('button', { name: /Model for/ }).evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().left)));
     expect(new Set(fieldLefts).size).toBe(1);
 
-    const remove = anthropic.getByRole('button', { name: 'Remove' });
-    await remove.click();
-    await anthropic.getByRole('button', { name: 'Remove?' }).click();
+    await anthropic.getByRole('button', { name: 'Anthropic options' }).click();
+    await page.getByRole('menuitem', { name: 'Remove…' }).click();
+    await anthropic.getByRole('group', { name: 'Remove Anthropic' }).getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(list.getByRole('listitem')).toHaveCount(1);
     await expect(list.getByRole('listitem').first()).toContainText('OpenRouter');
     await expect(list.getByRole('listitem').first()).toContainText('Default');

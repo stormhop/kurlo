@@ -96,8 +96,6 @@ test.describe("Agent", () => {
   test('adds an MCP server for the agent in Settings', async ({ page }, testInfo) => {
     await installKurloBridge(page);
     await page.addInitScript(() => {
-      localStorage.removeItem('kurlo.disclosure.settings-ai-agents');
-      localStorage.removeItem('kurlo.disclosure.settings-ai-kurlo');
       const app = (window as E2EWindow).go!.api!.App as Record<string, unknown>;
       const e2e = window.__kurloE2E as unknown as Record<string, unknown>;
       let servers: Array<Record<string, unknown>> = [];
@@ -118,13 +116,9 @@ test.describe("Agent", () => {
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
     const section = page.getByRole('region', { name: 'MCP servers for the agent' });
-    await expect(section.getByRole('button', { name: /MCP servers for the agent/ })).toContainText('None');
-    await expect(page.getByRole('region', { name: 'Your agents' }).getByRole('button', { name: /Your agents/ })).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('region', { name: 'Kurlo agent' }).getByRole('button', { name: /Kurlo agent/ })).toContainText('No connections');
-    await page.getByRole('region', { name: 'Your agents' }).getByRole('button', { name: /Your agents/ }).click();
+    await page.getByRole('button', { name: 'Kurlo agent: No model yet, in the Agent tab' }).click();
     await expect(page.getByRole('region', { name: 'Codex connection' })).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Your agents' }).getByRole('button', { name: /Your agents/ })).toHaveAttribute('aria-expanded', 'false');
-    await section.getByRole('button', { name: /MCP servers for the agent/ }).click();
+    await expect(section).toContainText('Give the agent more tools');
     await reviewShot(page, { path: join(tmpdir(), `kurlo-agent-mcp-list-${testInfo.project.name}.png`), animations: 'disabled' });
     await section.getByRole('button', { name: 'Add MCP server' }).click();
     await section.getByRole('textbox', { name: 'Name' }).fill('GitHub');
@@ -135,7 +129,7 @@ test.describe("Agent", () => {
     await reviewShot(page, { path: join(tmpdir(), `kurlo-agent-mcp-settings-${testInfo.project.name}.png`), animations: 'disabled' });
     await section.getByRole('button', { name: 'Save' }).click();
     await expect(section.getByRole('list', { name: 'Agent MCP servers' })).toContainText('GitHub');
-    await expect(section.getByRole('button', { name: /MCP servers for the agent/ })).toContainText('GitHub');
+    await expect(section.getByRole('switch', { name: 'Use GitHub' })).toBeChecked();
     const saved = await page.evaluate(() => (window.__kurloE2E as unknown as { mcpSaved: Record<string, unknown> }).mcpSaved);
     expect(saved).toMatchObject({ name: 'GitHub', kind: 'http', url: 'https://api.githubcopilot.com/mcp/', headers: [{ key: 'Authorization', value: 'Bearer ghp_test' }], enabled: true });
   });
@@ -168,7 +162,7 @@ test.describe("Agent", () => {
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
     const section = page.getByRole('region', { name: 'MCP servers for the agent' });
-    await section.getByRole('button', { name: /MCP servers for the agent/ }).click();
+    await page.getByRole('button', { name: /^Kurlo agent:/ }).click();
     await section.getByRole('button', { name: 'Add MCP server' }).click();
     await section.getByRole('textbox', { name: 'Name' }).fill('Linear');
     await section.getByRole('textbox', { name: 'URL' }).fill('https://mcp.linear.app/mcp');
@@ -188,7 +182,8 @@ test.describe("Agent", () => {
     await expect(row).toContainText('Signed in');
     expect(await page.evaluate(() => (window.__kurloE2E as unknown as { mcpSignIn: string }).mcpSignIn)).toBe('mcp-oauth');
     await reviewShot(page, { path: join(tmpdir(), `kurlo-agent-mcp-oauth-${testInfo.project.name}.png`), animations: 'disabled' });
-    await row.getByRole('button', { name: 'Sign out' }).click();
+    await row.getByRole('button', { name: 'Linear options' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(row).toContainText('Not signed in');
   });
 

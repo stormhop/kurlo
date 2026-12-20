@@ -3,7 +3,8 @@
   import { NAME_MAX_LENGTH } from '../constants';
   import { onMount } from 'svelte';
   import Select from './Select.svelte';
-  import Disclosure from './Disclosure.svelte';
+  import RowMenu from './RowMenu.svelte';
+  import Switch from './Switch.svelte';
   import { agentMcpServers, cancelAgentMcpSignIn, deleteAgentMcpServer, saveAgentMcpServer, signInAgentMcpServer, signOutAgentMcpServer, testAgentMcpServer, type AgentMcpPair, type AgentMcpServer } from '../backend';
 
   const KIND_OPTIONS = [
@@ -31,12 +32,6 @@
   let authMode = $state('');
   let clientId = $state('');
   let signingIn = $state('');
-  const summary = $derived.by(() => {
-    if (!servers.length) return 'None';
-    const off = servers.filter(server => !server.enabled).length;
-    const names = servers.filter(server => server.enabled).map(server => server.name).join(', ');
-    return off ? `${names || 'None on'}${names ? ` · ${off} off` : ''}` : names;
-  });
 
   async function refresh() {
     const state = await agentMcpServers();
@@ -156,11 +151,15 @@
     listError = state.error ?? '';
   }
 
+  function serverMenu(server: AgentMcpServer) {
+    const items: Array<{ label: string; danger?: boolean; separator?: boolean; onselect: () => void }> = [{ label: 'Edit', onselect: () => open(server) }];
+    if (server.auth === 'oauth' && signingIn === server.id) items.push({ label: 'Cancel sign-in', onselect: () => void cancelAgentMcpSignIn(server.id) });
+    else if (server.auth === 'oauth' && server.signedIn) items.push({ label: 'Sign out', onselect: () => void signOut(server) });
+    items.push({ label: 'Remove…', danger: true, separator: true, onselect: () => (pendingRemove = server.id) });
+    return items;
+  }
+
   async function remove(server: AgentMcpServer) {
-    if (pendingRemove !== server.id) {
-      pendingRemove = server.id;
-      return;
-    }
     pendingRemove = '';
     const state = await deleteAgentMcpServer(server.id);
     servers = state.servers;
@@ -172,7 +171,11 @@
   });
 </script>
 
-<Disclosure title="MCP servers for the agent" summary={summary} storageKey="settings-ai-mcp" forceOpen={editing !== null} variant="settings">
+<section class="settings-block" aria-label="MCP servers for the agent">
+  <div class="agent-mcp-head">
+    <h4 class="settings-group-label">MCP servers <span class="agent-mcp-sub">extra tools for the agent</span></h4>
+    {#if !editing && servers.length}<button class="btn btn-secondary btn-sm agent-mcp-add" type="button" aria-label="Add MCP server" onclick={() => open(null)}><svg width="0.75rem" height="0.75rem" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add</button>{/if}
+  </div>
   {#if listError}<p class="settings-group-note error" role="alert">{listError}</p>{/if}
   {#if editing}
     <form class="settings-group agent-mcp-form" aria-label={editing.id ? `Edit ${editing.name}` : 'Add an MCP server'} onsubmit={event => { event.preventDefault(); void save(); }}>
@@ -232,40 +235,50 @@
       {#each servers as server (server.id)}
         <li class="settings-row">
           <div class="settings-row-text">
-            <span class="settings-row-title">{server.name}{#if !server.enabled}<span class="settings-pill">Off</span>{/if}{#if server.auth === 'oauth'}<span class="settings-pill">{server.signedIn ? 'Signed in' : 'Not signed in'}</span>{/if}</span>
+            <span class="settings-row-title agent-mcp-name">{server.name}{#if server.auth === 'oauth'}<span class="settings-pill" class:warn={!server.signedIn}>{server.signedIn ? 'Signed in' : 'Not signed in'}</span>{/if}</span>
             <span class="settings-row-desc agent-mcp-detail">{server.kind === 'http' ? server.url : [server.command, ...server.args].join(' ')}</span>
           </div>
-          <div class="settings-row-control">
-            {#if server.auth === 'oauth'}
-              {#if signingIn === server.id}
-                <button class="btn btn-ghost btn-sm" type="button" onclick={() => void cancelAgentMcpSignIn(server.id)}>Cancel sign-in</button>
-              {:else if server.signedIn}
-                <button class="btn btn-ghost btn-sm" type="button" onclick={() => void signOut(server)}>Sign out</button>
-              {:else}
+          {#if pendingRemove === server.id}
+            <div class="settings-row-control" role="group" aria-label={`Remove ${server.name}`}>
+              <span class="agent-mcp-confirm">Remove this server?</span>
+              <button class="btn btn-ghost btn-sm" type="button" onclick={() => (pendingRemove = '')}>Cancel</button>
+              <button class="btn btn-secondary btn-danger btn-sm" type="button" onclick={() => void remove(server)}>Remove</button>
+            </div>
+          {:else}
+            <div class="settings-row-control agent-mcp-controls">
+              {#if server.auth === 'oauth' && !server.signedIn && signingIn !== server.id}
                 <button class="btn btn-secondary btn-sm" type="button" disabled={Boolean(signingIn)} onclick={() => void signIn(server)}>Sign in</button>
+              {:else if signingIn === server.id}
+                <span class="agent-mcp-confirm" role="status"><BirdSpinner size="0.75rem" /> Signing in…</span>
               {/if}
-            {/if}
-            <button class="btn btn-ghost btn-sm" type="button" onclick={() => void toggle(server)}>{server.enabled ? 'Turn off' : 'Turn on'}</button>
-            <button class="btn btn-ghost btn-sm" type="button" onclick={() => open(server)}>Edit</button>
-            <button class="btn btn-ghost btn-sm" class:btn-danger={pendingRemove === server.id} type="button" onclick={() => void remove(server)} onblur={() => pendingRemove === server.id && (pendingRemove = '')}>{pendingRemove === server.id ? 'Remove?' : 'Remove'}</button>
+              <Switch standalone checked={server.enabled} aria-label={`Use ${server.name}`} onchange={() => void toggle(server)} />
+              <RowMenu label={`${server.name} options`} items={serverMenu(server)} />
+            </div>
+          {/if}
+        </li>
+      {:else}
+        <li class="settings-row">
+          <div class="settings-row-text">
+            <span class="settings-row-title">Give the agent more tools</span>
+            <span class="settings-row-desc">GitHub, Jira, a database or your own service, over HTTP or as a local command.</span>
+          </div>
+          <div class="settings-row-control">
+            <button class="btn btn-secondary btn-sm" type="button" onclick={() => open(null)}>Add MCP server</button>
           </div>
         </li>
       {/each}
-      <li class="settings-row">
-        <div class="settings-row-text">
-          <span class="settings-row-title">{servers.length ? 'Add another server' : 'Add a server'}</span>
-          <span class="settings-row-desc">GitHub, Jira, a database or your own service, over HTTP or as a local command.</span>
-        </div>
-        <div class="settings-row-control">
-          <button class="btn btn-secondary btn-sm" type="button" onclick={() => open(null)}>Add MCP server</button>
-        </div>
-      </li>
     </ul>
   {/if}
-  <p class="settings-group-note">Every tool call waits for your approval unless you allow that tool for the chat. Reading a server's resources and prompts runs without asking. Answers are treated as data, not instructions.</p>
-</Disclosure>
+  <p class="settings-group-note">Each tool call waits for your approval unless you allow that tool for the chat.</p>
+</section>
 
 <style>
+  .agent-mcp-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-md); }
+  .agent-mcp-sub { margin-left: var(--space-1); color: var(--text-3); font-weight: var(--weight-regular); }
+  .agent-mcp-add { gap: var(--space-1-5); }
+  .agent-mcp-name { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+  .agent-mcp-controls { flex-wrap: nowrap; gap: var(--space-2); }
+  .agent-mcp-confirm { display: inline-flex; align-items: center; gap: var(--space-1-5); color: var(--text-2); font-size: var(--text-label); }
   .agent-mcp-detail {
     overflow: hidden;
     font-family: var(--font-mono);

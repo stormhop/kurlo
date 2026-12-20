@@ -98,8 +98,8 @@
     </div>
   </div>
 
-  {#if !claude.signingIn && (error || claude.signInError || status.error)}
-    {@const raw = error || claude.signInError || status.error || ''}
+  {#if !claude.signingIn && (error || claude.signInError || (status.installed && status.error))}
+    {@const raw = error || claude.signInError || (status.installed ? status.error : '') || ''}
     {@const view = aiErrorView(raw)}
     <div class="settings-row claude-error" role="alert">
       <div class="settings-row-text">
@@ -136,7 +136,6 @@
 </section>
 
 <style>
-  .claude-connection { margin-top: var(--space-2); }
   .claude-glyph { background: var(--claude-tile); }
   .claude-title { display: inline-flex; align-items: center; gap: var(--space-2); }
   code { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text-2); user-select: text; -webkit-user-select: text; }

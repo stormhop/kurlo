@@ -39,7 +39,7 @@ The URL is the provider's base URL. Kurlo adds `/chat/completions` to it, or `/m
 
 **Kurlo connection** uses the default connection from [Settings → AI](/docs/guides/settings/ai/#ai) instead of a URL and an Auth tab. Kurlo adds the connection's address and key when it sends, so the key never reaches the request, its history or the YAML. This is the easiest choice for a shared collection: each teammate's copy uses their own default connection.
 
-The request bar then shows the connection and its model instead of a model field. Change either in Settings → AI and open requests follow at once. **Open Settings → AI** in the model box, or a click on the connection in the request bar, opens the **Kurlo agent** part of Settings → AI. To use a connection other than the default, choose it in the request's **Settings → Connection**.
+The request bar then shows the connection and its model instead of a model field. Change either in Settings → AI and open requests follow at once. **Open Settings → AI** in the model box, or a click on the connection in the request bar, opens the **Kurlo agent** page in Settings → AI with its models. To use a connection other than the default, choose it in the request's **Settings → Connection**.
 
 ## Read the answer
 

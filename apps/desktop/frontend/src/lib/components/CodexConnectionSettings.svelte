@@ -107,8 +107,8 @@
   {#if status.waiting}
     <div class="settings-row codex-note" role="status">Complete sign-in in your browser.</div>
   {/if}
-  {#if error || status.error}
-    {@const raw = error || status.error || ''}
+  {#if error || (status.installed && status.error)}
+    {@const raw = error || (status.installed ? status.error : '') || ''}
     {@const view = aiErrorView(raw)}
     <div class="settings-row codex-error" role="alert">
       <div class="settings-row-text">

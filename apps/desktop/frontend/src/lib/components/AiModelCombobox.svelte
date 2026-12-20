@@ -11,7 +11,9 @@
     error = '',
     ariaLabel = 'Model',
     placeholder = 'Choose a model',
+    source = '',
     onOpen = () => {},
+    onRetry,
     onChange = () => {},
   }: {
     models: AiConnectionModel[];
@@ -20,7 +22,9 @@
     error?: string;
     ariaLabel?: string;
     placeholder?: string;
+    source?: string;
     onOpen?: () => void;
+    onRetry?: () => void;
     onChange?: (value: string) => void;
   } = $props();
 
@@ -75,8 +79,11 @@
     const spaceLeft = rect.right - box.left - gutter;
     const anchorRight = spaceLeft > spaceRight;
     const width = Math.max(rect.width, Math.min(MENU_WIDTH_REM * rem, anchorRight ? spaceLeft : spaceRight));
-    menuStyle = anchorRight ? `left: auto; right: 0; width: ${width}px;` : `left: 0; right: auto; width: ${width}px;`;
-    upward = box.bottom - rect.bottom < MENU_HEIGHT && rect.top - box.top > box.bottom - rect.bottom;
+    const below = box.bottom - rect.bottom - gutter;
+    const above = rect.top - box.top - gutter;
+    upward = below < MENU_HEIGHT && above > below;
+    const height = Math.max(rem * 8, Math.min(MENU_HEIGHT, upward ? above : below));
+    menuStyle = `${anchorRight ? 'left: auto; right: 0;' : 'left: 0; right: auto;'} width: ${width}px; max-height: ${height}px;`;
   }
 
   async function toggle() {
@@ -114,9 +121,19 @@
 
   function closeOnFocusOut(event: FocusEvent) {
     const next = event.relatedTarget;
-    if (next instanceof Node && wrap?.contains(next)) return;
+    if (!(next instanceof Node) || wrap?.contains(next) || (wrap && next.contains(wrap))) return;
     open = false;
   }
+
+  $effect(() => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && wrap?.contains(event.target)) return;
+      open = false;
+    };
+    window.addEventListener('mousedown', outside, true);
+    return () => window.removeEventListener('mousedown', outside, true);
+  });
 </script>
 
 <div class="ai-combo" bind:this={wrap} onfocusout={closeOnFocusOut}>
@@ -139,9 +156,15 @@
         autocapitalize="none"
       />
       {#if loading}
-        <div class="ai-combo-empty"><BirdSpinner size="1.5rem" label="Loading models" /></div>
+        <div class="ai-combo-loading">
+          <span class="ai-combo-loading-text"><BirdSpinner size="0.875rem" label={source ? `Loading models from ${source}` : 'Loading models'} /></span>
+          {#each [70, 52, 62] as width (width)}<span class="ai-combo-skeleton" style:width={`${width}%`}></span>{/each}
+        </div>
       {:else if error}
-        <div class="ai-combo-empty ai-combo-error" role="alert">{error}</div>
+        <div class="ai-combo-empty ai-combo-error" role="alert">
+          <span>{error}</span>
+          {#if onRetry}<button class="btn btn-secondary btn-sm" type="button" onclick={onRetry}>Try again</button>{/if}
+        </div>
       {:else if !filtered.length}
         <div class="ai-combo-empty">{models.length ? 'No model matches.' : 'This connection listed no models.'}</div>
       {:else}
@@ -213,14 +236,16 @@
     border-radius: var(--radius-md);
     background: var(--bg);
     box-shadow: var(--shadow-popover);
+    overflow: hidden;
   }
   .ai-combo-up {
     top: auto;
     bottom: calc(100% + var(--space-1));
-    flex-direction: column-reverse;
   }
-  .ai-combo-search { width: 100%; }
+  .ai-combo-search { width: 100%; flex: 0 0 auto; }
   .ai-combo-list {
+    flex: 1 1 auto;
+    min-height: 0;
     max-height: 20rem;
     overflow-y: auto;
     display: flex;
@@ -277,7 +302,30 @@
     color: var(--text-2);
     font-size: var(--text-label);
   }
+  .ai-combo-loading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .ai-combo-loading-text {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    color: var(--text-2);
+    font-size: var(--text-label);
+  }
+  .ai-combo-skeleton {
+    display: block;
+    height: 0.625rem;
+    border-radius: var(--radius-sm);
+    background: var(--border-subtle);
+    animation: ai-combo-pulse 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes ai-combo-pulse { from { opacity: 0.45; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .ai-combo-skeleton { animation: none; } }
   .ai-combo-error {
+    flex-direction: column;
     align-items: flex-start;
     color: var(--s5xx);
     overflow-wrap: anywhere;
