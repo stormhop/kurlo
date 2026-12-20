@@ -11,7 +11,7 @@ test('builds documentation from both collection menus and reports export errors'
     environmentIds: ['staging'],
     folderPaths: Array.from({ length: 9 }, (_, index) => ['Archive', `Batch ${index + 1}`]),
   };
-  await installKurloBridge(page, '', 'browser/e2e', false, {
+  await installKurloBridge(page, '', undefined, false, {
     collections: [collection, { ...collection, id: 'private', name: 'Private API' }],
     environments: [
       { id: 'staging', name: 'Staging', workspaceId: 'workspace-e2e', values: [{ key: 'baseUrl', value: 'private-host' }] },

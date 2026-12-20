@@ -20,7 +20,7 @@ async function saveBody(page: Page, name: string) {
 
 test('edits, sends and reopens named bodies of one HTTP request', async ({ page, context }) => {
   const url = 'https://api.example.test/orders';
-  await installKurloBridge(page, '', 'browser/e2e', false, {
+  await installKurloBridge(page, '', undefined, false, {
     collections: [{ id: 'shop', workspaceId: 'workspace-e2e', name: 'Shop' }],
     activeId: 'orders', openIds: ['orders'],
     requests: [{

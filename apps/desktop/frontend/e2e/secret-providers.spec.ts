@@ -655,7 +655,7 @@ test.describe('secret providers', () => {
   test('shows linked variables, the link popover and the provider list for the docs', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 780 });
     const ref = (provider: string, path: string, field?: string) => ({ provider, path, ...(field ? { field } : {}) });
-    await installKurloBridge(page, '', 'browser/e2e', undefined, {
+    await installKurloBridge(page, '', undefined, undefined, {
       environments: [{
         id: 'env-prod',
         workspaceId: 'workspace-e2e',

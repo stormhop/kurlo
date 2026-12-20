@@ -21,7 +21,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     test.skip(!docsScreenshotDir, 'Set KURLO_DOCS_SCREENSHOT_DIR to capture documentation');
     await mkdir(docsScreenshotDir, { recursive: true });
     await page.setViewportSize({ width: 1360, height: 1040 });
-    await installKurloBridge(page, '', 'browser/e2e', true, {
+    await installKurloBridge(page, '', undefined, true, {
       workspaces: [{ id: 'workspace-e2e', name: 'Shop API', filesystemName: 'Shop-API', description: '' }],
       activeEnvironmentId: 'env-staging',
       environments: [{ id: 'env-staging', workspaceId: 'workspace-e2e', name: 'Staging', values: [

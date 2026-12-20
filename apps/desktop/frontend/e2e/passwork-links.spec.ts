@@ -291,7 +291,7 @@ test('an untrusted Passwork connection allows offline references without searchi
 });
 
 test('Passwork can link search results by ID without reading the item', async ({ page }) => {
-  await installKurloBridge(page, '', 'browser/e2e', false, {
+  await installKurloBridge(page, '', undefined, false, {
     environments: [{ id: 'dev', workspaceId: 'workspace-e2e', name: 'Staging', values: [{ id: 1, key: 'apiToken', value: '', enabled: true }] }],
     activeEnvironmentId: 'dev',
   });

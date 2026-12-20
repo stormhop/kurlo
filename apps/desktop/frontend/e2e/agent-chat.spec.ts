@@ -1017,7 +1017,7 @@ test.describe("Agent", () => {
 
   test('offers five ways to connect a model when there is none', async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
-    await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
+    await installKurloBridge(page, '', undefined, false, agentStore);
     await installAgentBridge(page, []);
     await page.goto('/');
 

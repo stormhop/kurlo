@@ -257,7 +257,7 @@ test('opens and connects a saved MQTT request with three hundred subscriptions',
 });
 
 test('sends and keeps every MQTT connection setting', async ({ page }) => {
-  await installKurloBridge(page, '', 'browser/e2e', false, {
+  await installKurloBridge(page, '', undefined, false, {
     collections: [{ id: 'iot', workspaceId: 'workspace-e2e', name: 'IoT' }],
     activeId: 'sensor', openIds: ['sensor'],
     requests: [{ id: 'sensor', collectionId: 'iot', name: 'Sensor', requestType: 'mqtt', url: 'mqtts://broker.local:8883', bodyType: 'text', rawBodyType: 'text', bodyContent: '', mqtt: { version: '5' } }],

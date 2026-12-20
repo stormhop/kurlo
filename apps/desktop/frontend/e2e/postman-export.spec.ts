@@ -20,7 +20,7 @@ test('exports native Postman v3 gRPC YAML and keeps Postman v2.1 JSON available'
     bodyType: 'json',
     bodyContent: '{"service":"orders"}',
   };
-  await installKurloBridge(page, '', 'browser/e2e', false, { collections: [collection], requests: [grpc] });
+  await installKurloBridge(page, '', undefined, false, { collections: [collection], requests: [grpc] });
   await page.addInitScript(() => {
     const app = (window as unknown as E2EWindow).go.api.App;
     app.WriteNewCollectionTextFiles = async (parent, name, files) => {

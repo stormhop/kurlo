@@ -702,7 +702,7 @@ test('persists a PFX container and passphrase for gRPC without a separate key', 
 });
 
 test('streams gRPC messages one at a time on a bidirectional call', async ({ page }) => {
-  await installKurloBridge(page, '', 'browser/e2e', false, {
+  await installKurloBridge(page, '', undefined, false, {
     requests: [{
       id: 'grpc-bidi', collectionId: '', name: 'Watch stock', folderPath: [],
       requestType: 'grpc', method: 'POST', url: 'grpc.kurlo.test:443', grpcMethod: 'shop.Inventory/WatchStock',
@@ -728,7 +728,7 @@ test('streams gRPC messages one at a time on a bidirectional call', async ({ pag
   await send.click();
   await expect(page.locator('.grpc-message-list')).toContainText('"stock":6');
   await fillCodeEditor(page, 'grpc-message-editor', JSON.stringify({ sku: 'sku-2' }, null, 2));
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press(`${docsScreenshotDir ? 'Meta' : 'Control'}+Enter`);
   await expect(page.locator('.grpc-message-list')).toContainText('sku-2');
   await fillCodeEditor(page, 'grpc-message-editor', '{"sku":');
   await send.click();

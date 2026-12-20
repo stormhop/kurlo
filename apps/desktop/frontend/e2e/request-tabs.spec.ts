@@ -441,7 +441,7 @@ test('completes script API members, inherited environment keys and collection re
   const saved = (name: string, path: string) => ({
     ...requests[0], id: path, name, collection: users.name, url: `https://api.example.test/${path}`,
   });
-  await installKurloBridge(page, '', 'browser/e2e', false, {
+  await installKurloBridge(page, '', undefined, false, {
     collections: [users], activeId: 'users', openIds: ['users'], activeEnvironmentId: 'staging',
     requests: [saved('List users', 'users'), saved('Get profile', 'profile'), saved('Login', 'login')],
     environments: [

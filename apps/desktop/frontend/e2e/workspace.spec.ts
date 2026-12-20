@@ -6,6 +6,7 @@ import { installKurloBridge } from './support/bridge';
 
 import { openGitPanel, setGitStatus } from './support/git';
 
+import { docsScreenshotDir } from './support/config';
 import { captureDocsScreenshot } from './support/screenshots';
 
 import { expect, test } from '@playwright/test';
@@ -593,7 +594,7 @@ test.describe('Real workspace round trip', () => {
 });
 
 test('undoes a deletion and restores items from Recently deleted', async ({ page }, testInfo) => {
-  await installKurloBridge(page, '', 'browser/e2e');
+  await installKurloBridge(page, '', undefined);
   await page.goto('/');
   await page.getByLabel('New collection').click();
   await fillPrompt(page, 'New collection', 'Billing API');
@@ -602,7 +603,7 @@ test('undoes a deletion and restores items from Recently deleted', async ({ page
     await collectionRow(page, 'Billing API').locator('.collection-menu').getByRole('button', { name: 'Add request' }).click();
     await chooseRequestType(page, 'HTTP Request');
     await page.getByLabel('Request URL').fill(url);
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press(`${docsScreenshotDir ? 'Meta' : 'Control'}+s`);
   }
   const storedNames = () => page.evaluate(() => ((window as any).__kurloE2E.store.requests ?? []).map((request: { url: string }) => request.url));
   await expect.poll(storedNames).toEqual(expect.arrayContaining(['https://api.example.test/invoices', 'https://api.example.test/refunds']));

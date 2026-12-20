@@ -261,7 +261,7 @@ test.describe("Agent", () => {
 
   test('reviews an Agent Mode batch with one Apply button', async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
-    await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
+    await installKurloBridge(page, '', undefined, false, agentStore);
     await installAgentBridge(page, [connection]);
     await page.goto('/');
     await page.getByRole('button', { name: 'Agent', exact: true }).click();
@@ -314,7 +314,7 @@ test.describe("Agent", () => {
 
   test('shows agent activity, restores a file and commits on an agent branch', async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
-    await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
+    await installKurloBridge(page, '', undefined, false, agentStore);
     await installAgentBridge(page, [connection]);
     await page.addInitScript(() => {
       const e2e = window.__kurloE2E as unknown as Record<string, unknown>;
@@ -456,7 +456,7 @@ test.describe("Agent", () => {
 
   test('creates and edits kurlo-agent.md in the app and refuses to overwrite a newer copy', async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
-    await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
+    await installKurloBridge(page, '', undefined, false, agentStore);
     await installAgentBridge(page, [connection]);
     await page.addInitScript(() => {
       const e2e = window.__kurloE2E as unknown as Record<string, unknown>;
@@ -530,7 +530,7 @@ test.describe("Agent", () => {
 
   test('runs tools, asks before writing with a diff and keeps the chat in the sidebar', async ({ page }, testInfo) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
-    await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
+    await installKurloBridge(page, '', undefined, false, agentStore);
     await installAgentBridge(page, [connection]);
     await page.goto('/');
 

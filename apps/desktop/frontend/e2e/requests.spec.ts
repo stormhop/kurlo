@@ -971,7 +971,7 @@ test.describe('Variable hover card', () => {
   }
 
   test('shows where a variable comes from and edits or adds its value', async ({ page }) => {
-    await installKurloBridge(page, '', 'browser/e2e', false, {
+    await installKurloBridge(page, '', undefined, false, {
       activeEnvironmentId: 'env-staging',
       environments: [{ id: 'env-staging', workspaceId: 'workspace-e2e', name: 'Staging', values: [
         { key: 'host', value: 'https://staging.kurlo.test', enabled: true },
