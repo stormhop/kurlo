@@ -1,6 +1,8 @@
+import { applyTheme } from './support/contrast';
 import { reviewShot } from './support/reviewShot';
 import { chooseRequestSection, chooseRequestType } from './support/actions';
 import { installKurloBridge } from './support/bridge';
+import { installSecretProviderBridge } from './support/secretProviders';
 import { expectResizeHandle, expectUnobstructed, zoomToMaximum } from './support/layout';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
@@ -76,6 +78,79 @@ test.describe('UI primitives', () => {
     await page.getByRole('button', { name: 'Show the response below the request' }).click();
     await expectResizeHandle(nameDivider, 'column');
     await reviewShot(page.locator('.request-editor'), { path: join(tmpdir(), 'kurlo-ui-kv-table.png'), animations: 'disabled' });
+  });
+
+  test('highlights environment column dividers across the whole table like Headers', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 860 });
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      environments: [{
+        id: 'dev', workspaceId: 'workspace-e2e', name: 'Development',
+        values: [
+          { id: 1, key: 'specsDir', value: '/api/specs', enabled: true },
+          { id: 2, key: 'spa', value: 'http://localhost:4200', enabled: true },
+          { id: 3, key: 'db_pass', value: '', secret: true, enabled: true, secretRef: { provider: 'passwork', path: 'db', field: 'password' } },
+        ],
+      }],
+      activeEnvironmentId: 'dev',
+    });
+    await installSecretProviderBridge(page, { providers: [{
+      id: 'passwork', type: 'passwork', trusted: true, itemNames: { db: 'Database' }, fieldLanguage: 'ru',
+    }] });
+    await page.goto('/');
+    await applyTheme(page, 'dark', 'nord');
+    await page.getByLabel('New unsaved request').click();
+    await chooseRequestSection(page, 'Headers');
+    await page.getByRole('button', { name: 'Show the response below the request' }).click();
+    const values = [['Referer', 'http://localhost:4200'], ['Accept', 'application/json']];
+    for (const [index, [name, value]] of values.entries()) {
+      const row = page.getByTestId('request-header-row').nth(index);
+      await row.getByPlaceholder('Key', { exact: true }).fill(name);
+      await row.getByPlaceholder('Value', { exact: true }).fill(value);
+    }
+    const headers = page.locator('.headers-kv-table').filter({ has: page.getByTestId('request-header-row') });
+    await headers.locator('.kv-head-cell').first().click();
+    const key = headers.getByLabel('Resize key column');
+    await key.hover();
+    const line = (handle: Locator) => handle.evaluate(node => {
+      const style = getComputedStyle(node, '::before');
+      return { width: style.width, color: style.backgroundColor, height: parseFloat(style.height) };
+    });
+    const reference = await line(key);
+    expect(reference.width).toBe('1px');
+    expect(reference.height).toBe((await key.boundingBox())!.height);
+    const dir = process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir();
+    await reviewShot(headers, { path: join(dir, 'headers-divider.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: 'Environments', exact: true }).click();
+    await page.locator('.environment-item-main').filter({ hasText: 'Development' }).click();
+    const table = page.locator('.environment-editor-card');
+    const dividers = table.locator('.kv-col-resizer');
+    await expect(dividers).toHaveCount(3);
+    await expectUnobstructed(table.getByRole('button', { name: /Linked to passwork/ }));
+    await expectUnobstructed(table.getByRole('button', { name: 'Link spa to a secret manager' }));
+    await expectUnobstructed(table.getByRole('button', { name: 'Default', exact: true }).first());
+    const height = await table.evaluate(node => node.clientHeight);
+    for (let i = 0; i < 3; i++) {
+      const handle = dividers.nth(i);
+      await handle.hover({ position: { x: 6, y: 12 } });
+      await expectResizeHandle(handle, 'column');
+      if (!i) await reviewShot(table, { path: join(dir, 'environment-divider.png'), animations: 'disabled' });
+      expect(await line(handle)).toEqual({ ...reference, height });
+      const box = (await handle.boundingBox())!;
+      const column = (await table.locator('.env-column').nth(i).boundingBox())!;
+      expect(Math.abs(box.x + box.width / 2 - column.x - column.width)).toBeLessThan(1);
+      await page.mouse.move(box.x + box.width / 2, box.y + height - 12);
+      expect(await handle.evaluate(node => node.matches(':hover'))).toBe(true);
+      expect(await line(handle)).toEqual({ ...reference, height });
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 16, box.y + height - 12, { steps: 4 });
+      await page.mouse.up();
+      await expect.poll(async () => (await handle.boundingBox())!.x).toBeCloseTo(box.x + 16, 0);
+    }
+    await page.mouse.move(0, 0);
+    await dividers.first().press('ArrowLeft');
+    expect(await line(dividers.first())).toEqual({ ...reference, height });
+    await dividers.first().blur();
+    expect(await dividers.first().evaluate(node => getComputedStyle(node, '::before').content)).toBe('none');
   });
 
   test('heads the cookies page with the page header and a bird empty state', async ({ page }) => {

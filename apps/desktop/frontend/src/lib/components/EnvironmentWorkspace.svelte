@@ -12,6 +12,8 @@
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import EnvironmentMatrix from './EnvironmentMatrix.svelte';
+  import EnvironmentTableHeader from './EnvironmentTableHeader.svelte';
+  import { environmentColumnTemplate, readEnvironmentWidths, writeEnvironmentWidths } from '../environmentColumnWidths';
   import Select from './Select.svelte';
   import { effectiveEnvironmentRows, environmentParentCandidates, parentEnvironment, protectingAncestor } from '../environmentInheritance';
   import { rowHasContent } from '../utils';
@@ -193,6 +195,14 @@
   const ENVIRONMENT_ROW_STEP = 100;
   let valueLimit = $state(ENVIRONMENT_ROW_STEP);
   let bulkValues = $state(false);
+  const tableWorkspaceId = $derived(activeEnvironment?.workspaceId ?? '');
+  let columnWidths = $derived(readEnvironmentWidths(tableWorkspaceId));
+
+  function resizeColumns(widths: number[] | null, save: boolean) {
+    columnWidths = widths;
+    if (save) writeEnvironmentWidths(tableWorkspaceId, widths);
+  }
+
   let previousRowCount = 0;
   let previousRowKey = '';
   const activeEnvironmentKey = $derived(activeEnvironment?.id ?? '');
@@ -217,6 +227,7 @@
 
   $effect(() => {
     activeEnvironmentKey;
+    tableWorkspaceId;
     environmentView;
     moreMenuOpen = false;
     linkTarget = null;
@@ -241,10 +252,16 @@
   const linkEnvironment = $derived(linkTarget ? environments.find(env => env.id === linkTarget?.environmentId) : undefined);
   const linkRow = $derived(linkTarget && linkEnvironment ? linkEnvironment.values[linkTarget.index] : undefined);
 
+  let labelsWorkspace = '';
   $effect(() => {
     const workspaceId = activeEnvironment?.workspaceId ?? environments[0]?.workspaceId ?? '';
     const linked = environments.some(env => (env.values ?? []).some(row => linkedSecretRef(row)));
-    if (workspaceId && linked) void ensureSecretProvidersChecked(workspaceId);
+    if (!workspaceId || !linked) return;
+    untrack(() => {
+      const reload = labelsWorkspace !== workspaceId && secretProviders.providers.some(provider => provider.type === 'passwork');
+      labelsWorkspace = workspaceId;
+      void ensureSecretProvidersChecked(workspaceId, reload);
+    });
   });
 
   function openLink(event: MouseEvent, index: number, rowId: number, environmentId = activeEnvironment?.id ?? '') {
@@ -397,20 +414,16 @@
       </div>
     {/if}
     <div class="env-table-tools">
+      {#if columnWidths && !bulkValues}
+        <button type="button" class="btn btn-ghost btn-xs" onclick={() => resizeColumns(null, true)}>Reset column widths</button>
+      {/if}
       <BulkEditToggle bind:active={bulkValues} />
     </div>
     {#if bulkValues}
       <BulkEditPanel rows={activeEnvironment.values} hideSecrets apply={(next) => replaceEnvironmentRows(activeEnvironment.id, next)} />
     {:else}
-    <div class="environment-editor-card">
-      <div class="kv-head env-kv-head">
-        <span></span>
-        <span>Variable</span>
-        <span>Type</span>
-        <span>Value</span>
-        <span>Description</span>
-        <span></span>
-      </div>
+    <div class="environment-editor-card" style:--env-columns={environmentColumnTemplate(columnWidths)}>
+      <EnvironmentTableHeader onResize={resizeColumns} />
       {#each visibleEnvironmentRows as item (item.row.id)}
         {@const row = item.row}
         {@const i = item.index}
@@ -421,7 +434,7 @@
           {#if linkedRef}
             <span class="env-type-linked"><MenuIcon name="key" />Linked</span>
             <span class="secret-link-cell">
-              <SecretRefChip secretRef={linkedRef} tone={chipTone(linkedRef)} onclick={(event) => openLink(event, i, row.id)} />
+              <SecretRefChip workspaceId={activeEnvironment.workspaceId} secretRef={linkedRef} tone={chipTone(linkedRef)} onclick={(event) => openLink(event, i, row.id)} />
             </span>
           {:else}
             <button
@@ -455,7 +468,7 @@
             {#if inheritedRef}
               <span class="env-type-toggle secret linked"><MenuIcon name="key" />Linked</span>
               <span class="secret-link-cell">
-                <SecretRefChip secretRef={inheritedRef} tone={chipTone(inheritedRef)} />
+                <SecretRefChip workspaceId={activeEnvironment.workspaceId} secretRef={inheritedRef} tone={chipTone(inheritedRef)} />
               </span>
             {:else if item.row.secret}
               <button class="env-type-toggle secret" type="button" onclick={() => toggleInheritedReveal(item.key)}>Secret</button>

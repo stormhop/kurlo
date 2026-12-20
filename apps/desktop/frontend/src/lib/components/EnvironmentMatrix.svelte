@@ -5,6 +5,8 @@
   import { buildEnvironmentMatrix, matrixRowWindow, type MatrixRow } from '../environmentMatrix';
   import { effectiveEnvironmentRows, parentEnvironment } from '../environmentInheritance';
   import { readMatrixColumns, toggleMatrixColumn, visibleMatrixEnvironments, writeMatrixColumns } from '../environmentMatrixColumns';
+  import { secretProviders } from '../stores/secretProviders.svelte';
+  import { secretTarget } from '../secretProviderTypes';
   import { linkedSecretRef } from '../linkedSecrets';
   import { environmentMatrixViews } from '../workspaceViewState';
   import type { Environment, SecretRef } from '../types/models';
@@ -467,6 +469,7 @@
               {#if cell.secretRef}
                 <span class="env-matrix-linked" class:disabled={!cell.enabled}>
                   <SecretRefChip
+                    {workspaceId}
                     secretRef={cell.secretRef}
                     tone={chipTone?.(cell.secretRef) ?? 'ok'}
                     onclick={onEditLink ? (event) => onEditLink(environment.id, cell.index, event) : undefined}
@@ -509,7 +512,7 @@
               {@const inheritedRef = linkedSecretRef(inherited.row)}
               <button class="env-matrix-inherited" type="button" data-testid="environment-matrix-inherited" aria-label={`Override ${row.key} in ${environment.name}, now inherited from ${inherited.sourceName}`} onclick={() => startSetting(environment.id, row.key)}>
                 {#if inheritedRef}
-                  <span class="env-matrix-inherited-value">{`${inheritedRef.provider} · ${inheritedRef.path}${inheritedRef.field ? `#${inheritedRef.field}` : ''}${inheritedRef.version ? `@${inheritedRef.version}` : ''}`}</span>
+                  <span class="env-matrix-inherited-value">{inheritedRef.provider} · {secretTarget(inheritedRef, secretProviders.workspaceId === workspaceId ? secretProviders.providers.find(item => item.id === inheritedRef.provider) : undefined)}</span>
                 {:else}
                   <span class="env-matrix-inherited-value">{row.secret && !revealed.has(row.key) ? '••••••••' : inherited.row.value || 'empty'}</span>
                 {/if}

@@ -4003,16 +4003,20 @@
 
 .environment-editor-card {
   margin-top: var(--space-6);
-  overflow: visible;
+  overflow-x: auto;
   border: none;
   border-top: 1px solid var(--border-subtle);
   border-radius: 0;
   background: transparent;
 }
 
-.environment-editor-card .env-kv-head,
-.environment-editor-card .env-kv-row {
-  grid-template-columns: 2rem minmax(7.5rem, 0.85fr) 5.5rem minmax(10rem, 1.1fr) minmax(8.75rem, 1fr) 2.125rem;
+.environment-workspace > .environment-editor-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.environment-editor-card :is(.env-kv-head, .env-kv-row, .env-column-resizers) {
+  grid-template-columns: 2rem var(--env-columns, minmax(7.5rem, 0.85fr) 5.5rem minmax(10rem, 1.1fr) minmax(8.75rem, 1fr)) 2.125rem;
 }
 
 @container workspace (max-width: 42rem) {
@@ -4020,13 +4024,12 @@
     padding-inline: var(--space-5);
   }
 
-  .environment-editor-card .env-kv-head,
-  .environment-editor-card .env-kv-row {
-    grid-template-columns: 2rem minmax(7.25rem, 1fr) 4.875rem minmax(8rem, 1.3fr) minmax(6.5rem, 1fr) 2.125rem;
+  .environment-editor-card :is(.env-kv-head, .env-kv-row, .env-column-resizers) {
+    grid-template-columns: 2rem var(--env-columns, minmax(7.25rem, 1fr) 4.875rem minmax(8rem, 1.3fr) minmax(6.5rem, 1fr)) 2.125rem;
   }
 }
 
-.environment-editor-card .env-kv-head > span {
+.env-kv-head .env-column {
   min-width: 0;
   padding: 0 var(--space-2-5);
   overflow: hidden;
@@ -4034,8 +4037,31 @@
   white-space: nowrap;
 }
 
-.environment-editor-card .env-kv-head > span:first-child {
-  padding: 0;
+.env-column-resizers {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  pointer-events: none;
+}
+
+.env-column-resizers .kv-col-resizer {
+  left: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.environment-workspace .env-kv-row > button.env-type-toggle {
+  margin-inline: var(--space-1-5);
+  padding-inline: var(--space-1);
+}
+
+.env-kv-row .env-type-linked,
+.env-kv-row:not(.env-inherited-row) .secret-chip {
+  margin-inline: var(--space-1-5);
+}
+
+.env-kv-row .secret-link-button {
+  margin-inline-end: var(--space-1-5);
 }
 
 .environment-editor-card .env-type-toggle {
@@ -6103,8 +6129,13 @@
   border-top: none;
 }
 
+.env-table-tools .bulk-edit-toggle {
+  margin-left: 0;
+}
+
 .env-table-tools {
   display: flex;
+  gap: var(--space-2);
   justify-content: flex-end;
   margin: var(--space-4) 0 var(--space-2);
 }
