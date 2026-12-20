@@ -27,7 +27,7 @@ The log is encrypted, kept for 30 days or 2,000 calls, and stores arguments and 
 
 ## Limits
 
-- The agent sees the workspace, its environments and Kurlo's history. Source access is limited to the read-only folder you connect to the chat.
+- The agent sees the workspace, its environments and Kurlo's history. Use [file attachments](/docs/guides/agent/context/) to share individual files with the agent.
 - One turn runs at a time in each chat, and a turn stops after 50 model steps. Reading tools called in the same step run together.
 - For the Kurlo agent using an API connection, the model gets the last two exchanges in full. Tool results from earlier ones are shortened to about 500 tokens, and when the chat outgrows 70% of the model's context window its oldest exchanges are left out; the agent is told so and asks if you refer to them. Very large tool results are kept in the chat up to 64 KB.
 - Small local models often call tools badly. Models marked **Recommended** in Settings → AI handle them well.

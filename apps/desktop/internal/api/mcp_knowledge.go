@@ -20,6 +20,27 @@ const knowledgeTextLimit = 1 << 20
 
 var errKnowledgeLimit = errors.New("project search limit reached")
 
+func mcpProjectRoot(directory string) (string, error) {
+	directory = strings.TrimSpace(directory)
+	if directory == "" {
+		return "", nil
+	}
+	absolute, err := filepath.Abs(directory)
+	if err != nil {
+		return "", err
+	}
+	absolute, err = filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return "", fmt.Errorf("cannot open the selected project folder: %w", err)
+	}
+	root, err := os.OpenRoot(absolute)
+	if err != nil {
+		return "", fmt.Errorf("cannot open the selected project folder: %w", err)
+	}
+	defer root.Close()
+	return absolute, nil
+}
+
 func knowledgePath(name string) (string, error) {
 	if name == "" {
 		name = "."
@@ -68,7 +89,7 @@ func knowledgeStat(root *os.Root, name string) (fs.FileInfo, error) {
 
 func readKnowledgeFile(directory, name string, limit int64) ([]byte, error) {
 	if directory == "" {
-		return nil, fmt.Errorf("attach a project folder to this chat or start kurlo mcp with --project-root")
+		return nil, fmt.Errorf("start kurlo mcp with --project-root")
 	}
 	name, err := knowledgePath(name)
 	if err != nil {
@@ -111,7 +132,7 @@ type knowledgeWalkArgs struct {
 
 func (s *mcpServer) walkKnowledge(ctx context.Context, args knowledgeWalkArgs, visit func(*os.Root, string, fs.DirEntry) error) (bool, error) {
 	if s.opts.projectRoot == "" {
-		return false, fmt.Errorf("attach a project folder to this chat or start kurlo mcp with --project-root")
+		return false, fmt.Errorf("start kurlo mcp with --project-root")
 	}
 	start, err := knowledgePath(args.Path)
 	if err != nil {

@@ -4,7 +4,9 @@
   import { untrack } from 'svelte';
   import { clipboardCopy } from '../utils';
 
-  const LIVE_PARSE_MS = 120;
+  const LIVE_MIN_INTERVAL_MS = 16;
+  const LIVE_MAX_INTERVAL_MS = 120;
+  const LIVE_CHARS_PER_MS = 512;
 
   let { source, remoteImages = false, compact = false, live = false, breaks = false }: { source: string; remoteImages?: boolean; compact?: boolean; live?: boolean; breaks?: boolean } = $props();
 
@@ -16,7 +18,8 @@
       liveSource = next;
       return;
     }
-    const wait = LIVE_PARSE_MS - (Date.now() - lastParse);
+    const interval = Math.min(LIVE_MAX_INTERVAL_MS, Math.max(LIVE_MIN_INTERVAL_MS, next.length / LIVE_CHARS_PER_MS));
+    const wait = interval - (Date.now() - lastParse);
     if (wait <= 0) {
       lastParse = Date.now();
       liveSource = next;

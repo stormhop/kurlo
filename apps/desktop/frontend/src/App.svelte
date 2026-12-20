@@ -11,6 +11,7 @@
   import WhatsNewModal from './lib/components/WhatsNewModal.svelte';
   import UpdateBanner from './lib/components/UpdateBanner.svelte';
   import { vm } from './lib/stores/app.svelte';
+  import { agentContextOptions } from './lib/agent';
   import { agentNavigation, syncAgentWorkspace } from './lib/stores/agent.svelte';
   import { appLazyComponents as lazy } from './lib/stores/lazyComponents.svelte';
 
@@ -54,9 +55,9 @@
   $effect(() => {
     if (!vm.requestStoreLoaded) return;
     const workspaceId = vm.activeWorkspaceId;
-    const collections = vm.activeWorkspaceCollections().map(collection => collection.name);
-    const environments = vm.activeWorkspaceEnvironments.map(environment => environment.name);
-    const activeEnvironment = vm.activeEnvironment?.name ?? '';
+    const collections = agentContextOptions(vm.activeWorkspaceCollections());
+    const environments = agentContextOptions(vm.activeWorkspaceEnvironments);
+    const activeEnvironment = vm.activeEnvironment?.id ?? '';
     untrack(() => {
       syncAgentWorkspace(workspaceId, collections, environments, activeEnvironment);
     });

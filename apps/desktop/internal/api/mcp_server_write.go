@@ -1065,11 +1065,13 @@ func (s *mcpServer) editSetVariable(st *mcpStore, arguments json.RawMessage) (fu
 	}
 	var environment map[string]any
 	for _, candidate := range st.environments {
-		if strings.EqualFold(strings.TrimSpace(stringValue(candidate, "name")), envName) {
-			if environment != nil {
-				return nil, fmt.Errorf("more than one environment is named %q", envName)
+		if stringValue(candidate, "id") == envName || strings.EqualFold(strings.TrimSpace(stringValue(candidate, "name")), envName) {
+			var err error
+			environment, err = mcpFindByName(st.environments, envName, "environment")
+			if err != nil {
+				return nil, err
 			}
-			environment = candidate
+			break
 		}
 	}
 	created := false
@@ -1144,7 +1146,7 @@ func (s *mcpServer) editSetVariable(st *mcpStore, arguments json.RawMessage) (fu
 		target["description"] = *args.Description
 	}
 	return func() any {
-		if scope := s.session[strings.ToLower(strings.TrimSpace(stringValue(environment, "name")))]; scope != nil {
+		if scope := s.session[strings.ToLower(envName)]; scope != nil {
 			delete(scope.set, key)
 			delete(scope.removed, key)
 		}

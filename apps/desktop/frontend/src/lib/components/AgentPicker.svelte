@@ -10,7 +10,7 @@
   import { codexConnectionStore } from '../stores/codex.svelte';
   import { aiConnectionsStore } from '../stores/aiConnections.svelte';
   import KurloGlyph from './KurloGlyph.svelte';
-  import { agentKindMonogram } from '../agent';
+  import AiProviderIcon from './AiProviderIcon.svelte';
 
   let { disabled = false }: { disabled?: boolean } = $props();
 
@@ -21,26 +21,33 @@
 
   function placePanel() {
     if (!trigger) return;
+    if (trigger.closest('[inert]')) {
+      close(false);
+      return;
+    }
+    const main = trigger.closest('.agent-main')?.getBoundingClientRect();
     const anchor = trigger.getBoundingClientRect();
-    const bounds = trigger.closest('.agent-main')?.getBoundingClientRect();
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const margin = rem * 0.5;
-    const left = Math.max(margin, (bounds?.left ?? 0) + margin);
-    const right = Math.min(window.innerWidth - margin, (bounds?.right ?? window.innerWidth) - margin);
-    const width = Math.min(26 * rem, right - left);
-    const x = Math.max(left, Math.min(anchor.right - width, right - width));
-    const top = Math.max(margin, trigger.closest('.agent-workspace')?.getBoundingClientRect().top ?? margin);
-    const above = Math.max(0, anchor.top - top - margin);
-    const below = Math.max(0, window.innerHeight - anchor.bottom - margin);
-    const vertical = above >= below ? `bottom:calc(100% + ${margin}px);top:auto;max-height:${above}px;` : `top:calc(100% + ${margin}px);bottom:auto;max-height:${below}px;`;
-    panelStyle = `left:${x - anchor.left}px;right:auto;width:${width}px;${vertical}`;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const gap = rem * 0.5;
+    const left = Math.max(0, main?.left ?? 0) + gap;
+    const right = Math.min(window.innerWidth, main?.right ?? window.innerWidth) - gap;
+    const width = Math.max(0, Math.min(26 * rem, right - left));
+    const edge = Math.min(right, Math.max(left + width, anchor.right));
+    const above = anchor.top - Math.max(0, main?.top ?? 0) - 2 * gap;
+    const below = Math.min(window.innerHeight, main?.bottom ?? window.innerHeight) - anchor.bottom - 2 * gap;
+    const side = above >= below ? 'bottom' : 'top';
+    const height = Math.max(0, above, below);
+    panelStyle = `right:${anchor.right - edge}px;width:${width}px;${side}:calc(100% + ${gap}px);--picker-space:${height}px;`;
   }
 
   $effect(() => {
     if (!open || !panel || !trigger) return;
     const observer = new ResizeObserver(placePanel);
-    const main = trigger.closest('.agent-main');
-    if (main) observer.observe(main);
+    observer.observe(trigger);
+    for (const selector of ['.agent-main', '.agent-composer', '.agent-composer-actions']) {
+      const area = trigger.closest(selector);
+      if (area) observer.observe(area);
+    }
     window.addEventListener('resize', placePanel);
     placePanel();
     return () => {
@@ -61,27 +68,96 @@
   const usingClaude = $derived(agentNavigation.mode === 'claude');
   const kurloModel = $derived(kurloAgentStore.model || connection?.model || '');
   let modelQuery = $state('');
-  const connectionModels = $derived(connection ? aiConnectionsStore.models[connection.id] ?? [] : []);
-  const filteredModels = $derived.by(() => {
-    const terms = modelQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = connectionModels.some(model => model.id === kurloModel) || !kurloModel ? connectionModels : [{ id: kurloModel, name: kurloModel, recommended: false, weakTools: false }, ...connectionModels];
-    return terms.length ? list.filter(model => terms.every(term => `${model.name} ${model.id}`.toLowerCase().includes(term))) : list;
-  });
-  const filteredCodexModels = $derived.by(() => {
-    const terms = modelQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = codex.models.some(model => model.id === codexModelId) || !codexModelId ? codex.models : [{ id: codexModelId, name: codexModelId, recommended: false, weakTools: false }, ...codex.models];
-    return terms.length ? list.filter(model => terms.every(term => `${model.name} ${model.id}`.toLowerCase().includes(term))) : list;
-  });
   const claudeModelId = $derived(claudeAgentStore.model || claude.status.model);
   const claudeModel = $derived(claude.models.find(model => model.id === claudeModelId));
-  const filteredClaudeModels = $derived.by(() => {
-    const terms = modelQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = claude.models;
-    return terms.length ? list.filter(model => terms.every(term => `${model.name} ${model.id}`.toLowerCase().includes(term))) : list;
+
+  type ModelChoice = { id: string; name: string; weakTools?: boolean };
+  type ModelSource = {
+    label: string;
+    models: ModelChoice[];
+    chosen: string;
+    defaultId: string;
+    pick: (id: string) => void;
+    loading?: boolean;
+    error?: string;
+    retry?: () => void;
+  };
+
+  const source = $derived.by((): ModelSource | null => {
+    if (external) {
+      if (!codexReady) return null;
+      return { label: 'Codex', models: codex.models, chosen: codexModelId, defaultId: codex.model, pick: pickCodexModel };
+    }
+    if (usingClaude) {
+      if (!claude.usable) return null;
+      return { label: 'Claude Code', models: claude.models, chosen: claudeModelId, defaultId: claude.status.model, pick: pickClaudeModel };
+    }
+    if (!connection) return null;
+    const id = connection.id;
+    const models = aiConnectionsStore.models[id] ?? [];
+    return {
+      label: connection.label, models, chosen: kurloModel, defaultId: connection.model, pick: pickKurloModel,
+      loading: !models.length && aiConnectionsStore.modelsLoading[id],
+      error: !models.length ? aiConnectionsStore.modelsError[id] : '',
+      retry: () => void aiConnectionsStore.loadModels(id, true),
+    };
   });
+
+  const models = $derived.by((): ModelChoice[] => {
+    if (!source) return [];
+    const { chosen, models } = source;
+    if (usingClaude || !chosen || models.some(model => model.id === chosen)) return models;
+    return [{ id: chosen, name: chosen }, ...models];
+  });
+
+  const filteredModels = $derived.by(() => {
+    const terms = modelQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return terms.length ? models.filter(model => terms.every(term => `${model.name} ${model.id}`.toLowerCase().includes(term))) : models;
+  });
+
   const summary = $derived(external
     ? codexModel?.name || codexModelId || 'Codex'
     : usingClaude ? claudeModel?.name || claudeModelId || 'Claude Code' : connection ? (kurloModel || connection.label) : 'No model');
+
+  function reveal(item: Element | null | undefined) {
+    if (!item) return;
+    const list = item.closest<HTMLElement>('.agent-pick-sources, .agent-model-list');
+    if (!list) return;
+    const row = item.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    const padding = item.classList.contains('agent-pick-connection') ? 4 : 0;
+    if (row.top < bounds.top + padding) list.scrollTop += Math.floor(row.top - bounds.top) - padding;
+    else if (row.bottom > bounds.bottom - padding) list.scrollTop += Math.ceil(row.bottom - bounds.bottom) + padding;
+  }
+
+  function revealOnResize(node: HTMLElement) {
+    const observer = new ResizeObserver(() => {
+      const current = document.activeElement;
+      reveal(current instanceof HTMLElement && node.contains(current) ? current : node.querySelector('.selected'));
+    });
+    observer.observe(node);
+    return { destroy: () => observer.disconnect() };
+  }
+
+  $effect(() => {
+    if (!open || !panel) return;
+    const root = panel;
+    const query = modelQuery;
+    const selected = source?.chosen;
+    const count = filteredModels.length;
+    void tick().then(() => {
+      if (!query) reveal(root.querySelector('.agent-pick-connection.selected'));
+      const list = root.querySelector<HTMLElement>('.agent-model-list');
+      if (!list) return;
+      if (query || !selected || !count) list.scrollTop = 0;
+      else reveal(list.querySelector('.agent-model-option.selected'));
+    });
+  });
+
+  async function focusSearch() {
+    await tick();
+    panel?.querySelector<HTMLInputElement>('.agent-model-search input')?.focus({ preventScroll: true });
+  }
 
   async function toggle() {
     open = !open;
@@ -90,18 +166,19 @@
     if (!external && !usingClaude && connection) void aiConnectionsStore.loadModels(connection.id);
     await tick();
     const current = panel?.querySelector<HTMLButtonElement>('.agent-model-option[aria-checked="true"]:not(:disabled)') ?? panel?.querySelector<HTMLButtonElement>('[data-pick][aria-checked="true"]:not(:disabled)') ?? panel?.querySelector<HTMLButtonElement>('[data-pick]:not(:disabled)');
-    current?.focus();
+    current?.focus({ preventScroll: true });
+    reveal(current);
   }
 
   function close(focusTrigger = true) {
     open = false;
-    if (focusTrigger) trigger?.focus();
+    if (focusTrigger) trigger?.focus({ preventScroll: true });
   }
 
   function pickCodex() {
-    if (external) return;
     switchAgent('external');
     modelQuery = '';
+    void focusSearch();
   }
 
   function pickCodexModel(id: string) {
@@ -113,9 +190,9 @@
   }
 
   function pickClaude() {
-    if (usingClaude) return;
     switchAgent('claude');
     modelQuery = '';
+    void focusSearch();
   }
 
   function pickClaudeModel(id: string) {
@@ -126,10 +203,11 @@
 
   function pickConnection(id: string) {
     switchAgent('kurlo');
-    if (kurloAgentStore.connectionId !== id || !kurloAgentStore.connectionId) kurloAgentStore.model = '';
+    if (kurloAgentStore.connectionId !== id) kurloAgentStore.model = '';
     kurloAgentStore.connectionId = id;
     modelQuery = '';
     void aiConnectionsStore.loadModels(id);
+    void focusSearch();
   }
 
   function pickKurloModel(id: string) {
@@ -153,13 +231,31 @@
       close();
       return;
     }
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement && !event.isComposing) {
+      event.preventDefault();
+      const choice = modelQuery.trim() ? filteredModels[0] : filteredModels.find(model => model.id === source?.chosen) ?? filteredModels[0];
+      if (choice && source && !source.loading && !source.error) source.pick(choice.id);
+      return;
+    }
+    if ((event.key === 'Home' || event.key === 'End') && event.target instanceof HTMLElement && event.target.matches('.agent-model-option')) {
+      event.preventDefault();
+      const target = panel?.querySelector<HTMLButtonElement>(event.key === 'Home' ? '.agent-model-option:first-child' : '.agent-model-option:last-child');
+      target?.focus({ preventScroll: true });
+      reveal(target);
+      return;
+    }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
     const items = Array.from(panel?.querySelectorAll<HTMLButtonElement>('[data-pick]:not(:disabled)') ?? []);
     if (!items.length) return;
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
     const next = event.key === 'ArrowDown' ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
-    items[next]?.focus();
+    items[next]?.focus({ preventScroll: true });
+    reveal(items[next]);
+  }
+
+  function onFocusOut(event: FocusEvent) {
+    if (event.relatedTarget instanceof Node && event.currentTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) close(false);
   }
 
   function onWindowPointerDown(event: PointerEvent) {
@@ -172,39 +268,11 @@
 
 <svelte:window onpointerdown={onWindowPointerDown} />
 
-
-{#snippet modelList(label: string, models: Array<{ id: string; name: string }>, chosenId: string, defaultId: string, pick: (id: string) => void, loading: boolean, error: string, retry: () => void, total: number)}
-  <div class="agent-pick-nested agent-pick-models">
-    <label class="agent-model-search">
-      <svg width="0.75rem" height="0.75rem" viewBox="0 0 13 13" fill="none" aria-hidden="true"><circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/><path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-      <input type="search" bind:value={modelQuery} placeholder="Filter models…" aria-label={`Filter ${label} models`} spellcheck="false" data-pick autocomplete="off" autocorrect="off" autocapitalize="none" />
-    </label>
-    {#if loading}
-      <span class="agent-pick-meta agent-model-note"><BirdSpinner size="1.5rem" label="Loading models" /></span>
-    {:else if error}
-      <span class="agent-model-note agent-model-error" role="alert">{error} <button class="btn-link" type="button" onclick={retry}>Retry</button></span>
-    {:else}
-      <div class="agent-model-list" role="radiogroup" aria-label={`${label} model`} style={`min-height:min(12rem, ${Math.max(total, 1)} * var(--control-md))`}>
-        {#each models as model (model.id)}
-          {@const chosen = model.id === chosenId}
-          <button class="menu-item agent-pick-option agent-model-option" class:selected={chosen} type="button" role="radio" aria-checked={chosen} data-pick onclick={() => pick(model.id)}>
-            <span class="agent-pick-title">{model.name || model.id}</span>
-            {#if model.id === defaultId}<span class="agent-pick-meta">default</span>{/if}
-            {#if chosen}{@render check()}{/if}
-          </button>
-        {:else}
-          <span class="agent-pick-meta agent-model-note">No model matches.</span>
-        {/each}
-      </div>
-    {/if}
-  </div>
-{/snippet}
-
 {#snippet check()}
   <svg class="agent-pick-check" width="0.75rem" height="0.75rem" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.5 5 9l4.5-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
 {/snippet}
 
-<div class="agent-picker">
+<div class="agent-picker" onfocusout={onFocusOut}>
   <button
     class="agent-picker-trigger"
     class:open
@@ -228,87 +296,130 @@
 
   {#if open}
     <div class="agent-picker-panel" role="dialog" aria-label="Choose agent and model" tabindex="-1" bind:this={panel} onkeydown={onKeydown} style={panelStyle}>
-      <div class="agent-pick-section">
-        <span class="agent-pick-label">On this computer</span>
-        {#if codexReady}
-          <div role="radiogroup" aria-label="Codex">
-            <button class="menu-item agent-pick-option agent-pick-connection" class:selected={external} type="button" role="radio" aria-checked={external} data-pick disabled={lockedMode !== null && lockedMode !== 'external'} onclick={pickCodex}>
+      <div class="agent-pick-sources" use:revealOnResize>
+        <div class="agent-pick-section">
+          <span class="agent-pick-label">On this computer</span>
+          {#if codexReady}
+            <div role="radiogroup" aria-label="Codex">
+              <button class="menu-item agent-pick-option agent-pick-connection" class:selected={external} type="button" role="radio" aria-checked={external} data-pick disabled={lockedMode !== null && lockedMode !== 'external'} onclick={pickCodex}>
+                <span class="agent-glyph agent-glyph-codex agent-glyph-lg" aria-hidden="true"><AgentGlyph driver="codex" size="1rem" /></span>
+                <span class="agent-pick-text">
+                  <span class="agent-pick-title">Codex</span>
+                  <span class="agent-pick-meta">{external ? (codexModel?.name || codexModelId || codex.account || 'Signed in') : (codex.account || 'Signed in')}</span>
+                </span>
+                <span class="agent-pick-state" class:agent-pick-state-error={Boolean(codex.error)}><span class="agent-dot" class:agent-dot-ok={!codex.error}></span>{codex.error ? 'Unavailable' : 'Ready'}</span>
+                {#if external}{@render check()}{/if}
+              </button>
+            </div>
+          {:else}
+            <div class="agent-pick-agent">
               <span class="agent-glyph agent-glyph-codex agent-glyph-lg" aria-hidden="true"><AgentGlyph driver="codex" size="1rem" /></span>
               <span class="agent-pick-text">
                 <span class="agent-pick-title">Codex</span>
-                <span class="agent-pick-meta">{external ? (codexModel?.name || codexModelId || codex.account || 'Signed in') : (codex.account || 'Signed in')}</span>
+                <span class="agent-pick-meta">{#if codex.installed}Not connected{:else if codexConnectionStore.loaded}Not installed{:else}<BirdSpinner size="0.875rem" label="Checking Codex" />{/if}</span>
               </span>
-              <span class="agent-pick-state" class:agent-pick-state-error={Boolean(codex.error)}><span class="agent-dot" class:agent-dot-ok={!codex.error}></span>{codex.error ? 'Unavailable' : 'Ready'}</span>
-              {#if external}{@render check()}{/if}
-            </button>
-            {#if external}
-              {@render modelList('Codex', filteredCodexModels, codexModelId, codex.model, pickCodexModel, false, '', () => {}, codex.models.length)}
-            {/if}
-          </div>
-        {:else}
-          <div class="agent-pick-agent">
-            <span class="agent-glyph agent-glyph-codex agent-glyph-lg" aria-hidden="true"><AgentGlyph driver="codex" size="1rem" /></span>
-            <span class="agent-pick-text">
-              <span class="agent-pick-title">Codex</span>
-              <span class="agent-pick-meta">{#if codex.installed}Not connected{:else if codexConnectionStore.loaded}Not installed{:else}<BirdSpinner size="0.875rem" label="Checking Codex" />{/if}</span>
-            </span>
-            <button class="btn btn-secondary btn-xs" type="button" data-pick onclick={() => manage()}>Connect</button>
-          </div>
-        {/if}
-        {#if claude.usable}
-          <div role="radiogroup" aria-label="Claude Code">
-            <button class="menu-item agent-pick-option agent-pick-connection" class:selected={usingClaude} type="button" role="radio" aria-checked={usingClaude} data-pick disabled={lockedMode !== null && lockedMode !== 'claude'} onclick={pickClaude}>
+              <button class="btn btn-secondary btn-xs" type="button" data-pick onclick={() => manage()}>Connect</button>
+            </div>
+          {/if}
+          {#if claude.usable}
+            <div role="radiogroup" aria-label="Claude Code">
+              <button class="menu-item agent-pick-option agent-pick-connection" class:selected={usingClaude} type="button" role="radio" aria-checked={usingClaude} data-pick disabled={lockedMode !== null && lockedMode !== 'claude'} onclick={pickClaude}>
+                <span class="agent-glyph agent-glyph-codex agent-glyph-claude agent-glyph-lg" aria-hidden="true"><AgentGlyph driver="claude-code" size="1rem" /></span>
+                <span class="agent-pick-text">
+                  <span class="agent-pick-title">Claude Code</span>
+                  <span class="agent-pick-meta">{usingClaude ? (claudeModel?.name || claudeModelId || claude.status.account) : (claude.status.account || 'Signed in')}</span>
+                </span>
+                <span class="agent-pick-state"><span class="agent-dot agent-dot-ok"></span>Ready</span>
+                {#if usingClaude}{@render check()}{/if}
+              </button>
+            </div>
+          {:else}
+            <div class="agent-pick-agent">
               <span class="agent-glyph agent-glyph-codex agent-glyph-claude agent-glyph-lg" aria-hidden="true"><AgentGlyph driver="claude-code" size="1rem" /></span>
+              <span class="agent-pick-text"><span class="agent-pick-title">Claude Code</span><span class="agent-pick-meta">{#if !claude.loaded}<BirdSpinner size="0.875rem" label="Checking Claude Code" />{:else}{claude.status.authenticated ? 'Not connected' : claude.status.installed ? 'Not signed in' : 'Not installed'}{/if}</span></span>
+              <button class="btn btn-secondary btn-xs" type="button" data-pick onclick={() => manage()}>Connect</button>
+            </div>
+          {/if}
+        </div>
+
+        <div class="agent-pick-section">
+          <span class="agent-pick-label agent-pick-label-kurlo"><KurloGlyph size="0.75rem" />Kurlo agent · any model</span>
+          {#if connections.length}
+            <div role="radiogroup" aria-label="Kurlo agent model">
+              {#each connections as item (item.id)}
+                {@const selected = !external && !usingClaude && item.id === connection?.id}
+                <button class="menu-item agent-pick-option agent-pick-connection" class:selected type="button" role="radio" aria-checked={selected} data-pick disabled={lockedMode !== null && lockedMode !== 'kurlo'} onclick={() => pickConnection(item.id)}>
+                  <span class="agent-glyph agent-glyph-lg agent-glyph-kind" aria-hidden="true"><AiProviderIcon kind={item.kind} /></span>
+                  <span class="agent-pick-text">
+                    <span class="agent-pick-title">{item.label}</span>
+                    <span class="agent-pick-meta">{(selected ? kurloModel : item.model) || 'Choose a model'}</span>
+                  </span>
+                  {#if item.default}<span class="agent-pick-badge">Default</span>{/if}
+                  {#if selected}{@render check()}{/if}
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <button class="menu-item agent-pick-option" type="button" data-pick onclick={() => manage('key')}>
+              <span class="agent-glyph agent-glyph-lg agent-glyph-kind" aria-hidden="true"><AddCloseIcon add /></span>
               <span class="agent-pick-text">
-                <span class="agent-pick-title">Claude Code</span>
-                <span class="agent-pick-meta">{usingClaude ? (claudeModel?.name || claudeModelId || claude.status.account) : (claude.status.account || 'Signed in')}</span>
+                <span class="agent-pick-title">Add a model</span>
+                <span class="agent-pick-meta">OpenRouter, RouterAI, an API key or a local model</span>
               </span>
-              <span class="agent-pick-state"><span class="agent-dot agent-dot-ok"></span>Ready</span>
-              {#if usingClaude}{@render check()}{/if}
             </button>
-            {#if usingClaude}
-              {@render modelList('Claude Code', filteredClaudeModels, claudeModelId, claude.status.model, pickClaudeModel, false, '', () => {}, claude.status.models.length)}
-            {/if}
-          </div>
-        {:else}
-          <div class="agent-pick-agent">
-            <span class="agent-glyph agent-glyph-codex agent-glyph-claude agent-glyph-lg" aria-hidden="true"><AgentGlyph driver="claude-code" size="1rem" /></span>
-            <span class="agent-pick-text"><span class="agent-pick-title">Claude Code</span><span class="agent-pick-meta">{#if !claude.loaded}<BirdSpinner size="0.875rem" label="Checking Claude Code" />{:else}{claude.status.authenticated ? 'Not connected' : claude.status.installed ? 'Not signed in' : 'Not installed'}{/if}</span></span>
-            <button class="btn btn-secondary btn-xs" type="button" data-pick onclick={() => manage()}>Connect</button>
-          </div>
-        {/if}
+          {/if}
+        </div>
       </div>
 
-      <div class="agent-pick-section">
-        <span class="agent-pick-label agent-pick-label-kurlo"><KurloGlyph size="0.75rem" />Kurlo agent · any model</span>
-        {#if connections.length}
-          <div role="radiogroup" aria-label="Kurlo agent model">
-            {#each connections as item (item.id)}
-              {@const selected = !external && !usingClaude && item.id === connection?.id}
-              <button class="menu-item agent-pick-option agent-pick-connection" class:selected type="button" role="radio" aria-checked={selected} data-pick disabled={lockedMode !== null && lockedMode !== 'kurlo'} onclick={() => pickConnection(item.id)}>
-                <span class="agent-glyph agent-glyph-lg agent-glyph-kind" aria-hidden="true">{agentKindMonogram(item.kind)}</span>
-                <span class="agent-pick-text">
-                  <span class="agent-pick-title">{item.label}</span>
-                  <span class="agent-pick-meta">{selected ? kurloModel : item.model}</span>
-                </span>
-                {#if item.default}<span class="agent-pick-badge">Default</span>{/if}
-                {#if selected}{@render check()}{/if}
-              </button>
-              {#if selected}
-                {@render modelList(item.label, filteredModels, kurloModel, item.model, pickKurloModel, Boolean(aiConnectionsStore.modelsLoading[item.id] && !connectionModels.length), !connectionModels.length ? aiConnectionsStore.modelsError[item.id] ?? '' : '', () => void aiConnectionsStore.loadModels(item.id, true), connectionModels.length)}
-              {/if}
-            {/each}
-          </div>
-        {:else}
-          <button class="menu-item agent-pick-option" type="button" data-pick onclick={() => manage('key')}>
-            <span class="agent-glyph agent-glyph-lg agent-glyph-kind" aria-hidden="true"><AddCloseIcon add /></span>
-            <span class="agent-pick-text">
-              <span class="agent-pick-title">Add a model</span>
-              <span class="agent-pick-meta">OpenRouter, an API key or a local model</span>
-            </span>
-          </button>
-        {/if}
-      </div>
+      {#if source}
+        {@const current = source}
+        <div class="agent-pick-models">
+          <label class="agent-model-search">
+            <svg width="0.75rem" height="0.75rem" viewBox="0 0 13 13" fill="none" aria-hidden="true"><circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/><path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            <input type="search" bind:value={modelQuery} placeholder={`Filter ${current.label} models…`} aria-label={`Filter ${current.label} models`} spellcheck="false" data-pick autocomplete="off" autocorrect="off" autocapitalize="none" />
+            {#if models.length && !current.loading && !current.error}
+              <span class="agent-model-count" aria-hidden="true">{modelQuery ? `${filteredModels.length} / ${models.length}` : models.length}</span>
+            {/if}
+          </label>
+          {#if current.loading}
+            <span class="agent-model-note"><BirdSpinner size="1.125rem" label="Loading models" /></span>
+          {:else if current.error}
+            <span class="agent-model-note agent-model-error" role="alert">{current.error} <button class="btn-link" type="button" onclick={current.retry}>Retry</button></span>
+          {:else}
+            {@const tabStop = filteredModels.find(model => model.id === current.chosen) ?? filteredModels[0]}
+            <div
+              class="agent-model-list"
+              role="radiogroup"
+              tabindex="-1"
+              aria-label={`${current.label} model`}
+              use:revealOnResize
+              style:--model-count={Math.max(1, Math.min(6, models.length))}
+            >
+              {#each filteredModels as model (model.id)}
+                {@const chosen = model.id === current.chosen}
+                <button
+                  class="menu-item agent-pick-option agent-model-option"
+                  class:selected={chosen}
+                  type="button"
+                  role="radio"
+                  aria-checked={chosen}
+                  tabindex={model === tabStop ? 0 : -1}
+                  data-pick
+                  onclick={() => current.pick(model.id)}
+                >
+                  <span class="agent-pick-title">{model.name || model.id}</span>
+                  {#if model.name && model.name !== model.id}<span class="sr-only">{model.id}</span>{/if}
+                  {#if model.weakTools}<span class="agent-pick-badge">No tools</span>{/if}
+                  {#if model.id === current.defaultId}<span class="agent-pick-meta">Default</span>{/if}
+                  {#if chosen}{@render check()}{/if}
+                </button>
+              {:else}
+                <span class="agent-model-note">{models.length ? 'No model matches.' : 'This connection listed no models.'}</span>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       {#if lockedMode}
         <p class="agent-pick-note">Start a new chat to switch to another agent.</p>
@@ -412,14 +523,11 @@
   }
   .agent-picker-panel {
     position: absolute;
-    right: 0;
-    bottom: calc(100% + var(--space-1-5));
     z-index: 150;
     display: flex;
     flex-direction: column;
-    width: min(26rem, 86vw);
-    max-height: min(32rem, 70vh);
-    overflow: auto;
+    max-height: min(34rem, var(--picker-space));
+    overflow: clip;
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
     background: var(--modal-bg);
@@ -428,13 +536,20 @@
   .agent-picker-panel:focus {
     outline: none;
   }
+  .agent-pick-sources {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+  }
   .agent-pick-section {
     display: flex;
     flex-direction: column;
     padding: var(--space-1-5);
   }
   .agent-pick-section + .agent-pick-section {
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--border);
   }
   .agent-pick-label {
     padding: var(--space-1) var(--space-2) var(--space-1);
@@ -497,13 +612,6 @@
   .agent-dot-ok {
     background: var(--s2xx);
   }
-  .agent-pick-nested {
-    display: flex;
-    flex-direction: column;
-    margin: 0 0 var(--space-1) calc(var(--space-2) + 1.5rem + var(--space-1));
-    padding-left: var(--space-1-5);
-    border-left: 1px solid var(--border-subtle);
-  }
   .agent-pick-option {
     gap: var(--space-2-5);
     min-height: var(--control-lg);
@@ -512,6 +620,15 @@
   }
   .agent-pick-option.selected {
     background: var(--accent-dim);
+  }
+  .agent-pick-option:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--accent-border-48);
+  }
+  .agent-pick-state, .agent-pick-agent > .btn, .agent-model-option > .agent-pick-meta {
+    flex: none;
+  }
+  .agent-pick-connection, .agent-pick-agent {
+    min-height: 2.5rem;
   }
   .agent-pick-option > .agent-pick-title {
     flex: 1 1 auto;
@@ -531,14 +648,23 @@
     line-height: 1.5;
   }
   .agent-pick-models {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    --model-area: min(14rem, var(--picker-space) * 0.47);
+    max-height: var(--model-area);
+    min-height: 0;
     gap: var(--space-1);
-    padding-top: var(--space-1);
+    padding: var(--space-2) var(--space-1-5) var(--space-1-5);
+    border-top: 1px solid var(--border);
+    background: var(--bg);
   }
   .agent-model-search {
     display: flex;
     align-items: center;
     gap: var(--space-1-5);
-    height: var(--control-md);
+    flex: none;
+    height: var(--control-lg);
     margin: 0 var(--space-1) var(--space-0-5);
     padding: 0 var(--space-2);
     border: 1px solid var(--border);
@@ -559,17 +685,42 @@
     color: var(--text);
     font: inherit;
     font-size: var(--text-label);
+    text-overflow: ellipsis;
+  }
+  .agent-model-search input::placeholder {
+    color: var(--text-3);
+    opacity: 1;
+  }
+  .agent-model-count {
+    flex: none;
+    min-width: 10ch;
+    text-align: right;
+    color: var(--text-3);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .agent-model-list {
+    position: relative;
     display: flex;
     flex-direction: column;
-    max-height: 12rem;
+    min-height: 0;
+    height: calc(var(--model-count, 1) * var(--control-md));
+    max-height: round(down, max(var(--control-md), var(--model-area) - var(--control-lg) - var(--space-5) - 1px), var(--control-md));
     overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
   }
   .agent-model-option {
+    flex: none;
     min-height: var(--control-md);
+    padding-inline: var(--space-2-5);
   }
   .agent-model-note {
+    min-height: 0;
+    color: var(--text-3);
+    overflow: auto;
+    overflow-wrap: anywhere;
     padding: var(--space-1-5) var(--space-2);
   }
   .agent-model-error {
@@ -577,6 +728,7 @@
     font-size: var(--text-caption);
   }
   .agent-pick-note {
+    flex: none;
     margin: 0;
     padding: var(--space-2) var(--space-3);
     border-top: 1px solid var(--border-subtle);
@@ -585,9 +737,10 @@
   }
   .agent-pick-footer {
     display: flex;
+    flex: none;
     align-items: center;
     padding: var(--space-2) var(--space-3);
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--border);
     background: var(--surface);
   }
   .agent-pick-manage {

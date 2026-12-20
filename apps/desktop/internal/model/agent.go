@@ -151,7 +151,6 @@ type AgentChatSummary struct {
 }
 
 type AgentChat struct {
-	ProjectRoot      string      `json:"projectRoot,omitempty"`
 	ArchivedAt       int64       `json:"archivedAt,omitempty"`
 	MessageOffset    int         `json:"messageOffset,omitempty"`
 	MessageCount     int         `json:"messageCount,omitempty"`
@@ -192,7 +191,6 @@ type AgentAttachment struct {
 }
 
 type AgentSendInput struct {
-	ProjectRoot    *string  `json:"projectRoot,omitempty"`
 	Attachments    []string `json:"attachments,omitempty"`
 	WorkspaceID    string   `json:"workspaceId"`
 	Effort         string   `json:"effort,omitempty"`

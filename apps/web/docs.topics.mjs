@@ -210,7 +210,7 @@ export const DOCS_TOPICS = {
     ['local-agents', 'Local agents'],
     ['chat', 'Ask the agent'],
     ['requests', 'Running requests and tests'],
-    ['context', 'Project context and limits'],
+    ['context', 'Files, context and limits'],
     ['approvals', 'Approvals and permissions'],
     ['team-notes', 'Team notes'],
     ['integrations', 'MCP servers and Git'],

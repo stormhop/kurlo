@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { focusFirstMenuItem, handleMenuKeydown } from '../menuKeyboard';
 
-  type RowMenuItem = { label: string; hint?: string; danger?: boolean; separator?: boolean; onselect: () => void };
+  type RowMenuItem = { label: string; hint?: string; icon?: Snippet; danger?: boolean; separator?: boolean; onselect: () => void };
 
   let {
     label,
@@ -63,7 +63,8 @@
     <div class="menu row-menu-list" role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={event => handleMenuKeydown(event, close)}>
       {#each items as item (item.label)}
         {#if item.separator}<div class="menu-separator" role="separator"></div>{/if}
-        <button class="menu-item" class:danger={item.danger} class:row-menu-rich={item.hint} type="button" role="menuitem" onclick={() => pick(item)}>
+        <button class="menu-item" class:danger={item.danger} class:row-menu-rich={item.hint} class:with-icon={item.icon} type="button" role="menuitem" onclick={() => pick(item)}>
+          {@render item.icon?.()}
           {#if item.hint}
             <span class="row-menu-label">{item.label}</span>
             <span class="row-menu-hint">{item.hint}</span>
@@ -95,6 +96,16 @@
     min-width: 16rem;
     padding-block: var(--space-1-5);
     white-space: normal;
+  }
+  .row-menu-rich.with-icon {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    column-gap: var(--space-2);
+    text-align: left;
+  }
+  .row-menu-rich.with-icon > :global(:first-child) {
+    grid-row: span 2;
+    align-self: center;
   }
   .row-menu-label { color: var(--text); }
   .row-menu-hint { color: var(--text-3); font-size: var(--text-label); line-height: var(--leading-normal); }

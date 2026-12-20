@@ -101,7 +101,6 @@ func (rt *agentRuntime) bridge(chat model.AgentChat, root string) *agentToolBrid
 		rt.bridges[chat.ID] = bridge
 	}
 	bridge.server.opts.env = strings.TrimSpace(chat.Environment)
-	bridge.server.opts.projectRoot = chat.ProjectRoot
 	bridge.server.opts.workspaceID = strings.TrimSpace(chat.WorkspaceID)
 	chatID := chat.ID
 	bridge.setChat(chat, func(branch string) {
@@ -430,21 +429,11 @@ func (a *App) SendAgentMessage(input model.AgentSendInput) model.AgentTurn {
 	if err != nil {
 		return agentTurnError(model.AgentChat{}, err.Error())
 	}
-	var projectRoot string
-	if input.ProjectRoot != nil {
-		projectRoot, err = agentProjectRoot(*input.ProjectRoot)
-		if err != nil {
-			return agentTurnError(model.AgentChat{}, err.Error())
-		}
-	}
 	root := fileWorkspaceStorePath()
 	workspaceDisk.ensureTracking(root)
 	workspace := agentWorkspaceKey(root)
 	userMessage := newAgentUserMessage(text, files)
 	applyInput := func(chat *model.AgentChat) {
-		if input.ProjectRoot != nil {
-			chat.ProjectRoot = projectRoot
-		}
 		chat.Collection = strings.TrimSpace(input.Collection)
 		chat.Environment = strings.TrimSpace(input.Environment)
 		chat.ConnectionID = strings.TrimSpace(input.ConnectionID)

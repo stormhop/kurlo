@@ -128,13 +128,7 @@ func agentRunTargets(s *mcpServer, tool string, arguments json.RawMessage) agent
 		}
 		requests = []cliSavedRequest{req}
 	case "run_collection":
-		selection := cliOptions{collection: args.Collection}
-		for _, segment := range strings.Split(args.Folder, "/") {
-			if segment = strings.TrimSpace(segment); segment != "" {
-				selection.folder = append(selection.folder, segment)
-			}
-		}
-		requests = selectRequestsForRun(ws.requests, selection, mcpRunnerRunnable)
+		requests = ws.runSelection(args.Collection, args.Folder)
 	default:
 		return target
 	}

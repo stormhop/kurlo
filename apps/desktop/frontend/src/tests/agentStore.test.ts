@@ -20,6 +20,7 @@ vi.mock('../lib/backend', async () => {
 
 import * as backend from '../lib/backend';
 import type { AgentApproval, AgentChat } from '../lib/backend';
+import { agentContextOptions } from '../lib/agent';
 import { AgentStore } from '../lib/stores/agent.svelte';
 
 function chat(messages: string[]): AgentChat {
@@ -43,6 +44,26 @@ function storeWithChat(driver = '') {
 
 describe('agent store', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('restores context by ID for duplicate names and by name for existing chats', async () => {
+    const store = new AgentStore();
+    const collections = agentContextOptions([{ id: 'a', name: 'Shop' }, { id: 'b', name: 'Shop' }]);
+    const environments = agentContextOptions([{ id: 'x', name: 'Local' }, { id: 'y', name: 'Local', protected: true }]);
+    store.syncWorkspaceSelection('shop', collections, environments, 'y');
+    expect(store.selectedEnvironment?.label).toBe('Local (2) (protected)');
+    vi.mocked(backend.agentChatPage).mockResolvedValueOnce({ ...chat([]), collection: 'b', environment: 'x' });
+    await store.openChat('chat-1');
+    expect(store.selectedCollection).toMatchObject({ label: 'Shop (2)', ref: 'b' });
+    expect(store.selectedEnvironment).toMatchObject({ label: 'Local (1)', ref: 'x' });
+    store.syncWorkspaceSelection('shop', agentContextOptions([{ id: 'b', name: 'Orders' }]), [], '');
+    expect(store.selectedCollection).toMatchObject({ label: 'Orders', ref: 'Orders' });
+    expect(store.environmentId).toBe('');
+    store.newChat();
+    vi.mocked(backend.agentChatPage).mockResolvedValueOnce({ ...chat([]), collection: 'Orders', environment: 'Local' });
+    await store.openChat('chat-1');
+    expect(store.collectionId).toBe('b');
+    expect(store.environmentId).toBe('');
+  });
 
   it('restores the cut history when an edited message fails to send', async () => {
     vi.mocked(backend.sendAgentMessage).mockRejectedValueOnce(new Error('bridge down'));

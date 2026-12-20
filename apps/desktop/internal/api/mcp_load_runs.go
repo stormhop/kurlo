@@ -169,23 +169,15 @@ func (s *mcpServer) toolStartLoadTest(ctx context.Context, arguments json.RawMes
 	}
 	environment := defaultString(args.Environment, defaultString(entry.test.Settings.Environment, s.opts.env))
 	if environment != "" {
-		for i := range ws.environments {
-			env := &ws.environments[i]
-			if env.WorkspaceID != entry.collection.WorkspaceID || !strings.EqualFold(env.Name, environment) {
-				continue
-			}
-			if env.Protected {
-				return nil, fmt.Errorf("environment %q is protected; run this test in Kurlo", env.Name)
-			}
-			if payload.Environment != nil {
-				return nil, fmt.Errorf("environment %q is ambiguous", environment)
-			}
-			payload.Environment = env
+		env, err := findEnvironmentForWorkspace(ws.environments, environment, entry.collection.WorkspaceID)
+		if err != nil {
+			return nil, err
 		}
-		if payload.Environment == nil {
-			return nil, fmt.Errorf("environment %q was not found in the collection's workspace", environment)
+		if env.Protected {
+			return nil, fmt.Errorf("environment %q is protected; run this test in Kurlo", env.Name)
 		}
-		payload.LoadTest.Settings.Environment = payload.Environment.Name
+		payload.Environment = &env
+		payload.LoadTest.Settings.Environment = env.Name
 	}
 	globals, secrets := mcpGlobalValues(s.opts.workspace, s.opts.loadAppSecrets)
 	for name, value := range globals {

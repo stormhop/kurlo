@@ -42,27 +42,6 @@ func agentRasterImage(mediaType string) bool {
 	return false
 }
 
-func agentProjectRoot(directory string) (string, error) {
-	directory = strings.TrimSpace(directory)
-	if directory == "" {
-		return "", nil
-	}
-	absolute, err := filepath.Abs(directory)
-	if err != nil {
-		return "", err
-	}
-	absolute, err = filepath.EvalSymlinks(absolute)
-	if err != nil {
-		return "", fmt.Errorf("cannot open the selected project folder: %w", err)
-	}
-	root, err := os.OpenRoot(absolute)
-	if err != nil {
-		return "", fmt.Errorf("cannot open the selected project folder: %w", err)
-	}
-	defer root.Close()
-	return absolute, nil
-}
-
 func loadAgentAttachments(paths []string) ([]agentAttachment, error) {
 	if len(paths) > 4 {
 		return nil, fmt.Errorf("attach at most four files to a message")

@@ -1,7 +1,34 @@
 import type { CodexRateLimit, AgentApproval, AgentAttachment, AgentChatSummary, AgentFileChange, AiBlock, AiMessage } from './wire';
 import { emptyStepView, type AiStepView } from './stores/features/ai';
+import { environmentColorVar } from './environmentColors';
+import type { Environment } from './types/models';
 
 export const AGENT_WORKSPACE_CHANGE = 'changed by the Kurlo agent';
+
+export function agentContextOptions(items: Pick<Environment, 'id' | 'name' | 'protected' | 'color'>[]) {
+  const counts = new Map<string, number>();
+  const numbers = new Map<string, number>();
+  for (const item of items) {
+    const key = item.name.trim().toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return items.map(item => {
+    const key = item.name.trim().toLowerCase();
+    const duplicate = (counts.get(key) ?? 0) > 1;
+    const index = (numbers.get(key) ?? 0) + 1;
+    numbers.set(key, index);
+    const label = duplicate ? `${item.name} (${index})` : item.name;
+    return {
+      value: item.id,
+      ref: duplicate ? item.id : item.name,
+      label: item.protected ? `${label} (protected)` : label,
+      color: environmentColorVar(item),
+      protected: item.protected,
+    };
+  });
+}
+
+export type AgentContextOption = ReturnType<typeof agentContextOptions>[number];
 
 export type AgentTemplate = { id: string; title: string; summary: string; text: string };
 
@@ -15,14 +42,9 @@ export const AGENT_TEMPLATES: AgentTemplate[] = [
 
 export const AGENT_STARTERS = ['debug', 'check', 'tests', 'cover'];
 
-export function agentKindMonogram(kind: string): string {
-  switch (kind) {
-    case 'openrouter': return 'OR';
-    case 'anthropic': return 'An';
-    case 'openai': return 'Oa';
-    case 'local': return 'Lo';
-    default: return 'Ai';
-  }
+export function formatAgentCost(value: number, currency?: string): string {
+  const amount = value < 0.01 ? '0.01' : value.toFixed(2);
+  return (value < 0.01 ? '<' : '') + (currency === 'RUB' ? `${amount} ₽` : `$${amount}`);
 }
 
 export function agentEffortLabel(value: string): string {

@@ -177,7 +177,7 @@ func parseMCPServerArgs(args []string, stderr io.Writer) (mcpServerOptions, erro
 				opts.projectRoot = filepath.Join(base, opts.projectRoot)
 			}
 		}
-		root, err := agentProjectRoot(opts.projectRoot)
+		root, err := mcpProjectRoot(opts.projectRoot)
 		if err != nil {
 			return opts, err
 		}
@@ -928,6 +928,31 @@ type mcpRequestSummary struct {
 	Runnable   bool   `json:"runnable"`
 }
 
+func (ws mcpWorkspace) collectionFilter(ref string) func(cliSavedRequest) bool {
+	ref = strings.TrimSpace(ref)
+	for _, collection := range ws.collections {
+		if ref != "" && collection.ID == ref {
+			return func(request cliSavedRequest) bool { return request.CollectionID == ref }
+		}
+	}
+	return func(request cliSavedRequest) bool {
+		return ref == "" || strings.EqualFold(strings.TrimSpace(request.Collection), ref)
+	}
+}
+
+func (ws mcpWorkspace) runSelection(collection, folder string) []cliSavedRequest {
+	matches := ws.collectionFilter(collection)
+	var selection cliOptions
+	for _, segment := range strings.Split(folder, "/") {
+		if segment = strings.TrimSpace(segment); segment != "" {
+			selection.folder = append(selection.folder, segment)
+		}
+	}
+	return selectRequestsForRun(ws.requests, selection, func(request cliSavedRequest) bool {
+		return matches(request) && mcpRunnerRunnable(request)
+	})
+}
+
 func (s *mcpServer) toolListRequests(_ context.Context, arguments json.RawMessage) (any, error) {
 	var args struct {
 		Collection string `json:"collection"`
@@ -942,8 +967,9 @@ func (s *mcpServer) toolListRequests(_ context.Context, arguments json.RawMessag
 	}
 	terms := strings.Fields(strings.ToLower(args.Query))
 	summaries := make([]mcpRequestSummary, 0, len(ws.requests))
+	matches := ws.collectionFilter(args.Collection)
 	for _, req := range ws.requests {
-		if args.Collection != "" && !strings.EqualFold(strings.TrimSpace(req.Collection), strings.TrimSpace(args.Collection)) {
+		if !matches(req) {
 			continue
 		}
 		method := ""
@@ -1597,13 +1623,7 @@ func (s *mcpServer) toolRunCollection(ctx context.Context, arguments json.RawMes
 	if err != nil {
 		return nil, err
 	}
-	selection := cliOptions{collection: args.Collection}
-	for _, segment := range strings.Split(args.Folder, "/") {
-		if segment = strings.TrimSpace(segment); segment != "" {
-			selection.folder = append(selection.folder, segment)
-		}
-	}
-	selected := selectRequestsForRun(ws.requests, selection, mcpRunnerRunnable)
+	selected := ws.runSelection(args.Collection, args.Folder)
 	if len(selected) == 0 {
 		return nil, fmt.Errorf("no runnable requests matched; call list_requests to see the collections")
 	}

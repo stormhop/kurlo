@@ -75,13 +75,6 @@ func (a *App) sendExternalAgentMessage(input model.AgentSendInput) model.AgentTu
 	if err != nil {
 		return agentTurnError(model.AgentChat{}, err.Error())
 	}
-	var projectRoot string
-	if input.ProjectRoot != nil {
-		projectRoot, err = agentProjectRoot(*input.ProjectRoot)
-		if err != nil {
-			return agentTurnError(model.AgentChat{}, err.Error())
-		}
-	}
 	root := fileWorkspaceStorePath()
 	workspaceDisk.ensureTracking(root)
 	chat := model.AgentChat{ID: strings.TrimSpace(input.ChatID), Driver: input.Driver, Workspace: agentWorkspaceKey(root), WorkspaceID: strings.TrimSpace(input.WorkspaceID)}
@@ -102,9 +95,6 @@ func (a *App) sendExternalAgentMessage(input model.AgentSendInput) model.AgentTu
 		return agentTurnError(chat, "An agent is still working.")
 	}
 	defer rt.end(chat.ID)
-	if input.ProjectRoot != nil {
-		chat.ProjectRoot = projectRoot
-	}
 	userMessage := newAgentUserMessage(text, files)
 	text = agentAttachmentPrompt(text, userMessage.Attachments)
 	chat.Effort = strings.TrimSpace(input.Effort)
@@ -283,6 +273,8 @@ func runCodexAgentTurn(ctx context.Context, cancel context.CancelCauseFunc, path
 	return out
 }
 
+const codexRetryWindow = 10 * time.Minute
+
 func runCodexTurn(ctx context.Context, client *codexClient, bridge *agentToolBridge, chat model.AgentChat, turnID, text, effort string, emit aiEmitter, idleTimeout time.Duration) externalAgentTurnResult {
 	out := externalAgentTurnResult{}
 	var started struct {
@@ -332,6 +324,8 @@ func runCodexTurn(ctx context.Context, client *codexClient, bridge *agentToolBri
 	toolCalls := 0
 	texts := map[string]string{}
 	completed := map[string]bool{}
+	retrying := false
+	lastError := ""
 	next := 0
 	indexFor := func(id string) int {
 		if index, ok := indexes[id]; ok {
@@ -376,6 +370,10 @@ func runCodexTurn(ctx context.Context, client *codexClient, bridge *agentToolBri
 						Message string `json:"message"`
 					} `json:"error"`
 				} `json:"turn"`
+				WillRetry bool `json:"willRetry"`
+				Error     struct {
+					Message string `json:"message"`
+				} `json:"error"`
 				RateLimits model.CodexRateLimit `json:"rateLimits"`
 				TokenUsage struct {
 					Window int64 `json:"modelContextWindow"`
@@ -399,6 +397,12 @@ func runCodexTurn(ctx context.Context, client *codexClient, bridge *agentToolBri
 			}
 			if event.Method == "item/started" || event.Method == "item/completed" || event.Method == "thread/tokenUsage/updated" || strings.HasPrefix(event.Method, "item/agentMessage/") || strings.HasPrefix(event.Method, "item/reasoning/") || event.Method == "thread/compacted" {
 				idle.Reset(idleTimeout)
+				if retrying {
+					retrying = false
+					if emit != nil {
+						emit("agent:retry", map[string]any{"chatId": chat.ID, "turnId": turnID, "active": false})
+					}
+				}
 			}
 			if len(event.ID) > 0 {
 				if event.Method != "item/tool/call" {
@@ -441,6 +445,16 @@ func runCodexTurn(ctx context.Context, client *codexClient, bridge *agentToolBri
 				continue
 			}
 			switch event.Method {
+			case "error":
+				if p.WillRetry {
+					retrying = true
+					idle.Reset(idleTimeout + codexRetryWindow)
+					if emit != nil {
+						emit("agent:retry", map[string]any{"chatId": chat.ID, "turnId": turnID, "active": true, "message": p.Error.Message})
+					}
+				} else if p.Error.Message != "" {
+					lastError = p.Error.Message
+				}
 			case "item/agentMessage/delta":
 				index := indexFor(p.ItemID)
 				texts[p.ItemID] += p.Delta
@@ -499,6 +513,9 @@ func runCodexTurn(ctx context.Context, client *codexClient, bridge *agentToolBri
 					out.Error = "Cancelled"
 				} else if p.Turn.Status != "completed" {
 					out.Error = "Codex did not finish the turn."
+					if lastError != "" {
+						out.Error = lastError
+					}
 				}
 				return out
 			}

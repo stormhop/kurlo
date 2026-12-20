@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   agentApprovalTitle, agentChangeSummary, agentContextPercent, agentQuotaWindows, agentChatGroups, agentFilterChats, agentFindRequest, agentToolTarget, agentTurnAnswer,
-  agentTurnsFromMessages, agentEffortChoice, agentEffortToStore, agentEffortLabel, agentKindMonogram, AGENT_STARTERS, AGENT_TEMPLATES, agentStepSummary, agentTurnSegments,
+  agentTurnsFromMessages, agentEffortChoice, agentEffortToStore, agentEffortLabel, formatAgentCost, AGENT_STARTERS, AGENT_TEMPLATES, agentStepSummary, agentTurnSegments,
 } from '../lib/agent';
 import type { AgentApproval, AiBlock, AiMessage } from '../lib/wire';
 
 describe('agent chat view', () => {
+  it('distinguishes RouterAI and OpenRouter prices', () => {
+    expect(formatAgentCost(1.235, 'RUB')).toBe('1.24 ₽');
+    expect(formatAgentCost(0.001, 'RUB')).toBe('<0.01 ₽');
+    expect(formatAgentCost(0.001)).toBe('<$0.01');
+    expect(formatAgentCost(1.25)).toBe('$1.25');
+  });
+
   it('turns saved messages into turns with steps and matched tool results', () => {
     const messages: AiMessage[] = [
       { role: 'user', blocks: [{ type: 'text', text: 'Run the orders request' }] },
@@ -116,10 +123,7 @@ describe('agent picker', () => {
     expect(agentEffortLabel('low')).toBe('Low');
   });
 
-  it('labels connections by provider and offers only known starters', () => {
-    expect(agentKindMonogram('openrouter')).toBe('OR');
-    expect(agentKindMonogram('anthropic')).toBe('An');
-    expect(agentKindMonogram('compatible')).toBe('Ai');
+  it('offers only known starters', () => {
     expect(AGENT_STARTERS.every(id => AGENT_TEMPLATES.some(template => template.id === id && template.summary))).toBe(true);
   });
 });

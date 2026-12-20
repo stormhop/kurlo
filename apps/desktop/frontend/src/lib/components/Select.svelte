@@ -1,10 +1,12 @@
 <script lang="ts">
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   let {
     value = $bindable(''),
     options = [],
+    optionIcon,
+    triggerIcon,
     className = '',
     disabled = false,
     searchable = false,
@@ -16,6 +18,8 @@
   }: {
     value: string;
     options: Array<{ value: string; label: string; color?: string; icon?: string; separated?: boolean }>;
+    optionIcon?: Snippet<[string]>;
+    triggerIcon?: Snippet;
     className?: string;
     disabled?: boolean;
     searchable?: boolean;
@@ -186,11 +190,11 @@
 
 <div class="app-select {className}" class:open bind:this={wrap} onfocusout={onFocusOut}>
   <button
-    class="field select-trigger app-select-trigger"
+    class={triggerIcon ? 'btn btn-ghost btn-icon app-select-trigger' : 'field select-trigger app-select-trigger'}
     class:field-sm={size === 'sm'}
     class:field-md={size === 'md'}
     class:open
-    class:env-colored={Boolean(selected?.color)}
+    class:env-colored={!triggerIcon && Boolean(selected?.color)}
     style:--env-color={selected?.color}
     type="button"
     bind:this={triggerButton}
@@ -202,9 +206,13 @@
     onclick={() => void toggle()}
     onkeydown={navigate}
   >
-    {#if selected?.color}<span class="env-color-dot" aria-hidden="true"></span>{/if}
-    <span>{selected?.label ?? value}</span>
-    <Chevron class="app-select-chevron" />
+    {#if triggerIcon}
+      {@render triggerIcon()}
+    {:else}
+      {#if selected?.color}<span class="env-color-dot" aria-hidden="true"></span>{/if}
+      <span class:with-icon={!!optionIcon}>{@render optionIcon?.(value)}{selected?.label ?? value}</span>
+      <Chevron class="app-select-chevron" />
+    {/if}
   </button>
   {#if open}
     <div class="menu app-select-menu" class:app-select-menu-floating={floating} role="listbox" tabindex="-1" bind:this={menu} style={floating && !menuStyle ? 'visibility:hidden' : menuStyle} onkeydown={navigate} aria-label={ariaLabel}>
@@ -225,6 +233,7 @@
           <span class="app-select-check">{#if opt.value === value}<CheckIcon />{/if}</span>
           {#if opt.color}<span class="env-color-dot" style:--env-color={opt.color} aria-hidden="true"></span>{/if}
           {#if hasIcons}<span class="app-select-icon" aria-hidden="true">{opt.icon ?? ''}</span>{/if}
+          {@render optionIcon?.(opt.value)}
           <span>{opt.label}</span>
         </button>
       {/each}
@@ -232,3 +241,11 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .with-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+</style>

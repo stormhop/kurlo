@@ -216,6 +216,29 @@ func TestKnowledgeProjectReadAndSearchStayInsideRoot(t *testing.T) {
 	}
 }
 
+func TestAgentKeepsAttachmentsWithoutProjectTools(t *testing.T) {
+	var chat model.AgentChat
+	if err := json.Unmarshal([]byte(`{"id":"old-chat","projectRoot":"/old/project"}`), &chat); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(importJSON(chat), "projectRoot") {
+		t.Fatal("an old chat retained its project directory")
+	}
+	bridge := newAgentToolBridge(mcpServerOptions{workspace: t.TempDir()}, chat.ID, nil)
+	tools := map[string]bool{}
+	for _, tool := range bridge.tools() {
+		tools[tool.Original] = true
+	}
+	for _, name := range []string{"list_files", "read_file", "search_code", "sync_collection", "cover_endpoint"} {
+		if tools[name] {
+			t.Errorf("agent still offers %s", name)
+		}
+	}
+	if !tools["read_attachment"] || !tools["import_preview"] {
+		t.Fatal("missing attachment or import tools")
+	}
+}
+
 func TestKnowledgeDocsAndSnippetsThroughAgent(t *testing.T) {
 	useTempConfigDir(t, t.TempDir())
 	root := agentTestWorkspace(t, "http://127.0.0.1:1")
@@ -303,8 +326,7 @@ func TestKnowledgeVisionThroughAgentKeepsOriginalOutsideChatHistory(t *testing.T
 	if result := app.SaveAiConnection(model.AiConnectionInput{Kind: model.AiConnectionCompatible, BaseURL: provider.URL, Key: "test", Model: "demo"}); result.Error != "" {
 		t.Fatal(result.Error)
 	}
-	project := t.TempDir()
-	result := app.SendAgentMessage(model.AgentSendInput{WorkspaceID: "ws-demo", Text: "What is shown?", ProjectRoot: &project, Attachments: []string{path}})
+	result := app.SendAgentMessage(model.AgentSendInput{WorkspaceID: "ws-demo", Text: "What is shown?", Attachments: []string{path}})
 	if result.Error != "" || result.Text != "I see the screenshot." {
 		t.Fatalf("turn = %+v", result)
 	}
@@ -312,13 +334,12 @@ func TestKnowledgeVisionThroughAgentKeepsOriginalOutsideChatHistory(t *testing.T
 		t.Fatalf("vision input was omitted: %v", sent)
 	}
 	saved, err := app.AgentChat(result.Chat.ID)
-	canonical, _ := filepath.EvalSymlinks(project)
 	if err != nil {
 		t.Fatal(err)
 	}
 	user := saved.Messages[0]
-	if saved.ProjectRoot != canonical || user.Blocks[0].Text != "What is shown?" || len(user.Attachments) != 1 || user.Attachments[0].Name != "capture.png" || strings.Contains(importJSON(saved), encoded) {
-		t.Fatalf("persisted chat project/attachments = %s / %+v", saved.ProjectRoot, user)
+	if user.Blocks[0].Text != "What is shown?" || len(user.Attachments) != 1 || user.Attachments[0].Name != "capture.png" || strings.Contains(importJSON(saved), encoded) {
+		t.Fatalf("persisted chat attachments = %+v", user)
 	}
 	preview, ok := strings.CutPrefix(user.Attachments[0].Preview, "data:image/jpeg;base64,")
 	if !ok {

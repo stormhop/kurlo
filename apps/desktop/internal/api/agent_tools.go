@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -143,14 +144,8 @@ func agentRunMethods(s *mcpServer, tool string, arguments json.RawMessage) ([]st
 		if err != nil {
 			return nil, err
 		}
-		selection := cliOptions{collection: args.Collection}
-		for _, segment := range strings.Split(args.Folder, "/") {
-			if segment = strings.TrimSpace(segment); segment != "" {
-				selection.folder = append(selection.folder, segment)
-			}
-		}
 		var methods []string
-		for _, req := range selectRequestsForRun(ws.requests, selection, mcpRunnerRunnable) {
+		for _, req := range ws.runSelection(args.Collection, args.Folder) {
 			methods = append(methods, agentRequestMethod(req))
 		}
 		return methods, nil
@@ -460,6 +455,13 @@ func agentRequestCount(s *mcpServer, tool string, arguments json.RawMessage) int
 
 func (b *agentToolBridge) toolDefinitions() []map[string]any {
 	definitions := append(mcpServerTools(b.server.opts.readOnly), executionToolDefinitions(b.server.opts.readOnly, true)...)
+	definitions = slices.DeleteFunc(definitions, func(tool map[string]any) bool {
+		switch tool["name"] {
+		case "list_files", "read_file", "search_code", "sync_collection", "cover_endpoint":
+			return true
+		}
+		return false
+	})
 	if b.server.capture != nil {
 		definitions = append(definitions, captureToolDefinitions(b.server.opts.readOnly)...)
 	}

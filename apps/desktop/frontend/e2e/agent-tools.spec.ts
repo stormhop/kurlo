@@ -854,7 +854,7 @@ test('requires a fresh cookie jar approval and retries a failed response', async
   await expect(page.getByRole('button', { name: 'Stop the agent' })).toHaveCount(0);
 });
 
-test('connects project context and drops files onto an agent message', async ({ page }, testInfo) => {
+test('attaches individual files with the plus button and drops files onto an agent message', async ({ page }, testInfo) => {
   await installKurloBridge(page);
   await page.addInitScript(() => {
     const app = (window as E2EWindow).go!.api!.App as Record<string, unknown>;
@@ -869,7 +869,6 @@ test('connects project context and drops files onto an agent message', async ({ 
       return originals[id];
     };
     app.CodexStatus = async () => ({ connected: false, installed: false, authenticated: false, models: [] });
-    app.OpenDirectoryDialog = async () => '/source/pet-store';
     app.OpenFileDialog = async () => '/data/openapi.yaml';
     window.runtime!.OnFileDrop = (callback, useDropTarget) => {
       e2e.dropAgentFiles = callback;
@@ -910,7 +909,7 @@ test('connects project context and drops files onto an agent message', async ({ 
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Agent', exact: true }).click();
-  await page.getByRole('button', { name: 'Connect project folder' }).click();
+  await expect(page.getByRole('button', { name: 'Connect project folder' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Attach file', exact: true }).click();
   const composer = page.getByRole('textbox', { name: 'Message the agent' });
   await composer.evaluate(input => {
@@ -928,7 +927,6 @@ test('connects project context and drops files onto an agent message', async ({ 
   await expect(page.getByRole('button', { name: 'Remove attachment outside.txt' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove attachment rows.csv' })).toBeVisible();
   await page.getByRole('button', { name: 'Remove attachment rows.csv' }).click();
-  await expect(page.getByRole('button', { name: 'Disconnect project pet-store' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove attachment openapi.yaml' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove attachment screenshot.png' })).toBeVisible();
   await composer.fill('Review the pet routes');
@@ -948,10 +946,9 @@ test('connects project context and drops files onto an agent message', async ({ 
   await page.evaluate(() => (window.__kurloE2E as unknown as { finishAttachmentTurn: () => void }).finishAttachmentTurn());
   await expect(page.getByText('I found the pet routes.', { exact: true })).toBeVisible();
   const input = await page.evaluate(() => (window.__kurloE2E as unknown as { knowledgeInput: Record<string, unknown> }).knowledgeInput);
-  expect(input.projectRoot).toBe('/source/pet-store');
+  expect(input).not.toHaveProperty('projectRoot');
   expect(input.attachments).toEqual(['/data/openapi.yaml', '/data/screenshot.png', '/data/icon.svg']);
   await expect(page.getByRole('button', { name: 'Remove attachment openapi.yaml' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Disconnect project pet-store' })).toBeVisible();
   await page.getByRole('button', { name: 'New chat', exact: true }).click();
   await page.locator('.agent-sidebar').getByRole('button', { name: /Review the pet routes/ }).click();
   await expect(preview).toBeVisible();

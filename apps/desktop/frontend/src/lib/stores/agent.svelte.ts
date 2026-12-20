@@ -4,6 +4,7 @@ import {
   type AgentContext, type AgentApproval, type AgentApprovalClosed, type AgentAttachment, type AgentChat, type AgentChatSummary,
   type AiBlock, type AiStep, type AiUsage,
 } from '../backend';
+import type { AgentContextOption } from '../agent';
 import { agentHistoryPage, mergeAgentHistory } from '../agentHistory';
 import { SvelteMap } from 'svelte/reactivity';
 import { applyAiDeltas, emptyAiUsage, emptyStepView, isAiStepIndex, stepViewFrom, type AiDelta, type AiTurn } from './features/ai';
@@ -19,6 +20,7 @@ type LiveTurn = {
   context: AgentContext | null;
   attachments: AgentAttachment[];
   compacting: boolean;
+  retrying: boolean;
   stopRequested: boolean;
 };
 
@@ -28,10 +30,9 @@ type WorkspaceChatView = {
   activeChatId: string;
   activeChat: AgentChat | null;
   composer: symbol;
-  projectRoot: string;
   attachmentPaths: string[];
-  collection: string;
-  environment: string;
+  collectionId: string;
+  environmentId: string;
   ownBranch: boolean;
   connectionId: string;
   model: string;
@@ -45,6 +46,10 @@ type WorkspaceChatView = {
   notes: AgentNotes | null;
   loadError: string;
 };
+
+function contextId(options: AgentContextOption[], ref: string) {
+  return options.find(option => option.value === ref)?.value ?? options.find(option => option.ref === ref)?.value ?? '';
+}
 
 function chatMessageCount(chat: AgentChat | null | undefined): number {
   return chat?.messageCount ?? (chat?.messageOffset ?? 0) + (chat?.messages?.length ?? 0);
@@ -92,8 +97,8 @@ export class AgentStore {
   turns = new SvelteMap<string, LiveTurn>();
   approvals = $state<AgentApproval[]>([]);
   notes = $state<AgentNotes | null>(null);
-  collection = $state('');
-  environment = $state('');
+  collectionId = $state('');
+  environmentId = $state('');
   ownBranch = $state(false);
   mode = $state('');
   allowedHosts = $state<string[]>(['localhost', '127.0.0.1']);
@@ -101,7 +106,6 @@ export class AgentStore {
   budgetRequests = $state(0);
   editing = $state<AgentEditTarget | null>(null);
   connectionId = $state('');
-  projectRoot = $state('');
   attachmentPaths = $state<string[]>([]);
   loadError = $state('');
   historyError = $state('');
@@ -116,8 +120,10 @@ export class AgentStore {
   private generation = 0;
   private refreshId = 0;
   private views = new SvelteMap<string, WorkspaceChatView>();
-  private collectionNames: string[] = [];
-  private environmentNames: string[] = [];
+  collections = $state.raw<AgentContextOption[]>([]);
+  environments = $state.raw<AgentContextOption[]>([]);
+  selectedCollection = $derived(this.collections.find(option => option.value === this.collectionId));
+  selectedEnvironment = $derived(this.environments.find(option => option.value === this.environmentId));
 
   get draft(): string {
     return this.draftFor(this.workspaceId, this.activeChatId);
@@ -150,9 +156,9 @@ export class AgentStore {
     if (!this.draftFor(workspaceId, chatId)) this.setDraftFor(workspaceId, chatId, text);
   }
 
-  syncWorkspaceSelection(workspaceId: string, collections: string[], environments: string[], activeEnvironment: string) {
-    this.collectionNames = collections;
-    this.environmentNames = environments;
+  syncWorkspaceSelection(workspaceId: string, collections: AgentContextOption[], environments: AgentContextOption[], activeEnvironmentId: string) {
+    this.collections = collections;
+    this.environments = environments;
     if (this.workspaceId !== workspaceId) {
       if (this.workspaceId) this.views.set(this.workspaceId, this.captureView(true));
       this.historyRequest++;
@@ -163,8 +169,8 @@ export class AgentStore {
       if (saved) this.restoreView(saved);
       else {
         this.newChat();
-        this.collection = '';
-        this.environment = activeEnvironment;
+        this.collectionId = '';
+        this.environmentId = activeEnvironmentId;
       }
       const active = this.activeTurn;
       if (active) this.context = active.context;
@@ -172,16 +178,16 @@ export class AgentStore {
       this.chatsLoaded = false;
       void this.refreshChats();
     }
-    if (this.collection && !collections.includes(this.collection)) this.collection = '';
-    if (this.environment && !environments.includes(this.environment)) this.environment = '';
+    if (!this.selectedCollection) this.collectionId = '';
+    if (!this.selectedEnvironment) this.environmentId = '';
   }
 
   private captureView(trimHistory = false): WorkspaceChatView {
     return {
       activeChatId: this.activeChatId, activeChat: trimHistory && this.activeChat ? agentHistoryPage(this.activeChat) : this.activeChat, composer: this.composer,
-      collection: this.collection, environment: this.environment, ownBranch: this.ownBranch, connectionId: this.connectionId,
+      collectionId: this.collectionId, environmentId: this.environmentId, ownBranch: this.ownBranch, connectionId: this.connectionId,
       mode: this.mode, allowedHosts: [...this.allowedHosts], budgetTokens: this.budgetTokens, budgetRequests: this.budgetRequests, editing: this.editing,
-      projectRoot: this.projectRoot, attachmentPaths: [...this.attachmentPaths],
+      attachmentPaths: [...this.attachmentPaths],
       model: this.model, effort: this.effort, context: this.context, notes: this.notes, loadError: this.loadError,
     };
   }
@@ -190,10 +196,9 @@ export class AgentStore {
     this.activeChatId = view.activeChatId;
     this.activeChat = view.activeChat;
     this.composer = view.composer;
-    this.projectRoot = view.projectRoot;
     this.attachmentPaths = view.attachmentPaths;
-    this.collection = view.collection;
-    this.environment = view.environment;
+    this.collectionId = view.collectionId;
+    this.environmentId = view.environmentId;
     this.ownBranch = view.ownBranch;
     this.mode = view.mode;
     this.allowedHosts = view.allowedHosts;
@@ -240,6 +245,10 @@ export class AgentStore {
 
   get compacting(): boolean {
     return this.activeTurn?.compacting ?? false;
+  }
+
+  get retrying(): boolean {
+    return this.activeTurn?.retrying ?? false;
   }
 
   get anyRunning(): boolean {
@@ -311,6 +320,10 @@ export class AgentStore {
       const entry = this.matches(payload.chatId, payload.turnId);
       if (entry) this.updateEntry(entry, value => ({ ...value, compacting: payload.active }));
     });
+    onAgentEvent<{ chatId: string; turnId: string; active: boolean }>('agent:retry', payload => {
+      const entry = this.matches(payload.chatId, payload.turnId);
+      if (entry) this.updateEntry(entry, value => ({ ...value, retrying: payload.active }));
+    });
     onAgentEvent<AgentContext>('agent:context', context => {
       const entry = this.matches(context.chatId, context.turnId);
       if (!entry) return;
@@ -380,7 +393,6 @@ export class AgentStore {
     this.context = null;
     this.activeChatId = '';
     this.activeChat = null;
-    this.projectRoot = '';
     this.attachmentPaths = [];
     this.notes = null;
     this.loadError = '';
@@ -393,17 +405,14 @@ export class AgentStore {
     if (this.activeChatId !== id) this.cancelEdit();
     const workspaceId = this.workspaceId;
     const generation = this.generation;
-    const collectionNames = this.collectionNames;
-    const environmentNames = this.environmentNames;
+    const collections = this.collections;
+    const environments = this.environments;
     const request = Symbol();
     this.chatLoads.set(workspaceId, request);
     this.historyRequest++;
     this.loadingEarlier = false;
     this.historyError = '';
-    if (this.activeChatId !== id) {
-      this.projectRoot = '';
-      this.attachmentPaths = [];
-    }
+    if (this.activeChatId !== id) this.attachmentPaths = [];
     this.activeChatId = id;
     this.notes = this.notes?.chatId === id ? this.notes : null;
     this.loadError = '';
@@ -421,11 +430,10 @@ export class AgentStore {
       this.updateView(workspaceId, generation, view => {
         if (view.activeChatId !== id) return;
         view.activeChat = chat;
-        view.projectRoot = chat.projectRoot ?? '';
         view.model = chat.model;
         view.effort = chat.effort ?? '';
-        view.collection = (this.workspaceId === workspaceId ? this.collectionNames : collectionNames).includes(chat.collection) ? chat.collection : '';
-        view.environment = (this.workspaceId === workspaceId ? this.environmentNames : environmentNames).includes(chat.environment) ? chat.environment : '';
+        view.collectionId = contextId(this.workspaceId === workspaceId ? this.collections : collections, chat.collection);
+        view.environmentId = contextId(this.workspaceId === workspaceId ? this.environments : environments, chat.environment);
         view.ownBranch = Boolean(chat.ownBranch);
         view.mode = chat.mode ?? '';
         view.allowedHosts = chat.allowedHosts ?? [];
@@ -492,18 +500,17 @@ export class AgentStore {
     if (editing && history) this.activeChat = agentChatBefore(history, editing.index);
     this.context = null;
     this.notes = null;
-    this.turns.set(turn.id, { turn, chatId, workspaceId, composer, history: this.activeChat?.id === chatId ? this.activeChat : history, context: null, attachments: [], compacting: false, stopRequested: false });
+    this.turns.set(turn.id, { turn, chatId, workspaceId, composer, history: this.activeChat?.id === chatId ? this.activeChat : history, context: null, attachments: [], compacting: false, retrying: false, stopRequested: false });
     try {
       const result = await sendAgentMessage({
         chatId,
         workspaceId,
         turnId: turn.id,
         text: prompt,
-        ...(this.projectRoot || history?.projectRoot ? { projectRoot: this.projectRoot } : {}),
         ...(this.attachmentPaths.length ? { attachments: [...this.attachmentPaths] } : {}),
         ...(editing ? { editFrom: editing.index } : {}),
-        collection: this.collection,
-        environment: this.environment,
+        collection: this.selectedCollection?.ref ?? '',
+        environment: this.selectedEnvironment?.ref ?? '',
         ownBranch: this.ownBranch,
         connectionId: this.connectionId,
         model: this.model,
@@ -667,8 +674,8 @@ export class AgentStore {
     this.views.clear();
     this.chatLoads.clear();
     this.turns.clear();
-    this.collection = '';
-    this.environment = '';
+    this.collectionId = '';
+    this.environmentId = '';
     this.chats = [];
     this.chatsLoaded = false;
     this.newChat();
@@ -697,12 +704,12 @@ export const agentNavigation = $state({ mode: 'kurlo' as AgentMode, detailsOpen:
 
 const workspaceModes = new SvelteMap<string, AgentMode>();
 
-export function syncAgentWorkspace(workspaceId: string, collections: string[], environments: string[], activeEnvironment: string) {
+export function syncAgentWorkspace(workspaceId: string, collections: AgentContextOption[], environments: AgentContextOption[], activeEnvironmentId: string) {
   if (agentStore.workspaceId !== workspaceId) {
     if (agentStore.workspaceId) workspaceModes.set(agentStore.workspaceId, agentNavigation.mode);
     agentNavigation.mode = workspaceModes.get(workspaceId) ?? agentNavigation.mode;
   }
-  for (const store of [agentStore, codexAgentStore, claudeAgentStore]) store.syncWorkspaceSelection(workspaceId, collections, environments, activeEnvironment);
+  for (const store of [agentStore, codexAgentStore, claudeAgentStore]) store.syncWorkspaceSelection(workspaceId, collections, environments, activeEnvironmentId);
 }
 
 export function toggleAgentDetails() {
@@ -728,8 +735,8 @@ export function switchAgent(mode: AgentMode) {
     to.newChat();
     if (from.draft) to.draft = from.draft;
     from.draft = '';
-    to.collection = from.collection;
-    to.environment = from.environment;
+    to.collectionId = from.collectionId;
+    to.environmentId = from.environmentId;
   }
   agentNavigation.mode = mode;
 }

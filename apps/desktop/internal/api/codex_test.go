@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -96,6 +97,19 @@ func init() {
 				event("item/started", map[string]any{"threadId": "thread-1", "turnId": "turn-1", "item": map[string]any{"id": "compact-1", "type": "contextCompaction"}})
 			}
 			if os.Getenv("KURLO_CODEX_HANG") == "1" {
+				continue
+			}
+			if os.Getenv("KURLO_CODEX_RETRY") == "1" {
+				event("error", map[string]any{"threadId": "thread-1", "turnId": "turn-1", "willRetry": true, "error": map[string]any{"message": "Reconnecting... 1/5"}})
+				time.Sleep(300 * time.Millisecond)
+				event("item/agentMessage/delta", map[string]any{"threadId": "thread-1", "turnId": "turn-1", "itemId": "answer-1", "delta": "Back."})
+				event("item/completed", map[string]any{"threadId": "thread-1", "turnId": "turn-1", "item": map[string]any{"id": "answer-1", "type": "agentMessage", "text": "Back."}})
+				event("turn/completed", map[string]any{"threadId": "thread-1", "turn": map[string]any{"id": "turn-1", "status": "completed"}})
+				continue
+			}
+			if os.Getenv("KURLO_CODEX_FAIL") == "1" {
+				event("error", map[string]any{"threadId": "thread-1", "turnId": "turn-1", "willRetry": false, "error": map[string]any{"message": "Selected model is at capacity."}})
+				event("turn/completed", map[string]any{"threadId": "thread-1", "turn": map[string]any{"id": "turn-1", "status": "failed"}})
 				continue
 			}
 			send(map[string]any{"id": "tool-1", "method": "item/tool/call", "params": map[string]any{"threadId": "thread-1", "turnId": "turn-1", "callId": "call-1", "tool": "set_variable", "arguments": map[string]any{"environment": "Local", "key": "region", "value": "eu"}}})
@@ -514,5 +528,38 @@ func TestCodexLimitsAreOptionalAndKeepSeparateQuotaWindows(t *testing.T) {
 	status = app.CodexStatus(path)
 	if status.Error != "" || len(status.Models) == 0 || len(status.RateLimits) != 0 {
 		t.Fatalf("missing rate limits blocked models: %+v", status)
+	}
+}
+
+func TestCodexWaitsForItsOwnRetryAndShowsIt(t *testing.T) {
+	app, _ := setupCodexTest(t)
+	t.Setenv("KURLO_CODEX_RETRY", "1")
+	app.agentRuntime().codexIdleTimeout = 100 * time.Millisecond
+	var mu sync.Mutex
+	retries := []map[string]any{}
+	app.agentEmit = func(name string, payload any) {
+		if name == "agent:retry" {
+			mu.Lock()
+			retries = append(retries, payload.(map[string]any))
+			mu.Unlock()
+		}
+	}
+	result := app.SendAgentMessage(model.AgentSendInput{Driver: "codex", Text: "Hello"})
+	if result.Error != "" || result.Text != "Back." {
+		t.Fatalf("turn: %+v", result)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(retries) != 2 || retries[0]["active"] != true || retries[0]["message"] != "Reconnecting... 1/5" || retries[1]["active"] != false {
+		t.Fatalf("retry events: %+v", retries)
+	}
+}
+
+func TestCodexReportsTheErrorOfAFailedTurn(t *testing.T) {
+	app, _ := setupCodexTest(t)
+	t.Setenv("KURLO_CODEX_FAIL", "1")
+	result := app.SendAgentMessage(model.AgentSendInput{Driver: "codex", Text: "Hello"})
+	if result.Error != "Selected model is at capacity." {
+		t.Fatalf("error: %q", result.Error)
 	}
 }

@@ -408,7 +408,7 @@ func (s *mcpServer) toolCheckOpenAPISync(ctx context.Context, arguments json.Raw
 		}
 		ws = ws.forRequest(cliSavedRequest{CollectionID: collection.ID})
 		for _, env := range ws.environments {
-			if env.Name == envName && env.Protected {
+			if env.Protected && (env.ID == envName || strings.EqualFold(strings.TrimSpace(env.Name), envName)) {
 				return nil, fmt.Errorf("environment %q is protected; ask the user to check the spec in Kurlo", envName)
 			}
 		}

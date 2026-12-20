@@ -94,6 +94,62 @@ func countingServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 	return server, &hits
 }
 
+func TestAgentContextDistinguishesCollectionsAndEnvironmentsWithTheSameName(t *testing.T) {
+	useTempConfigDir(t, t.TempDir())
+	server, hits := countingServer(t)
+	root := agentTestWorkspace(t, "http://127.0.0.1:1")
+	st, err := loadMCPStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.collections = append(st.collections, map[string]any{"id": "col-two", "workspaceId": "ws-demo", "name": "Smoke", "filesystemName": "Smoke-2"})
+	st.requests = append(st.requests, map[string]any{
+		"id": "req-two", "collectionId": "col-two", "collection": "Smoke", "name": "Second",
+		"requestType": "http", "method": "GET", "url": "{{baseUrl}}/second",
+	})
+	st.environments[0]["protected"] = true
+	st.environments = append(st.environments, map[string]any{
+		"id": "env-two", "workspaceId": "ws-demo", "name": "Local", "filesystemName": "Local-2",
+		"values": []any{map[string]any{"id": 1, "key": "baseUrl", "value": server.URL, "enabled": true}},
+	})
+	if err := st.save(); err != nil {
+		t.Fatal(err)
+	}
+	chat := model.AgentChat{ID: "duplicate-chat", WorkspaceID: "ws-demo", Collection: "col-two", Environment: "env-two"}
+	bridge := NewApp().agentRuntime().bridge(chat, root)
+	bridge.approve = (&agentApprovalLog{decisions: []string{model.AgentApprovalAllow, model.AgentApprovalAllow}}).approver()
+	prompt := agentSystemPrompt(bridge.server, chat)
+	for _, want := range []string{"collection Smoke (use collection ID col-two", "environment Local (use environment ID env-two"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("missing %q in prompt: %s", want, prompt)
+		}
+	}
+	args := map[string]any{"collection": chat.Collection}
+	if text, failed := agentBridgeCall(t, bridge, "list_requests", args); failed || !strings.Contains(text, "req-two") || strings.Contains(text, "req-ok") {
+		t.Fatalf("list_requests = %s", text)
+	}
+	if text, failed := agentBridgeCall(t, bridge, "run_collection", args); failed || hits.Load() != 1 || !strings.Contains(text, "Second") {
+		t.Fatalf("run_collection = %s, hits = %d", text, hits.Load())
+	}
+	if text, failed := agentBridgeCall(t, bridge, "run_request", map[string]any{"request": "req-two", "environment": "env-local"}); !failed || !strings.Contains(text, "protected") || hits.Load() != 1 {
+		t.Fatalf("protected environment = %s, hits = %d", text, hits.Load())
+	}
+	if text, failed := agentBridgeCall(t, bridge, "set_variable", map[string]any{"key": "region", "value": "eu"}); failed {
+		t.Fatalf("set_variable = %s", text)
+	}
+	saved, err := loadMCPStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := mcpFindByName(saved.environments, chat.Environment, "environment")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row, ok := rawEnvironmentRow(env, "region"); !ok || row["value"] != "eu" {
+		t.Fatalf("selected environment did not receive the variable: %v", row)
+	}
+}
+
 func TestAgentPolicyAsksOnlyForUnsafeMethodsAndWrites(t *testing.T) {
 	useTempConfigDir(t, t.TempDir())
 	root := agentTestWorkspace(t, "http://127.0.0.1:1")

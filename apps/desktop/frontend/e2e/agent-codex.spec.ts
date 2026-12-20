@@ -455,3 +455,86 @@ test('keeps the running Codex chat visible after a disconnected status refresh',
   await page.evaluate(() => (window.__kurloE2E as unknown as { finishLongTurn: () => void }).finishLongTurn());
   await expect(stop).toHaveCount(0);
 });
+
+test('returns to the bottom of a running chat after visiting another chat', async ({ page }) => {
+  await installLongAgentHistory(page);
+  const chat = page.locator('.agent-main > .agent-chat');
+  const composer = page.getByRole('textbox', { name: 'Message the agent' });
+  await composer.fill('Think about the orders');
+  await composer.press('Enter');
+  await expect.poll(() => page.evaluate(() => Boolean((window.__kurloE2E as unknown as Record<string, unknown>).longInput))).toBe(true);
+  await page.locator('.agent-sidebar').getByRole('button', { name: /Small chat/ }).click();
+  await expect(page.locator('.agent-text')).toHaveText('Small answer');
+  await page.locator('.agent-sidebar').getByRole('button', { name: /Ten thousand exchanges/ }).click();
+  await expect(page.locator('.agent-user').last()).toHaveText('Think about the orders');
+  const gap = () => chat.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight);
+  await expect.poll(gap).toBeLessThan(48);
+  await page.waitForTimeout(400);
+  expect(await gap()).toBeLessThan(48);
+  const requests = await page.evaluate(() => (window.__kurloE2E as unknown as { historyRequests: Array<{ before: number }> }).historyRequests.map(request => request.before));
+  expect(requests.filter(before => before >= 0)).toEqual([]);
+  await page.evaluate(() => { (window.__kurloE2E as unknown as { finishLongTurn: () => void }).finishLongTurn(); });
+  await expect(page.locator('.agent-text').last()).toContainText('New answer finished');
+  await expect.poll(gap).toBeLessThan(48);
+});
+
+test('keeps a short running chat at the bottom after visiting another chat', async ({ page }, testInfo) => {
+  await installKurloBridge(page);
+  await page.addInitScript(() => {
+    const app = (window as E2EWindow).go!.api!.App as Record<string, unknown>;
+    const e2e = window.__kurloE2E as unknown as Record<string, unknown>;
+    const usage = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
+    const base = { workspaceId: 'workspace-e2e', driver: 'codex', model: 'test-model', collection: '', environment: '', createdAt: Date.now(), updatedAt: Date.now(), usage, allowedTools: [] };
+    const answer = Array.from({ length: 14 }, (_, index) => `- **Point ${index}** — a longer explanation of what the agent can do here.`).join('\n');
+    const chats: Record<string, Record<string, unknown>> = {
+      running: { ...base, id: 'running', title: 'Running chat', messages: [{ role: 'user', blocks: [{ type: 'text', text: 'What can you do?' }] }, { role: 'assistant', blocks: [{ type: 'text', text: `Hello!\n\n${answer}\n\nTry it.` }] }] },
+      other: { ...base, id: 'other', title: 'Other chat', messages: [{ role: 'user', blocks: [{ type: 'text', text: 'Other question' }] }, { role: 'assistant', blocks: [{ type: 'text', text: 'Other answer' }] }] },
+    };
+    app.AiConnections = async () => ({ connections: [] });
+    app.CodexStatus = async () => ({ installed: true, connected: true, authenticated: true, path: '/test/codex', model: 'test-model', models: [{ id: 'test-model', name: 'Test model' }] });
+    app.AgentChats = async () => Object.values(chats).map(({ messages: _, ...chat }) => chat);
+    app.AgentPendingApprovals = async () => [];
+    app.AgentChat = async (id: string) => structuredClone(chats[id]);
+    app.AgentChatPage = async (id: string) => structuredClone(chats[id]);
+    app.SendAgentMessage = async (input: Record<string, string>) => {
+      e2e.runningInput = input;
+      await new Promise<void>(resolve => { e2e.finishRunning = resolve; });
+      const added = [{ role: 'user', blocks: [{ type: 'text', text: input.text }] }, { role: 'assistant', blocks: [{ type: 'text', text: 'Still here' }] }];
+      (chats.running.messages as unknown[]).push(...added);
+      return { chat: structuredClone(chats.running), messages: added, steps: [], text: 'Still here', usage, hasUsage: true, warnings: [] };
+    };
+  });
+  await page.setViewportSize({ width: 1100, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  const sidebar = page.locator('.agent-sidebar');
+  await sidebar.getByRole('button', { name: /Running chat/ }).click();
+  await expect(page.locator('.agent-text').last()).toContainText('Try it.');
+  const composer = page.getByRole('textbox', { name: 'Message the agent' });
+  await composer.fill('Are you there?');
+  await composer.press('Enter');
+  await expect.poll(() => page.evaluate(() => Boolean((window.__kurloE2E as unknown as Record<string, unknown>).runningInput))).toBe(true);
+  const chat = page.locator('.agent-main > .agent-chat');
+  const gap = () => chat.evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight);
+  await expect.poll(gap).toBeLessThan(48);
+  await sidebar.getByRole('button', { name: /Other chat/ }).click();
+  await expect(page.locator('.agent-text')).toHaveText('Other answer');
+  await sidebar.getByRole('button', { name: /Running chat/ }).click();
+  await expect(page.locator('.agent-user').last()).toHaveText('Are you there?');
+  await expect.poll(gap).toBeLessThan(48);
+  await page.waitForTimeout(400);
+  expect(await gap()).toBeLessThan(48);
+  const emitRetry = (active: boolean) => page.evaluate(active => {
+    const e2e = window.__kurloE2E as unknown as { emit: (name: string, payload: unknown) => void; runningInput: { turnId: string } };
+    e2e.emit('agent:retry', { chatId: 'running', turnId: e2e.runningInput.turnId, active, message: 'Reconnecting... 1/5' });
+  }, active);
+  await emitRetry(true);
+  const retry = page.locator('.agent-composer').getByRole('status');
+  await expect(retry).toHaveText('The provider is busy. Codex will retry on its own.');
+  await reviewShot(page, { path: join(tmpdir(), `kurlo-codex-retry-${testInfo.project.name}.png`), animations: 'disabled' });
+  await emitRetry(false);
+  await expect(retry).toHaveCount(0);
+  await page.evaluate(() => { (window.__kurloE2E as unknown as { finishRunning: () => void }).finishRunning(); });
+  await expect(page.locator('.agent-text').last()).toContainText('Still here');
+  await expect.poll(gap).toBeLessThan(48);
+});

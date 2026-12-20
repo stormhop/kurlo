@@ -15,6 +15,7 @@
   let programmedScroll: number | null = null;
   let lastFollow: boolean | null = null;
   let settled = false;
+  const DRIFT = 2;
 
   $effect(() => {
     if (settled || !items.length) return;
@@ -68,19 +69,38 @@
   $effect(() => {
     const target = scroller;
     if (!target || !list) return;
-    const observer = new ResizeObserver(() => viewport());
-    observer.observe(target);
+    const stick = () => {
+      if (!follow || target.scrollTop < observedScrollTop - DRIFT) return;
+      if (target.scrollTop >= target.scrollHeight - target.clientHeight - 0.5) return;
+      target.scrollTop = target.scrollHeight;
+      observedScrollTop = target.scrollTop;
+      programmedScroll = observedScrollTop;
+    };
+    const observer = new ResizeObserver(() => {
+      stick();
+      viewport();
+    });
+    const watch = () => {
+      observer.disconnect();
+      observer.observe(target);
+      for (const child of target.children) observer.observe(child);
+    };
+    const children = new MutationObserver(watch);
+    children.observe(target, { childList: true });
+    watch();
     observedScrollTop = target.scrollTop;
     const scroll = () => {
+      const drift = follow && Math.abs(target.scrollTop - observedScrollTop) <= DRIFT;
+      const own = drift || (programmedScroll !== null && Math.abs(target.scrollTop - programmedScroll) < 1);
       observedScrollTop = target.scrollTop;
-      const own = programmedScroll !== null && Math.abs(target.scrollTop - programmedScroll) < 1;
       programmedScroll = null;
+      if (drift) stick();
       viewport(!own);
       if (!own) onScroll();
     };
     target.addEventListener('scroll', scroll, { passive: true });
     untrack(viewport);
-    return () => { observer.disconnect(); target.removeEventListener('scroll', scroll); };
+    return () => { observer.disconnect(); children.disconnect(); target.removeEventListener('scroll', scroll); };
   });
 
   $effect(() => {
@@ -92,7 +112,7 @@
     lastFollow = follow;
     if (!target || !list) return;
     untrack(() => {
-      if ((wasFollowing && !follow) || target.scrollTop < observedScrollTop - 0.5) return;
+      if ((wasFollowing && !follow) || target.scrollTop < observedScrollTop - DRIFT) return;
       if (follow) target.scrollTop = target.scrollHeight;
       else if (saved) {
         const index = current.findIndex(item => item.id === saved.id);

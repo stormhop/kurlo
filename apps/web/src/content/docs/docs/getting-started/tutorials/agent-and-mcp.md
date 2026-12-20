@@ -3,9 +3,9 @@ title: "Cover an endpoint with Agent mode or MCP"
 description: "Connect an AI model inside Kurlo or wire Claude Code and Cursor through kurlo mcp to create requests, run them, and add tests."
 ---
 
-By the end of this tutorial, an AI assistant reads your source code and workspace, adds a request with tests for an endpoint, runs it against a safe environment, and leaves clean YAML ready to commit. It takes about ten minutes.
+By the end of this tutorial, an AI assistant reads your API definition and workspace, adds a request with tests for an endpoint, runs it against a safe environment, and leaves clean YAML ready to commit. It takes about ten minutes.
 
-You will need a Kurlo workspace with a running local or staging API, plus either an AI connection (OpenRouter, API key, Ollama, LM Studio, Claude Code, or Codex) or an external MCP client.
+You will need a Kurlo workspace with a running local or staging API, plus either an AI connection (OpenRouter, RouterAI, API key, Ollama, LM Studio, Claude Code, or Codex) or an external MCP client.
 
 ## 1. Protect production and mark a sandbox
 
@@ -19,11 +19,11 @@ Secrets always reach your API while staying masked as `[secret]` in everything t
 ## 2. Option A: Work inside Kurlo with Agent mode
 
 1. Open **Agent** in the activity bar and connect a model in **Settings → AI**, or select your installed **Claude Code** or **Codex** CLI. See [Open the agent](/docs/guides/agent/start/) and [Local agents](/docs/guides/agent/local-agents/).
-2. Attach your API's source folder in the chat context so the agent can read routes and handlers without modifying your source files.
-3. Pick your collection and sandbox environment in the composer and ask:
+2. Drop your OpenAPI file into the message box or use [Attach file](/docs/guides/agent/context/).
+3. Pick your collection and sandbox environment in the message box. Ask the agent to cover an endpoint from your file.
 
 ```text
-Find POST /orders in the project folder, add a saved request to the Shop collection, run it, and add status and JSON schema tests.
+Find POST /orders in the attached OpenAPI file, add a saved request to the Shop collection, run it, and add status and JSON schema tests.
 ```
 
 4. Review each approval card: Agent mode shows the exact YAML diff before writing and waits for your approval on writes and non-`GET` calls outside a sandbox.

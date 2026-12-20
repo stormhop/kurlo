@@ -3,7 +3,9 @@ title: "Local agents"
 description: "Answer chats with Codex or Claude Code on their own accounts, or with any model through your own connection."
 ---
 
-The agent picker in the message box chooses who answers. **On this computer** lists installed coding agents that run with their own account, such as Codex, with their models. Effort has its own menu beside the picker. **Kurlo agent · any model** lists your model connections, such as OpenRouter or an API key. Both share one chat list.
+The agent picker in the message box chooses who answers. **On this computer** lists installed coding agents that run with their own account, such as Codex, with their models. Effort has its own menu beside the picker. **Kurlo agent · any model** lists your model connections, such as OpenRouter, RouterAI or an API key. Both share one chat list.
+
+Choose a connection in the upper list, then search its models by name or ID below. Press **Enter** to choose the first match, or use the arrow keys to highlight another model and press **Enter**. Press **Escape** to close the picker.
 
 To connect Codex:
 
@@ -18,7 +20,7 @@ Choose a Codex model in the agent picker, then use the separate **Effort** menu 
 
 ![A Codex conversation with the agent picker and plan limits below the message box](../../../../../assets/screenshots/agent-codex-chat.png)
 
-**Stop** cancels the active work and closes its process. The next message resumes the native Codex session. If that session is unavailable, Kurlo shows an error; start a new chat rather than silently losing the conversation. A chat stays with the agent it started on; to switch agent, start a new chat. In a new chat, switching agent keeps what you typed and the chosen collection and environment.
+When the model provider is overloaded, Codex waits and retries on its own; the chat shows **The provider is busy. Codex will retry on its own.** above the message box, and Kurlo keeps the turn running until the retry finishes. If Codex gives up, its own error appears in the chat. **Stop** cancels the active work and closes its process. The next message resumes the native Codex session. If that session is unavailable, Kurlo shows an error; start a new chat rather than silently losing the conversation. A chat stays with the agent it started on; to switch agent, start a new chat. In a new chat, switching agent keeps what you typed and the chosen collection and environment.
 
 **Manage connections** in the agent picker opens the connection settings. **Remove connection** stops active Codex work and removes the connection from Kurlo; it does not sign you out of Codex or delete its native sessions. The CLI manages its own credentials. Kurlo stores the executable path, default model and native session ID, not your subscription tokens. Codex also keeps its own conversation data in its profile, governed by its settings, separately from Kurlo's encrypted chat copy. Removing a chat in Kurlo does not delete that native copy.
 

@@ -7,7 +7,7 @@ You decide how much the agent may do on its own: only read, run requests, or als
 
 ## What it may do without asking
 
-**Approvals**, next to the model in the message box, sets how much the Kurlo agent asks in this chat:
+Open **Approvals** in the message box to choose when the Kurlo agent asks for confirmation. In the compact message box, click the shield on the left. (unreleased)
 
 - **Ask always.** Only reading runs on its own. Every request, even a `GET`, and every change waits for you.
 - **Ask for changes.** The default, as in the table below.

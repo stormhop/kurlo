@@ -691,6 +691,11 @@ func resolveGlobals(opts cliOptions) (map[string]string, error) {
 
 func findEnvironment(environments []cliEnvironment, name string) (cliEnvironment, bool) {
 	for _, env := range environments {
+		if env.ID != "" && env.ID == name {
+			return env, true
+		}
+	}
+	for _, env := range environments {
 		if strings.EqualFold(strings.TrimSpace(env.Name), strings.TrimSpace(name)) {
 			return env, true
 		}
@@ -710,6 +715,9 @@ func findEnvironmentForWorkspace(environments []cliEnvironment, name, workspaceI
 	for _, env := range environments {
 		if env.WorkspaceID != workspaceID {
 			continue
+		}
+		if env.ID != "" && env.ID == name {
+			return env, nil
 		}
 		if strings.EqualFold(strings.TrimSpace(env.Name), strings.TrimSpace(name)) {
 			matches = append(matches, env)

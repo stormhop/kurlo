@@ -1,5 +1,6 @@
 import type { E2EWindow } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
+import { applyTheme } from './support/contrast';
 import { clickTabClose, collectionRow } from './support/actions';
 
 import { agentStore, connection, installAgentBridge } from './support/agent';
@@ -33,10 +34,10 @@ test.describe("Agent", () => {
     });
     await installAgentBridge(page, [connection]);
     await page.goto('/');
-    const assertColor = async (element: Locator, token: string) => {
-      const dot = element.locator('.env-color-dot');
-      await expect(dot).toBeVisible();
-      const actual = await dot.evaluate(node => getComputedStyle(node).backgroundColor);
+    const assertColor = async (element: Locator, token: string, icon = false) => {
+      const marker = element.locator(icon ? 'svg' : '.env-color-dot');
+      await expect(marker).toBeVisible();
+      const actual = await marker.evaluate(node => node.matches('svg') ? getComputedStyle(node).color : getComputedStyle(node).backgroundColor);
       const expected = await page.evaluate(token => {
         const probe = document.createElement('span');
         probe.style.backgroundColor = `var(--${token})`;
@@ -53,25 +54,21 @@ test.describe("Agent", () => {
     await agentEnvironment.click();
     await assertColor(page.getByRole('option', { name: 'Local', exact: true }), 'danger');
     await page.getByRole('option', { name: 'Local', exact: true }).click();
-    await assertColor(agentEnvironment, 'danger');
-    await expect(agentEnvironment).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await assertColor(agentEnvironment, 'danger', true);
     await page.setViewportSize({ width: 640, height: 480 });
-    const environmentChip = agentEnvironment.locator('..').locator('..');
-    await expect(environmentChip).toHaveClass(/compact/);
-    await expect(environmentChip.locator('.agent-composer-chip-icon')).toHaveCSS('color', await agentEnvironment.locator('.env-color-dot').evaluate(node => getComputedStyle(node).backgroundColor));
+    await assertColor(agentEnvironment, 'danger', true);
     await reviewShot(page, { path: join(tmpdir(), `kurlo-environment-agent-compact-${testInfo.project.name}.png`), animations: 'disabled' });
     await page.setViewportSize({ width: 1280, height: 720 });
     await reviewShot(page, { path: join(tmpdir(), `kurlo-environment-agent-${testInfo.project.name}.png`), animations: 'disabled' });
     await agentEnvironment.click();
     await page.getByRole('option', { name: stagingName, exact: true }).click();
-    await assertColor(agentEnvironment, 'info');
+    await assertColor(agentEnvironment, 'info', true);
     await agentEnvironment.click();
     await page.getByRole('option', { name: 'Plain', exact: true }).click();
-    await expect(agentEnvironment).not.toHaveClass(/env-colored/);
-    await expect(agentEnvironment.locator('.env-color-dot')).toHaveCount(0);
+    await expect(agentEnvironment.locator('svg')).toHaveClass(/chosen/);
     await agentEnvironment.click();
     await page.getByRole('option', { name: 'No environment', exact: true }).click();
-    await expect(agentEnvironment).not.toHaveClass(/env-colored/);
+    await expect(agentEnvironment.locator('svg')).not.toHaveClass(/chosen/);
 
     await page.getByRole('button', { name: 'Collections', exact: true }).click();
     await collectionRow(page, 'Shop API').getByLabel('Collection menu').click();
@@ -174,13 +171,15 @@ test.describe("Agent", () => {
       for (const size of [{ width: 1120, height: 640 }, { width: 900, height: 540 }, { width: 760, height: 480 }, { width: 640, height: 420 }]) {
         await page.setViewportSize(size);
         await assertFits(main, '.agent-composer-box, .agent-composer-bar button, .agent-composer-bar .agent-picker-trigger');
-        const compactChip = main.locator('.agent-composer-chip.compact').first();
-        if (await compactChip.count()) {
-          await compactChip.hover();
-          await expect(compactChip.locator('.agent-composer-chip-icon')).toBeVisible();
-          expect(await compactChip.evaluate(chip => getComputedStyle(chip.querySelector('.agent-composer-chip-icon')!).zIndex)).toBe('1');
-          await reviewShot(compactChip, { path: join(tmpdir(), `kurlo-chip-hover-${driver || 'kurlo'}-${size.width}.png`) });
-        }
+        const collection = main.getByRole('button', { name: /^Collection:/ });
+        await collection.hover();
+        await expect(collection.getByRole('tooltip')).toHaveText(`Collection: ${collectionName}`);
+        await expect(collection.getByRole('tooltip')).toBeVisible();
+        await assertFits(main, '[aria-label^="Collection:"] .agent-hint');
+        await collection.click();
+        await assertFits(main, '.app-select-menu');
+        await expect(main.getByRole('option', { name: collectionName })).toHaveAttribute('aria-selected', 'true');
+        await page.keyboard.press('Escape');
         const actionOverlap = await main.locator('.agent-composer-actions').evaluate(element => {
           const buttons = [...element.querySelectorAll<HTMLButtonElement>('.agent-picker-trigger, .agent-effort .app-select-trigger, .agent-send')].map(button => button.getBoundingClientRect());
           return buttons.slice(1).some((button, index) => button.left < buttons[index].right - 1);
@@ -192,12 +191,12 @@ test.describe("Agent", () => {
           return left.some(a => right.some(b => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
         });
         expect(barOverlap).toBe(false);
-        const squeezed = await main.locator('.agent-composer-chip').evaluateAll(chips => chips.filter(chip => {
-          if (chip.classList.contains('compact')) return chip.querySelector('.agent-composer-chip-icon')!.getBoundingClientRect().width === 0;
-          const label = chip.querySelector<HTMLElement>('.app-select-trigger > span')!;
-          return chip.getBoundingClientRect().width < Number.parseFloat(getComputedStyle(chip).maxWidth) - 1 && label.scrollWidth > label.clientWidth + 1;
-        }).length);
-        expect(squeezed).toBe(0);
+        const contextButtons = main.locator('.agent-composer-context .app-select-trigger');
+        await expect(contextButtons).toHaveCount(driver ? 2 : 3);
+        expect(await contextButtons.evaluateAll(buttons => buttons.every(button => {
+          const box = button.getBoundingClientRect();
+          return box.height === box.width && button.querySelector('svg')!.getBoundingClientRect().width > 0;
+        }))).toBe(true);
         const overflow = await main.evaluate(element => element.scrollWidth - element.clientWidth);
         expect(overflow).toBeLessThanOrEqual(1);
         expect(await workspace.locator('.agent-chat').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
@@ -455,6 +454,12 @@ test.describe("Agent", () => {
     await page.getByRole('button', { name: 'Agent', exact: true }).click();
     await page.locator('.agent-sidebar').getByRole('button', { name: /Orders API/ }).click();
     await expect(page.getByText('Added a test for status 200.')).toBeVisible();
+    const chatType = await page.evaluate(() => {
+      const size = (selector: string) => getComputedStyle(document.querySelector(selector) as Element).fontSize;
+      return { answer: size('.agent-text .md'), user: size('.agent-user'), composer: size('.agent-input') };
+    });
+    expect(chatType.answer).toBe(chatType.composer);
+    expect(chatType.user).toBe(chatType.composer);
     if (!(await page.getByRole('complementary', { name: 'Chat details' }).isVisible())) await page.getByRole('button', { name: 'Toggle chat details' }).click();
     const history = page.getByRole('region', { name: 'History' });
     await expect(history.getByRole('button', { name: /^History/ })).toContainText('4 messages');
@@ -537,9 +542,11 @@ test.describe("Agent", () => {
       if (width === 840 || width === 760) await reviewShot(page.locator('.agent-composer'), { path: join(tmpdir(), `kurlo-composer-${width}-${testInfo.project.name}.png`) });
     }
     await page.setViewportSize({ width: 1280, height: 700 });
-    await expect(main.locator('.agent-composer-chip.compact')).toHaveCount(0);
-    await expect(main.getByRole('button', { name: /^Collection:/ })).toContainText('Any collection');
-    await expect(main.getByRole('button', { name: /^Approvals:/ })).toContainText('Ask for changes');
+    const context = main.locator('.agent-composer-context');
+    await expect(context.getByRole('button').first()).toHaveAccessibleName('Attach file');
+    await expect(context.getByRole('button', { name: 'Collection: Any collection' })).toBeVisible();
+    await expect(context.getByRole('button', { name: 'Approvals: Ask for changes' })).toBeVisible();
+    await expect(context.locator('.app-select-chevron')).toHaveCount(0);
     await page.setViewportSize({ width: 900, height: 700 });
     await reviewShot(page.locator('.agent-composer'), { path: join(tmpdir(), `kurlo-composer-mode-${testInfo.project.name}.png`) });
   });
@@ -726,6 +733,91 @@ test.describe("Agent", () => {
     });
   }
 
+  test('picks duplicate names in the agent composer and clears mouse highlights', async ({ page }, testInfo) => {
+    await installKurloBridge(page, '', 'browser/e2e', false, {
+      ...agentStore,
+      collections: [
+        ...agentStore.collections,
+        { ...agentStore.collections[0], id: 'col-copy' },
+        ...Array.from({ length: 10 }, (_, index) => ({ id: `col-${index}`, name: `Service ${index}`, workspaceId: 'workspace-e2e' })),
+      ],
+      environments: [...agentStore.environments, { ...agentStore.environments[0], id: 'env-copy', color: 'blue' }],
+    });
+    await installAgentBridge(page, [{ ...connection, model: 'anthropic/claude-opus-5.5' }]);
+    await page.setViewportSize({ width: 1044, height: 720 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Agent', exact: true }).click();
+    const box = page.locator('.agent-composer-box');
+    const input = box.getByRole('textbox', { name: 'Message the agent' });
+    const collection = box.getByRole('button', { name: /^Collection:/ });
+    const environment = box.getByRole('button', { name: /^Environment:/ });
+    const approvals = box.getByRole('button', { name: /^Approvals:/ });
+    await applyTheme(page, 'dark', 'nord');
+    await reviewShot(page.locator('.agent-composer'), { path: join(tmpdir(), `kurlo-agent-compact-${testInfo.project.name}.png`) });
+    const border = await box.evaluate(node => getComputedStyle(node).borderColor);
+    const checkHint = async (button: Locator) => {
+      await button.hover();
+      await expect(button.getByRole('tooltip')).toBeVisible();
+      await expect(button.getByRole('tooltip')).toHaveText((await button.getAttribute('aria-label'))!);
+      if (button === collection) await reviewShot(page, { path: join(tmpdir(), `kurlo-agent-compact-hover-${testInfo.project.name}.png`) });
+      await page.mouse.move(10, 10);
+      await expect(button.getByRole('tooltip')).toBeHidden();
+      await expect(button).toHaveCSS('box-shadow', 'none');
+      await expect(button).toHaveCSS('outline-style', 'none');
+      await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(box).toHaveCSS('border-color', border);
+    };
+    await input.fill('Check my shop');
+    await collection.click();
+    await expect(box.getByRole('option')).toHaveCount(13);
+    await box.getByRole('searchbox').fill('Shop API');
+    await expect(box.getByRole('option')).toHaveCount(2);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-collections-${testInfo.project.name}.png`), animations: 'disabled' });
+    await box.getByRole('option', { name: 'Shop API (2)' }).click();
+    await expect(collection).toHaveAccessibleName('Collection: Shop API (2)');
+    await checkHint(collection);
+    await environment.click();
+    await box.getByRole('option', { name: 'Local (2)' }).click();
+    await expect(environment).toHaveAccessibleName('Environment: Local (2)');
+    await checkHint(environment);
+    await approvals.click();
+    await expect(box.getByRole('option', { name: 'Ask for changes' })).toHaveAttribute('aria-selected', 'true');
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-agent-compact-approvals-${testInfo.project.name}.png`) });
+    await box.getByRole('option', { name: 'Ask always' }).click();
+    await checkHint(approvals);
+    await expect(input).toHaveValue('Check my shop');
+    await collection.click();
+    await collection.click();
+    await expect(box.getByRole('listbox')).toHaveCount(0);
+    await checkHint(collection);
+    await box.getByRole('button', { name: 'Templates' }).click();
+    await expect(box.getByRole('menu')).toBeVisible();
+    await environment.click();
+    await expect(box.getByRole('menu')).toHaveCount(0);
+    await expect(box.getByRole('listbox')).toBeVisible();
+    await environment.click();
+    await expect(box.getByRole('listbox')).toHaveCount(0);
+    await box.getByRole('button', { name: 'Templates' }).click();
+    await expect(box.getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(input).toBeFocused();
+    await expect(box.getByRole('tooltip')).toHaveCount(0);
+    await input.fill('Check my shop');
+    await input.press(tabKey(testInfo.project.name));
+    await page.keyboard.press(tabKey(testInfo.project.name));
+    await expect(collection).toBeFocused();
+    await expect(collection).not.toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('ArrowDown');
+    await expect(box.getByRole('option', { name: 'Shop API (2)' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(collection).toBeFocused();
+    await expect(box.getByRole('listbox')).toHaveCount(0);
+    await input.press('Enter');
+    await expect(page.locator('.agent-approval')).toBeVisible();
+    const sent = await page.evaluate(() => (window.__kurloE2E as unknown as { agentSent: unknown[] }).agentSent);
+    expect(sent[0]).toMatchObject({ collection: 'col-copy', environment: 'env-copy', mode: 'ask' });
+  });
+
   test('keeps agent collection and environment choices inside their workspace', async ({ page }, testInfo) => {
     await installKurloBridge(page, '', 'browser/e2e', false, {
       ...agentStore,
@@ -749,7 +841,7 @@ test.describe("Agent", () => {
     await expect(environment).toHaveAccessibleName('Environment: No environment');
     await environment.click();
     await expect(page.getByRole('option', { name: 'Local', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('option', { name: /No environment/ }).locator('.app-select-check')).toBeHidden();
+    await expect(page.getByRole('option', { name: /No environment/ }).locator('.app-select-check svg')).toBeVisible();
     await page.getByRole('option', { name: 'Staging', exact: true }).click();
     await collection.click();
     await page.getByRole('option', { name: 'Other API', exact: true }).click();
@@ -907,23 +999,23 @@ test.describe("Agent", () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Agent', exact: true }).click();
     const cards = page.locator('.agent-onboarding-card');
-    await expect(cards).toHaveCount(4);
+    await expect(cards).toHaveCount(5);
     await zoomToMaximum(page);
     await cards.first().hover();
     await page.mouse.wheel(0, 800);
     await expectUnobstructed(cards.last());
     await cards.first().focus();
-    for (let i = 1; i < 4; i++) {
+    for (let i = 1; i < 5; i++) {
       await page.keyboard.press(tabKey(browserName));
       await expect(cards.nth(i)).toBeFocused();
     }
     await expectUnobstructed(cards.last());
     await expect(page.locator('.agent-workspace')).toBeInViewport({ ratio: 0.99 });
     await page.keyboard.press(`Shift+${tabKey(browserName)}`);
-    await expect(cards.nth(2)).toBeFocused();
+    await expect(cards.nth(3)).toBeFocused();
   });
 
-  test('offers four ways to connect a model when there is none', async ({ page }) => {
+  test('offers five ways to connect a model when there is none', async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
     await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
     await installAgentBridge(page, []);
@@ -932,7 +1024,7 @@ test.describe("Agent", () => {
     await page.getByRole('button', { name: 'Agent', exact: true }).click();
     const onboarding = page.locator('.agent-onboarding');
     await expect(onboarding).toBeVisible();
-    await expect(onboarding.locator('.agent-onboarding-card')).toHaveCount(4);
+    await expect(onboarding.locator('.agent-onboarding-card')).toHaveCount(5);
     await expect(page.locator('.agent-chat-new')).toHaveCount(0);
     await expect(page.locator('.agent-sidebar').getByRole('button', { name: 'New chat' })).toBeDisabled();
     await captureDocsScreenshot(page, 'agent-onboarding');
@@ -981,7 +1073,7 @@ for (const connected of [true, false]) {
       await expect(input).toHaveValue('Draft while connections are checked');
     } else {
       await expect(page.getByRole('heading', { name: 'Connect a model to start' })).toBeVisible();
-      await expect(page.locator('.agent-onboarding-card')).toHaveCount(4);
+      await expect(page.locator('.agent-onboarding-card')).toHaveCount(5);
     }
   });
 }
