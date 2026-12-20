@@ -16,26 +16,32 @@ shorter.
 
 ### Added
 
+- [Connect RouterAI](/docs/guides/settings/ai/#ai) in your browser, pick a model for the agent or AI requests and see chat costs in rubles. Settings and model pickers now show provider logos.
 - The [Windows installer and uninstaller](/docs/getting-started/installation/windows/) follow your system theme. Choose the folder and desktop shortcut or retry a failed WebView2 installation. Uninstalling keeps your workspaces and settings.
 - Install the [signed and notarized macOS app](/docs/getting-started/installation/macos/) without a Gatekeeper exception. Automatic updates include the same notarized app.
 - The [Postman import report](/docs/guides/import-export/postman/#check-the-import-report) recognizes Vault keys with escaped quotes or backslashes and shows the import time in 24-hour format. Filter skipped items, unsupported script calls and settings without autocorrect. Issue counts and selected issues stay readable in every theme.
-- Link environment variables to [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by ID and field in the app and CI.
+- Find [Passwork](/docs/guides/environments/secret-managers/providers/#passwork) items by name or ID and link fields for use in the app and CI. The app shows item names and localized field labels and can renew the token pair automatically.
+- Resize columns in the [environment editor](/docs/guides/environments/manage/) by dragging a divider from any row or using the arrow keys. Kurlo remembers the widths per workspace.
 - Disable update checks centrally with `KURLO_DISABLE_UPDATES=1` or `policy.json` (`{"disableUpdates": true}`), or serve signed updates from an internal mirror, for [air-gapped and restricted networks](/docs/getting-started/installation/air-gapped/).
+- Add [API specs from a local folder](/docs/guides/openapi-sync/api-specs/#specs-from-a-url-a-file-or-a-folder): choose or drop it, and Kurlo lists every OpenAPI and Swagger file inside, subfolders included.
 - Trust a corporate CA for internal servers in [Settings → Certificates](/docs/guides/settings/certificates/) or for every user through `policy.json`.
 - [Verify downloads](/docs/getting-started/installation/verify/) by checksum and minisign signature with the release key from [kurlo.dev/minisign.pub](/minisign.pub); `SHA256SUMS.txt` is now signed too.
 
 ### Changed
 
+- The [agent message box](/docs/guides/agent/chat/) now has **+** for file attachments and compact icons for collection, environment and approvals. Hover to see your choices. Chats no longer connect to project folders. Chat messages use a smaller, softer text.
 - The [welcome screen](/docs/getting-started/first-request/) sends a pasted URL or cURL command straight away and hides the sidebar and the empty startup tab until you leave it. **Try an example** and **Let an agent help** sit next to **Import a collection**, which now lists AsyncAPI and WSDL, and `Esc` closes the screen.
 - Large workspaces use less memory and save faster during bulk writes, and [large text responses](/docs/guides/response-viewer/large-responses/) over 4 MB page directly from the backend in 512 KiB chunks with bounded response caching and faster search.
 - The collection import and export dialogs show a matching icon for each format and the direction of the transfer.
 - [Pre-request and test scripts](/docs/guides/scripting/tests/) start about ten times faster and use less memory per run.
 - [Parallel collection runs](/docs/guides/collection-runner/execution/#timing-and-parallelism) reuse up to 64 connections per host instead of reconnecting for most requests.
 - A proxy set in [Settings → Proxy](/docs/guides/settings/proxy/) now also covers AI connections, secret managers, API specs, MCP sign-in, OAuth 2.0 token calls and update checks. With the proxy **Off** they keep following the proxy environment variables.
-- [Settings → AI](/docs/guides/settings/ai/) shows Claude Code, Codex and the Kurlo agent as cards with their status, and each card opens its own page. Connections and MCP servers use compact lists with one **Add** menu, and model lists load ahead, fit the window and close on a second click.
+- [Settings → AI](/docs/guides/settings/ai/) shows Claude Code, Codex and the Kurlo agent as cards with their status, and each card opens its own page. Connections and MCP servers use compact lists with one **Add** menu, and model lists load ahead, fit the window and close on a second click. The model picker stays in place while you search and stops scrolling at the first and last models. The API key provider menu fits its longest option.
+- [Settings → Help & support](/docs/guides/settings/updates/#support-and-about) puts help first: report a bug, ask a question on GitHub Discussions, or copy diagnostics and open the log folder. Starring, Boosty and a one-time tip follow under **Support Kurlo**.
 
 ### Fixed
 
+- **Agent chat.** [Codex](/docs/guides/agent/local-agents/) says when the provider is busy and retries on its own instead of stopping the turn. Streamed replies appear sooner in chats and AI requests, prompts and replies use the same text size, and coming back to a [chat](/docs/guides/agent/chat/) with a running turn keeps it scrolled to the newest message. Agent menus list collections and environments with duplicate names separately, and choosing an option with the mouse clears the focus highlight. The agent picker stays clear of Chat details when switching providers, with search and **Manage connections** visible as you scroll. Removing an AI connection no longer flashes the model picker, and a failed removal can be retried in place.
 - The [GraphQL editor](/docs/guides/request-types/graphql/) stays usable at higher zoom. Narrow layouts keep the AI provider URL and [Code snippet](/docs/guides/code-generation/) controls clear of Send.
 - [Manage environments](/docs/guides/environments/manage/#switching-environments) with no environment in use lists your environments to open or compare instead of offering to create the first one.
 - Expanded Git diffs have more space. Git review and Edit YAML keep focus inside. Escape closes the theme, method and Send options menus. The environment switcher has a screen reader label even without a selection.

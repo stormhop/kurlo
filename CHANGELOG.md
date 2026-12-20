@@ -9,24 +9,30 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **RouterAI.** Connect RouterAI alongside OpenRouter in **Settings → AI → Kurlo agent**. Sign in through your browser, search the catalog for a model and use it in the agent or an AI request. Chat costs appear in rubles. AI requests can also use a separate RouterAI API key. Provider logos help you identify connections in Settings and the model pickers.
 - **New Windows installer and uninstaller.** Both follow your Windows theme, put the install folder and desktop shortcut on one screen, show file progress and retry a failed WebView2 installation. Uninstalling keeps your workspaces and settings.
 - **Signed macOS releases.** Kurlo and its disk image are signed with Developer ID and notarized by Apple, including the app delivered by automatic updates.
 - **Postman import report.** See what was saved or skipped after importing Postman v2 JSON or v3 folders, including Vault references, filter the issues and jump to the affected scripts, auth, settings and variables. The last report reopens in each workspace and copies as a summary without names or values.
-- **Passwork.** Link environment variables to a Passwork password, login or custom field by item ID, in the app and in CI.
+- **Passwork.** Find an item by name or ID and link its login, password or custom field to a variable for use in the app and CI. The app shows item names and localized field labels, and can renew your session with a saved refresh token.
+- **Environment columns.** Drag anywhere along a column divider or use the arrow keys to give long variable names, values and descriptions more space. Kurlo remembers the widths for each workspace on this device.
 - **Centralized update policy.** Turn off updates on managed machines with `KURLO_DISABLE_UPDATES=1` or `policy.json`, or serve them from an internal HTTPS mirror that passes the same checksum and signature checks. A new guide covers air-gapped networks.
 - **CA certificates.** Trust a corporate certificate authority in **Settings → Certificates**, `policy.json` or `KURLO_EXTRA_CA_CERTS` for requests, AI connections, secret managers, API specs and update checks.
+- **API specs from a folder.** Choose or drop a local folder in **Add API specs → File system**, or drop it onto **API specs**. Kurlo finds every OpenAPI and Swagger file in it and its subfolders, and adds the ones you tick as file specs.
 - **Release signature verification.** The public key is published at `kurlo.dev/minisign.pub`, and a signed `SHA256SUMS.txt` covers every release file.
 
 ### Changed
 
+- **Agent message box.** Use **+** on the left to attach files. Hover over the collection, environment and approval icons to see your choices, or click to change them. Chats no longer connect to project folders, including folders selected in older chats. The standalone MCP server still supports `--project-root`. Chat messages use the same text size as the rest of the app, and answers are slightly softer on the eyes.
 - **Welcome screen.** Paste a URL or a cURL command and press Enter to send your first request. **Try an example**, **Let an agent help** and **Import a collection** sit side by side, and `Esc` closes the screen.
-- **Settings → AI.** Claude Code, Codex and the Kurlo agent appear as cards with their status, and each opens its own page for sign-in, model, connections and MCP servers. Model lists load ahead and offer **Try again** when a provider fails.
+- **Settings → AI.** Claude Code, Codex and the Kurlo agent appear as cards with their status, and each opens its own page for sign-in, model, connections and MCP servers. Model lists load ahead and offer **Try again** when a provider fails. The model picker stays in place while you search and stops scrolling at the first and last models. The API key provider menu fits its longest option.
 - **Faster everyday work.** Large workspaces use less memory and save up to 6× faster, text responses over 4 MB stream in pages, scripts start about ten times faster, and parallel runs reuse up to 64 connections per host.
 - **One proxy for every connection.** The proxy from **Settings → Proxy** now also covers AI connections, secret managers, API specs, MCP sign-in, OAuth 2.0 token calls and update checks.
 - **Collection import and export.** The format picker shows the logos of supported apps and specifications and the direction of the transfer.
+- **Settings → Help & support.** The **Support** section is renamed **Help & support** and has two groups. **Help** holds **Report a bug**, which opens the bug report form, **Ask a question**, which opens GitHub Discussions, and **Diagnostics** with **Copy diagnostics** and **Open log folder** side by side. **Support Kurlo** lists starring on GitHub, Boosty and a one-time tip.
 
 ### Fixed
 
+- **Agent chat.** Codex says when the provider is busy and retries on its own instead of stopping the turn. Streamed replies appear sooner, prompts and replies share one text size, and coming back to a running chat keeps it scrolled to the newest message. Agent menus list collections and environments with the same name separately, the model picker stays inside the chat, and removing an AI connection no longer flashes the picker.
 - **Collection runner.** The runner sends exactly the list it shows, a data file that fails to load blocks **Run**, **Stop** ends the delay at once, skipped requests are counted as skipped, and the HTML report describes the run that actually happened.
 - **Unsaved edits and Git.** Pull, Stash, switching branches, discarding files and merges ask to save or discard edited requests first. The conflict resolver keeps your choices between files, and a late commit diff no longer replaces the one you selected.
 - **View state.** Switching tabs, requests or workspaces keeps filters, searches, scroll positions and drafts, and revealed tokens or reply drafts no longer leak into other items.
