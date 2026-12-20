@@ -67,7 +67,7 @@ get. [Secret managers guide](https://kurlo.dev/docs/guides/environments/secret-m
 ## Agent mode
 
 Ask in plain words and the agent runs your requests and collections, explains why a call failed, writes requests and
-tests and imports your specs, right inside Kurlo. Pick the Kurlo agent on your own model (OpenRouter, an API key, Ollama
+tests and imports your specs, right inside Kurlo. Pick the Kurlo agent on your own model (OpenRouter, RouterAI, an API key, Ollama
 or LM Studio), or connect the Claude Code or Codex you already use. Every change and every call other than `GET`, `HEAD`
 or `OPTIONS` waits for your approval, and the model never sees your secrets.
 
@@ -253,10 +253,10 @@ send.
   `kurlo load list|export|run` lists collection load tests, exports k6 scripts or runs local k6 with threshold results
   and reports
 
-**Agent mode** — pick the Kurlo agent on your own model (OpenRouter, an API key, or Ollama and LM Studio), or
+**Agent mode** — pick the Kurlo agent on your own model (OpenRouter, RouterAI, an API key, or Ollama and LM Studio), or
 connect the Claude Code and Codex CLIs you already use with their own accounts, and ask in plain words. The agent runs
-requests and collections, explains failures, writes requests and tests, imports OpenAPI, Postman and HAR files, and
-reads a connected project folder. It asks before every change and every call other than `GET`, `HEAD` or `OPTIONS`, can
+requests and collections, explains failures, writes requests and tests, reads attached files and images, and imports
+OpenAPI, Postman and HAR files. It asks before every change and every call other than `GET`, `HEAD` or `OPTIONS`, can
 follow a plan you approve, work on its own Git branch and call your own MCP servers. Trusted hosts and sandbox
 environments run without asking, protected environments are off limits, and secrets reach the API while the model sees
 `[secret]`. Chats stay encrypted on your machine, and **Activity** lists every tool call with the files it changed and a

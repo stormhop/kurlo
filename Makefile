@@ -49,7 +49,7 @@ GITHUB_REPO := $(shell git remote get-url origin 2>/dev/null | sed 's|.*github.c
 
 .PHONY: help version dev dev-go dev-run frontend install tidy check check-fast check-changed check-soft check-full-soft test test-fast test-changed check-full check-lint check-types test-unit test-scripts test-race test-e2e test-e2e-all test-watch \
         build build-desktop build-macos build-windows build-windows-msix build-linux build-all build-frontend \
-        open clean wails-install bindings screenshots readme-screenshot test-extension mcp-schemas \
+        open clean wails-install bindings screenshots readme-screenshot readme-agent-gif test-extension mcp-schemas \
         release release-patch release-minor release-major _do-release _guard-clean \
         update-keygen update-sign \
         release-mac-local _do-release-mac-local release-mac-publish
@@ -512,3 +512,8 @@ screenshots:
 readme-screenshot:
 	cd $(DESKTOP_DIR)/frontend && KURLO_README_SCREENSHOT=$(CURDIR)/.github/assets/screenshot.png npx playwright test e2e/shell.spec.ts --project=chromium -g "README screenshot"
 	@printf '\n\033[32m✓\033[0m README screenshot retaken in .github/assets/screenshot.png.\n'
+
+readme-agent-gif:
+	cd $(DESKTOP_DIR)/frontend && KURLO_README_AGENT_VIDEO=$(CURDIR)/.cache/readme-agent-video npx playwright test e2e/readme-agent-recording.spec.ts --project=chromium
+	ffmpeg -loglevel error -y -ss 1.6 -i "$$(ls -t $(CURDIR)/.cache/readme-agent-video/*.webm | head -1)" -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=64[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" $(CURDIR)/.github/assets/agent-mode.gif
+	@printf '\n\033[32m✓\033[0m README agent recording retaken in .github/assets/agent-mode.gif.\n'
