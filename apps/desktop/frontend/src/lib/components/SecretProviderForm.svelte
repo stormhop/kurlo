@@ -170,6 +170,10 @@
   const displayedStatus = $derived(statusResult ?? (status === 'checking' ? lastStatusResult : undefined));
   const passwork = $derived(type === 'passwork' && provider ? passworkConnection(provider.config) : null);
   const destinationChanged = $derived(Boolean(passwork && (normalizePassworkAddress(draft.address) !== passwork.address || draft.authMethod !== passwork.method)));
+  function sentence(text: string) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
   const certificateError = $derived(passwork && displayedStatus && !displayedStatus.ok && /certificate/i.test(displayedStatus.message ?? ''));
   const fieldErrors: SecretProviderDraftErrors = $derived(validateSecretProviderDraft(draft, type, {
     isNew,
@@ -462,7 +466,7 @@
           <strong>Connected.</strong>
           {type === 'passwork' ? `Account verified in ${displayedStatus.durationMs} ms. Test a link to check access to an item.` : connectedDetail(displayedStatus)}
         {:else}
-          <strong>{displayedStatus.kind === 'not_authenticated' ? (type === 'keepassxc' ? 'Not connected.' : 'Sign in required.') : displayedStatus.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {displayedStatus.message}
+          <strong>{displayedStatus.kind === 'not_authenticated' ? (type === 'keepassxc' ? 'Not connected.' : 'Sign in required.') : displayedStatus.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {sentence(displayedStatus.message ?? '')}
         {/if}
       </span>
       {#if certificateError}

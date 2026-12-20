@@ -781,7 +781,7 @@ test.describe('Passwork', () => {
     expect(await passworkChecks(page)).toBe(2);
     await page.evaluate(() => { window.__kurloSecrets.providers[0].passworkFailures = ['auth']; });
     await check.click();
-    await expect(form.getByRole('status')).toContainText('access token has expired');
+    await expect(form.getByRole('status')).toContainText('Sign in required. The Passwork access token has expired');
     await expect(formStatus(page)).toHaveText('Sign in required');
     await savePassworkCredential(page, 'Access token');
     expect(await passworkChecks(page)).toBe(3);

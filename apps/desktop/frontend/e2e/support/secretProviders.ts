@@ -69,7 +69,7 @@ export async function installSecretProviderBridge(page: Page, initial: { provide
       }
       const failure = provider.passworkFailures?.shift();
       if (failure === 'tls') return { kind: 'unavailable', message: 'Passwork TLS certificate verification failed' };
-      if (failure === 'auth') return { kind: 'not_authenticated', message: 'The Passwork access token has expired' };
+      if (failure === 'auth') return { kind: 'not_authenticated', message: 'the Passwork access token has expired' };
     };
     const usedBy = (id: string) => {
       const store = window.__kurloE2E?.store as { environments?: Array<{ id: string; name: string; values?: Array<{ key: string; secretRef?: { provider: string; path: string; field?: string } }> }> } | undefined;
