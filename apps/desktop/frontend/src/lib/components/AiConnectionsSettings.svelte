@@ -94,7 +94,7 @@
   function kurloCard(): AgentCard {
     const card: AgentCard = { id: 'kurlo', name: 'Kurlo agent', status: '', detail: '', tone: 'off', inUse: agentNavigation.mode === 'kurlo' };
     if (!loaded) return { ...card, status: 'Loading…', tone: 'busy' };
-    if (!fallback) return { ...card, status: 'No model yet', detail: 'Add one below' };
+    if (!fallback) return { ...card, status: 'No model yet', detail: 'Set up in a minute' };
     const model = (aiConnectionsStore.models[fallback.id] ?? []).find(item => item.id === fallback.model)?.name || fallback.model;
     return { ...card, status: model || fallback.label, detail: fallback.label, tone: 'ok' };
   }
