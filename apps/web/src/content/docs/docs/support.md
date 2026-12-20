@@ -22,10 +22,10 @@ For monthly support, subscribe on [Boosty](https://boosty.to/kurlo). Boosty asks
 ## Other ways to help
 
 - [Star Kurlo on GitHub](https://github.com/stormhop/kurlo). A star helps other people find it.
-- [Report a bug or ask a question](https://github.com/stormhop/kurlo/issues). In the app, **Settings → Support → Copy diagnostics** collects the details that help fix it.
+- [Report a bug](https://github.com/stormhop/kurlo/issues/new?template=bug_report.yml) or [ask a question](https://github.com/stormhop/kurlo/discussions). In the app, **Settings → Help & support → Copy diagnostics** collects the details that help fix it.
 - [Contribute](https://github.com/stormhop/kurlo/blob/main/CONTRIBUTING.md) code or docs.
 
-Both links are also in the app under **Settings → Support**.
+The star, Boosty and tip links are also in the app under **Settings → Help & support → Support Kurlo**.
 
 ## See also
 

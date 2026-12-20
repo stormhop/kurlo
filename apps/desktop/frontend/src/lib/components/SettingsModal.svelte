@@ -8,7 +8,7 @@
   import CertificatesSettings from './CertificatesSettings.svelte';
   import Keycaps from './Keycaps.svelte';
   import Select from './Select.svelte';
-  import { KURLO_BOOSTY_URL, KURLO_TIP_URL, openExternalURL } from '../externalLinks';
+  import { KURLO_BOOSTY_URL, KURLO_BUG_REPORT_URL, KURLO_DISCUSSIONS_URL, KURLO_TIP_URL, openExternalURL } from '../externalLinks';
   import { KURLO_REPO_URL } from '../starPrompt';
   import { vm } from '../stores/app.svelte';
   import { untrack } from 'svelte';
@@ -100,9 +100,9 @@
     { id: 'theme', label: 'Appearance', keywords: 'appearance theme dark light system color scheme zoom scale size interface text font bigger smaller code editor monospace typeface app icon dock taskbar launcher classic luna sakura tide ember graphite' },
     { id: 'proxy', label: 'Proxy', keywords: 'proxy http https socks5 system bypass network hostname port credentials' },
     { id: 'certificates', label: 'Certificates', keywords: 'certificates ca root trust tls ssl pem crt corporate internal authority self-signed' },
-    { id: 'ai', label: 'AI', keywords: 'ai agent model llm openrouter anthropic claude openai gpt key api byok ollama lm studio local connection' },
+    { id: 'ai', label: 'AI', keywords: 'ai agent model llm openrouter routerai anthropic claude openai gpt key api byok ollama lm studio local connection' },
     { id: 'shortcuts', label: 'Shortcuts', keywords: 'shortcuts keybindings keyboard hotkeys' },
-    { id: 'support', label: 'Support', keywords: 'support report issues bug github questions telegram help' },
+    { id: 'support', label: 'Help & support', keywords: 'support help report issues bug github questions discussions diagnostics logs star boosty tip donate' },
     { id: 'about', label: 'About', keywords: 'updates check upgrade release notes about version platform runtime auto update install manual notify' },
   ];
 
@@ -975,124 +975,111 @@
 
       {#if settingsTab === 'support'}
         <div class="settings-body support-tab" id="settings-panel-support" role="tabpanel">
-          {@render pageHead('Support', 'Report bugs, ask questions and collect what helps us fix them.')}
+          {@render pageHead('Help & support', 'Get help with Kurlo or help it grow.')}
 
-          <div class="settings-group support-actions">
-            <button class="settings-row support-link-card" type="button" onclick={() => { openExternalURL(KURLO_REPO_URL); vm.closeStarPrompt(); }}>
-              <span class="support-link-icon" aria-hidden="true">
-                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 16 16" fill="none">
-                  <path d="M8 1.9l1.85 3.75 4.15.6-3 2.92.71 4.13L8 11.35l-3.71 1.95.71-4.13-3-2.92 4.15-.6L8 1.9z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-                </svg>
-              </span>
-              <span class="support-link-copy">
-                <span class="support-link-title">Star Kurlo on GitHub</span>
-                <span class="support-link-meta">Free and open source; a star helps other people find it</span>
-              </span>
-              <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
-                <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-
-            <button class="settings-row support-link-card" type="button" onclick={() => openExternalURL(KURLO_TIP_URL)}>
-              <span class="support-link-icon" aria-hidden="true">
-                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 16 16" fill="none">
-                  <rect x="2.5" y="6" width="11" height="7.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/>
-                  <path d="M2 6h12v-1.5H2V6zM8 4.5v9M8 4.5C7 2.6 4.6 2.4 4.6 3.6 4.6 4.5 8 4.5 8 4.5zM8 4.5c1-1.9 3.4-2.1 3.4-.9 0 .9-3.4.9-3.4.9z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-                </svg>
-              </span>
-              <span class="support-link-copy">
-                <span class="support-link-title">Leave a one-time tip</span>
-                <span class="support-link-meta">Any card, no account, on DonationAlerts</span>
-              </span>
-              <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
-                <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-
-            <button class="settings-row support-link-card" type="button" onclick={() => openExternalURL(KURLO_BOOSTY_URL)}>
-              <span class="support-link-icon" aria-hidden="true">
-                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 16 16" fill="none">
-                  <path d="M8 13.6S2.4 10.3 2.4 6.3c0-1.9 1.4-3.3 3.1-3.3 1.1 0 2 .6 2.5 1.5.5-.9 1.4-1.5 2.5-1.5 1.7 0 3.1 1.4 3.1 3.3 0 4-5.6 7.3-5.6 7.3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-                </svg>
-              </span>
-              <span class="support-link-copy">
-                <span class="support-link-title">Support Kurlo on Boosty</span>
-                <span class="support-link-meta">Kurlo stays free; a subscription pays for its development</span>
-              </span>
-              <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
-                <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-
-            <button class="settings-row support-link-card" type="button" onclick={() => openExternalURL('https://github.com/stormhop/kurlo/issues')}>
-              <span class="support-link-icon" aria-hidden="true">
-                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 18 18" fill="none">
-                  <circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.4"/>
-                  <path d="M9 5.4v4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  <circle cx="9" cy="12.2" r="0.8" fill="currentColor"/>
-                </svg>
-              </span>
-              <span class="support-link-copy">
-                <span class="support-link-title">Report issues</span>
-                <span class="support-link-meta">github.com/stormhop/kurlo/issues</span>
-              </span>
-              <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
-                <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-
-            <button class="settings-row support-link-card" type="button" onclick={() => openExternalURL('https://github.com/stormhop/kurlo/issues/new')}>
-              <span class="support-link-icon" aria-hidden="true">
-                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 24 24" fill="none">
-                  <path d="M21.8 2.2L1.2 10.1c-1.4.6-1.3 1.5-.2 1.9l5.2 1.6 2 6.3c.3.8.6.9 1 .6l2.7-2.6 5.2 3.9c1 .5 1.6.3 1.9-.9L22.9 3.6c.4-1.5-.5-2.1-1.1-1.4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-                </svg>
-              </span>
-              <span class="support-link-copy">
-                <span class="support-link-title">Questions</span>
-                <span class="support-link-meta">github.com/stormhop/kurlo/issues/new</span>
-              </span>
-              <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
-                <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-
-            <button class="settings-row support-link-card" type="button" onclick={copyDiagnostics}>
-              <span class="support-link-icon" aria-hidden="true">
-                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 18 18" fill="none">
-                  <rect x="6" y="2.5" width="9.5" height="12" rx="2" stroke="currentColor" stroke-width="1.4"/>
-                  <path d="M12 15.5H4.5a2 2 0 0 1-2-2V5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                </svg>
-              </span>
-              <span class="support-link-copy">
-                <span class="support-link-title">{diagnosticsCopied ? 'Diagnostics copied' : 'Copy diagnostics'}</span>
-                <span class="support-link-meta">
-                  {#if diagnosticsError}
-                    {diagnosticsError}
-                  {:else}
-                    Version, platform, Git and storage — paste into an issue
-                  {/if}
+          <section class="settings-block" aria-labelledby="support-help-label">
+            <h4 class="settings-group-label" id="support-help-label">Help</h4>
+            <div class="settings-group support-actions">
+              <button class="settings-row support-link-card" type="button" onclick={() => openExternalURL(KURLO_BUG_REPORT_URL)}>
+                <span class="support-link-icon" aria-hidden="true">
+                  <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 18 18" fill="none">
+                    <circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.4"/>
+                    <path d="M9 5.4v4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    <circle cx="9" cy="12.2" r="0.8" fill="currentColor"/>
+                  </svg>
                 </span>
-              </span>
-            </button>
-
-            <button class="settings-row support-link-card" type="button" onclick={revealLogFolder}>
-              <span class="support-link-icon" aria-hidden="true">
-                <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 18 18" fill="none">
-                  <path d="M2.5 5.2c0-.9.7-1.6 1.6-1.6h2.6l1.5 1.7h5.7c.9 0 1.6.7 1.6 1.6v6.3c0 .9-.7 1.6-1.6 1.6H4.1a1.6 1.6 0 0 1-1.6-1.6V5.2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                </svg>
-              </span>
-              <span class="support-link-copy">
-                <span class="support-link-title">Open log folder</span>
-                <span class="support-link-meta">
-                  {#if logFolderError}
-                    {logFolderError}
-                  {:else}
-                    Attach kurlo.log when something went wrong
-                  {/if}
+                <span class="support-link-copy">
+                  <span class="support-link-title">Report a bug</span>
+                  <span class="support-link-meta">Opens a GitHub issue with the bug report form</span>
                 </span>
-              </span>
-            </button>
-          </div>
+                <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
+                  <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+
+              <button class="settings-row support-link-card" type="button" onclick={() => openExternalURL(KURLO_DISCUSSIONS_URL)}>
+                <span class="support-link-icon" aria-hidden="true">
+                  <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 18 18" fill="none">
+                    <path d="M3 4.6c0-.9.7-1.6 1.6-1.6h8.8c.9 0 1.6.7 1.6 1.6v6c0 .9-.7 1.6-1.6 1.6H8.2L5 14.8v-2.6h-.4c-.9 0-1.6-.7-1.6-1.6v-6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="support-link-copy">
+                  <span class="support-link-title">Ask a question</span>
+                  <span class="support-link-meta">Questions, ideas and workflows on GitHub Discussions</span>
+                </span>
+                <svg width="0.6875rem" height="0.6875rem" viewBox="0 0 10 10" fill="none" aria-hidden="true" class="support-link-arrow">
+                  <path d="M2 8L8 2M8 2H4M8 2v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+
+              <div class="settings-row support-link-card support-diagnostics">
+                <span class="support-link-icon" aria-hidden="true">
+                  <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 18 18" fill="none">
+                    <path d="M2 9h3l1.8-4 3.4 8 1.8-4h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="support-link-copy">
+                  <span class="support-link-title">Diagnostics</span>
+                  <span class="support-link-meta" class:error={!!(diagnosticsError || logFolderError)}>
+                    {#if diagnosticsError}
+                      {diagnosticsError}
+                    {:else if logFolderError}
+                      {logFolderError}
+                    {:else}
+                      Version, platform, Git, storage and kurlo.log for a bug report
+                    {/if}
+                  </span>
+                </span>
+                <span class="settings-row-control">
+                  <button class="btn btn-secondary" type="button" onclick={copyDiagnostics}>{diagnosticsCopied ? 'Copied' : 'Copy diagnostics'}</button>
+                  <button class="btn btn-secondary" type="button" onclick={revealLogFolder}>Open log folder</button>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-block" aria-labelledby="support-kurlo-label">
+            <h4 class="settings-group-label" id="support-kurlo-label">Support Kurlo</h4>
+            <p class="settings-group-note">Kurlo is free and open source, with no paid plan.</p>
+            <div class="support-tiles">
+              <button class="support-tile" type="button" onclick={() => { openExternalURL(KURLO_REPO_URL); vm.closeStarPrompt(); }}>
+                <span class="support-link-icon" aria-hidden="true">
+                  <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 16 16" fill="none">
+                    <path d="M8 1.9l1.85 3.75 4.15.6-3 2.92.71 4.13L8 11.35l-3.71 1.95.71-4.13-3-2.92 4.15-.6L8 1.9z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="support-link-copy">
+                  <span class="support-link-title">Star Kurlo on GitHub</span>
+                  <span class="support-link-meta">Helps other people find Kurlo</span>
+                </span>
+              </button>
+
+              <button class="support-tile" type="button" onclick={() => openExternalURL(KURLO_BOOSTY_URL)}>
+                <span class="support-link-icon" aria-hidden="true">
+                  <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 16 16" fill="none">
+                    <path d="M8 13.6S2.4 10.3 2.4 6.3c0-1.9 1.4-3.3 3.1-3.3 1.1 0 2 .6 2.5 1.5.5-.9 1.4-1.5 2.5-1.5 1.7 0 3.1 1.4 3.1 3.3 0 4-5.6 7.3-5.6 7.3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="support-link-copy">
+                  <span class="support-link-title">Subscribe on Boosty</span>
+                  <span class="support-link-meta">Monthly, pays for development</span>
+                </span>
+              </button>
+
+              <button class="support-tile" type="button" onclick={() => openExternalURL(KURLO_TIP_URL)}>
+                <span class="support-link-icon" aria-hidden="true">
+                  <svg width="1.0625rem" height="1.0625rem" viewBox="0 0 16 16" fill="none">
+                    <rect x="2.5" y="6" width="11" height="7.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/>
+                    <path d="M2 6h12v-1.5H2V6zM8 4.5v9M8 4.5C7 2.6 4.6 2.4 4.6 3.6 4.6 4.5 8 4.5 8 4.5zM8 4.5c1-1.9 3.4-2.1 3.4-.9 0 .9-3.4.9-3.4.9z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="support-link-copy">
+                  <span class="support-link-title">One-time tip</span>
+                  <span class="support-link-meta">Any card, no account</span>
+                </span>
+              </button>
+            </div>
+          </section>
         </div>
       {/if}
 
@@ -1648,6 +1635,45 @@
   .support-link-arrow {
     flex: 0 0 auto;
     color: var(--text-3);
+  }
+
+  .support-link-meta.error {
+    color: var(--danger);
+  }
+
+  .support-diagnostics .settings-row-control {
+    flex: 0 0 auto;
+  }
+
+  .support-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-2);
+  }
+
+  .support-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .support-tile:hover {
+    background: var(--hover);
+  }
+
+  .support-tile:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: -2px;
   }
 
   .about-tab {

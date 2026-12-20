@@ -660,7 +660,7 @@ test.describe('GitHub star prompt', () => {
     await expect(prompt).toHaveCount(0);
   });
 
-  test('opens the repository from the status bar and from Support', async ({ page }) => {
+  test('opens the repository from the status bar and from Help & support', async ({ page }) => {
     const shots = process.env.KURLO_STAR_SHOTS ?? '';
     await installKurloBridge(page);
     await page.addInitScript(() => localStorage.setItem('kurlo.starPrompt.v1', JSON.stringify({ sends: 20, done: false })));
@@ -672,7 +672,7 @@ test.describe('GitHub star prompt', () => {
     await expect(page.getByRole('button', { name: 'Star on GitHub' })).toHaveCount(0);
     expect(await page.evaluate(() => window.__kurloE2E.calls.filter(call => call === 'open:https://github.com/stormhop/kurlo'))).toHaveLength(1);
     await page.locator('.version-pill').click();
-    await page.getByRole('tab', { name: 'Support' }).click();
+    await page.getByRole('tab', { name: 'Help & support' }).click();
     const card = page.getByRole('button', { name: /Star Kurlo on GitHub/ });
     await expect(card).toBeVisible();
     if (shots) await page.locator('#settings-panel-support').screenshot({ path: `${shots}/support-dark.png` });
@@ -680,25 +680,61 @@ test.describe('GitHub star prompt', () => {
     expect(await page.evaluate(() => window.__kurloE2E.calls.filter(call => call === 'open:https://github.com/stormhop/kurlo'))).toHaveLength(2);
   });
 
-  test('opens Boosty from Support', async ({ page }) => {
+  test('opens Boosty from Help & support', async ({ page }) => {
     const shots = process.env.KURLO_STAR_SHOTS ?? '';
     await installKurloBridge(page);
     await page.goto('/');
     await page.locator('.version-pill').click();
-    await page.getByRole('tab', { name: 'Support' }).click();
-    const card = page.getByRole('button', { name: /Support Kurlo on Boosty/ });
+    await page.getByRole('tab', { name: 'Help & support' }).click();
+    const card = page.getByRole('button', { name: /Subscribe on Boosty/ });
     await expect(card).toBeVisible();
     if (shots) await page.locator('#settings-panel-support').screenshot({ path: `${shots}/support-boosty.png` });
     await card.click();
     expect(await page.evaluate(() => window.__kurloE2E.calls.filter(call => call === 'open:https://boosty.to/kurlo'))).toHaveLength(1);
   });
 
-  test('opens the one-time tip page from Support', async ({ page }) => {
+  test('groups Help & support into help first and ways to support Kurlo after it', async ({ page }) => {
+    const shots = process.env.KURLO_STAR_SHOTS ?? '';
+    await installKurloBridge(page);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/');
+    await page.locator('.version-pill').click();
+    await page.getByRole('tab', { name: 'Help & support' }).click();
+    const panel = page.locator('#settings-panel-support');
+    await expect(panel.getByRole('heading', { name: 'Help & support' })).toBeVisible();
+    await expect(panel.locator('.settings-group-label')).toHaveText(['Help', 'Support Kurlo']);
+    const help = panel.getByRole('region', { name: 'Help' });
+    const supportKurlo = panel.getByRole('region', { name: 'Support Kurlo' });
+    await expect(help.getByRole('button')).toHaveText([/Report a bug/, /Ask a question/, 'Copy diagnostics', 'Open log folder']);
+    await expect(supportKurlo.getByRole('button')).toHaveText([/Star Kurlo on GitHub/, /Subscribe on Boosty/, /One-time tip/]);
+    await expect(panel).not.toContainText('github.com/stormhop');
+    if (shots) await panel.screenshot({ path: `${shots}/support-groups.png` });
+
+    await help.getByRole('button', { name: /Report a bug/ }).click();
+    await help.getByRole('button', { name: /Ask a question/ }).click();
+    const calls = await page.evaluate(() => window.__kurloE2E.calls.filter(call => call.startsWith('open:')));
+    expect(calls).toEqual([
+      'open:https://github.com/stormhop/kurlo/issues/new?template=bug_report.yml',
+      'open:https://github.com/stormhop/kurlo/discussions',
+    ]);
+
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text: string) => { window.__kurloE2E.clipboard = text; };
+    });
+    await help.getByRole('button', { name: 'Copy diagnostics' }).click();
+    await expect(help.getByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(await page.evaluate(() => window.__kurloE2E.clipboard)).toContain('Kurlo');
+
+    await help.getByRole('button', { name: 'Open log folder' }).click();
+    await expect(help.locator('.support-link-meta.error')).toHaveText('The log folder is only available in the desktop app.');
+  });
+
+  test('opens the one-time tip page from Help & support', async ({ page }) => {
     await installKurloBridge(page);
     await page.goto('/');
     await page.locator('.version-pill').click();
-    await page.getByRole('tab', { name: 'Support' }).click();
-    const card = page.getByRole('button', { name: /Leave a one-time tip/ });
+    await page.getByRole('tab', { name: 'Help & support' }).click();
+    const card = page.getByRole('button', { name: /One-time tip/ });
     await expect(card).toBeVisible();
     await card.click();
     expect(await page.evaluate(() => window.__kurloE2E.calls.filter(call => call === 'open:https://www.donationalerts.com/r/evgeny_storm'))).toHaveLength(1);

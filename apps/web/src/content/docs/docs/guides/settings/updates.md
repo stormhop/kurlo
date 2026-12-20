@@ -33,6 +33,6 @@ You can reopen it any time from **About → What's new**. The notes are bundled 
 
 ## Support and About
 
-**Support** links to the GitHub repository to a one-time tip on DonationAlerts and to Kurlo on Boosty (see [Support Kurlo](/docs/support/)), opens Kurlo's public issue tracker for bugs and questions, copies a diagnostics summary (version, platform, Git and storage state) to paste into an issue, and opens the folder holding `kurlo.log`. **About** shows the installed Kurlo version and platform; include both when reporting a problem.
+**Help & support** opens a screen in two groups. Under **Help**, **Report a bug** opens the GitHub bug report form, **Ask a question** opens GitHub Discussions, and **Diagnostics** copies a summary (version, platform, Git and storage state) to paste into an issue or opens the folder holding `kurlo.log`. Under **Support Kurlo** you can star the repository, subscribe on Boosty or leave a one-time tip on DonationAlerts (see [Support Kurlo](/docs/support/)). **About** shows the installed Kurlo version and platform; include both when reporting a problem.
 
 For common failures, start with [Troubleshooting](/docs/troubleshooting/).
