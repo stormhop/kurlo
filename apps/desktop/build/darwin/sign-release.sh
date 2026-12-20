@@ -27,6 +27,10 @@ fi
 
 ditto "$app" "$work/Kurlo.app"
 app="$work/Kurlo.app"
+standalone="$work/kurlo"
+cp "$app/Contents/MacOS/kurlo" "$standalone"
+codesign --force --timestamp --options runtime --identifier dev.kurlo.app --keychain "$keychain" --sign "$identity" "$standalone"
+codesign --verify --strict "$standalone"
 codesign --force --timestamp --options runtime --keychain "$keychain" --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
 
@@ -62,7 +66,8 @@ fi
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 binary="$out/kurlo-darwin-universal"
-cp "$app/Contents/MacOS/kurlo" "$binary"
+cp "$standalone" "$binary"
+codesign --verify --strict "$binary"
 ditto -c -k --keepParent "$app" "$binary.app.zip"
 ditto -x -k "$binary.app.zip" "$work/unpacked"
 unpacked="$work/unpacked/Kurlo.app"
