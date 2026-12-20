@@ -44,8 +44,6 @@ For AWS, use `aws-actions/configure-aws-credentials`; for Google Cloud, `google-
 
 ## Passwork in CI
 
-**Unreleased.** Passwork will be available in a future Kurlo release.
-
 Open the [Passwork provider](/docs/guides/environments/secret-managers/providers/#passwork) and choose **••• → Set up CI…**. Kurlo shows the expected server and variable names. There is no `.env` export for Passwork.
 
 Set these protected variables in the CI job that runs Kurlo.

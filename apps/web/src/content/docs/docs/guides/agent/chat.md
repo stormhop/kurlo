@@ -9,7 +9,7 @@ Ask the agent in plain words to find, run, fix or create requests. It works on t
 
 Type in the box at the bottom and press `Enter` (`Shift Enter` adds a line). The header shows the chat's name, which you can click to rename. Use the controls on the left to choose a collection and environment.
 
-Hover over the layers, sliders or shield icon to see the current collection, environment or approval mode. Click an icon to change it. Kurlo numbers entries with the same name and adds a search field to long lists. (unreleased)
+Hover over the layers, sliders or shield icon to see the current collection, environment or approval mode. Click an icon to change it. Kurlo numbers entries with the same name and adds a search field to long lists.
 
 - **Collection.** The collection to work in unless you name another. **Any collection** leaves it to the agent.
 - **Environment.** The environment its requests use. A protected environment is listed, but the agent cannot send with it; run those requests yourself.

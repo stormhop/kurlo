@@ -47,8 +47,6 @@ secretProviders:
 
 ## Passwork
 
-**Unreleased.** Passwork will be available in a future Kurlo release.
-
 The integration targets Passwork 7.8.0+ (API v1). You need API access and the `ItemRead` permission on each item.
 
 1. Add **Passwork** and enter the HTTPS address of the server, such as `https://vault.example.com`. Leave out `/api` and any other path.

@@ -31,14 +31,14 @@ Hover a variable row in an environment and click the link icon next to its value
 - Google Secret Manager: the secret name, or `projects/<project>/secrets/<name>` for another project. **Version** is a version number; without it Kurlo reads `latest`.
 - Azure Key Vault: the secret name. **Version** is a version id.
 - Bitwarden: the secret id or its name. For `projects/<project id>`, put the secret name in **Field**.
-- For [Passwork](/docs/guides/environments/secret-managers/providers/#passwork), type the item name and click **Search**. Check the folder and ID if names match. Select the item, then pick the password, login or a custom field. **Test** lists the available fields. To link offline or without search permission, choose **Enter ID** and paste just the item ID. (unreleased)
+- For [Passwork](/docs/guides/environments/secret-managers/providers/#passwork), type the item name and click **Search**. Check the folder and ID if names match. Select the item, then pick the password, login or a custom field. **Test** lists the available fields. To link offline or without search permission, choose **Enter ID** and paste just the item ID.
 - Doppler: `project/config` with the secret name in **Field**, or `project/config/NAME`.
 - Infisical: the environment slug and an optional folder, such as `prod/backend`, with the secret name in **Field**.
 - KeePassXC: the URL saved in the entry, such as `https://api.example.com`. Without a field, Kurlo uses the password; **Field** can be `username`, `password`, `totp`, `title` or the name of a `KPH:` attribute. If several entries match the URL, put the entry title or UUID in **Entry**.
 - Command: the path the command receives as `{path}`.
 - Environment variables: the variable name.
 
-The Passwork link keeps the item ID and the original field key, so renaming the item does not break the link. Kurlo remembers names of linked items encrypted on this device. Existing links show their ID until you search for or read the item. For Russian accounts, the app displays **Логин** for `login` and **Пароль** for `password`. The app uses the device language until you check the connection. Custom field names are case-sensitive. (unreleased)
+The Passwork link keeps the item ID and the original field key, so renaming the item does not break the link. Kurlo remembers names of linked items encrypted on this device. Existing links show their ID until you search for or read the item. For Russian accounts, the app displays **Логин** for `login` and **Пароль** for `password`. The app uses the device language until you check the connection. Custom field names are case-sensitive.
 
 For providers that read JSON objects, put the key in **Field**.
 

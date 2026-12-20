@@ -9,7 +9,7 @@ Attach a specification, data file or screenshot to a message. You can also check
 
 ## Files and imports
 
-Drop up to four files onto the message box or use **Attach file**. In the compact message box, click **+** on the far left. (unreleased)
+Drop up to four files onto the message box or use **Attach file**. In the compact message box, click **+** on the far left.
 
 Ask the agent to read an attached OpenAPI file and create a request, tests and an example for `POST /pets`. You can also attach a proto file or run a collection with CSV or JSON data. PNG, JPEG and WebP go to the selected model as images. The agent reads SVG as source text. Attach the file again to use it in another turn.
 
@@ -19,7 +19,7 @@ Click a file above a sent message to open it. For images, use **+** or **−** t
 
 Ask for an import from an attachment, a pasted cURL command or an OpenAPI URL. The agent previews the changes before showing **Apply this import?** with the list of requests it adds or changes. Approve to write the files or reject to leave the workspace as it was. The same importers work through the MCP server without a desktop window.
 
-Chats no longer connect to project folders or reopen folders selected in earlier versions. (unreleased) To let an external assistant read source files, [start the MCP server with `--project-root`](/docs/guides/mcp-server/tools/#import-requests-and-read-project-source).
+Chats no longer connect to project folders or reopen folders selected in earlier versions. To let an external assistant read source files, [start the MCP server with `--project-root`](/docs/guides/mcp-server/tools/#import-requests-and-read-project-source).
 
 You can also ask the agent to read or update the Markdown docs of a request or collection, or generate a code snippet for an HTTP or GraphQL request. Give the request name and your language, for example, “Show me the Python snippet for Get pet.”
 

@@ -11,7 +11,7 @@ Open **Environments** in the activity rail and click **New environment** (`+`). 
 
 Edit the environment's name directly in the editor, or double-click its name in the sidebar. `F2`, or **Rename** in the editor's **•••** menu, focuses the name field. Press `Enter` or click elsewhere to apply the name; `Escape` cancels the edit. With [manual save](/docs/guides/environments/global/#manual-save-vs-autosave), the new name is saved with the environment's other edits.
 
-In **Single** view, hover over a column divider to highlight it from top to bottom. Drag it from the header or any row to resize the columns. You can also focus a divider and press `←` or `→`. Hold `Shift` for larger steps. Kurlo remembers the widths for this workspace on this device. Double-click a divider or click **Reset column widths** to restore the defaults. (unreleased)
+In **Single** view, hover over a column divider to highlight it from top to bottom. Drag it from the header or any row to resize the columns. You can also focus a divider and press `←` or `→`. Hold `Shift` for larger steps. Kurlo remembers the widths for this workspace on this device. Double-click a divider or click **Reset column widths** to restore the defaults.
 
 ## Switching environments
 
