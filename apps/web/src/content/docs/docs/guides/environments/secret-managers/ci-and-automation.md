@@ -44,12 +44,14 @@ For AWS, use `aws-actions/configure-aws-credentials`; for Google Cloud, `google-
 
 ## Passwork in CI
 
+**Unreleased.** Passwork will be available in a future Kurlo release.
+
 Open the [Passwork provider](/docs/guides/environments/secret-managers/providers/#passwork) and choose **••• → Set up CI…**. Kurlo shows the expected server and variable names. There is no `.env` export for Passwork.
 
 Set these protected variables in the CI job that runs Kurlo.
 
 - Set `PASSWORK_HOST` to the HTTPS server address, such as `https://vault.example.com`. The CLI checks that it matches the provider address in `workspace.yml` before connecting. Use separate jobs for different servers.
-- Set `PASSWORK_TOKEN` to the API access token.
+- Set `PASSWORK_TOKEN` to a current access token issued separately for the CI job. The CLI uses the supplied token for the run. Only the desktop app can save a refresh token and rotate the pair automatically.
 - Set `PASSWORK_MASTER_KEY` only for **Token + master key**.
 
 ## Load tests

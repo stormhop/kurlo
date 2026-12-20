@@ -86,6 +86,8 @@ type SecretProviderView struct {
 	TrustChanged     bool                  `json:"trustChanged"`
 	SavedCredentials []string              `json:"savedCredentials"`
 	UsedBy           []SecretProviderUsage `json:"usedBy"`
+	ItemNames        map[string]string     `json:"itemNames,omitempty"`
+	FieldLanguage    string                `json:"fieldLanguage,omitempty"`
 }
 
 type SecretProvidersResult struct {
@@ -106,6 +108,7 @@ type SecretProviderStatus struct {
 }
 
 type SecretRefTestResult struct {
+	ItemName   string   `json:"itemName,omitempty"`
 	Ok         bool     `json:"ok"`
 	Kind       string   `json:"kind,omitempty"`
 	Message    string   `json:"message,omitempty"`
@@ -192,6 +195,13 @@ func (a *App) ListSecretProviders(workspaceID string) SecretProvidersResult {
 		}
 		if used := usage[view.ID]; len(used) > 0 {
 			view.UsedBy = used
+		}
+		if view.Trusted && config.Type == secretmgr.TypePasswork {
+			labels, err := linkedSecrets.passworkLabels(workspaceID, config, view.UsedBy)
+			if err != nil {
+				result.Error = "Could not save Passwork item names on this device."
+			}
+			view.ItemNames, view.FieldLanguage = labels.Items, labels.Language
 		}
 		result.Providers = append(result.Providers, view)
 	}
@@ -341,6 +351,7 @@ func (a *App) SaveSecretProvider(workspaceID string, provider map[string]any) Se
 		key := providerStateKey(workspaceID, config.ID)
 		if !keepBinding || state.CredentialBindings[key] != binding {
 			state.clearPassworkCredentials(key)
+			delete(linkedSecrets.passworkDevices, key)
 		}
 		state.Trust[key] = config.Hash()
 	})
@@ -372,6 +383,8 @@ func (a *App) DeleteSecretProvider(workspaceID, providerID string) SecretActionR
 		delete(state.Trust, key)
 		delete(state.Credentials, key)
 		delete(state.CredentialBindings, key)
+		delete(state.PassworkLabels, key)
+		delete(linkedSecrets.passworkDevices, key)
 	})
 	linkedSecrets.manager.ForgetProvider(workspaceID, providerID)
 	return secretActionResult(err)
@@ -407,6 +420,7 @@ func (a *App) TestSecretRef(workspaceID string, input SecretRefInput) SecretRefT
 		return out
 	}
 	out.Fields = secret.FieldNames()
+	out.ItemName = secret.ItemName
 	value, err := secret.Value(config.ID, ref)
 	if err != nil {
 		out.Kind, out.Message = secretErrorFields(err)

@@ -48,7 +48,7 @@ func requirePassworkAction(t *testing.T, result SecretActionResult) {
 func assertPassworkMasked(t *testing.T, value any) {
 	t.Helper()
 	text := responseText(t, value)
-	for _, secret := range []string{passworkDeviceToken, passworkDeviceKey, passworkCIToken, passworkValue, passworkNeighbor, url.QueryEscape(passworkValue), base64.StdEncoding.EncodeToString([]byte("svc:" + passworkValue))} {
+	for _, secret := range []string{passworkDeviceToken, passworkDeviceRefresh, passworkDeviceKey, passworkCIToken, passworkValue, passworkNeighbor, url.QueryEscape(passworkValue), base64.StdEncoding.EncodeToString([]byte("svc:" + passworkValue))} {
 		if strings.Contains(text, secret) {
 			t.Fatal("a Passwork credential or field was exposed")
 		}
@@ -241,7 +241,7 @@ func TestPassworkPersistenceAndCredentialBinding(t *testing.T) {
 
 func TestPassworkInvalidWorkspaceCannotSupplyCredentials(t *testing.T) {
 	f := newPassworkFixture(t, "https://pw.test", "token-master-key")
-	for name, label := range map[string]string{"passworkToken": "The access token", "passworkMasterKey": "The master key"} {
+	for name, label := range map[string]string{"passworkToken": "The access token", "passworkRefreshToken": "The refresh token", "passworkMasterKey": "The master key"} {
 		if result := f.app.SetSecretProviderCredential(passworkWorkspace, "payments", name, "invalid value"); result.Ok || !strings.HasPrefix(result.Error, label) {
 			t.Fatalf("unexpected %s validation: %+v", name, result)
 		}
@@ -250,6 +250,7 @@ func TestPassworkInvalidWorkspaceCannotSupplyCredentials(t *testing.T) {
 	credentials := linkedSecrets.Credentials(passworkWorkspace, "payments")
 	for name, value := range map[string]any{
 		"token": passworkDeviceToken, "masterKey": passworkDeviceKey, "command": []any{passworkValue},
+		"refreshToken": passworkDeviceRefresh, "passworkRefreshToken": passworkDeviceRefresh,
 		"skipTlsVerify": true, "binary": passworkNeighbor, "extra": map[string]any{"value": passworkValue},
 		"auth": map[string]any{"method": passworkNeighbor, "token": passworkDeviceToken},
 	} {
@@ -503,6 +504,7 @@ func TestPassworkIntegration(t *testing.T) {
 		run  func(*testing.T, *passworkFixture, *passworkServer)
 	}{
 		{"trust", testPassworkTrust},
+		{"renewal", testPassworkRenewal},
 		{"config-binding", testPassworkConfigBinding},
 		{"imports", testPassworkImports},
 		{"send", testPassworkSend},

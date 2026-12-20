@@ -9,6 +9,9 @@ export type MockSecretProvider = {
   trustChanged?: boolean;
   savedCredentials?: string[];
   passworkFailures?: Array<'tls' | 'auth'>;
+  passworkItems?: Array<{ path: string; name: string; detail: string }>;
+  itemNames?: Record<string, string>;
+  fieldLanguage?: string;
 };
 
 export type MockSecretState = {
@@ -84,6 +87,10 @@ export async function installSecretProviderBridge(page: Page, initial: { provide
       trustChanged: provider.trustChanged ?? false,
       savedCredentials: provider.savedCredentials ?? [],
       usedBy: usedBy(provider.id),
+      itemNames: provider.trusted && provider.itemNames
+        ? Object.fromEntries(usedBy(provider.id).filter(usage => provider.itemNames?.[usage.path]).map(usage => [usage.path, provider.itemNames?.[usage.path]]))
+        : undefined,
+      fieldLanguage: provider.trusted ? provider.fieldLanguage : undefined,
     });
     const lookup = (provider: string, path: string, field?: string) => {
       const target = find(provider);
@@ -95,10 +102,12 @@ export async function installSecretProviderBridge(page: Page, initial: { provide
         if (error) return error;
       }
       const secret = state.secrets[key(provider, path)];
+      const itemName = target.passworkItems?.find(entry => entry.path === path)?.name;
+      if (itemName) target.itemNames = { ...target.itemNames, [path]: itemName };
       if (!secret) return { kind: 'not_found', message: `${path} was not found` };
       if (field && !Object.hasOwn(secret, field)) return { kind: target.type === 'passwork' ? 'not_found' : 'field_missing', message: `${path} has no field ${field}`, fields: Object.keys(secret).sort() };
       if (target.type === 'passwork' && field && !secret[field]) return { kind: 'invalid_ref', message: `${field} is empty`, fields: Object.keys(secret).sort() };
-      return { secret, value: field ? secret[field] : Object.values(secret)[0] ?? '' };
+      return { secret, itemName, value: field ? secret[field] : Object.values(secret)[0] ?? '' };
     };
     const install = () => {
       const app = window.go?.api?.App as Record<string, unknown> | undefined;
@@ -136,7 +145,7 @@ export async function installSecretProviderBridge(page: Page, initial: { provide
           state.calls.push(`testRef:${ref.provider}:${ref.path}#${ref.field ?? ''}`);
           const found = lookup(ref.provider, ref.path, ref.field);
           if ('kind' in found) return { ok: false, kind: found.kind, message: found.message, length: 0, fields: 'fields' in found ? found.fields : [], durationMs: 4 };
-          return { ok: true, length: [...found.value].length, fields: Object.keys(found.secret).sort(), durationMs: 9 };
+          return { ok: true, itemName: found.itemName, length: [...found.value].length, fields: Object.keys(found.secret).sort(), durationMs: 9 };
         },
         RevealSecretRef: async (_workspaceId: string, ref: { provider: string; path: string; field?: string }) => {
           const found = lookup(ref.provider, ref.path, ref.field);
@@ -154,13 +163,23 @@ export async function installSecretProviderBridge(page: Page, initial: { provide
         RevokeSecretProviderTrust: async (_workspaceId: string, id: string) => {
           state.calls.push(`revoke:${id}`);
           const provider = find(id);
-          if (provider) provider.trusted = false;
+          if (provider) {
+            provider.trusted = false;
+            delete provider.itemNames;
+          }
           return { ok: true };
         },
         SetSecretProviderCredential: async (_workspaceId: string, id: string, name: string, value: string) => {
           state.calls.push(`credential:${id}:${name}:${value.length}`);
           const provider = find(id);
-          if (provider?.type === 'passwork' && !passworkCredentials(provider).includes(name)) return { ok: false, error: 'Unexpected Passwork credential' };
+          if (provider?.type === 'passwork') {
+            if (name !== 'passworkRefreshToken' && !passworkCredentials(provider).includes(name)) return { ok: false, error: 'Unexpected Passwork credential' };
+            if (!value) provider.savedCredentials = provider.savedCredentials?.filter(key => key !== name);
+            if (name === 'passworkToken' && provider.savedCredentials?.includes(name)) {
+              provider.savedCredentials = provider.savedCredentials.filter(key => key !== 'passworkRefreshToken');
+              delete provider.itemNames;
+            }
+          }
           if (provider && value && name !== 'mfaCode') provider.savedCredentials = [...new Set([...(provider.savedCredentials ?? []), name])];
           return { ok: true };
         },
@@ -174,7 +193,10 @@ export async function installSecretProviderBridge(page: Page, initial: { provide
         ForgetSecretProviderCredentials: async (_workspaceId: string, id: string) => {
           state.calls.push(`forget:${id}`);
           const provider = find(id);
-          if (provider) provider.savedCredentials = [];
+          if (provider) {
+            provider.savedCredentials = [];
+            delete provider.itemNames;
+          }
           return { ok: true };
         },
         ClearSecretCache: async () => {
@@ -183,7 +205,15 @@ export async function installSecretProviderBridge(page: Page, initial: { provide
         },
         BrowseSecretProvider: async (_workspaceId: string, id: string, prefix: string) => {
           state.calls.push(`browse:${id}:${prefix}`);
-          if (find(id)?.type === 'passwork') return { ok: false, kind: 'invalid_ref', message: 'Passwork cannot browse items', entries: [] };
+          const provider = find(id);
+          if (provider?.type === 'passwork') {
+            if (!provider.trusted || !prefix.trim()) return { ok: false, kind: 'invalid_ref', message: 'Enter an item name', entries: [] };
+            const error = passworkError(provider);
+            if (error) return { ok: false, ...error, entries: [] };
+            const entries = provider.passworkItems?.filter(entry => entry.name.toLowerCase().includes(prefix.trim().toLowerCase())) ?? [];
+            provider.itemNames = { ...provider.itemNames, ...Object.fromEntries(entries.map(entry => [entry.path, entry.name])) };
+            return { ok: true, prefix, entries, durationMs: 8 };
+          }
           const paths = Object.keys(state.secrets).filter(item => item.startsWith(`${id}:${prefix}`)).map(item => item.slice(id.length + 1));
           const entries = new Map<string, { name: string; path?: string; browse?: string }>();
           for (const path of paths) {

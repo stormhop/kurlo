@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPaletteCommands, filterPaletteCommands, type PaletteContext } from '../lib/commandPalette';
 import {
+  passworkFieldKey, passworkFieldLabel, passworkFieldTitle, passworkItemName, secretTarget,
   SECRET_PROVIDER_TYPES, groupSecretUsages, joinCommand, secretCredentialLabels, secretKindAction, secretLinkDraft, secretUsageTitle, secretProviderState, secretProviderSummary, secretProviderTypeInfo, secretYamlScalar, splitCommand, supportsSecretSources,
 } from '../lib/secretProviderTypes';
 import { secretProviderLogo } from '../lib/secretProviderLogos';
@@ -102,6 +103,40 @@ describe('secret provider states', () => {
     expect(secretCredentialLabels(['passworkToken', 'passworkMasterKey'])).toBe('Access token, Master key');
   });
 
+  it('keeps Passwork field translations out of references and leaves custom names alone', () => {
+    const names = ['password', 'login', 'Пароль', 'API_KEY'];
+    expect(passworkFieldLabel('password', 'ru-RU')).toBe('Пароль');
+    expect(passworkFieldTitle('login', 'ru')).toBe('Логин');
+    expect(passworkFieldTitle('Пароль', 'ru')).toBe('Пароль (custom)');
+    expect(passworkFieldKey('Логин', names, 'ru')).toBe('login');
+    expect(passworkFieldKey('Пароль', names, 'ru')).toBe('Пароль');
+    expect(passworkFieldKey('Пароль', null, 'ru')).toBe('password');
+    expect(passworkFieldKey('Пароль', null, 'en')).toBe('Пароль');
+    expect(passworkFieldLabel('API_KEY', 'ru')).toBe('API_KEY');
+    expect(passworkFieldKey('api_key', names, 'ru')).toBe('api_key');
+    vi.stubGlobal('navigator', { language: 'ru-RU' });
+    try {
+      expect(passworkFieldLabel('login')).toBe('Логин');
+      expect(passworkFieldLabel('login', 'en')).toBe('login');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('displays item names only for valid trusted Passwork connections', () => {
+    const meta = { itemNames: { '123': 'Jenkins' }, fieldLanguage: 'ru' };
+    const ref = { path: '123', field: 'password' };
+    expect(secretTarget(ref, passwork(meta))).toBe('Jenkins#Пароль');
+    expect(secretTarget({ ...ref, field: 'Пароль' }, passwork(meta))).toBe('Jenkins#Пароль (custom)');
+    expect(secretTarget({ ...ref, field: 'LOGIN' }, passwork(meta))).toBe('Jenkins#LOGIN');
+    expect(secretTarget(ref, provider(meta))).toBe('123#password');
+    expect(secretTarget(ref)).toBe('123#password');
+    expect(passworkItemName(passwork({ ...meta, valid: false }), '123')).toBe('');
+    expect(passworkItemName(passwork({ ...meta, trusted: false }), '123')).toBe('');
+    expect(passworkItemName(passwork(meta), 'constructor')).toBe('');
+    expect(secretCredentialLabels(['passworkRefreshToken', 'passworkToken'])).toBe('Access token, Refresh token');
+  });
+
   it('drops the automatic Passwork field when switching to a plain environment variable', () => {
     const input = { provider: 'pw', path: '123456' };
     const selected = secretLinkDraft(input, secretProviderTypeInfo('passwork'));
@@ -183,6 +218,7 @@ describe('secret provider store', () => {
     for (const action of [
       () => saveSecretProviderConfig(passwork().config),
       () => saveProviderCredential('pw', 'passworkToken', 'replacement'),
+      () => saveProviderCredential('pw', 'passworkRefreshToken', 'replacement'),
       () => saveProviderCredential('pw', 'passworkMasterKey', 'replacement'),
       () => forgetProviderCredentials('pw'),
       () => revokeProviderTrust('pw'),

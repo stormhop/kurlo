@@ -747,6 +747,7 @@ async function openPassworkCI(page: Page) {
   await expect(dialog).toBeInViewport({ ratio: 1 });
   await expect(dialog).toContainText('PASSWORK_HOST');
   await expect(dialog).toContainText('PASSWORK_TOKEN');
+  await expect(dialog).toContainText('Use a separate access token for CI');
   await expect(dialog.getByRole('button', { name: 'Save .env file' })).toHaveCount(0);
   await expectNoOverflow(dialog.locator('.secret-trust-body, .secret-trust-config-row'));
   expect(await page.evaluate(() => window.__kurloSecrets.calls.filter(call => /^(previewEnv|exportEnv):passwork$/.test(call)))).toEqual([]);
@@ -1003,6 +1004,7 @@ test.describe('Passwork', () => {
         await option.click();
         await expect(list).toHaveCount(0);
         await expect(provider).toContainText('Payments · Passwork');
+        await popover.getByRole('button', { name: 'Enter ID' }).click();
         const item = popover.getByLabel('Item ID', { exact: true });
         const field = popover.getByLabel('Field', { exact: true });
         const run = popover.getByRole('button', { name: 'Test', exact: true });

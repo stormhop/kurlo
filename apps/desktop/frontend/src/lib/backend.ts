@@ -7,7 +7,7 @@ import type {
   JWTBearerPreview, OAuth2TokenResponse, SaveRequestStoreResult, SocketIOEmitMessage, SocketIOEmitResult, UpdateCheckResult,
   UpdateInfo, WebSocketSendMessage, WebSocketSendResult, WorkspaceDiagnostic, WorkspaceOpenResult,
   RequestFileYAMLResult, WorkspaceYAMLFileResult, HistoryResponseResult, MockServerConfig, MockServerStatus, MockRequestLog, MockRequestRef, MockRoute,
-  McpResponse, AiRequest, AiResponse, AgentMcpServer, AgentMcpServersState, AgentMcpTestResult, AgentWorkspaceNotes, AgentNotesSaveResult, AgentActivityEntry, AgentActivityFilter, AgentActivityList, GitPullRequestResult, AgentApproval, AgentChat, AgentChatSummary, AgentResult, AgentSendInput, AgentTurnResult, AiConnectionsState, AiConnectionInput, AiConnectionTestResult, AiLocalDiscovery, OpenRouterConnectState, LoadDataPreview, RequestFileInfo, LoadTest, LoadTestRequest, K6ExportResult, K6Info, LoadRunResult, LoadRunState, RunnerSecretCheck, RunnerSecretCheckResult,
+  McpResponse, AiRequest, AiResponse, AgentMcpServer, AgentMcpServersState, AgentMcpTestResult, AgentWorkspaceNotes, AgentNotesSaveResult, AgentActivityEntry, AgentActivityFilter, AgentActivityList, GitPullRequestResult, AgentApproval, AgentChat, AgentChatSummary, AgentResult, AgentSendInput, AgentTurnResult, AiConnectionsState, AiConnectionInput, AiConnectionTestResult, AiLocalDiscovery, AiConnectState, LoadDataPreview, RequestFileInfo, LoadTest, LoadTestRequest, K6ExportResult, K6Info, LoadRunResult, LoadRunState, RunnerSecretCheck, RunnerSecretCheckResult,
 } from './wire';
 import {
   EMPTY_GIT_BRANCH_LIST, EMPTY_GIT_CONFLICT_FILE, EMPTY_GIT_LOG,
@@ -498,7 +498,7 @@ export async function readOpenApiSourceFile(source: string): Promise<OpenApiSpec
 }
 
 export type ApiSpecLocation = { repo: string; follow: string; branch: string; path: string; version: string };
-export type ApiSpecCandidate = { path: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; webhooks?: number; refFiles: number; referencedBy: number; error?: string };
+export type ApiSpecCandidate = { path: string; file?: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; webhooks?: number; refFiles: number; referencedBy: number; error?: string };
 export type ApiSpecRepoInfo = { repo: string; defaultBranch: string; branch: string; tag?: string; commit: string; branches: string[]; tags: string[]; candidates: ApiSpecCandidate[]; fetchedAt: number; truncated?: boolean; error?: string };
 export type ApiSpecVersion = { version: string; commit: string; date: string; latest?: boolean };
 export type ApiSpecVersionsResult = { follow: string; versions: ApiSpecVersion[]; head: string; fetchedAt: number; error?: string };
@@ -541,10 +541,17 @@ export async function readApiSpecFile(source: string): Promise<ApiSpecReadResult
   return { ...emptyApiSpecRead(legacy.error ?? ''), content: legacy.content, ...(legacy.error ? {} : { error: undefined }) };
 }
 
-export type ApiSpecFilePath = { path: string; relative: string; exists: boolean; error?: string };
+export type ApiSpecFilePath = { path: string; relative: string; exists: boolean; isDir?: boolean; error?: string };
+export type ApiSpecFolderInfo = { path: string; candidates: ApiSpecCandidate[]; truncated?: boolean; error?: string };
 
 export async function resolveApiSpecFilePath(source: string): Promise<ApiSpecFilePath | undefined> {
   return (await window.go?.api?.App?.ResolveAPISpecFilePath?.(source)) as ApiSpecFilePath | undefined;
+}
+
+export async function inspectApiSpecFolder(source: string): Promise<ApiSpecFolderInfo> {
+  const result = await window.go?.api?.App?.InspectAPISpecFolder?.(source) as ApiSpecFolderInfo | undefined;
+  if (!result) return { path: source, candidates: [], error: 'Reading a folder of specs is only available in the desktop app.' };
+  return { ...result, candidates: result.candidates ?? [] };
 }
 
 export async function readCollectionTextFiles(root: string): Promise<CollectionTextFilesResult> {
@@ -979,24 +986,26 @@ export async function discoverLocalAiServers(): Promise<AiLocalDiscovery> {
   return (await window.go?.api?.App?.DiscoverLocalAiServers?.()) ?? { servers: [] };
 }
 
-export async function startOpenRouterConnect(): Promise<OpenRouterConnectState> {
-  return (await window.go?.api?.App?.StartOpenRouterConnect?.()) ?? { status: 'failed', authUrl: '', error: AI_DESKTOP_ONLY };
+export type AiSignInKind = 'openrouter' | 'routerai';
+
+export async function startAiConnect(kind: AiSignInKind): Promise<AiConnectState> {
+  return (await window.go?.api?.App?.StartAiConnect?.(kind)) ?? { status: 'failed', authUrl: '', error: AI_DESKTOP_ONLY };
 }
 
-export async function cancelOpenRouterConnect(): Promise<OpenRouterConnectState> {
-  return (await window.go?.api?.App?.CancelOpenRouterConnect?.()) ?? { status: 'cancelled', authUrl: '' };
+export async function cancelAiConnect(): Promise<AiConnectState> {
+  return (await window.go?.api?.App?.CancelAiConnect?.()) ?? { status: 'cancelled', authUrl: '' };
 }
 
-export async function reopenOpenRouterConnect(): Promise<OpenRouterConnectState> {
-  return (await window.go?.api?.App?.ReopenOpenRouterConnect?.()) ?? { status: 'idle', authUrl: '' };
+export async function reopenAiConnect(): Promise<AiConnectState> {
+  return (await window.go?.api?.App?.ReopenAiConnect?.()) ?? { status: 'idle', authUrl: '' };
 }
 
-export async function openRouterConnectStatus(): Promise<OpenRouterConnectState> {
-  return (await window.go?.api?.App?.OpenRouterConnectStatus?.()) ?? { status: 'idle', authUrl: '' };
+export async function aiConnectStatus(): Promise<AiConnectState> {
+  return (await window.go?.api?.App?.AiConnectStatus?.()) ?? { status: 'idle', authUrl: '' };
 }
 
-export function onOpenRouterConnect(callback: (state: OpenRouterConnectState) => void): () => void {
-  return window.runtime?.EventsOn?.<OpenRouterConnectState>('ai:openrouter-connect', callback) ?? (() => {});
+export function onAiConnect(callback: (state: AiConnectState) => void): () => void {
+  return window.runtime?.EventsOn?.<AiConnectState>('ai:connect', callback) ?? (() => {});
 }
 
 const AGENT_DESKTOP_ONLY = 'The agent is only available in the desktop app.';

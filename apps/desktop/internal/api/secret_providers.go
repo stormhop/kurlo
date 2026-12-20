@@ -23,7 +23,7 @@ var secretProviderCredentialNames = map[string]bool{
 	"token": true, "secretId": true, "accessKeyId": true, "secretAccessKey": true, "sessionToken": true,
 	"clientSecret": true, "serviceAccountKey": true, "username": true, "password": true, "mfaCode": true,
 	"associationId": true, "associationKey": true,
-	"passworkToken": true, "passworkMasterKey": true,
+	"passworkToken": true, "passworkRefreshToken": true, "passworkMasterKey": true,
 }
 
 type secretProviderDeviceState struct {
@@ -31,6 +31,7 @@ type secretProviderDeviceState struct {
 	Trust              map[string]string             `json:"trust"`
 	Credentials        map[string]map[string]string  `json:"credentials"`
 	CredentialBindings map[string]string             `json:"credentialBindings,omitempty"`
+	PassworkLabels     map[string]passworkLabels     `json:"passworkLabels,omitempty"`
 	ImportKeys         map[string]secretImportKeyset `json:"importKeys,omitempty"`
 }
 
@@ -59,12 +60,13 @@ type linkedSecretService struct {
 	statePath func() string
 	manager   *secretmgr.Manager
 
-	mu        sync.Mutex
-	dirs      map[string]string
-	files     map[string]*workspaceSecretFiles
-	state     *secretProviderDeviceState
-	stateLoad error
-	mfaCodes  map[string]string
+	mu              sync.Mutex
+	dirs            map[string]string
+	files           map[string]*workspaceSecretFiles
+	state           *secretProviderDeviceState
+	stateLoad       error
+	mfaCodes        map[string]string
+	passworkDevices map[string]*passworkDevice
 }
 
 var linkedSecrets = newLinkedSecretService(fileWorkspaceStorePath, func() string {
@@ -82,7 +84,7 @@ func providerStateKey(workspaceID, providerID string) string {
 }
 
 func passworkCredential(name string) bool {
-	return name == "passworkToken" || name == "passworkMasterKey"
+	return name == "passworkToken" || name == "passworkRefreshToken" || name == "passworkMasterKey"
 }
 
 func passworkProviderIDs(providers []map[string]any) map[string]bool {
@@ -137,7 +139,9 @@ func (s *linkedSecretService) passworkBindingLocked(workspaceID, providerID stri
 
 func (state *secretProviderDeviceState) clearPassworkCredentials(key string) {
 	delete(state.CredentialBindings, key)
+	delete(state.PassworkLabels, key)
 	delete(state.Credentials[key], "passworkToken")
+	delete(state.Credentials[key], "passworkRefreshToken")
 	delete(state.Credentials[key], "passworkMasterKey")
 }
 
@@ -345,6 +349,7 @@ func (state secretProviderDeviceState) clone() *secretProviderDeviceState {
 	for key, values := range state.Credentials {
 		state.Credentials[key] = maps.Clone(values)
 	}
+	state.PassworkLabels = maps.Clone(state.PassworkLabels)
 	state.ImportKeys = maps.Clone(state.ImportKeys)
 	for key, item := range state.ImportKeys {
 		item.Keys = slices.Clone(item.Keys)
@@ -462,7 +467,10 @@ func (s *linkedSecretService) trust(workspaceID, providerID string) error {
 
 func (s *linkedSecretService) revokeTrust(workspaceID, providerID string) error {
 	err := s.updateState(func(state *secretProviderDeviceState) {
-		delete(state.Trust, providerStateKey(workspaceID, providerID))
+		key := providerStateKey(workspaceID, providerID)
+		delete(state.Trust, key)
+		delete(state.PassworkLabels, key)
+		delete(s.passworkDevices, key)
 	})
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
@@ -505,6 +513,12 @@ func (s *linkedSecretService) setCredential(workspaceID, providerID, name, value
 			state.clearPassworkCredentials(key)
 		}
 		state.CredentialBindings[key] = binding
+		if name == "passworkToken" && state.Credentials[key][name] != value {
+			if state.Credentials[key][name] != "" || value == "" {
+				delete(state.Credentials[key], "passworkRefreshToken")
+			}
+			delete(state.PassworkLabels, key)
+		}
 	}
 	if strings.TrimSpace(value) == "" {
 		delete(state.Credentials[key], name)
@@ -519,6 +533,9 @@ func (s *linkedSecretService) setCredential(workspaceID, providerID, name, value
 		}
 	}
 	err = s.saveStateLocked(state)
+	if err == nil && binding != "" {
+		delete(s.passworkDevices, key)
+	}
 	s.mu.Unlock()
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
@@ -529,6 +546,8 @@ func (s *linkedSecretService) forgetCredentials(workspaceID, providerID string) 
 		key := providerStateKey(workspaceID, providerID)
 		delete(state.Credentials, key)
 		delete(state.CredentialBindings, key)
+		delete(state.PassworkLabels, key)
+		delete(s.passworkDevices, key)
 	})
 	s.manager.ForgetProvider(workspaceID, providerID)
 	return err
@@ -666,6 +685,7 @@ func (s *linkedSecretService) resetForTests() {
 	s.mu.Lock()
 	s.dirs = map[string]string{}
 	s.files = map[string]*workspaceSecretFiles{}
+	s.passworkDevices = nil
 	s.state = nil
 	s.mu.Unlock()
 	s.manager.ClearCache()
@@ -675,6 +695,8 @@ func credentialLabel(name string) string {
 	switch name {
 	case "passworkToken":
 		return "The access token"
+	case "passworkRefreshToken":
+		return "The refresh token"
 	case "passworkMasterKey":
 		return "The master key"
 	case "serviceAccountKey":

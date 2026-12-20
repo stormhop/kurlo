@@ -261,7 +261,7 @@ export function validateSecretProviderDraft(
 }
 
 export function secretCredentialProblem(name: string, raw: string): string {
-  if (name === 'passworkToken' || name === 'passworkMasterKey') {
+  if (name === 'passworkToken' || name === 'passworkRefreshToken' || name === 'passworkMasterKey') {
     if (new TextEncoder().encode(raw).length > 16384) return 'This value is too long.';
     return hasSpaceOrControl(raw) ? 'Remove spaces and control characters.' : '';
   }

@@ -102,6 +102,7 @@ func TestPassworkRefusesDeviceCredentialExport(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			requirePassworkAction(t, f.app.SaveSecretProvider(f.workspace, passworkConfig("https://pw.test", method)))
 			requirePassworkAction(t, f.app.SetSecretProviderCredential(f.workspace, "payments", "passworkToken", passworkDeviceToken))
+			requirePassworkAction(t, f.app.SetSecretProviderCredential(f.workspace, "payments", "passworkRefreshToken", passworkDeviceRefresh))
 			if method == "token-master-key" {
 				requirePassworkAction(t, f.app.SetSecretProviderCredential(f.workspace, "payments", "passworkMasterKey", passworkDeviceKey))
 			}

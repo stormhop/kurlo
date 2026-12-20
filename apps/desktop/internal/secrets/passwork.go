@@ -1,6 +1,7 @@
 package secrets
 
 import (
+	"bytes"
 	"context"
 	"crypto/rsa"
 	"crypto/tls"
@@ -23,19 +24,20 @@ type passworkProvider struct {
 	credentials Credentials
 	env         Environment
 	client      *http.Client
-}
-
-type passworkAuth struct {
-	token     string
-	masterKey string
+	device      *PassworkDevice
 }
 
 type passworkResponse struct {
-	Format  string `json:"format"`
-	Content string `json:"content"`
-	Errors  []any  `json:"errors"`
-	ID      string `json:"id"`
-	Keys    struct {
+	Format       string               `json:"format"`
+	Content      string               `json:"content"`
+	Errors       []any                `json:"errors"`
+	ID           string               `json:"id"`
+	Name         string               `json:"name"`
+	Language     string               `json:"language"`
+	AccessToken  string               `json:"accessToken"`
+	RefreshToken string               `json:"refreshToken"`
+	Items        []passworkSearchItem `json:"items"`
+	Keys         struct {
 		PrivateEncrypted string `json:"privateEncrypted"`
 	} `json:"keys"`
 	IsDeleted               bool    `json:"isDeleted"`
@@ -81,12 +83,19 @@ func (p *passworkProvider) auth() (passworkAuth, error) {
 			return passworkAuth{}, newError(KindUntrusted, p.config.ID, "PASSWORK_HOST must match the configured Passwork HTTPS address")
 		}
 	}
-	read := func(deviceName, envName, label string) (string, error) {
+	var auth passworkAuth
+	if p.device != nil {
+		auth.PassworkCredentials = p.device.Read()
+	}
+	read := func(deviceName, envName, label string, saved string) (string, error) {
 		name, lookup := deviceName, p.credentials
 		if p.env.PassworkCLI {
 			name, lookup = envName, p.env.Getenv
 		}
-		value, ok := lookup(name)
+		value, ok := saved, true
+		if p.device == nil {
+			value, ok = lookup(name)
+		}
 		if !ok || value == "" {
 			return "", newError(KindNotAuthenticated, p.config.ID, "missing Passwork %s (%s)", label, name)
 		}
@@ -95,13 +104,16 @@ func (p *passworkProvider) auth() (passworkAuth, error) {
 		}
 		return value, nil
 	}
-	token, err := read("passworkToken", "PASSWORK_TOKEN", "access token")
+	var err error
+	auth.AccessToken, err = read("passworkToken", "PASSWORK_TOKEN", "access token", auth.AccessToken)
 	if err != nil {
 		return passworkAuth{}, err
 	}
-	auth := passworkAuth{token: token}
+	if problem := CredentialProblem("passworkRefreshToken", auth.RefreshToken); problem != "" {
+		return passworkAuth{}, newError(KindNotAuthenticated, p.config.ID, "Passwork refresh token %s", problem)
+	}
 	if p.config.Auth.Method == "token-master-key" {
-		auth.masterKey, err = read("passworkMasterKey", "PASSWORK_MASTER_KEY", "master key")
+		auth.MasterKey, err = read("passworkMasterKey", "PASSWORK_MASTER_KEY", "master key", auth.MasterKey)
 		if err != nil {
 			return passworkAuth{}, err
 		}
@@ -109,19 +121,27 @@ func (p *passworkProvider) auth() (passworkAuth, error) {
 	return auth, nil
 }
 
-func (p *passworkProvider) get(ctx context.Context, auth passworkAuth, path string) (*passworkResponse, error) {
+func (p *passworkProvider) call(ctx context.Context, auth PassworkCredentials, path string, body []byte) (*passworkResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, transportError(p.config.ID, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.config.Address+"/api/v1/"+path, nil)
+	method := http.MethodGet
+	var payload io.Reader
+	if body != nil {
+		method, payload = http.MethodPost, bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, p.config.Address+"/api/v1/"+path, payload)
 	if err != nil {
 		return nil, newError(KindInvalidRef, p.config.ID, "invalid Passwork address or item ID")
 	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Response-Format", "raw")
-	req.Header.Set("Authorization", "Bearer "+auth.token)
+	req.Header.Set("Authorization", "Bearer "+auth.AccessToken)
 	if p.config.Auth.Method == "token-master-key" {
-		req.Header.Set("X-Master-Key-Hash", passworkMasterKeyHash(auth.masterKey))
+		req.Header.Set("X-Master-Key-Hash", passworkMasterKeyHash(auth.MasterKey))
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
@@ -211,7 +231,12 @@ func (p *passworkProvider) response(status int, data []byte) (*passworkResponse,
 			}
 			switch code {
 			case "accessTokenExpired":
+				if status == http.StatusUnauthorized {
+					return nil, errPassworkExpired
+				}
 				return nil, newError(KindNotAuthenticated, id, "the Passwork access token has expired")
+			case "refreshTokenExpired", "refreshTokenRevoked", "refreshTokenInvalid", "invalidRefreshToken":
+				return nil, newError(KindNotAuthenticated, id, "Passwork rejected the refresh token")
 			case "accessTokenRevoked", "accessTokenInvalid", "invalidAccessToken":
 				return nil, newError(KindNotAuthenticated, id, "Passwork rejected the access token")
 			}
@@ -228,15 +253,19 @@ func (p *passworkProvider) response(status int, data []byte) (*passworkResponse,
 	return result, nil
 }
 
-func (p *passworkProvider) privateKey(ctx context.Context, auth passworkAuth) (*rsa.PrivateKey, error) {
-	result, err := p.get(ctx, auth, "users/keys")
+func (p *passworkProvider) privateKey(ctx context.Context, auth *passworkAuth) (*rsa.PrivateKey, error) {
+	result, err := p.request(ctx, auth, "users/keys", nil)
 	if err != nil {
 		return nil, err
 	}
+	return p.decodePrivateKey(ctx, auth, result)
+}
+
+func (p *passworkProvider) decodePrivateKey(ctx context.Context, auth *passworkAuth, result *passworkResponse) (*rsa.PrivateKey, error) {
 	if result.Keys.PrivateEncrypted == "" {
 		return nil, newError(KindUnavailable, p.config.ID, "Passwork client-side encryption may not be enabled")
 	}
-	data, err := decryptPassworkAES(result.Keys.PrivateEncrypted, auth.masterKey)
+	data, err := decryptPassworkAES(result.Keys.PrivateEncrypted, auth.MasterKey)
 	if errors.Is(err, errPassworkPolicy) {
 		return nil, newError(KindUnavailable, p.config.ID, "%s", errPassworkPolicy)
 	}
@@ -264,18 +293,25 @@ func (p *passworkProvider) Check(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
+	user, err := p.request(ctx, &auth, "users/info", nil)
+	if err != nil {
+		return Status{}, err
+	}
 	if p.config.Auth.Method == "token-master-key" {
-		if _, err := p.privateKey(ctx, auth); err != nil {
-			return Status{}, err
+		if user.Keys.PrivateEncrypted == "" {
+			_, err = p.privateKey(ctx, &auth)
+		} else {
+			_, err = p.decodePrivateKey(ctx, &auth, user)
 		}
-	} else {
-		user, err := p.get(ctx, auth, "users/info")
 		if err != nil {
 			return Status{}, err
 		}
-		if strings.TrimSpace(user.ID) == "" {
-			return Status{}, newError(KindUnavailable, p.config.ID, "unexpected Passwork account response")
-		}
+	}
+	if strings.TrimSpace(user.ID) == "" {
+		return Status{}, newError(KindUnavailable, p.config.ID, "unexpected Passwork account response")
+	}
+	if err := p.observe(user.Language, nil); err != nil {
+		return Status{}, err
 	}
 	return Status{Detail: "Connected to Passwork"}, nil
 }
@@ -313,12 +349,12 @@ func (p *passworkProvider) Fetch(ctx context.Context, path, version string) (Sec
 	}
 	var key *rsa.PrivateKey
 	if p.config.Auth.Method == "token-master-key" {
-		key, err = p.privateKey(ctx, auth)
+		key, err = p.privateKey(ctx, &auth)
 		if err != nil {
 			return Secret{}, err
 		}
 	}
-	item, err := p.get(ctx, auth, "items/"+url.PathEscape(path))
+	item, err := p.request(ctx, &auth, "items/"+url.PathEscape(path), nil)
 	if err != nil {
 		return Secret{}, err
 	}
@@ -331,6 +367,12 @@ func (p *passworkProvider) Fetch(ctx context.Context, path, version string) (Sec
 	secret, err := p.itemSecret(item, key)
 	if ctx.Err() != nil {
 		return Secret{}, transportError(p.config.ID, ctx.Err())
+	}
+	if err == nil {
+		secret.ItemName = passworkLabel(item.Name)
+		if err := p.observe("", []Entry{{Name: secret.ItemName, Path: path}}); err != nil {
+			return Secret{}, err
+		}
 	}
 	return secret, err
 }

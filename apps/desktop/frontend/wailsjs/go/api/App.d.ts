@@ -24,6 +24,8 @@ export function AgentPendingApprovals(arg1:string):Promise<Array<model.AgentAppr
 
 export function AgentWorkspaceNotes():Promise<model.AgentWorkspaceNotes>;
 
+export function AiConnectStatus():Promise<model.AiConnectState>;
+
 export function AiConnections():Promise<model.AiConnectionsState>;
 
 export function AnswerAgentApproval(arg1:string,arg2:string):Promise<model.AgentResult>;
@@ -48,9 +50,9 @@ export function BrowseSecretProvider(arg1:string,arg2:string,arg3:string):Promis
 
 export function CancelAgentMcpSignIn(arg1:string):Promise<void>;
 
-export function CancelCodexLogin():Promise<void>;
+export function CancelAiConnect():Promise<model.AiConnectState>;
 
-export function CancelOpenRouterConnect():Promise<model.OpenRouterConnectState>;
+export function CancelCodexLogin():Promise<void>;
 
 export function CancelQuit():Promise<void>;
 
@@ -248,6 +250,8 @@ export function GrpcStreamEnd(arg1:string):Promise<model.GrpcStreamSendResult>;
 
 export function GrpcStreamSend(arg1:string,arg2:string):Promise<model.GrpcStreamSendResult>;
 
+export function InspectAPISpecFolder(arg1:string):Promise<api.APISpecFolderInfo>;
+
 export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.APISpecRepoInfo>;
 
 export function InspectRequestFile(arg1:string):Promise<api.RequestFileInfo>;
@@ -322,8 +326,6 @@ export function OpenLogFolder():Promise<string>;
 
 export function OpenProxyCaptureSession(arg1:string):Promise<proxycapture.Status>;
 
-export function OpenRouterConnectStatus():Promise<model.OpenRouterConnectState>;
-
 export function OpenWorkspaceRoot(arg1:string):Promise<api.WorkspaceOpenResult>;
 
 export function PerformanceStatus():Promise<model.PerformanceSample>;
@@ -390,7 +392,7 @@ export function RemoveCodexConnection():Promise<model.AgentResult>;
 
 export function RenameAgentChat(arg1:string,arg2:string):Promise<model.AgentResult>;
 
-export function ReopenOpenRouterConnect():Promise<model.OpenRouterConnectState>;
+export function ReopenAiConnect():Promise<model.AiConnectState>;
 
 export function ReplaceRequestStoreWithError(arg1:string):Promise<api.SaveRequestStoreResult>;
 
@@ -504,6 +506,8 @@ export function SocketIODisconnect(arg1:string):Promise<void>;
 
 export function SocketIOEmit(arg1:string,arg2:model.SocketIOEmitMessage):Promise<model.SocketIOEmitResult>;
 
+export function StartAiConnect(arg1:string):Promise<model.AiConnectState>;
+
 export function StartCodexLogin(arg1:string):Promise<model.CodexStatus>;
 
 export function StartCookieSync(arg1:model.CookieSyncConfig,arg2:string):Promise<model.CookieSyncStatus>;
@@ -511,8 +515,6 @@ export function StartCookieSync(arg1:model.CookieSyncConfig,arg2:string):Promise
 export function StartLoadRun(arg1:string,arg2:string):Promise<model.LoadRunState>;
 
 export function StartMockServer(arg1:model.MockServerConfig):Promise<model.MockServerStatus>;
-
-export function StartOpenRouterConnect():Promise<model.OpenRouterConnectState>;
 
 export function StartPerformanceStream(arg1:number):Promise<void>;
 

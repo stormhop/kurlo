@@ -542,7 +542,7 @@ func validateCommonFields(config ProviderConfig) error {
 }
 
 func CredentialProblem(name, value string) string {
-	if name == "passworkToken" || name == "passworkMasterKey" {
+	if name == "passworkToken" || name == "passworkRefreshToken" || name == "passworkMasterKey" {
 		if len(value) > 16384 {
 			return "is too long"
 		}

@@ -74,8 +74,8 @@ export const SECRET_PROVIDER_TYPES: SecretProviderTypeInfo[] = [
   },
   {
     type: 'passwork', name: 'Passwork', short: 'Passwork', monogram: 'P',
-    description: 'Read a password, login or custom field by item ID directly from the Passwork API.',
-    pathLabel: 'Item ID', pathPlaceholder: 'Item ID from Passwork', pathHint: 'Copy the item ID from Passwork.',
+    description: 'Find a Passwork item by name or ID and link its password, login or a custom field.',
+    pathLabel: 'Item ID', pathPlaceholder: 'Item ID from Passwork', pathHint: 'Enter the item ID without the URL.',
     fieldHint: 'password, login or a custom field', fieldDefault: 'password', fieldRequired: true, fieldSuggestions: ['password', 'login'],
     versionHint: '', idSuggestion: 'passwork', sourceHint: '', browse: false, supportsSources: false,
   },
@@ -145,6 +145,42 @@ export function passworkConnection(config: Record<string, unknown>) {
     address: normalizePassworkAddress(typeof config.address === 'string' ? config.address : ''),
     method: method === 'token' ? 'token' : 'token-master-key',
   };
+}
+
+export function passworkFieldLabel(name: string, language = '') {
+  if (!/^ru(?:[-_]|$)/i.test(language || globalThis.navigator?.language || '')) return name;
+  if (name === 'login') return 'Логин';
+  if (name === 'password') return 'Пароль';
+  return name;
+}
+
+export function passworkItemName(provider: SecretProviderView | undefined, path: string) {
+  if (provider?.type !== 'passwork' || !provider.trusted || !provider.valid) return '';
+  const names = provider.itemNames;
+  return names && Object.hasOwn(names, path) ? names[path] : '';
+}
+
+export function passworkFieldTitle(name: string, language?: string) {
+  const label = passworkFieldLabel(name, language);
+  if (name === label && ['login', 'password'].some(key => key !== name && passworkFieldLabel(key, language) === name)) return `${name} (custom)`;
+  return label;
+}
+
+export function passworkFieldKey(value: string, fields: string[] | null, language?: string) {
+  if (fields?.includes(value)) return value;
+  return ['login', 'password'].find(name => passworkFieldLabel(name, language) === value) ?? value;
+}
+
+export function secretTargetParts(ref: Pick<SecretRef, 'path' | 'field' | 'version'>, provider?: SecretProviderView) {
+  const path = passworkItemName(provider, ref.path) || ref.path;
+  const field = provider?.type === 'passwork' ? passworkFieldTitle(ref.field ?? '', provider.fieldLanguage) : ref.field;
+  const suffix = `${field ? `#${field}` : ''}${ref.version ? `@${ref.version}` : ''}`;
+  return { path, suffix };
+}
+
+export function secretTarget(ref: Pick<SecretRef, 'path' | 'field' | 'version'>, provider?: SecretProviderView) {
+  const { path, suffix } = secretTargetParts(ref, provider);
+  return path + suffix;
 }
 
 export type SecretProviderState = 'ok' | 'ready' | 'signin' | 'untrusted' | 'nocli' | 'error' | 'checking' | 'unknown' | 'invalid';
@@ -307,6 +343,7 @@ export function secretUsageTitle(usages: SecretProviderUsage[]) {
 const CREDENTIAL_LABELS: Record<string, string> = {
   token: 'Token',
   passworkToken: 'Access token',
+  passworkRefreshToken: 'Refresh token',
   passworkMasterKey: 'Master key',
   secretId: 'AppRole secret_id',
   accessKeyId: 'Access key ID',
@@ -321,5 +358,7 @@ const CREDENTIAL_LABELS: Record<string, string> = {
 };
 
 export function secretCredentialLabels(names: string[]) {
+  const passwork = ['passworkToken', 'passworkRefreshToken', 'passworkMasterKey'];
+  if (names.every(name => passwork.includes(name))) names = passwork.filter(name => names.includes(name));
   return names.map(name => CREDENTIAL_LABELS[name] ?? name).join(', ');
 }

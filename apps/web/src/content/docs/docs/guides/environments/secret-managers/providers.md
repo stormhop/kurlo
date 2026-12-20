@@ -15,7 +15,7 @@ Every secret manager Kurlo supports, how it authenticates on your machine, and t
 | Google Secret Manager | Google Cloud API | A service account key saved on this device or in `KURLO_GCP_SERVICE_ACCOUNT_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, application default credentials, or `gcloud auth print-access-token` |
 | Azure Key Vault | Azure API | The Azure CLI (`az login`), or an app registration with a client secret saved on this device or in `AZURE_CLIENT_SECRET` |
 | Bitwarden Secrets Manager | The `bws` CLI | A machine account access token saved on this device or in `BWS_ACCESS_TOKEN` |
-| [Passwork](#passwork) | Passwork API v1 | An access token and, for client-side encryption, a master key saved on this device or supplied by CI |
+| [Passwork](#passwork) | Passwork API v1 | An access token, an optional refresh token in the app and a master key if client-side encryption is on |
 | Doppler | Doppler API | A token saved on this device, `DOPPLER_TOKEN`, or the signed-in `doppler` CLI |
 | Infisical | Infisical API | A token saved on this device or in `INFISICAL_TOKEN`, or a machine identity (universal auth) with its client secret saved on this device or in `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` |
 | KeePassXC | The KeePassXC app on this computer, through `keepassxc-proxy` | A connection you approve in KeePassXC, saved on this device, or `KEEPASSXC_ASSOCIATION_ID` and `KEEPASSXC_ASSOCIATION_KEY` |
@@ -47,14 +47,21 @@ secretProviders:
 
 ## Passwork
 
+**Unreleased.** Passwork will be available in a future Kurlo release.
+
 The integration targets Passwork 7.8.0+ (API v1). You need API access and the `ItemRead` permission on each item.
 
 1. Add **Passwork** and enter the HTTPS address of the server, such as `https://vault.example.com`. Leave out `/api` and any other path.
 2. Keep **Token + master key** if your server uses client-side encryption. Choose **Token** if client-side encryption is off.
-3. Click **Save**. Under **On this device**, save your **Access token** and, if required, your **Master key**. Changing the server or sign-in method clears the saved credentials.
-4. Click **Test connection** to check your account. To check access to an item, [link a variable](/docs/guides/environments/secret-managers/setup/#link-a-variable) and click **Test**.
+3. Click **Save**. Under **On this device**, save the **Access token** and, if required, your **Master key**.
+4. To keep the app signed in, save the matching **Refresh token**. Use a separate pair for each connection. [Passwork rotates both tokens](https://passwork.ru/docs/api-and-integrations/api-token-rotation/), so another app or CI job sharing the pair would lose access.
+5. Click **Test connection** to check your account. To check access to an item, [link a variable](/docs/guides/environments/secret-managers/setup/#link-a-variable) and click **Test**.
 
-You can read the login, password and custom fields of type `text` or `password` by item ID only. Client-side encryption requires vault keys encrypted with RSA-OAEP and SHA-256. Kurlo cannot browse vaults, import whole items, read TOTP codes or attachments, or write to Passwork.
+![Passwork search results for two Orders API items in different folders](../../../../../../assets/screenshots/passwork-item-search.png)
+
+When Passwork reports that the access token has expired, Kurlo renews the pair, saves both tokens encrypted on this device and retries the Passwork operation once. A response from the API you are testing never triggers this retry. If your refresh token has expired or you skipped step 4, save a new access token and its matching refresh token. Replacing the access token manually clears the previous refresh token. Changing the server or sign-in method clears all saved credentials for the connection.
+
+Kurlo can read the login, password and custom fields of type `text` or `password`. Client-side encryption requires vault keys encrypted with RSA-OAEP and SHA-256. Kurlo cannot import whole items, read TOTP codes or attachments, or change the contents of Passwork items.
 
 ## KeePassXC
 

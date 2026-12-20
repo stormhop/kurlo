@@ -42,6 +42,10 @@ export function AgentWorkspaceNotes() {
   return window['go']['api']['App']['AgentWorkspaceNotes']();
 }
 
+export function AiConnectStatus() {
+  return window['go']['api']['App']['AiConnectStatus']();
+}
+
 export function AiConnections() {
   return window['go']['api']['App']['AiConnections']();
 }
@@ -90,12 +94,12 @@ export function CancelAgentMcpSignIn(arg1) {
   return window['go']['api']['App']['CancelAgentMcpSignIn'](arg1);
 }
 
-export function CancelCodexLogin() {
-  return window['go']['api']['App']['CancelCodexLogin']();
+export function CancelAiConnect() {
+  return window['go']['api']['App']['CancelAiConnect']();
 }
 
-export function CancelOpenRouterConnect() {
-  return window['go']['api']['App']['CancelOpenRouterConnect']();
+export function CancelCodexLogin() {
+  return window['go']['api']['App']['CancelCodexLogin']();
 }
 
 export function CancelQuit() {
@@ -490,6 +494,10 @@ export function GrpcStreamSend(arg1, arg2) {
   return window['go']['api']['App']['GrpcStreamSend'](arg1, arg2);
 }
 
+export function InspectAPISpecFolder(arg1) {
+  return window['go']['api']['App']['InspectAPISpecFolder'](arg1);
+}
+
 export function InspectAPISpecRepo(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3, arg4);
 }
@@ -638,10 +646,6 @@ export function OpenProxyCaptureSession(arg1) {
   return window['go']['api']['App']['OpenProxyCaptureSession'](arg1);
 }
 
-export function OpenRouterConnectStatus() {
-  return window['go']['api']['App']['OpenRouterConnectStatus']();
-}
-
 export function OpenWorkspaceRoot(arg1) {
   return window['go']['api']['App']['OpenWorkspaceRoot'](arg1);
 }
@@ -774,8 +778,8 @@ export function RenameAgentChat(arg1, arg2) {
   return window['go']['api']['App']['RenameAgentChat'](arg1, arg2);
 }
 
-export function ReopenOpenRouterConnect() {
-  return window['go']['api']['App']['ReopenOpenRouterConnect']();
+export function ReopenAiConnect() {
+  return window['go']['api']['App']['ReopenAiConnect']();
 }
 
 export function ReplaceRequestStoreWithError(arg1) {
@@ -1002,6 +1006,10 @@ export function SocketIOEmit(arg1, arg2) {
   return window['go']['api']['App']['SocketIOEmit'](arg1, arg2);
 }
 
+export function StartAiConnect(arg1) {
+  return window['go']['api']['App']['StartAiConnect'](arg1);
+}
+
 export function StartCodexLogin(arg1) {
   return window['go']['api']['App']['StartCodexLogin'](arg1);
 }
@@ -1016,10 +1024,6 @@ export function StartLoadRun(arg1, arg2) {
 
 export function StartMockServer(arg1) {
   return window['go']['api']['App']['StartMockServer'](arg1);
-}
-
-export function StartOpenRouterConnect() {
-  return window['go']['api']['App']['StartOpenRouterConnect']();
 }
 
 export function StartPerformanceStream(arg1) {

@@ -12,6 +12,7 @@ import (
 )
 
 type Secret struct {
+	ItemName     string
 	Raw          string
 	Fields       map[string]string
 	RequireField bool

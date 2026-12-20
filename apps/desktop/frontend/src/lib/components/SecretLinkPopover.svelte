@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import ProviderLogo from './ProviderLogo.svelte';
   import Select from './Select.svelte';
   import SecretBrowser from './SecretBrowser.svelte';
+  import PassworkItemSearch from './PassworkItemSearch.svelte';
   import { trapFocus } from '../a11y';
   import { portal } from '../portal';
   import { revealSecretRef, testSecretRef } from '../secretProvidersBackend';
-  import { secretLinkDraft, secretProviderTypeInfo, secretYamlScalar } from '../secretProviderTypes';
+  import { passworkFieldKey, passworkFieldLabel, passworkFieldTitle, passworkItemName, secretLinkDraft, secretProviderTypeInfo, secretYamlScalar } from '../secretProviderTypes';
   import { passworkItemIdProblem } from '../secretProviderValidation';
   import { matchReferenceProvider, parseSecretReference } from '../secretReferenceParse';
   import { secretProviders } from '../stores/secretProviders.svelte';
@@ -33,7 +34,7 @@
     onClose: () => void;
   } = $props();
 
-  const validProviders = $derived(secretProviders.providers.filter(provider => provider.valid));
+  const validProviders = $derived(secretProviders.workspaceId === workspaceId ? secretProviders.providers.filter(provider => provider.valid) : []);
   let providerId = $state('');
   let path = $state('');
   let explicitField = $state<string>();
@@ -53,9 +54,15 @@
 
   const provider = $derived(validProviders.find(item => item.id === providerId));
   const info = $derived(secretProviderTypeInfo(provider?.type ?? ''));
-  const pathProblem = $derived(info?.type === 'passwork' ? passworkItemIdProblem(path) : '');
+  const passwork = $derived(info?.type === 'passwork');
+  const pathProblem = $derived(passwork ? passworkItemIdProblem(path) : '');
+  let itemMode = $state<'auto' | 'id' | 'search'>('auto');
+  let selectedItem = $state<{ path: string; name: string }>();
+  const canSearch = $derived(passwork && provider?.trusted && secretProviders.workspaceId === workspaceId);
+  const searching = $derived(canSearch && (itemMode === 'search' || (itemMode === 'auto' && !path)));
+  const itemName = $derived(canSearch && itemMode !== 'id' ? (selectedItem?.path === path ? selectedItem.name : passworkItemName(provider, path)) : '');
   const { field, ref } = $derived(secretLinkDraft({ provider: providerId, path, field: explicitField, version }, info));
-  const validRef = $derived(Boolean(provider && ref.path && !pathProblem && (!info?.fieldRequired || ref.field)));
+  const validRef = $derived(Boolean(provider && !searching && ref.path && !pathProblem && (!info?.fieldRequired || ref.field)));
   const canBrowse = $derived(Boolean(info?.browse && provider?.trusted));
   let browsing = $state(false);
   let pathTouched = $state(false);
@@ -98,8 +105,33 @@
 
   function pick(entry: SecretBrowseEntry) {
     path = entry.path ?? path;
-    explicitField = entry.field;
+    if (passwork) {
+      selectedItem = { path, name: entry.name };
+      itemMode = 'auto';
+      void tick().then(() => document.getElementById('secret-link-field')?.focus());
+    } else {
+      explicitField = entry.field;
+    }
     browsing = false;
+  }
+
+  async function enterId() {
+    itemMode = 'id';
+    pathTouched = false;
+    await tick();
+    document.getElementById('secret-link-path')?.focus();
+  }
+
+  function fieldLabel(name: string) {
+    return passwork ? passworkFieldLabel(name, provider?.fieldLanguage) : name;
+  }
+
+  let typedField = $state<string>();
+
+  function editField(event: Event) {
+    const value = inputValue(event);
+    typedField = value;
+    explicitField = passwork ? passworkFieldKey(value, discoveredFields, provider?.fieldLanguage) : value;
   }
 
   let testing = $state(false);
@@ -109,7 +141,7 @@
   const visibleFieldChoices = $derived.by(() => {
     const query = field.trim().toLowerCase();
     if (!query || fieldChoices.some(name => name.toLowerCase() === query)) return fieldChoices;
-    const matches = fieldChoices.filter(name => name.toLowerCase().includes(query));
+    const matches = fieldChoices.filter(name => name.toLowerCase().includes(query) || fieldLabel(name).toLowerCase().includes(query));
     return matches.length ? matches : fieldChoices;
   });
   const fieldProblem = $derived(info?.fieldRequired && !ref.field ? 'Choose a Passwork field.' : '');
@@ -124,6 +156,14 @@
 
   $effect(() => {
     workspaceId; variableKey; secretProviders.workspaceId;
+    providerSettings; providerId;
+    itemMode = 'auto';
+    selectedItem = undefined;
+    typedField = undefined;
+  });
+
+  $effect(() => {
+    workspaceId; variableKey; secretProviders.workspaceId;
     providerSettings;
     providerId; path; version;
     discoveredFields = null;
@@ -132,7 +172,7 @@
   $effect(() => {
     workspaceId; variableKey; secretProviders.workspaceId;
     providerSettings;
-    providerId; path; field; version;
+    providerId; path; field; version; searching;
     result = null;
     testing = false;
     hideValue();
@@ -153,6 +193,7 @@
 
   function chooseField(name: string) {
     explicitField = name;
+    typedField = undefined;
     result = null;
     testing = false;
     testSequence++;
@@ -170,6 +211,10 @@
       const outcome = await testSecretRef(targetWorkspace, targetRef);
       if (sequence === testSequence) {
         result = outcome;
+        if (passwork && outcome.itemName) {
+          selectedItem = { path, name: outcome.itemName };
+          itemMode = 'auto';
+        }
         if (outcome.fields.length) discoveredFields = outcome.fields;
       }
     } catch (error) {
@@ -227,7 +272,7 @@
 <svelte:document onvisibilitychange={() => { if (document.hidden) hideValue(); }} />
 
 <div class="dialog-backdrop" role="presentation" use:portal onmousedown={(event) => event.target === event.currentTarget && onClose()}>
-<div class="secret-popover" bind:offsetHeight={height} role="dialog" aria-modal="true" aria-labelledby="secret-link-title"
+<div class="secret-popover" class:passwork bind:offsetHeight={height} role="dialog" aria-modal="true" aria-labelledby="secret-link-title"
   style="--popover-height: {height}px"
   tabindex="-1" use:trapFocus>
   <div class="secret-popover-head">
@@ -255,23 +300,43 @@
           <small>Not trusted on this device yet. <button class="btn-link" type="button" onclick={() => { onClose(); openSecretProviders(provider.id); secretProviders.trustPromptId = provider.id; }}>Review</button></small>
         {/if}
       </div>
-      <div class="secret-popover-field">
-        <label for="secret-link-path">{info?.pathLabel ?? 'Path'}</label>
-        <div class="secret-path-row">
-          <input id="secret-link-path" class="field field-mono" value={path} placeholder={info?.pathPlaceholder ?? ''} oninput={(event) => { path = inputValue(event); recognized = ''; }} onpaste={onPathPaste} onblur={() => (pathTouched = true)} aria-invalid={showPathProblem} aria-describedby="secret-link-path-hint" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" data-autofocus="" />
-          {#if info?.browse}
-            <button class="btn btn-secondary btn-sm" type="button" onclick={() => (browsing = !browsing)} disabled={!canBrowse} aria-expanded={browsing} aria-label="Browse the secrets of this provider"><MenuIcon name="folder" />Browse</button>
-          {/if}
+      {#if searching}
+        {#key JSON.stringify([workspaceId, providerId, providerSettings])}
+          <PassworkItemSearch {workspaceId} {providerId} onPick={pick} onCancel={enterId} />
+        {/key}
+      {:else if itemName}
+        <div class="secret-popover-field">
+          <span>Item</span>
+          <div class="secret-path-row">
+            <div class="passwork-selected"><MenuIcon name="key" /><strong>{itemName}</strong></div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick={() => (itemMode = 'search')}>Change</button>
+          </div>
+          <div class="passwork-item-head">
+            <small class="passwork-id">{path}</small>
+            <button class="btn-link" type="button" onclick={enterId}>Edit ID</button>
+          </div>
         </div>
-        {#if browsing && provider}
-          <SecretBrowser {workspaceId} providerId={provider.id} providerName={provider.name || provider.id} onPick={pick} />
-        {/if}
-        <small id="secret-link-path-hint" class:secret-recognized={Boolean(recognized)} class:secret-path-error={showPathProblem} role={showPathProblem ? 'alert' : recognized ? 'status' : undefined}>{showPathProblem ? pathProblem : recognized || info?.pathHint}</small>
-      </div>
+      {:else}
+        <div class="secret-popover-field">
+          <label for="secret-link-path">{info?.pathLabel ?? 'Path'}</label>
+          <div class="secret-path-row">
+            <input id="secret-link-path" class="field field-mono" value={path} placeholder={info?.pathPlaceholder ?? ''} oninput={(event) => { path = inputValue(event); recognized = ''; }} onpaste={onPathPaste} onblur={() => (pathTouched = true)} aria-invalid={showPathProblem} aria-describedby="secret-link-path-hint" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" data-autofocus="" />
+            {#if canSearch}
+              <button class="btn btn-secondary btn-sm" type="button" onclick={() => (itemMode = 'search')}>Find by name</button>
+            {:else if info?.browse}
+              <button class="btn btn-secondary btn-sm" type="button" onclick={() => (browsing = !browsing)} disabled={!canBrowse} aria-expanded={browsing} aria-label="Browse the secrets of this provider"><MenuIcon name="folder" />Browse</button>
+            {/if}
+          </div>
+          {#if browsing && provider}
+            <SecretBrowser {workspaceId} providerId={provider.id} providerName={provider.name || provider.id} onPick={pick} />
+          {/if}
+          <small id="secret-link-path-hint" class:secret-recognized={Boolean(recognized)} class:secret-path-error={showPathProblem} role={showPathProblem ? 'alert' : recognized ? 'status' : undefined}>{showPathProblem ? pathProblem : recognized || info?.pathHint}</small>
+        </div>
+      {/if}
       <div class:secret-popover-pair={Boolean(info?.versionHint)}>
         <div class="secret-popover-field">
           <label for="secret-link-field">Field</label>
-          <input id="secret-link-field" class="field field-mono" value={field} required={info?.fieldRequired} aria-invalid={Boolean(fieldProblem)} aria-describedby={fieldProblem ? 'secret-link-field-error' : undefined} placeholder={info?.fieldHint ?? 'Field'} oninput={(event) => (explicitField = inputValue(event))} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
+          <input id="secret-link-field" class="field field-mono" value={typedField ?? fieldLabel(field)} required={info?.fieldRequired} aria-invalid={Boolean(fieldProblem)} aria-describedby={fieldProblem ? 'secret-link-field-error' : undefined} placeholder={info?.fieldHint ?? 'Field'} oninput={editField} onblur={() => (typedField = undefined)} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
           {#if fieldProblem}<small id="secret-link-field-error" class="secret-path-error" role="alert">{fieldProblem}</small>{/if}
         </div>
         {#if info?.versionHint}
@@ -284,7 +349,7 @@
       {#if visibleFieldChoices.length}
         <div class="secret-field-choices" role="group" aria-label="Suggested fields">
           {#each visibleFieldChoices as name (name)}
-            <button type="button" class="btn btn-secondary btn-sm" aria-pressed={field === name} onclick={() => chooseField(name)}>{name}</button>
+            <button type="button" class="btn btn-secondary btn-sm" aria-pressed={field === name} onclick={() => chooseField(name)}>{passwork ? passworkFieldTitle(name, provider?.fieldLanguage) : name}</button>
           {/each}
         </div>
       {/if}

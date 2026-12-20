@@ -154,6 +154,11 @@ func (m *Manager) providerLocked(key instanceKey, config ProviderConfig) (Provid
 	if err != nil {
 		return nil, nil, err
 	}
+	if p, ok := instance.(*passworkProvider); ok && !m.env.PassworkCLI {
+		if source, ok := m.source.(PassworkDeviceSource); ok {
+			p.device = source.PassworkDevice(key.workspaceID, config)
+		}
+	}
 	m.forgetProviderLocked(key.workspaceID, config.ID, &key)
 	m.instances[key] = instance
 	if _, ok := m.limits[key]; !ok {

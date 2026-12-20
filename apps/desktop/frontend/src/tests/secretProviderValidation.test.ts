@@ -144,7 +144,7 @@ describe('secret provider validation', () => {
     }
   });
 
-  it.each(['passworkToken', 'passworkMasterKey'])('checks %s before trimming and uses the UTF-8 byte limit', name => {
+  it.each(['passworkToken', 'passworkRefreshToken', 'passworkMasterKey'])('checks %s before trimming and uses the UTF-8 byte limit', name => {
     expect(secretCredentialProblem(name, '')).toBe('');
     expect(secretCredentialProblem(name, 'abc.def+123==')).toBe('');
     expect(secretCredentialProblem(name, 'a'.repeat(16384))).toBe('');

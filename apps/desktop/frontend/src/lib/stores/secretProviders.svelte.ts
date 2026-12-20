@@ -95,11 +95,12 @@ export async function checkSecretProvider(providerId: string) {
   }
   if (secretProviders.workspaceId !== workspaceId || latestChecks.get(providerId)?.seq !== seq) return;
   secretProviders.statuses[providerId] = status;
+  if (provider.type === 'passwork' && status.ok) await loadSecretProviders(workspaceId);
 }
 
-export async function ensureSecretProvidersChecked(workspaceId: string) {
+export async function ensureSecretProvidersChecked(workspaceId: string, reload = false) {
   if (!workspaceId) return;
-  if (secretProviders.workspaceId !== workspaceId || !secretProviders.loaded) await loadSecretProviders(workspaceId);
+  if (reload || secretProviders.workspaceId !== workspaceId || !secretProviders.loaded) await loadSecretProviders(workspaceId);
   if (secretProviders.workspaceId !== workspaceId || checkedWorkspace === workspaceId) return;
   checkedWorkspace = workspaceId;
   await checkAllSecretProviders();

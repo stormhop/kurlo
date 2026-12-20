@@ -2,6 +2,7 @@ export namespace api {
 	
 	export class APISpecCandidate {
 	    path: string;
+	    file?: string;
 	    kind: string;
 	    title?: string;
 	    version?: string;
@@ -19,6 +20,7 @@ export namespace api {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
+	        this.file = source["file"];
 	        this.kind = source["kind"];
 	        this.title = source["title"];
 	        this.version = source["version"];
@@ -34,6 +36,7 @@ export namespace api {
 	    path: string;
 	    relative: string;
 	    exists: boolean;
+	    isDir?: boolean;
 	    error?: string;
 	
 	    static createFrom(source: any = {}) {
@@ -45,8 +48,45 @@ export namespace api {
 	        this.path = source["path"];
 	        this.relative = source["relative"];
 	        this.exists = source["exists"];
+	        this.isDir = source["isDir"];
 	        this.error = source["error"];
 	    }
+	}
+	export class APISpecFolderInfo {
+	    path: string;
+	    candidates: APISpecCandidate[];
+	    truncated?: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new APISpecFolderInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.candidates = this.convertValues(source["candidates"], APISpecCandidate);
+	        this.truncated = source["truncated"];
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class APISpecLocation {
 	    repo: string;
@@ -1303,6 +1343,8 @@ export namespace api {
 	    trustChanged: boolean;
 	    savedCredentials: string[];
 	    usedBy: SecretProviderUsage[];
+	    itemNames?: Record<string, string>;
+	    fieldLanguage?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SecretProviderView(source);
@@ -1320,6 +1362,8 @@ export namespace api {
 	        this.trustChanged = source["trustChanged"];
 	        this.savedCredentials = source["savedCredentials"];
 	        this.usedBy = this.convertValues(source["usedBy"], SecretProviderUsage);
+	        this.itemNames = source["itemNames"];
+	        this.fieldLanguage = source["fieldLanguage"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1393,6 +1437,7 @@ export namespace api {
 	    }
 	}
 	export class SecretRefTestResult {
+	    itemName?: string;
 	    ok: boolean;
 	    kind?: string;
 	    message?: string;
@@ -1406,6 +1451,7 @@ export namespace api {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.itemName = source["itemName"];
 	        this.ok = source["ok"];
 	        this.kind = source["kind"];
 	        this.message = source["message"];
@@ -2039,6 +2085,7 @@ export namespace model {
 	    cacheWrite: number;
 	    reasoning: number;
 	    cost?: number;
+	    costCurrency?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AiUsage(source);
@@ -2052,6 +2099,7 @@ export namespace model {
 	        this.cacheWrite = source["cacheWrite"];
 	        this.reasoning = source["reasoning"];
 	        this.cost = source["cost"];
+	        this.costCurrency = source["costCurrency"];
 	    }
 	}
 	export class AiBlock {
@@ -2119,7 +2167,6 @@ export namespace model {
 		}
 	}
 	export class AgentChat {
-	    projectRoot?: string;
 	    archivedAt?: number;
 	    messageOffset?: number;
 	    messageCount?: number;
@@ -2157,7 +2204,6 @@ export namespace model {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.projectRoot = source["projectRoot"];
 	        this.archivedAt = source["archivedAt"];
 	        this.messageOffset = source["messageOffset"];
 	        this.messageCount = source["messageCount"];
@@ -2497,7 +2543,6 @@ export namespace model {
 	    }
 	}
 	export class AgentSendInput {
-	    projectRoot?: string;
 	    attachments?: string[];
 	    workspaceId: string;
 	    effort?: string;
@@ -2522,7 +2567,6 @@ export namespace model {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.projectRoot = source["projectRoot"];
 	        this.attachments = source["attachments"];
 	        this.workspaceId = source["workspaceId"];
 	        this.effort = source["effort"];
@@ -2989,6 +3033,45 @@ export namespace model {
 	        this.provider = source["provider"];
 	    }
 	}
+	export class AiConnectState {
+	    status: string;
+	    kind?: string;
+	    authUrl: string;
+	    error?: string;
+	    connection?: AiConnection;
+	
+	    static createFrom(source: any = {}) {
+	        return new AiConnectState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.status = source["status"];
+	        this.kind = source["kind"];
+	        this.authUrl = source["authUrl"];
+	        this.error = source["error"];
+	        this.connection = this.convertValues(source["connection"], AiConnection);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class AiConnectionInput {
 	    id: string;
 	    kind: string;
@@ -5871,42 +5954,6 @@ export namespace model {
 	        this.error = source["error"];
 	        this.error_description = source["error_description"];
 	    }
-	}
-	export class OpenRouterConnectState {
-	    status: string;
-	    authUrl: string;
-	    error?: string;
-	    connection?: AiConnection;
-	
-	    static createFrom(source: any = {}) {
-	        return new OpenRouterConnectState(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.status = source["status"];
-	        this.authUrl = source["authUrl"];
-	        this.error = source["error"];
-	        this.connection = this.convertValues(source["connection"], AiConnection);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
 	}
 	export class PerformanceProcess {
 	    pid: number;

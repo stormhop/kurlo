@@ -161,7 +161,7 @@ func TestPassworkConfig(t *testing.T) {
 }
 
 func TestPassworkYAMLWhitelist(t *testing.T) {
-	for _, key := range []string{"token", "masterKey", "passworkToken", "passworkMasterKey", "password", "refreshToken", "command", "bin", "skipTlsVerify", "caCert", "endpoint", "namespace", "extra"} {
+	for _, key := range []string{"token", "masterKey", "passworkToken", "passworkRefreshToken", "passworkMasterKey", "password", "refreshToken", "command", "bin", "skipTlsVerify", "caCert", "endpoint", "namespace", "extra"} {
 		for _, nested := range []bool{false, true} {
 			item := passworkRaw("token-master-key")
 			target := item
@@ -211,7 +211,7 @@ func TestPassworkYAMLWhitelist(t *testing.T) {
 }
 
 func TestPassworkCredentialValidation(t *testing.T) {
-	for _, name := range []string{"passworkToken", "passworkMasterKey"} {
+	for _, name := range []string{"passworkToken", "passworkRefreshToken", "passworkMasterKey"} {
 		for _, value := range []string{"", "valid-key", strings.Repeat("x", 16384)} {
 			if problem := CredentialProblem(name, value); problem != "" {
 				t.Errorf("valid %s rejected: %s", name, problem)
@@ -254,8 +254,8 @@ func newPassworkTestProvider(t *testing.T, config ProviderConfig, credentials Cr
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := provider.(Lister); ok {
-		t.Fatal("unexpected listing support")
+	if _, ok := provider.(Lister); !ok {
+		t.Fatal("missing Passwork search support")
 	}
 	if _, ok := provider.(Associator); ok {
 		t.Fatal("unexpected association support")
@@ -381,7 +381,7 @@ func passworkEncryptedFixture(t *testing.T) (string, map[string]any) {
 	t.Helper()
 	key := passworkRSA(t)
 	private := encryptPassworkString(t, string(passworkPEM(t, key)), passworkTestMaster)
-	keys := passworkJSON(t, map[string]any{"keys": map[string]string{"privateEncrypted": private}})
+	keys := passworkJSON(t, map[string]any{"id": "test-user", "language": "ru", "keys": map[string]string{"privateEncrypted": private}})
 	const vaultKey, itemKey = "vault-secret", "item-secret"
 	fields := passworkExpectedFields()
 	encode := func(value string) string { return encryptPassworkString(t, value, itemKey) }
@@ -463,6 +463,9 @@ func TestPassworkContract(t *testing.T) {
 						switch req.URL.Path {
 						case passworkInfoPath:
 							body = `{"id":"private-response"}`
+							if encryptedMode {
+								body = keys
+							}
 						case passworkKeysPath:
 							body = keys
 						case passworkItemsPath + passworkOfficialItemID:
@@ -483,9 +486,6 @@ func TestPassworkContract(t *testing.T) {
 						t.Fatalf("Check: %v", err)
 					}
 					expectedPaths := []string{passworkInfoPath}
-					if encryptedMode {
-						expectedPaths = []string{passworkKeysPath}
-					}
 					if !slices.Equal(paths, expectedPaths) {
 						t.Fatalf("Check paths: %v", paths)
 					}
@@ -728,7 +728,7 @@ func TestPassworkEncryptionFailures(t *testing.T) {
 		{`{"keys":{"privateEncrypted":"` + encryptPassworkString(t, "private-plaintext", "different-key") + `"}}`, KindNotAuthenticated, "master key"},
 	} {
 		p.client.Transport = passworkTransport(func(req *http.Request) (*http.Response, error) {
-			if req.URL.Path != passworkKeysPath {
+			if req.URL.Path != passworkKeysPath && req.URL.Path != passworkInfoPath {
 				t.Fatal("item requested after key failure")
 			}
 			return passworkHTTP(200, tc.body), nil
@@ -928,7 +928,7 @@ func TestPassworkNoRedirects(t *testing.T) {
 	var status atomic.Int32
 	var destination atomic.Value
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.URL.Path != passworkKeysPath {
+		if req.URL.Path != passworkInfoPath {
 			forwarded.Add(1)
 			return
 		}

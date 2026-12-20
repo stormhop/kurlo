@@ -73,7 +73,7 @@
             <div class="secret-trust-config-row"><span>PASSWORK_MASTER_KEY</span><span>Protected master key</span></div>
           {/if}
         </div>
-        <p>Kurlo does not export your saved Passwork credentials.</p>
+        <p>Use a separate access token for CI. Renewing a pair in the app invalidates its previous tokens. Kurlo does not export your saved Passwork credentials.</p>
       {:else if !preview}
         <p id="secret-env-intro">Reading the credentials of {provider.name || provider.id}…</p>
       {:else if !preview.ok}

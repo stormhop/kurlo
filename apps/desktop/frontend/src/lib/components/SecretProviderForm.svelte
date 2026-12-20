@@ -12,7 +12,7 @@
   import { focusFirstMenuItem, handleMenuKeydown } from '../menuKeyboard';
   import {
     SECRET_TOOL_INSTALL_URLS, SECRET_USAGE_FLAT_LIMIT, SECRET_USAGE_GROUP_PREVIEW, commandList, groupSecretUsages, joinCommand, secretCredentialLabels,
-    passworkConnection, secretProviderState, secretProviderTypeInfo, secretUsageTitle, splitCommand, type SecretProviderType,
+    passworkConnection, secretProviderState, secretProviderTypeInfo, secretTarget, secretUsageTitle, splitCommand, type SecretProviderType,
   } from '../secretProviderTypes';
   import {
     cancelSecretProviderDraft, checkSecretProvider, connectProvider, forgetProviderCredentials, removeSecretProvider, revokeProviderTrust,
@@ -229,6 +229,7 @@
         if (!provider?.trusted || !provider.valid) return [];
         return [
           { name: 'passworkToken', label: 'Access token', hint: 'Use an API access token with read permission.' },
+          { name: 'passworkRefreshToken', label: 'Refresh token', hint: 'Optional. Kurlo renews both tokens automatically. Use a separate pair for this connection.' },
           ...(draft.authMethod === 'token-master-key' ? [{ name: 'passworkMasterKey', label: 'Master key', hint: 'Use the master key provided by Passwork.' }] : []),
         ];
       case 'doppler':
@@ -648,7 +649,7 @@
     <button class="settings-row secret-usage-row" class:nested={!withEnvironment} type="button" onclick={() => onOpenEnvironment(usage.environmentId)}>
       <span class="secret-usage-key">{usage.key}</span>
       {#if withEnvironment}<span class="secret-usage-env">{usage.environmentName}</span>{/if}
-      <span class="secret-usage-path">{usage.path}{usage.field ? `#${usage.field}` : ''}</span>
+      <span class="secret-usage-path">{secretTarget(usage, provider)}</span>
     </button>
   {/snippet}
 
@@ -715,11 +716,22 @@
           <div class="settings-row">
             <div class="settings-row-text">
               <label class="settings-row-title" for={`secret-credential-${field.name}`}>{field.label}</label>
-              <span class="settings-row-desc">{provider.savedCredentials.includes(field.name) ? 'Saved on this device, encrypted.' : field.hint}</span>
+              <span class="settings-row-desc">
+                {provider.savedCredentials.includes(field.name) ? 'Saved on this device, encrypted.' : field.hint}
+                {#if field.name === 'passworkRefreshToken' && provider.savedCredentials.includes(field.name)}
+                  Kurlo renews both tokens when access expires.
+                {:else if field.name === 'passworkToken' && credentialDraft[field.name] && provider.savedCredentials.includes('passworkRefreshToken')}
+                  Replacing this token clears the saved refresh token.
+                {/if}
+              </span>
             </div>
             <div class="settings-row-control">
               <input id={`secret-credential-${field.name}`} class="field field-mono secret-input" type={field.name === 'username' ? 'text' : 'password'} aria-invalid={Boolean(problem)} aria-describedby={problem ? `secret-credential-${field.name}-error` : undefined} placeholder={provider.savedCredentials.includes(field.name) ? '••••••••' : 'Paste value'} value={credentialDraft[field.name] ?? ''} oninput={(event) => (credentialDraft[field.name] = inputValue(event))} onpaste={event => onPassworkPaste(event, field.name)} disabled={destinationChanged} autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="none" />
-              <button class="btn btn-secondary btn-sm" type="button" onclick={() => saveCredential(field.name)} disabled={destinationChanged || !(credentialDraft[field.name] ?? '').trim() || Boolean(problem)}>Save</button>
+              {#if field.name === 'passworkRefreshToken' && provider.savedCredentials.includes(field.name) && !credentialDraft[field.name]}
+                <button class="btn btn-secondary btn-sm" type="button" aria-label="Remove refresh token" disabled={destinationChanged} onclick={() => saveCredential(field.name)}>Remove</button>
+              {:else}
+                <button class="btn btn-secondary btn-sm" type="button" onclick={() => saveCredential(field.name)} disabled={destinationChanged || !(credentialDraft[field.name] ?? '').trim() || Boolean(problem)}>Save</button>
+              {/if}
               {#if problem}<span id={`secret-credential-${field.name}-error`} class="secret-field-error" role="alert">{problem}</span>{/if}
             </div>
           </div>

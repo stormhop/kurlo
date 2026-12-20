@@ -153,7 +153,7 @@ func TestPassworkCryptoPolicy(t *testing.T) {
 		}
 		p := newPassworkTestProvider(t, passworkTestConfig(t, "token-master-key"), nil, Environment{})
 		p.client.Transport = passworkTransport(func(req *http.Request) (*http.Response, error) {
-			if req.URL.Path != passworkKeysPath {
+			if req.URL.Path != passworkKeysPath && req.URL.Path != passworkInfoPath {
 				t.Fatal("requested item with a forbidden algorithm")
 			}
 			return passworkHTTP(200, `{"keys":{"privateEncrypted":"`+encoded+`"}}`), nil
