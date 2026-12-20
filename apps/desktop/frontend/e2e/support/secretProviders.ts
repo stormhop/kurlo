@@ -29,8 +29,9 @@ export async function openSecretTestWindow(page: Page, theme: 'light' | 'dark', 
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   if (scale === 125) {
-    await page.keyboard.press('Control+=');
-    await page.keyboard.press('Control+=');
+    const zoomIn = await page.locator('html').getAttribute('data-platform') === 'darwin' ? 'Meta+=' : 'Control+=';
+    await page.keyboard.press(zoomIn);
+    await page.keyboard.press(zoomIn);
   }
   await expect(page.locator('html')).toHaveCSS('font-size', scale === 125 ? '20px' : '16px');
 }
