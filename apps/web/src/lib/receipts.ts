@@ -36,7 +36,7 @@ export const apps: App[] = [
     version: 'latest',
     source: 'https://www.postman.com/downloads/',
     downloads: {
-      macos: { file: 'Apple Silicon ZIP', bytes: 206941463 },
+      macos: { file: 'Apple Silicon ZIP', bytes: 211755877 },
       windows: { file: 'x64 installer', bytes: 214087136 },
       linux: { file: 'x64 tar.gz', bytes: 208168431 },
     },

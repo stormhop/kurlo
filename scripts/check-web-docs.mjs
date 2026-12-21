@@ -640,7 +640,7 @@ function expandShortcutRanges(text) {
 }
 
 function checkWinterLandingPages() {
-  for (const [route, snow, scarves] of [['/', 2, 2], ['/mcp/', 2, 2], ['/agent/', 2, 3], ['/pricing/', 1, 1], ['/vs/postman/', 2, 2], ['/vs/insomnia/', 2, 2], ['/vs/bruno/', 2, 2], [DOCS_HOME, 0, 0]]) {
+  for (const [route, snow, scarves] of [['/', 2, 2], ['/features/', 2, 2], ['/mcp/', 2, 2], ['/agent/', 2, 3], ['/pricing/', 1, 1], ['/vs/postman/', 2, 2], ['/vs/insomnia/', 2, 2], ['/vs/bruno/', 2, 2], [DOCS_HOME, 0, 0]]) {
     const file = distCandidates(route).find(existsSync);
     const html = file ? read(file) : '';
     const layers = html.match(/<div class="landing-snow(?:\s|")/g) ?? [];

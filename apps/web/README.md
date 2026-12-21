@@ -3,6 +3,7 @@
 Astro Starlight project that powers the public Kurlo site:
 
 - `/` — the marketing landing, a standalone Astro page (`src/pages/index.astro`, styles in `src/styles/landing.css`) outside Starlight. Its cropped showcase images in `src/assets/landing/` come from `node scripts/gen-landing-images.mjs`.
+- `/features/` — the full feature list, protocols, comparison cards and FAQ (`src/pages/features.astro`). The landing's start time, memory and disk numbers live in `src/lib/bench.ts`.
 - `/download/` — installer matrix for macOS / Windows / Linux.
 - `/docs/...` — full documentation: getting started, guides, reference, FAQ.
 - `/changelog/` — notable changes plus a link to tag-specific release notes; `/changelog/v1/` keeps the 1.x notes.

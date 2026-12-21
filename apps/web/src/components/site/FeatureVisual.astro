@@ -1,0 +1,143 @@
+---
+interface Props { visual: string }
+const { visual } = Astro.props;
+---
+
+          {visual === 'wire' && (
+            <figure class="k-card">
+              <figcaption><span>Messages · orders.events</span><span class="k-live-dot">Consuming</span></figcaption>
+<pre><span class="k">Kafka</span>  <span class="ok">↓</span> &#123;"id":42,"status":"paid"&#125;
+<span class="k">MQTT</span>   <span class="ok">↓</span> shop/fridge-1/temperature <span class="s">4.2</span>
+<span class="k">gRPC</span>   <span class="s">↑</span> Track &#123;"orderId":42&#125;
+<span class="k">gRPC</span>   <span class="ok">↓</span> Track &#123;"eta":"6 min"&#125;
+<span class="k">GQL</span>    <span class="ok">↓</span> orderUpdated <span class="s">SHIPPED</span>
+<span class="k">SOAP</span>   <span class="ok">↓</span> GetStockResult <span class="s">12</span></pre>
+              <div class="k-out"><span class="dim">HTTP · WebSocket · Socket.IO · SSE · MCP · AI</span><span><b class="ok">One log</b> for every stream</span></div>
+            </figure>
+          )}
+          {visual === 'agent' && (
+            <figure class="k-card">
+              <figcaption><span>Agent · Shop API</span><span>Claude Code</span></figcaption>
+              <div class="k-chat">
+                <p class="k-chat-me">Why does Refund order fail on staging?</p>
+                <p class="k-chat-tool"><b class="err">✗</b> run_request <span class="dim">Refund order · 401 · 61 ms</span></p>
+                <p class="k-chat-ai">The token expired. I’ll run Login first and add a test for the 401.</p>
+              </div>
+              <div class="k-out"><span class="dim">requests/Refund-order.yml · +6 lines</span><span><b class="ok">Apply</b> · Reject · Allow for this chat</span></div>
+            </figure>
+          )}
+          {visual === 'secrets' && (
+            <figure class="k-card">
+              <figcaption><span>environments/Prod.yml</span><span>1Password</span></figcaption>
+<pre><span class="k">key</span>: dbPassword
+<span class="k">secretRef</span>:
+  <span class="k">provider</span>: <span class="s">1password</span>
+  <span class="k">path</span>: <span class="s">op://Shop/Orders DB</span>
+  <span class="k">field</span>: <span class="s">password</span></pre>
+              <div class="k-out"><span class="dim">On send · 210 ms · cached 5 min in memory</span><span><b class="ok">200</b> Authorization: Bearer [secret]</span></div>
+            </figure>
+          )}
+          {visual === 'yaml' && (
+            <figure class="k-card">
+              <figcaption><span>requests/Refund-order.yml</span><span class="k-git">+10</span></figcaption>
+<pre><span class="k">version</span>: 1
+<span class="k">request</span>:
+    <span class="k">name</span>: Refund order
+    <span class="k">method</span>: POST
+    <span class="k">url</span>: <span class="s">'&#123;&#123;baseUrl&#125;&#125;/orders/&#123;&#123;orderId&#125;&#125;/refund'</span>
+    <span class="k">headers</span>:
+        - <span class="k">key</span>: Authorization
+          <span class="k">value</span>: <span class="s">'Bearer &#123;&#123;kurloSecret:token&#125;&#125;'</span>
+    <span class="k">bodyContent</span>: <span class="s">'&#123;"reason":"damaged"&#125;'</span>
+    <span class="k">testScriptJs</span>: <span class="f">pm.test</span>(<span class="s">"refunded"</span>, …)</pre>
+            </figure>
+          )}
+          {visual === 'terminal' && (
+            <figure class="k-card">
+              <figcaption><span>~/shop-api</span><span>zsh</span></figcaption>
+<pre><span class="dim">$</span> npx -y @kurlo/cli mcp install
+Claude Code   <span class="ok">added</span>
+Codex         <span class="ok">added</span>
+Cursor        <span class="ok">added</span>
+
+<span class="dim">$</span> claude <span class="s">"run Orders, fix what fails"</span>
+<b class="ok">●</b> kurlo · run_collection
+  <span class="dim">⎿</span> 11 passed, <span class="err">1 failed</span>
+<b class="ok">●</b> kurlo · run_request <span class="dim">Create order</span>
+  <span class="dim">⎿</span> <span class="ok">201</span> · tests 3/3</pre>
+            </figure>
+          )}
+          {visual === 'capture' && (
+            <figure class="k-card">
+              <figcaption><span>Capture · shop.test</span><span class="k-live-dot">Recording</span></figcaption>
+<pre><span class="ok">GET</span>  /orders             <span class="ok">200</span>  12 ms
+<span class="ok">GET</span>  /orders/184         <span class="ok">200</span>  15 ms
+<span class="ok">POST</span> /orders/184/payment <span class="ok">202</span>  23 ms
+<span class="dim">TLS</span>  cdn.test:443        <span class="dim">tunnel</span>
+<span class="ok">GET</span>  /orders/184/receipt <span class="err">404</span>  31 ms</pre>
+              <div class="k-out"><span class="dim">Map local · receipt → receipt.json</span><span><b class="ok">Save as request</b> · Export HAR</span></div>
+            </figure>
+          )}
+          {visual === 'specs' && (
+            <figure class="k-card">
+              <figcaption><span>API specs · Billing</span><span>git · v2.4.0</span></figcaption>
+<pre><span class="k">Billing API</span> <span class="dim">· contracts/billing.yaml</span>
+├─ <span class="ok">GET</span>  /invoices          <span class="dim">2 requests</span>
+├─ <span class="ok">POST</span> /invoices          <span class="dim">1 request</span>
+├─ <span class="ok">POST</span> /invoices/&#123;id&#125;/pay <span class="err">none</span>
+└─ <span class="k">Schemas</span> Invoice · Money · Error</pre>
+              <div class="k-out"><span class="dim">v2.5.0 is out · 1 operation changed</span><span><b class="ok">Review</b> · Stay on v2.4.0</span></div>
+            </figure>
+          )}
+          {visual === 'load' && (
+            <figure class="k-card">
+              <figcaption><span>Load test · Checkout flow</span><span>k6 · local</span></figcaption>
+<pre><span class="dim">01</span> <span class="ok">POST</span> /login      → save token
+<span class="dim">02</span> <span class="ok">GET</span>  /products   → status 200
+<span class="dim">03</span> <span class="ok">POST</span> /orders     → status 201</pre>
+              <svg class="k-load-chart" viewBox="0 0 480 110" role="img" aria-label="Example load profile: ramp up to 50 virtual users, hold, then ramp down">
+                <path d="M0 100 L90 20 H350 L440 100 Z" fill="currentColor" opacity="0.15" />
+                <path d="M0 100 L90 20 H350 L440 100 H480" fill="none" stroke="currentColor" stroke-width="2" />
+                <text x="220" y="66" text-anchor="middle" fill="currentColor" font-size="13">50 virtual users · ramp, hold, down</text>
+              </svg>
+              <div class="k-out">
+                <span class="dim">Example result · pass criteria</span>
+                <span><b class="ok">✓</b> p95 response time &lt; 500 ms</span>
+                <span><b class="ok">✓</b> failed requests &lt; 1%</span>
+              </div>
+            </figure>
+          )}
+          {visual === 'ai' && (
+            <figure class="k-card">
+              <figcaption><span>Summarize order · AI</span><span>Anthropic · Haiku 5.5</span></figcaption>
+              <div class="k-chat">
+                <p class="k-chat-me">Summarize order 42 for the support team.</p>
+                <p class="k-chat-tool"><b class="ok">✓</b> get_order <span class="dim">&#123; "id": 42 &#125; · 38 ms</span></p>
+                <p class="k-chat-ai">Order 42: two pigeon mugs, paid €19.00, refunded today as damaged in transit.</p>
+              </div>
+              <div class="k-out"><span class="dim">412 in · 58 out · end_turn · 1.4 s</span><span><b class="ok">✓</b> mentions the refund</span></div>
+            </figure>
+          )}
+          {visual === 'mock' && (
+            <figure class="k-card">
+              <figcaption><span>Mock · Shop API</span><span class="k-live-dot">localhost:3100</span></figcaption>
+<pre><span class="dim">$</span> curl -X POST localhost:3100/orders/42/refund
+&#123;
+  <span class="k">"orderId"</span>: 42,
+  <span class="k">"refunded"</span>: 19.00,
+  <span class="k">"status"</span>: <span class="s">"refunded"</span>
+&#125;</pre>
+              <div class="k-out"><span><b class="ok">201</b> matched example <i>Refunded</i></span></div>
+            </figure>
+          )}
+          {visual === 'ci' && (
+            <figure class="k-card">
+              <figcaption><span>.github/workflows/api.yml</span><span>ubuntu-latest</span></figcaption>
+<pre><span class="dim">$</span> kurlo run . --env CI
+<b class="ok">✓</b> GET  /health            → 200   42ms  [2/2 tests]
+<b class="ok">✓</b> POST /login             → 200   88ms  [1/1 tests]
+<b class="ok">✓</b> POST /orders/42/refund  → 201   84ms  [2/2 tests]
+
+<span class="dim">3 requests, 3 passed, 0 failed · 5/5 assertions · 214ms</span></pre>
+            </figure>
+          )}

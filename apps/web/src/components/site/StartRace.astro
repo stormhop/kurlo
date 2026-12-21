@@ -1,0 +1,113 @@
+---
+import { MEASURED_ON, bench, times } from '../../lib/bench';
+
+const size = (value: number) => (value >= 1000 ? `${(value / 1024).toFixed(1)} GB` : `${Math.round(value)} MB`);
+const groups = [
+  { key: 'memory', label: 'less memory', of: (app: (typeof bench)[number]) => app.memory },
+  { key: 'bytes', label: 'smaller download', of: (app: (typeof bench)[number]) => app.bytes / 1048576 },
+  { key: 'disk', label: 'less disk space', of: (app: (typeof bench)[number]) => app.disk },
+] as const;
+---
+
+<section class="race" id="speed" aria-labelledby="race-title" data-race>
+  <div class="head">
+    <h2 class="k-display" id="race-title">Open already.</h2>
+    <p>{times('start')}× faster to open than the next fastest. These are measured start times, played at real speed.</p>
+    <button type="button" data-again>Race again</button>
+  </div>
+  <div class="lanes">
+    {bench.map((app, i) => (
+      <div class:list={['lane', { us: i === 0 }]} data-lane={app.start}>
+        <div class="top"><b>{app.name}</b><span><output data-clock>{app.start.toFixed(2)}</output> s</span></div>
+        <div class="win" aria-hidden="true">
+          <div class="tree">{[70, 52, 84, 60, 76].map(w => <i style={`width:${w}%`}></i>)}</div>
+          <div class="body"><i class="url"></i>{[48, 72, 64, 80].map(w => <i style={`width:${w}%`}></i>)}</div>
+        </div>
+      </div>
+    ))}
+  </div>
+  <div class="facts">
+    {groups.map(group => {
+      const top = Math.max(...bench.map(group.of));
+      return (
+        <div>
+          <h3><b>{times(group.key)}×</b>{group.label}</h3>
+          {bench.map((app, i) => <div class:list={['bar', { us: i === 0 }]}><span>{app.name}</span><i style={`--w:${(group.of(app) / top) * 100}%`}></i><em>{size(group.of(app))}</em></div>)}
+        </div>
+      );
+    })}
+  </div>
+  <p class="fine">Multiples are against the closest of the three. Medians of 5 warm starts with a fresh profile and no account, until the first screen stops changing; memory of all app processes after 15 s. {bench.map(app => `${app.name} ${app.version}`).join(', ')}. Measured on a Mac with M4 Pro, {MEASURED_ON}.</p>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-race]').forEach(root => {
+    const lanes = [...root.querySelectorAll<HTMLElement>('[data-lane]')];
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame = 0;
+    const run = () => {
+      if (still) return;
+      cancelAnimationFrame(frame);
+      const start = performance.now() + 500;
+      const tick = (now: number) => {
+        const time = Math.max(0, (now - start) / 1000);
+        let busy = false;
+        lanes.forEach(lane => {
+          const end = Number(lane.dataset.lane);
+          lane.classList.toggle('loading', time < end);
+          lane.querySelector('[data-clock]')!.textContent = Math.min(time, end).toFixed(2);
+          if (time < end) busy = true;
+        });
+        if (busy) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+    root.querySelector('[data-again]')!.addEventListener('click', run);
+    const seen = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      seen.disconnect();
+      run();
+    }, { threshold: 0.6 });
+    seen.observe(root.querySelector('.lanes')!);
+  });
+</script>
+<style>
+  .race { max-width: var(--max); min-height: 100svh; margin: 0 auto; padding: 5rem var(--gutter) 2rem; display: flex; flex-direction: column; justify-content: center; gap: clamp(1rem, 3svh, 2rem); }
+  .head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 1rem 2rem; }
+  .k-display { font-size: clamp(3rem, min(1.5rem + 5vw, 11svh), 5.5rem); }
+  .head p { max-width: 27rem; margin: 0; color: var(--ink-2); line-height: 1.4; }
+  button { border: 0; border-radius: 8px; padding: 0.75rem 1.2rem; background: var(--ink); color: var(--paper); font: 600 1rem var(--sans); cursor: pointer; }
+  button:hover { background: var(--accent); color: #fff; }
+  .lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.4rem; font-size: 1.15rem; }
+  .top span { white-space: nowrap; color: var(--ink-2); }
+  output { font: 400 clamp(2.3rem, 7svh, 3.6rem)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--ink); }
+  .us output, .us .top b, h3 b { color: var(--accent-text); }
+  .win { display: grid; grid-template-columns: 30% 1fr; height: clamp(7.5rem, 21svh, 12rem); border: 1px solid var(--con-line); border-radius: 10px; overflow: hidden; background: var(--con); }
+  .tree, .body { display: grid; align-content: start; gap: 0.7rem; padding: 0.9rem; }
+  .tree { background: #101118; }
+  .win i { display: block; height: 0.5rem; border-radius: 3px; background: #4a4c60; }
+  .win .url { height: 1.4rem; width: 100%; border-radius: 5px; background: #2b2d42; }
+  .us .tree i:nth-child(2), .us .body i:nth-child(3) { background: #6b77ff; }
+  .loading .win i { opacity: 0; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2.5rem; }
+  h3 { display: flex; align-items: baseline; gap: 0.6rem; margin: 0 0 0.5rem; font-size: 1.1rem; }
+  h3 b { font: 400 clamp(2.3rem, 7svh, 3.6rem)/1 var(--display); }
+  .bar { display: grid; grid-template-columns: 4.6rem 1fr 4rem; align-items: center; gap: 0.7rem; font-size: 0.95rem; line-height: 1.55; }
+  .bar i { height: 0.6rem; width: var(--w); border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .bar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar.us { font-weight: 700; color: var(--accent-text); }
+  .bar.us i { background: var(--accent); }
+  .race .fine { margin: 0; color: var(--ink-3); font-size: 0.82rem; line-height: 1.45; }
+  @media (max-width: 860px) {
+    .race { min-height: 0; padding-top: 3.5rem; }
+    .head { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+    .lanes { grid-template-columns: 1fr 1fr; gap: 1.1rem 0.8rem; }
+    .top { font-size: 1rem; }
+    output { font-size: 2.1rem; }
+    .win { height: 6.5rem; }
+    .tree, .body { gap: 0.45rem; padding: 0.6rem; }
+    .win .url { height: 1rem; }
+    .facts { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

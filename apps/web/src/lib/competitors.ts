@@ -47,7 +47,7 @@ export const competitors: Competitor[] = [
     description: 'Kurlo and Postman compared on price, accounts, where collections live, scripts, mock servers and MCP. Kurlo runs Postman pm.* scripts as written, needs no account and is free for a team of any size.',
     lead: 'Postman is a cloud API platform with a desktop app. Kurlo is a desktop API client that keeps everything on your disk. If you use Postman to send requests, run tests and share collections, Kurlo does that without an account or a per-seat plan, and your pm.* scripts come with you unchanged.',
     rows: [
-      { label: 'Price', kurlo: kurlo.price, other: { mark: 'part', text: 'Free for 1 user', note: 'Solo $9, Team $19 per user a month' } },
+      { label: 'Price', kurlo: kurlo.price, other: { mark: 'part', text: 'Free for 1 user', note: 'Solo $9, Team $19 per user a month, billed annually' } },
       { label: 'Account', kurlo: kurlo.account, other: { mark: 'part', text: 'Required for collections', note: 'Signed out, it only sends one-off requests' } },
       { label: 'Team sharing', kurlo: kurlo.sharing, other: { mark: 'part', text: 'Team plan', note: 'Free users cannot create or join a team workspace' } },
       { label: 'Where collections live', kurlo: kurlo.storage, other: { mark: 'part', text: 'Postman’s cloud', note: 'Or local files with Native Git in the desktop app' } },
@@ -62,7 +62,7 @@ export const competitors: Competitor[] = [
       { label: 'Sync cookies from your browser', kurlo: kurlo.cookies, other: { mark: 'yes', text: 'Interceptor extension' } },
     ],
     reasons: [
-      { title: 'No seat math', text: 'Since March 2026 Postman’s Free plan is one user, and working together starts at $19 per user a month. Kurlo has no plan at all: a team shares a workspace through any Git host, however many people are on it.' },
+      { title: 'No seat math', text: 'Since March 2026 Postman’s Free plan is one user, and working together starts at $19 per user a month, billed annually. Kurlo has no plan at all: a team shares a workspace through any Git host, however many people are on it.' },
       { title: 'Scripts keep working', text: 'Pre-request and test scripts run in Kurlo as they were written for Postman: pm.test, pm.expect with chai, pm.sendRequest, CryptoJS, require for lodash, ajv and uuid, and legacy globals such as tests[] and postman.setEnvironmentVariable.' },
       { title: 'No account in between', text: 'Open the app and send. Collections, environments and history stay on your machine, and secrets stay in an encrypted local file instead of a cloud vault.' },
       { title: 'Collections reviewed in pull requests', text: 'Every request is a readable YAML file in your repository, so an API change and the requests that test it land in the same commit.' },
@@ -90,7 +90,7 @@ export const competitors: Competitor[] = [
     description: 'Kurlo and Insomnia compared on price, accounts, Git sharing, scripts, mock servers and MCP. Kurlo needs no account, has no user cap on Git sharing and serves mocks locally without a quota.',
     lead: 'Insomnia is Kong’s API client, with cloud, local and Git storage, and an account for anything beyond its Scratch Pad. Kurlo needs no account at all, keeps every collection as YAML files you commit, and puts no cap on how many people share them through Git.',
     rows: [
-      { label: 'Price', kurlo: kurlo.price, other: { mark: 'part', text: 'Free for up to 3 Git Sync users', note: 'Pro $12, Enterprise $45 per user a month' } },
+      { label: 'Price', kurlo: kurlo.price, other: { mark: 'part', text: 'Free for up to 3 Git Sync users', note: 'Pro $10 billed annually, Enterprise $45, per user a month' } },
       { label: 'Account', kurlo: kurlo.account, other: { mark: 'part', text: 'Required beyond Scratch Pad' } },
       { label: 'Team sharing', kurlo: kurlo.sharing, other: { mark: 'part', text: 'Git Sync', note: 'More than 3 users needs Pro' } },
       { label: 'Where collections live', kurlo: kurlo.storage, other: { mark: 'part', text: 'Cloud, local or Git' } },
@@ -134,7 +134,7 @@ export const competitors: Competitor[] = [
     description: 'Kurlo and Bruno compared: both keep collections as files in Git with no account. Kurlo has no paid edition, runs Postman pm.* scripts without converting them, and adds browser CORS checks, cookie sync and an MCP server.',
     lead: 'Bruno and Kurlo start from the same idea: no account, and collections as files in your Git repository. They differ in what is free and what comes in the box. Kurlo has no paid edition, runs Postman scripts without converting them, and adds browser checks, cookie sync and an MCP server for your agent.',
     rows: [
-      { label: 'Price', kurlo: kurlo.price, other: { mark: 'part', text: 'Free core', note: 'Pro $6, Ultimate $11, Enterprise $18 per user a month' } },
+      { label: 'Price', kurlo: kurlo.price, other: { mark: 'part', text: 'Free core', note: 'Pro $6, Ultimate $11, Enterprise $18 per user a month, billed annually' } },
       { label: 'Account', kurlo: kurlo.account, other: { mark: 'yes', text: 'Not needed' } },
       { label: 'Where collections live', kurlo: kurlo.storage, other: { mark: 'yes', text: 'Your disk and your Git repo' } },
       { label: 'Private Git hosts', kurlo: { mark: 'yes', text: 'Any host' }, other: { mark: 'part', text: 'Pro', note: 'Free works with public providers' } },
@@ -142,7 +142,7 @@ export const competitors: Competitor[] = [
       { label: 'Workspaces', kurlo: { mark: 'yes', text: 'Unlimited' }, other: { mark: 'part', text: '2 on free' } },
       { label: 'Data-driven runs', kurlo: { mark: 'yes', text: 'CSV and JSON data files' }, other: { mark: 'part', text: 'Pro' } },
       { label: 'OpenAPI sync from a URL or file', kurlo: { mark: 'yes', text: 'Unlimited, with review' }, other: { mark: 'part', text: '5 syncs a month on free', note: 'Unlimited on Pro' } },
-      { label: 'Secret managers', kurlo: kurlo.secrets, other: { mark: 'part', text: 'Ultimate', note: '$11 per user a month' } },
+      { label: 'Secret managers', kurlo: kurlo.secrets, other: { mark: 'part', text: 'Ultimate', note: '$11 per user a month, billed annually' } },
       { label: 'Protocols', kurlo: kurlo.protocols, other: { mark: 'part', text: 'No Kafka, MQTT or SOAP' } },
       { label: 'Source code', kurlo: kurlo.license, other: { mark: 'yes', text: 'MIT core', note: 'Paid editions on top' } },
       { label: 'Built on', kurlo: kurlo.runtime, other: { mark: 'part', text: 'Electron' } },

@@ -1,0 +1,393 @@
+---
+import SiteLayout from '../components/SiteLayout.astro';
+import Scene from '../components/Scene.astro';
+import DownloadButton from '../components/site/DownloadButton.astro';
+import EndCta from '../components/site/EndCta.astro';
+import Rich from '../components/site/Rich.astro';
+import requestEditor from '../assets/screenshots/request-editor.png';
+import { structuredData } from '../../site.schema.mjs';
+import { competitors } from '../lib/competitors';
+
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const site = Astro.site ? new URL(base, Astro.site).toString() : base;
+const pageUrl = new URL('features/', site).href;
+const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
+
+const title = 'Kurlo features — every protocol, tool and platform';
+const description = 'Everything in Kurlo: HTTP, GraphQL, gRPC, Kafka, MQTT, SOAP and realtime requests, secret managers, mocks, load tests, API specs, CI and Postman scripts. The full list, comparisons and answers.';
+const terms = /(policy\.json|pm\.execution\.setNextRequest\(\)|\?wsdl|op:\/\/|pm\.sendRequest|pm\.response\.llm\(\)|kurlo run|kurlo mcp|pm\.\*|\[secret\]|\.proto|\bGET\b|\bHEAD\b|\bOPTIONS\b)/g;
+
+const wires = [
+  {
+    tag: 'kafka', label: 'Kafka', name: 'Consumer', target: 'orders.events', status: 'Consuming',
+    conf: [['Brokers', '{{brokers}}'], ['Partitions', '0, 1, 2 · from latest'], ['Auth', 'SASL SCRAM-SHA-512'], ['Schema', 'order-event.json']],
+    action: 'Produce saved', hint: 'Saved record: Refund 42',
+    stream: [
+      ['in', 'p0 · 1042', '{"id":41,"status":"paid","total":24.5}', 'key 41'],
+      ['in', 'p2 · 0877', '{"id":42,"status":"paid","total":19}', 'key 42'],
+      ['in', 'p1 · 1311', '{"id":43,"status":"pending","total":38}', 'key 43'],
+      ['in', 'p0 · 1043', '{"id":43,"status":"paid","total":38}', 'key 43'],
+    ],
+    reply: [
+      ['out', 'orders.events', '{"id":42,"status":"refunded","total":19}', 'schema ok'],
+      ['in', 'p2 · 0878', '{"id":42,"status":"refunded","total":19}', 'key 42'],
+    ],
+  },
+  {
+    tag: 'mqtt', label: 'MQTT', name: 'Broker', target: 'mqtts://{{mqttBroker}}:8883', status: 'Connected · MQTT 5',
+    conf: [['Subscribe', 'shop/+/temperature · QoS 1'], ['Client ID', 'kurlo-desk-7'], ['Last will', 'shop/desk/status'], ['Keep alive', '60 s']],
+    action: 'Publish', hint: 'shop/fridge-2/setpoint · retain',
+    stream: [
+      ['in', 'shop/fridge-1/temperature', '4.2', 'QoS 1'],
+      ['in', 'shop/fridge-2/temperature', '6.9', 'QoS 1'],
+      ['in', 'shop/fridge-1/temperature', '4.1', 'QoS 1'],
+      ['in', 'shop/fridge-2/temperature', '7.4', 'QoS 1'],
+    ],
+    reply: [
+      ['out', 'shop/fridge-2/setpoint', '{"target":4}', 'retain'],
+      ['in', 'shop/fridge-2/temperature', '6.1', 'QoS 1'],
+      ['in', 'shop/fridge-2/temperature', '4.8', 'QoS 1'],
+    ],
+  },
+  {
+    tag: 'grpc', label: 'gRPC', name: 'Bidi stream', target: 'courier.Dispatch/Track', status: 'Stream open',
+    conf: [['Kind', 'bidirectional'], ['Server', 'grpc.shop.local:443'], ['Schema', 'server reflection'], ['Metadata', 'authorization: [secret]']],
+    action: 'Send', hint: 'Next message: {"orderId":43}',
+    stream: [
+      ['out', 'Track', '{"orderId":42}', ''],
+      ['in', 'Track', '{"orderId":42,"status":"PICKED_UP"}', ''],
+      ['in', 'Track', '{"orderId":42,"eta":"6 min"}', ''],
+    ],
+    reply: [
+      ['out', 'Track', '{"orderId":43}', ''],
+      ['in', 'Track', '{"orderId":43,"status":"QUEUED"}', ''],
+      ['in', 'Track', '{"orderId":42,"eta":"2 min"}', ''],
+    ],
+  },
+  {
+    tag: 'gql', label: 'GQL', name: 'Subscription', target: 'wss://api.shop.local/graphql', status: 'Subscribed',
+    conf: [['Operation', 'subscription OrderUpdated'], ['Protocol', 'graphql-transport-ws'], ['Payload', '{"token":"[secret]"}'], ['Variables', '{"id":42}']],
+    action: 'Unsubscribe', hint: 'Sends complete, then closes',
+    stream: [
+      ['out', 'connection_init', '{"token":"[secret]"}', ''],
+      ['in', 'connection_ack', '{}', ''],
+      ['out', 'subscribe', 'orderUpdated(id: 42) { status }', ''],
+      ['in', 'next', '{"orderUpdated":{"status":"PACKED"}}', ''],
+      ['in', 'next', '{"orderUpdated":{"status":"SHIPPED"}}', ''],
+    ],
+    reply: [
+      ['out', 'complete', '{"id":"1"}', ''],
+      ['ev', 'closed', '1000 · normal closure', ''],
+    ],
+  },
+  {
+    tag: 'soap', label: 'SOAP', name: 'From WSDL', target: 'POST {{baseUrl}}/Stock.svc', status: 'SOAP 1.2',
+    conf: [['Operation', 'GetStock'], ['Action', 'urn:shop/IStock/GetStock'], ['Addressing', 'wsa:Action, wsa:To'], ['Built from', 'Stock.svc?wsdl']],
+    action: 'Send', hint: 'Sample envelope from the schema',
+    stream: [
+      ['out', 'GetStock', '<sku>PGN-01</sku>', 'envelope'],
+      ['in', '200 OK', '<GetStockResult>12</GetStockResult>', '84 ms'],
+    ],
+    reply: [
+      ['out', 'GetStock', '<sku>PGN-02</sku>', 'envelope'],
+      ['in', '200 OK', '<GetStockResult>0</GetStockResult>', '79 ms'],
+    ],
+  },
+];
+
+const groups = [
+  { id: 'requests', name: 'Requests', items: [
+    { title: 'HTTP', text: '1.1 and 2, with proxies and client certificates.', link: 'docs/guides/request-types/http/' },
+    { title: 'GraphQL', text: 'Queries, subscriptions, variables and a schema explorer.', link: 'docs/guides/request-types/' },
+    { title: 'gRPC', text: 'Unary and every streaming kind. Server reflection or your own .proto files.', link: 'docs/guides/request-types/' },
+    { title: 'Kafka', text: 'Produce and consume, SASL and TLS, JSON schema checks.', link: 'docs/guides/request-types/' },
+    { title: 'MQTT', text: '3.1, 3.1.1 and 5 over TCP, TLS or WebSocket.', link: 'docs/guides/request-types/' },
+    { title: 'SOAP', text: '1.1 and 1.2 requests built from a WSDL 1.1 file or URL.', link: 'docs/guides/request-types/' },
+    { title: 'Realtime', text: 'WebSocket, Socket.IO and SSE sessions with saved messages.', link: 'docs/guides/request-types/' },
+    { title: 'AI requests', text: 'OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio and any compatible API.', link: 'docs/guides/request-types/ai/#ai' },
+    { title: 'MCP servers', text: 'Discover tools, call them and read the raw JSON-RPC, over HTTP or stdio.', link: 'mcp/' },
+  ] },
+  { id: 'testing', name: 'Testing', items: [
+    { title: 'Postman scripts', text: 'pm.*, pm.sendRequest, chai and CryptoJS run as written.', link: 'docs/getting-started/migrating/postman/' },
+    { title: 'Collection runs', text: 'Run everything over a CSV or JSON file, and branch with pm.execution.setNextRequest().', link: 'docs/guides/collection-runner/' },
+    { title: 'CI', text: 'kurlo run with JUnit and JSON reports, from npm as @kurlo/cli.', link: 'docs/guides/cli-runner/' },
+    { title: 'Load tests', text: 'k6 under the hood: run locally, export a script or use the CLI.', link: 'docs/guides/load-testing/' },
+    { title: 'Mock server', text: 'Saved examples served on localhost, with a request log.', link: 'docs/guides/mock-server/' },
+    { title: 'Capture proxy', text: 'Browser and device traffic, Map local and Rewrite rules, HAR in and out.', link: 'docs/guides/capture-proxy/' },
+    { title: 'API specs', text: 'OpenAPI from Git, a URL or a file, pinned to a version, with Try it and sync.', link: 'docs/guides/openapi-sync/api-specs/' },
+    { title: 'History', text: 'Every send with its response, kept for 14 days and reopenable.', link: 'docs/guides/history/' },
+    { title: 'Browser cookies', text: 'An extension for Chrome, Edge, Brave and Firefox sends the session you are signed into.', link: 'docs/guides/cookies/' },
+  ] },
+  { id: 'team', name: 'Team', items: [
+    { title: 'Git', text: 'Clone, branch, commit, pull, push and open a pull request in the app.', link: 'docs/guides/git-workspaces/' },
+    { title: 'Import', text: 'Postman, Insomnia, Bruno, OpenAPI, HAR or cURL, with a report of what moved in.', link: 'docs/getting-started/migrating/' },
+    { title: 'Environments', text: 'Staging inherits from Base, and one table shows every variable everywhere.', link: 'docs/guides/environments/manage/#inheriting-from-another-environment' },
+    { title: 'Folder rules', text: 'Headers, auth, scripts and tests on a folder apply to every request inside.', link: 'docs/guides/collection-defaults/folders/' },
+    { title: 'Collection docs', text: 'A searchable HTML reference with saved examples, from the app or CLI.' },
+    { title: 'Side by side', text: 'Open a second request next to the first and compare them.', link: 'docs/guides/settings/start-and-tabs/#two-requests-side-by-side' },
+    { title: 'URL suggestions', text: 'Completes URLs from history, and the next JSON key from your examples.', link: 'docs/guides/request-types/http/#suggestions-while-you-type' },
+    { title: 'Outside edits', text: 'Change a file in your editor and the open app merges it in.' },
+    { title: 'Agent mode', text: 'Optional. Any model, Claude Code or Codex. Every change waits for approval.', link: 'agent/' },
+  ] },
+  { id: 'security', name: 'Security', items: [
+    { title: 'Secret managers', text: 'Thirteen, including Vault, 1Password, AWS, Google, Azure, Bitwarden, Passwork and Doppler.', link: 'docs/guides/environments/secret-managers/' },
+    { title: 'Auth', text: 'OAuth 2.0 with PKCE, JWT Bearer, NTLM, AWS SigV4, Digest, API keys and client certificates.', link: 'docs/guides/authentication/' },
+    { title: 'Placeholders in Git', text: 'In a shared repo tokens are placeholders. The values stay on your machine.', link: 'privacy/' },
+    { title: 'Encrypted at rest', text: 'Local data uses AES-256-GCM, with the key in Keychain, DPAPI or libsecret.', link: 'privacy/' },
+    { title: 'Account', text: 'None. There is no Kurlo server to have one on.' },
+    { title: 'Telemetry', text: 'None. Update checks ask GitHub for one file.', link: 'privacy/' },
+    { title: 'Managed machines', text: 'policy.json turns off updates or points them at a mirror, and adds your CA certificates.', link: 'docs/getting-started/installation/air-gapped/' },
+    { title: 'Signed releases', text: 'Every release is signed so you can verify it. The macOS app is notarized by Apple.', link: 'docs/getting-started/installation/macos/' },
+    { title: 'Platforms', text: 'macOS 15+, Windows 10+ on x64 and Arm64, Linux x64.', link: 'download/' },
+  ] },
+];
+
+const faq = [
+  { q: 'What does it cost?', a: 'Nothing. It’s open source under MIT. No paid tier, no seats, no catch.' },
+  { q: 'Does Agent mode cost extra?', a: 'Not from us. The Kurlo agent runs free on a local model or on your own key, and Claude Code and Codex use the plan you already have.', link: 'docs/guides/agent/' },
+  { q: 'Do I need a paid plan for Vault or AWS?', a: 'No. All thirteen secret managers work in the free app and in kurlo run. Bruno and Postman sell theirs in their top plans.', link: 'docs/guides/environments/secret-managers/' },
+  { q: 'Does it do Kafka, MQTT and SOAP?', a: 'Yes, since 3.3. Import an AsyncAPI file for Kafka and MQTT or a WSDL for SOAP, or build the requests by hand.', link: 'docs/guides/request-types/' },
+  { q: 'Do I need an account?', a: 'No. There is no Kurlo server, so there is nothing to sign in to.' },
+  { q: 'What does it collect?', a: 'Nothing. On launch it asks GitHub whether a newer release exists, with no usage data in the request. Everything else goes only where you send it.', link: 'privacy/' },
+  { q: 'Does my agent see my tokens?', a: 'No. Secrets reach your API, but the agent sees [secret]. Environments you protect are off limits to it entirely.', link: 'docs/guides/mcp-server/' },
+  { q: 'Coming from Postman?', a: 'Drop a v2.1 JSON export or a v3 Native Git collection folder into Kurlo. Use v3 to bring native gRPC requests. A report then shows what was saved and what needs a look.', link: 'docs/getting-started/migrating/postman/' },
+  { q: 'Can our IT team roll it out?', a: 'Yes. Kurlo needs no account to manage. A policy.json file turns off updates or serves them from an internal mirror, adds your CA certificates, and every release is signed so you can verify it.', link: 'docs/getting-started/installation/air-gapped/' },
+  { q: 'Is the macOS app signed?', a: 'Yes. Kurlo and its disk image are signed with Developer ID and notarized by Apple, and so is every automatic update.', link: 'docs/getting-started/installation/macos/' },
+];
+
+const ldJson = structuredData({
+  siteRoot: site,
+  description,
+  screenshot: new URL(requestEditor.src, site).href,
+  page: { url: pageUrl, name: title, description },
+});
+---
+
+<SiteLayout title={title} description={description} canonical={pageUrl} ldJson={ldJson} links={[{ label: 'Protocols', href: '#wire' }, { label: 'Full list', href: '#parts' }, { label: 'Compare', href: '#compare' }, { label: 'FAQ', href: '#faq' }]}>
+  <section class="k-hero" data-hero aria-labelledby="hero-title">
+    <Scene variant="dawn" bird />
+    <div class="k-hero-copy">
+      <h1 id="hero-title"><span>All of</span><span>it.</span></h1>
+      <p class="k-lead">Every protocol, tool and platform in Kurlo. One free app, no editions.</p>
+      <div class="k-cta"><DownloadButton /><a class="k-source" href="#parts">See the full list</a></div>
+    </div>
+    <p class="k-counter" data-counter hidden>Delivered <b data-count>0</b></p>
+  </section>
+
+  <section class="k-s33 screen wire" id="wire" aria-labelledby="s33-title">
+    <div class="k-s33-in">
+      <div class="head">
+        <h2 class="k-display" id="s33-title">Every wire.</h2>
+        <p>Talk to a stream both ways and read every reply in one log. Import an AsyncAPI file for Kafka and MQTT, or a WSDL for SOAP. <a href={href('docs/guides/request-types/')}>See every protocol</a></p>
+      </div>
+
+      <div class="k-s33-win" data-s33>
+        <div class="k-s33-tabs" role="tablist" aria-label="Protocol">
+          {wires.map((wire, i) => (
+            <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-s33-pick={i}><span class={`p-${wire.tag}`}>{wire.label}</span>{wire.name}</button>
+          ))}
+        </div>
+        <div class="k-s33-body">
+          <div class="k-s33-req">
+            <div class="k-s33-target"><span data-s33-tag class={`p-${wires[0].tag}`}>{wires[0].label}</span><code data-s33-target>{wires[0].target}</code></div>
+            <dl class="k-s33-conf" data-s33-conf>
+              {wires[0].conf.map(([key, value]) => (<><dt>{key}</dt><dd>{value}</dd></>))}
+            </dl>
+            <div class="k-s33-actions">
+              <button type="button" class="k-s33-send" data-s33-send>{wires[0].action}</button>
+              <span class="k-s33-hint" data-s33-hint>{wires[0].hint}</span>
+            </div>
+          </div>
+          <div class="k-s33-log">
+            <div class="k-s33-loghead">
+              <span class="k-s33-live" data-s33-status>Connected</span>
+              <span class="k-s33-chips" aria-hidden="true"><i class="on">All</i><i>Received</i><i>Sent</i></span>
+              <span class="k-s33-count"><b data-s33-count>0</b> messages</span>
+            </div>
+            <ol class="k-s33-msgs" data-s33-msgs aria-live="polite"></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen list" id="parts" aria-labelledby="parts-title" data-tabs>
+    <div class="head">
+      <h2 class="k-display" id="parts-title">In the box.</h2>
+      <div class="picks" role="tablist" aria-label="Feature groups">
+        {groups.map((group, i) => (
+          <button type="button" role="tab" class={i === 0 ? 'on' : ''} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={group.id}>{group.name}</button>
+        ))}
+      </div>
+    </div>
+    {groups.map((group, i) => (
+      <div class="grid" role="tabpanel" aria-label={group.name} data-panel={group.id} hidden={i !== 0}>
+        {group.items.map(item => (
+          <div>
+            <h3>{item.link ? <a href={href(item.link)}>{item.title}</a> : item.title}</h3>
+            <p><Rich text={item.text} terms={terms} /></p>
+          </div>
+        ))}
+      </div>
+    ))}
+  </section>
+
+  <section class="screen others" id="compare" aria-labelledby="compare-title">
+    <div class="head">
+      <h2 class="k-display" id="compare-title">Next to the others.</h2>
+      <p>All four send requests well. They differ in what you pay, where your data lives and what needs an account.</p>
+    </div>
+    <div class="k-vs-cards">
+      {competitors.map(competitor => (
+        <a class="k-vs-card" href={href(`vs/${competitor.slug}/`)}>
+          <h3>vs {competitor.name}</h3>
+          <p>{competitor.summary}</p>
+          <ul>
+            {competitor.highlights.map(item => <li><span><Rich text={item} terms={terms} /></span></li>)}
+          </ul>
+          <span class="k-more">Full comparison</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="k-faq screen questions" id="faq" aria-labelledby="faq-title">
+    <h2 class="k-display" id="faq-title">Fair questions.</h2>
+    <div class="k-faq-list">
+      {faq.map(item => (
+        <details name="faq">
+          <summary>{item.q}</summary>
+          <p><Rich text={item.a} terms={terms} />{item.link && <> <a href={href(item.link)}>Read more</a></>}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <EndCta />
+
+  <Fragment slot="scripts">
+    <script define:vars={{ wires }}>
+      (() => {
+        const root = document.querySelector('[data-s33]');
+        if (!root) return;
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const tabs = [...root.querySelectorAll('[data-s33-pick]')];
+        const q = name => root.querySelector(`[data-s33-${name}]`);
+        const msgs = q('msgs');
+        const send = q('send');
+        const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        let current = 0;
+        let timers = [];
+        let count = 0;
+        let started = false;
+        let clock = 0;
+
+        const stamp = () => {
+          clock += 137 + Math.floor(Math.random() * 400);
+          const t = new Date(Date.UTC(2026, 11, 3, 10, 24, 0) + clock);
+          return t.toISOString().slice(11, 23);
+        };
+        const push = ([dir, label, body, meta]) => {
+          const li = document.createElement('li');
+          li.className = `k-s33-msg k-s33-m-${dir}`;
+          li.innerHTML = `<span class="k-s33-dir" aria-label="${dir === 'out' ? 'Sent' : dir === 'in' ? 'Received' : 'Event'}">${dir === 'out' ? '↑' : dir === 'in' ? '↓' : '•'}</span><span class="k-s33-time">${stamp()}</span><span class="k-s33-label">${esc(label)}</span><code>${esc(body)}</code>${meta ? `<span class="k-s33-meta">${esc(meta)}</span>` : ''}`;
+          msgs.appendChild(li);
+          while (msgs.children.length > 7) msgs.firstElementChild.remove();
+          count += 1;
+          q('count').textContent = count;
+        };
+        const play = (list, gap) => list.forEach((m, i) => {
+          if (still) { push(m); return; }
+          timers.push(setTimeout(() => push(m), gap * (i + 1)));
+        });
+        const clear = () => { timers.forEach(clearTimeout); timers = []; };
+        const pick = (index, focus) => {
+          clear();
+          current = index;
+          const wire = wires[index];
+          tabs.forEach((tab, i) => {
+            tab.setAttribute('aria-selected', String(i === index));
+            tab.tabIndex = i === index ? 0 : -1;
+          });
+          if (focus) tabs[index].focus();
+          const tag = q('tag');
+          tag.textContent = wire.label;
+          tag.className = `p-${wire.tag}`;
+          q('target').textContent = wire.target;
+          q('conf').innerHTML = wire.conf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+          send.textContent = wire.action;
+          q('hint').textContent = wire.hint;
+          q('status').textContent = wire.status;
+          msgs.innerHTML = '';
+          count = 0;
+          q('count').textContent = '0';
+          play(wire.stream, 650);
+        };
+        send.addEventListener('click', () => {
+          const wire = wires[current];
+          clear();
+          push(wire.reply[0]);
+          play(wire.reply.slice(1), 420);
+        });
+        tabs.forEach((tab, i) => {
+          tab.addEventListener('click', () => pick(i));
+          tab.addEventListener('keydown', event => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            pick((i + step + tabs.length) % tabs.length, true);
+          });
+        });
+        const start = () => { if (!started) { started = true; pick(0); } };
+        if ('IntersectionObserver' in window) {
+          const io = new IntersectionObserver(entries => {
+            if (entries.some(e => e.isIntersecting)) { start(); io.disconnect(); }
+          }, { threshold: 0.3 });
+          io.observe(root);
+        } else {
+          start();
+        }
+      })();
+    </script>
+  </Fragment>
+</SiteLayout>
+
+<style>
+  .k-hero .k-lead { text-wrap: balance; }
+  @media (max-width: 640px) { .k-hero h1 { font-size: 4.6rem; } }
+  .screen { box-sizing: border-box; min-height: min(100svh, 54rem); max-width: var(--max); margin: 0 auto; padding: 5.5rem var(--gutter) 2.5rem; display: flex; flex-direction: column; justify-content: center; }
+  .screen .k-display { font-size: clamp(3rem, min(1.5rem + 5vw, 11svh), 5.5rem); }
+  .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 3rem; margin-bottom: clamp(1.25rem, 3.5svh, 2.25rem); }
+  .head p { max-width: 32rem; margin: 0; color: var(--ink-2); font-size: 1.05rem; line-height: 1.45; }
+  .wire { max-width: none; }
+  .wire .k-s33-in { width: 100%; max-width: calc(var(--max) - 2 * var(--gutter)); padding: 0; }
+  .wire .head p, .wire .head a { color: inherit; }
+  .wire :global(.k-s33-win) { margin-top: 0; }
+  .picks { display: flex; gap: 0.4rem; }
+  .picks button { border: 0; border-radius: 8px; padding: 0.65rem 1.1rem; background: var(--card); color: var(--ink-2); font: 600 1rem var(--sans); cursor: pointer; }
+  .picks button:hover { color: var(--ink); }
+  .picks .on, .picks .on:hover { background: var(--accent); color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.5rem; min-height: 25rem; align-content: start; }
+  .grid > div { padding: clamp(0.8rem, 2.4svh, 1.3rem) 0; border-top: 1px solid var(--line); }
+  .grid h3 { margin: 0; font-size: 1.2rem; letter-spacing: -0.02em; }
+  .grid h3 a { text-decoration: none; }
+  .grid h3 a:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 4px; }
+  .grid p { margin: 0.35rem 0 0; color: var(--ink-2); font-size: 0.98rem; line-height: 1.45; }
+  .others .k-vs-cards { margin-top: 0; }
+  .questions { border-top: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 4.5rem); align-content: center; }
+  .questions .k-display { max-width: min-content; }
+  .questions .k-faq-list { margin-top: 0; min-height: 36rem; }
+  .questions summary { padding: 0.72rem 0; font-size: 1.12rem; }
+  .questions details p { margin: 0 0 0.9rem; font-size: 1rem; }
+  .questions details a { color: var(--accent-text); }
+  @media (max-width: 860px) {
+    .screen { min-height: 0; padding-top: 3.5rem; }
+    .wire { padding-bottom: 3.5rem; }
+    .questions .k-display { max-width: none; }
+    .grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .picks { width: 100%; gap: 0.3rem; }
+    .picks button { flex: 1; padding: 0.65rem 0.2rem; font-size: 0.92rem; }
+    .questions { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+    .questions .k-faq-list { min-height: 0; }
+  }
+</style>

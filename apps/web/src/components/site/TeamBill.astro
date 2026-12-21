@@ -1,0 +1,50 @@
+---
+const checkedOn = '22 December 2026';
+const plans = [['Postman Team', 19], ['Bruno Ultimate', 11], ['Insomnia Pro', 10]] as const;
+const top = plans[0][1];
+---
+
+<section class="bill" id="price" aria-labelledby="bill-title" data-bill>
+  <div>
+    <h2 class="k-display" id="bill-title">Do the math.</h2>
+    <label for="team">A team of <output data-size>12</output></label>
+    <input id="team" type="range" min="2" max="60" value="12" />
+    <p>A year at the list price with annual billing, checked on {checkedOn}. The others have free plans with limits, too. Kurlo only has the free one, with everything in it.</p>
+  </div>
+  <ul>
+    {plans.map(([name, price]) => (
+      <li><span>{name}</span><b data-price={price}>${(price * 144).toLocaleString('en-US')}</b><i style={`--w:${(price / top) * 100}%`}></i></li>
+    ))}
+    <li class="us"><span>Kurlo</span><b>$0</b><i style="--w:0%"></i></li>
+  </ul>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-bill]').forEach(root => {
+    const input = root.querySelector('input')!;
+    const update = () => {
+      const size = Number(input.value);
+      root.querySelector('[data-size]')!.textContent = String(size);
+      root.querySelectorAll<HTMLElement>('[data-price]').forEach(item => { item.textContent = `$${(Number(item.dataset.price) * 12 * size).toLocaleString('en-US')}`; });
+      root.style.setProperty('--n', String(size / 60));
+    };
+    input.addEventListener('input', update);
+    update();
+  });
+</script>
+
+<style>
+  .bill { --n: 0.2; max-width: var(--max); margin: 0 auto; padding: clamp(3.5rem, 7vw, 6rem) var(--gutter); display: grid; grid-template-columns: 1fr 1.2fr; gap: clamp(2rem, 6vw, 5rem); align-items: center; }
+  .k-display { font-size: clamp(3rem, 1.5rem + 5vw, 5.5rem); }
+  label { display: block; margin-top: 1.5rem; font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; }
+  output { color: var(--accent-text); }
+  input { width: 100%; margin: 0.8rem 0; accent-color: var(--accent); }
+  p { margin: 0; color: var(--ink-2); font-size: 1rem; }
+  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 1.1rem; }
+  li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.4rem; font-size: 1.1rem; }
+  b { font: 400 2.2rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  i { grid-column: 1 / -1; height: 0.7rem; border-radius: 4px; background: linear-gradient(90deg, #7c75c9, #f4b7a0); width: calc(var(--w) * (0.12 + 0.88 * var(--n))); }
+  .us b { font-size: 4rem; color: var(--accent-text); }
+  .us span { font-weight: 700; }
+  @media (max-width: 860px) { .bill { grid-template-columns: minmax(0, 1fr); } }
+</style>

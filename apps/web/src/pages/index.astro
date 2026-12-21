@@ -2,14 +2,16 @@
 import SiteLayout from '../components/SiteLayout.astro';
 import Scene from '../components/Scene.astro';
 import DownloadButton from '../components/site/DownloadButton.astro';
-import InstallButton from '../components/site/InstallButton.astro';
 import EndCta from '../components/site/EndCta.astro';
-import Rich from '../components/site/Rich.astro';
+import FeatureVisual from '../components/site/FeatureVisual.astro';
+import StartRace from '../components/site/StartRace.astro';
+import TeamBill from '../components/site/TeamBill.astro';
 import requestEditor from '../assets/screenshots/request-editor.png';
 import { structuredData } from '../../site.schema.mjs';
 import { GITHUB_SOURCE } from '../../site.constants.mjs';
-import { competitors } from '../lib/competitors';
-import { RECEIPTS_CHECKED_ON, apps, formatMb, mb, platforms, smallestRival, timesSmaller } from '../lib/receipts';
+import { bench } from '../lib/bench';
+import { features } from '../lib/features';
+import { platforms, timesSmaller } from '../lib/receipts';
 
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const site = Astro.site ? new URL(base, Astro.site).toString() : base;
@@ -17,236 +19,7 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
 
 const title = 'Kurlo — free, open-source API client and Postman alternative';
 const description = 'A free, open-source desktop API client for HTTP, GraphQL, gRPC streams, Kafka, MQTT, SOAP, WebSocket, Socket.IO, SSE, MCP and AI requests. Capture browser traffic, browse the OpenAPI specs you depend on, link variables to Vault, 1Password, AWS, Google Cloud, Azure or Passwork, and let the Kurlo agent with any model, Claude Code or Codex run your requests, explain failures and write tests, asking before every change. Saved as YAML in your repo. No account, no cloud, no telemetry.';
-const terms = /(policy\.json|pm\.execution\.setNextRequest\(\)|\?wsdl|op:\/\/|pm\.sendRequest|pm\.response\.llm\(\)|kurlo run|kurlo mcp|pm\.\*|\[secret\]|\.proto|\bGET\b|\bHEAD\b|\bOPTIONS\b)/g;
-
-const wires = [
-  {
-    tag: 'kafka', label: 'Kafka', name: 'Consumer', target: 'orders.events', status: 'Consuming',
-    conf: [['Brokers', '{{brokers}}'], ['Partitions', '0, 1, 2 · from latest'], ['Auth', 'SASL SCRAM-SHA-512'], ['Schema', 'order-event.json']],
-    action: 'Produce saved', hint: 'Saved record: Refund 42',
-    stream: [
-      ['in', 'p0 · 1042', '{"id":41,"status":"paid","total":24.5}', 'key 41'],
-      ['in', 'p2 · 0877', '{"id":42,"status":"paid","total":19}', 'key 42'],
-      ['in', 'p1 · 1311', '{"id":43,"status":"pending","total":38}', 'key 43'],
-      ['in', 'p0 · 1043', '{"id":43,"status":"paid","total":38}', 'key 43'],
-    ],
-    reply: [
-      ['out', 'orders.events', '{"id":42,"status":"refunded","total":19}', 'schema ok'],
-      ['in', 'p2 · 0878', '{"id":42,"status":"refunded","total":19}', 'key 42'],
-    ],
-  },
-  {
-    tag: 'mqtt', label: 'MQTT', name: 'Broker', target: 'mqtts://{{mqttBroker}}:8883', status: 'Connected · MQTT 5',
-    conf: [['Subscribe', 'shop/+/temperature · QoS 1'], ['Client ID', 'kurlo-desk-7'], ['Last will', 'shop/desk/status'], ['Keep alive', '60 s']],
-    action: 'Publish', hint: 'shop/fridge-2/setpoint · retain',
-    stream: [
-      ['in', 'shop/fridge-1/temperature', '4.2', 'QoS 1'],
-      ['in', 'shop/fridge-2/temperature', '6.9', 'QoS 1'],
-      ['in', 'shop/fridge-1/temperature', '4.1', 'QoS 1'],
-      ['in', 'shop/fridge-2/temperature', '7.4', 'QoS 1'],
-    ],
-    reply: [
-      ['out', 'shop/fridge-2/setpoint', '{"target":4}', 'retain'],
-      ['in', 'shop/fridge-2/temperature', '6.1', 'QoS 1'],
-      ['in', 'shop/fridge-2/temperature', '4.8', 'QoS 1'],
-    ],
-  },
-  {
-    tag: 'grpc', label: 'gRPC', name: 'Bidi stream', target: 'courier.Dispatch/Track', status: 'Stream open',
-    conf: [['Kind', 'bidirectional'], ['Server', 'grpc.shop.local:443'], ['Schema', 'server reflection'], ['Metadata', 'authorization: [secret]']],
-    action: 'Send', hint: 'Next message: {"orderId":43}',
-    stream: [
-      ['out', 'Track', '{"orderId":42}', ''],
-      ['in', 'Track', '{"orderId":42,"status":"PICKED_UP"}', ''],
-      ['in', 'Track', '{"orderId":42,"eta":"6 min"}', ''],
-    ],
-    reply: [
-      ['out', 'Track', '{"orderId":43}', ''],
-      ['in', 'Track', '{"orderId":43,"status":"QUEUED"}', ''],
-      ['in', 'Track', '{"orderId":42,"eta":"2 min"}', ''],
-    ],
-  },
-  {
-    tag: 'gql', label: 'GQL', name: 'Subscription', target: 'wss://api.shop.local/graphql', status: 'Subscribed',
-    conf: [['Operation', 'subscription OrderUpdated'], ['Protocol', 'graphql-transport-ws'], ['Payload', '{"token":"[secret]"}'], ['Variables', '{"id":42}']],
-    action: 'Unsubscribe', hint: 'Sends complete, then closes',
-    stream: [
-      ['out', 'connection_init', '{"token":"[secret]"}', ''],
-      ['in', 'connection_ack', '{}', ''],
-      ['out', 'subscribe', 'orderUpdated(id: 42) { status }', ''],
-      ['in', 'next', '{"orderUpdated":{"status":"PACKED"}}', ''],
-      ['in', 'next', '{"orderUpdated":{"status":"SHIPPED"}}', ''],
-    ],
-    reply: [
-      ['out', 'complete', '{"id":"1"}', ''],
-      ['ev', 'closed', '1000 · normal closure', ''],
-    ],
-  },
-  {
-    tag: 'soap', label: 'SOAP', name: 'From WSDL', target: 'POST {{baseUrl}}/Stock.svc', status: 'SOAP 1.2',
-    conf: [['Operation', 'GetStock'], ['Action', 'urn:shop/IStock/GetStock'], ['Addressing', 'wsa:Action, wsa:To'], ['Built from', 'Stock.svc?wsdl']],
-    action: 'Send', hint: 'Sample envelope from the schema',
-    stream: [
-      ['out', 'GetStock', '<sku>PGN-01</sku>', 'envelope'],
-      ['in', '200 OK', '<GetStockResult>12</GetStockResult>', '84 ms'],
-    ],
-    reply: [
-      ['out', 'GetStock', '<sku>PGN-02</sku>', 'envelope'],
-      ['in', '200 OK', '<GetStockResult>0</GetStockResult>', '79 ms'],
-    ],
-  },
-];
-
-const wirePromises = [
-  { title: 'One log for every stream.', text: 'WebSocket, Socket.IO, SSE, MQTT, gRPC and Kafka share one message panel: sent and received side by side, with filter, search, clear and restore.' },
-  { title: 'Talk back mid-stream.', text: 'Client-streaming and bidirectional gRPC send one message at a time while replies arrive. End the stream when you are done.' },
-  { title: 'Messages you keep.', text: 'Saved gRPC, Kafka, MQTT and WebSocket messages live in the request YAML, reviewed with your code.' },
-  { title: 'Schema at the door.', text: 'A Kafka producer checks the value against your JSON schema and refuses a message that breaks it. Saved Kafka requests run in kurlo run.' },
-];
-
-const features = [
-  {
-    title: 'An agent inside.',
-    text: 'Ask in plain words. It runs your requests, finds out why one failed and writes the missing test. Use the Kurlo agent with any model, or the Claude Code and Codex you already pay for. Every change waits for Apply, and the model sees [secret], never your tokens.',
-    link: 'agent/',
-    linkLabel: 'Meet Agent mode',
-    plate: 'd',
-    visual: 'agent',
-  },
-  {
-    title: 'Secrets stay in the vault.',
-    text: 'Link a variable to any of thirteen providers, including Vault, 1Password, AWS, Google Cloud, Azure and Passwork. Git keeps only the reference, each teammate signs in their own way, and kurlo run fetches the values in CI.',
-    link: 'docs/guides/environments/secret-managers/',
-    linkLabel: 'Secret managers guide',
-    plate: 'a',
-    visual: 'secrets',
-  },
-  {
-    title: 'Lives in your repo.',
-    text: 'Every request is a YAML file next to your code. It gets reviewed in a pull request and merged with your branch, and secrets stay on your machine as placeholders.',
-    link: 'docs/guides/git-workspaces/',
-    linkLabel: 'Git workspaces',
-    plate: 'b',
-    visual: 'yaml',
-  },
-  {
-    title: 'Catch the real traffic.',
-    text: 'Point a browser at Capture and every call your app makes lands in Kurlo. Decrypt HTTPS for the hosts you pick, map a response to a local file or rewrite it, and turn what you caught into saved requests, examples or a HAR file.',
-    link: 'docs/guides/capture-proxy/',
-    linkLabel: 'Capture proxy guide',
-    plate: 'b',
-    visual: 'capture',
-  },
-  {
-    title: 'Know the specs you depend on.',
-    text: 'List the OpenAPI specs your workspace uses, from a Git repository, a URL or a file, pinned to a version, tag or branch. Read them as a reference with schemas and Try it, and hear when a new version changes the contract.',
-    link: 'docs/guides/openapi-sync/api-specs/',
-    linkLabel: 'API specs guide',
-    plate: 'a',
-    visual: 'specs',
-  },
-  {
-    title: 'Or hand it to your terminal.',
-    text: 'Prefer to stay in Claude Code, Codex or Cursor? kurlo mcp gives them the same tools: run saved requests, write new ones with tests, read the response you just got. Tokens reach your API, never the model.',
-    link: 'mcp/',
-    linkLabel: 'Set up Kurlo MCP',
-    plate: 'c',
-    visual: 'terminal',
-  },
-  {
-    title: 'Find your API’s limits.',
-    text: 'Turn saved requests into load tests powered by k6. Build a flow, ramp up virtual users or iterations per second, and set limits for response times and failures. Run locally, export a k6 script or use the CLI.',
-    link: 'docs/guides/load-testing/',
-    linkLabel: 'Load testing guide',
-    plate: 'c',
-    visual: 'load',
-  },
-  {
-    title: 'Talks to models, too.',
-    text: 'An AI request sends a prompt to OpenAI, Anthropic, OpenRouter, RouterAI, Groq, Ollama or LM Studio and streams the answer with its tool calls and tokens. Test it like any response with pm.response.llm().',
-    link: 'docs/guides/request-types/ai/#ai',
-    linkLabel: 'AI requests guide',
-    plate: 'd',
-    visual: 'ai',
-  },
-  {
-    title: 'Mock it before it exists.',
-    text: 'Serve a collection’s saved examples on localhost while the real endpoint is still being built. No account, no request quota.',
-    link: 'docs/guides/mock-server/',
-    linkLabel: 'Mock server guide',
-    plate: 'a',
-    visual: 'mock',
-  },
-  {
-    title: 'Same tests in CI.',
-    text: 'kurlo run sends the same requests with the same scripts in your pipeline. A failing test fails the build.',
-    link: 'docs/guides/cli-runner/',
-    linkLabel: 'CLI runner guide',
-    plate: 'c',
-    visual: 'ci',
-  }
-];
-
-const also = [
-  { title: 'Postman moves in', text: 'Import Postman v2 JSON, v3 folders, Insomnia, Bruno, OpenAPI, HAR, or cURL. Common pm.* tests carry over.', link: 'docs/getting-started/migrating/' },
-  { title: 'Two at once', text: 'Open a second request to the side and compare them, or copy from one into the other.', link: 'docs/guides/settings/start-and-tabs/#two-requests-side-by-side' },
-  { title: 'Picks the next step', text: 'pm.execution.setNextRequest() branches or loops a collection run, in the app, in kurlo run and over MCP.', link: 'docs/guides/collection-runner/execution/#choose-the-next-request' },
-  { title: 'Says what moved in', text: 'After a Postman import, a report lists what was saved, what was skipped and which scripts or Vault links need a look.', link: 'docs/guides/import-export/postman/#check-the-import-report' },
-  { title: 'Fits a locked-down network', text: 'One policy.json turns off updates or points them at an internal mirror, and adds your company’s CA certificates.', link: 'docs/getting-started/installation/air-gapped/' },
-  { title: 'Folders set the rules', text: 'Headers, auth, scripts and tests on a folder apply to every request inside it.', link: 'docs/guides/collection-defaults/folders/' },
-  { title: 'Finishes your URLs', text: 'Completes URLs from history and saved requests, and the next JSON key from your examples.', link: 'docs/guides/request-types/http/#suggestions-while-you-type' },
-  { title: 'Environments that inherit', text: 'Staging takes what it does not set from Base, and one table shows every variable in every environment.', link: 'docs/guides/environments/manage/#inheriting-from-another-environment' },
-  { title: 'Auth, all of it', text: 'OAuth 2.0 with all four grants, PKCE and refresh, JWT Bearer, NTLM, AWS SigV4, Digest, API keys and client certificates.', link: 'docs/guides/authentication/' },
-  { title: 'Your browser’s cookies', text: 'An extension for Chrome, Edge, Brave and Firefox sends the session you are already signed into.', link: 'docs/guides/cookies/' },
-  { title: 'Remembers', text: 'Every send with its response, kept for 14 days and reopenable in the editor.', link: 'docs/guides/history/' },
-  { title: 'Runs with data', text: 'A whole collection over a CSV or JSON data file, right in the app.', link: 'docs/guides/collection-runner/' },
-  { title: 'Keeps secrets home', text: 'In a shared repo, tokens are placeholders. The values live encrypted on your machine.', link: 'privacy/' },
-  { title: 'Notices outside edits', text: 'Change a file in your editor, or let an agent do it, and the open app merges it in.' },
-  { title: 'Tests your MCP server', text: 'Discover tools, call them with arguments from their schema and read the raw JSON-RPC.', link: 'mcp/' },
-  { title: 'Locks the drawer', text: 'Local data is AES-256-GCM encrypted, with the key in Keychain, DPAPI or libsecret.', link: 'privacy/' },
-];
-
-const parts = [
-  { part: 'Agent mode', details: 'The Kurlo agent with any model, Claude Code and Codex. Approvals, plans, MCP servers and a Git branch per chat.', status: 'Yes', tone: 'yes' },
-  { part: 'Secret managers', details: 'Vault and OpenBao, 1Password, AWS Secrets Manager and Parameter Store, Google, Azure, Bitwarden, Passwork, Doppler, Infisical, KeePassXC, a command or env vars.', status: 'Yes', tone: 'yes' },
-  { part: 'HTTP', details: '1.1 and 2, with proxies and client certificates.', status: 'Yes', tone: 'yes' },
-  { part: 'GraphQL', details: 'Queries, subscriptions, variables and a schema explorer.', status: 'Yes', tone: 'yes' },
-  { part: 'gRPC', details: 'Unary and every streaming kind, sent message by message. Server reflection or your own .proto files.', status: 'Yes', tone: 'yes' },
-  { part: 'Kafka', details: 'Produce and consume, SASL and TLS, JSON schema checks, collections from AsyncAPI.', status: 'Yes', tone: 'yes' },
-  { part: 'MQTT', details: '3.1, 3.1.1 and 5 over TCP, TLS or WebSocket, collections from AsyncAPI.', status: 'Yes', tone: 'yes' },
-  { part: 'SOAP', details: 'SOAP 1.1 and 1.2 requests built from a WSDL 1.1 file or URL.', status: 'Yes', tone: 'yes' },
-  { part: 'Realtime', details: 'WebSocket, Socket.IO and SSE sessions.', status: 'Yes', tone: 'yes' },
-  { part: 'AI requests', details: 'OpenAI, Anthropic, OpenRouter, RouterAI, Groq, Ollama, LM Studio and any compatible API.', status: 'Yes', tone: 'yes' },
-  { part: 'MCP servers', details: 'Streamable HTTP, every revision since 2025-03-26, and local servers over stdio.', status: 'Yes', tone: 'yes' },
-  { part: 'Capture proxy', details: 'HTTP and HTTPS traffic from a browser or device, Map local and Rewrite rules, HAR in and out.', status: 'Yes', tone: 'yes' },
-  { part: 'API specs', details: 'OpenAPI from Git, a URL or a file, pinned to a version, tag or branch, with a reference, Try it and OpenAPI sync.', status: 'Yes', tone: 'yes' },
-  { part: 'Load tests', details: 'k6 under the hood: run locally, export a script or use the CLI.', status: 'Yes', tone: 'yes' },
-  { part: 'Mock server', details: 'Saved examples served on localhost, with a request log.', status: 'Yes', tone: 'yes' },
-  { part: 'CI', details: 'kurlo run with JUnit and JSON reports, from npm as @kurlo/cli.', status: 'Yes', tone: 'yes' },
-  { part: 'Collection documentation', details: 'A searchable HTML reference with saved examples, generated from the collection menu or CLI.', status: 'Yes', tone: 'yes' },
-  { part: 'Postman scripts', details: 'pm.*, pm.sendRequest, chai and CryptoJS.', status: 'Yes', tone: 'yes' },
-  { part: 'Git', details: 'Clone, branch, commit, pull, push and open a pull request without leaving the app.', status: 'Yes', tone: 'yes' },
-  { part: 'Account', details: 'There is no Kurlo server to have one on.', status: 'None', tone: 'yes' },
-  { part: 'Telemetry', details: 'Update checks ask GitHub for one file. That’s it.', status: 'None', tone: 'yes' },
-  { part: 'Managed machines', details: 'policy.json or environment variables to turn off updates, use an internal mirror and add CA certificates.', status: 'Yes', tone: 'yes' },
-  { part: 'Platforms', details: 'macOS 15+ signed and notarized, Windows 10+ on x64 and Arm64, Linux x64.', status: 'Yes', tone: 'yes' },
-];
-
-const faq = [
-  { q: 'What does it cost?', a: 'Nothing. It’s open source under MIT. No paid tier, no seats, no catch.' },
-  { q: 'Does Agent mode cost extra?', a: 'Not from us. The Kurlo agent runs free on a local model or on your own key, and Claude Code and Codex use the plan you already have.', link: 'docs/guides/agent/' },
-  { q: 'Do I need a paid plan for Vault or AWS?', a: 'No. All thirteen secret managers work in the free app and in kurlo run. Bruno and Postman sell theirs in their top plans.', link: 'docs/guides/environments/secret-managers/' },
-  { q: 'Does it do Kafka, MQTT and SOAP?', a: 'Yes, since 3.3. Import an AsyncAPI file for Kafka and MQTT or a WSDL for SOAP, or build the requests by hand.', link: 'docs/guides/request-types/' },
-  { q: 'Do I need an account?', a: 'No. There is no Kurlo server, so there is nothing to sign in to.' },
-  { q: 'What does it collect?', a: 'Nothing. On launch it asks GitHub whether a newer release exists, with no usage data in the request. Everything else goes only where you send it.', link: 'privacy/' },
-  { q: 'Does my agent see my tokens?', a: 'No. Secrets reach your API, but the agent sees [secret]. Environments you protect are off limits to it entirely.', link: 'docs/guides/mcp-server/' },
-  { q: 'Coming from Postman?', a: 'Drop a v2.1 JSON export or a v3 Native Git collection folder into Kurlo. Use v3 to bring native gRPC requests. A report then shows what was saved and what needs a look.', link: 'docs/getting-started/migrating/postman/' },
-  { q: 'Can our IT team roll it out?', a: 'Yes. Kurlo needs no account to manage. A policy.json file turns off updates or serves them from an internal mirror, adds your CA certificates, and every release is signed so you can verify it.', link: 'docs/getting-started/installation/air-gapped/' },
-  { q: 'Is the macOS app signed?', a: 'Yes. Kurlo and its disk image are signed with Developer ID and notarized by Apple, and so is every automatic update.', link: 'docs/getting-started/installation/macos/' },
-];
-
-const kurloApp = apps[0];
-const maxMb = (platform: (typeof platforms)[number]['id']) => Math.max(...apps.map(app => mb(app.downloads[platform].bytes)));
+const smaller = Math.floor(Math.min(...platforms.map(platform => timesSmaller(platform.id))));
 
 const ldJson = structuredData({
   siteRoot: site,
@@ -256,416 +29,65 @@ const ldJson = structuredData({
 });
 ---
 
-<SiteLayout title={title} description={description} canonical={site} ldJson={ldJson} links={[{ label: 'What’s new', href: '#wire' }, { label: 'Agent mode', href: href('agent/') }, { label: 'Features', href: '#features' }, { label: 'MCP', href: href('mcp/') }]}>
-  <section class="k-hero" data-hero aria-labelledby="hero-title">
+<SiteLayout title={title} description={description} canonical={site} ldJson={ldJson} links={[{ label: 'Speed', href: '#speed' }, { label: 'Price', href: '#price' }, { label: 'Features', href: '#features' }, { label: 'What’s new', href: href('changelog/') }]}>
+  <section class="k-hero hero" data-hero data-bird-home="0.72 0.3" aria-labelledby="hero-title">
     <Scene variant="dusk" bird />
     <p class="k-hint" data-hint aria-hidden="true">Click the sky <svg width="38" height="22" viewBox="0 0 38 22" fill="none"><path d="M2 4c10 0 22 2 32 14m0 0-1-8m1 8-8-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
     <div class="k-hero-copy">
-      <a class="k-pill" href="#wire"><b>New</b><span>Kurlo 3.3: Kafka, MQTT, SOAP and two-way streams</span><i aria-hidden="true">→</i></a>
       <h1 id="hero-title"><span>Send</span><span>it.</span></h1>
-      <p class="k-lead">One open-source API client for HTTP, gRPC, GraphQL, Kafka, MQTT and SOAP, with an agent inside and your secret managers built in. YAML in your repo, no account.</p>
-      <div class="k-cta">
-        <DownloadButton />
-        <InstallButton />
-        <a class="k-source" href={GITHUB_SOURCE}>Read the source</a>
-      </div>
+      <p class="k-lead">The fast, free API client. HTTP, GraphQL, gRPC, Kafka, MQTT and SOAP, saved as YAML in your repo.</p>
+      <div class="k-cta"><DownloadButton /><a class="k-source" href={GITHUB_SOURCE}>Read the source</a></div>
+      <ul class="quick">
+        <li><b>{bench[0].start.toFixed(1)} s</b>to open</li>
+        <li><b>{smaller}×</b>smaller than the rest</li>
+        <li><b>$0</b>for any team</li>
+        <li><b>0</b>accounts</li>
+      </ul>
     </div>
     <p class="k-counter" data-counter hidden>Delivered <b data-count>0</b></p>
   </section>
 
-  <section class="k-s33" id="wire" aria-labelledby="s33-title">
-    <div class="k-s33-in">
-      <div class="k-s33-head">
-        <p class="k-s33-badge"><span>New</span>in Kurlo 3.3</p>
-        <h2 class="k-s33-title" id="s33-title"><span>Kurlo <em>3.3</em></span><span>Every wire.</span></h2>
-        <p class="k-s33-lead">Kafka, MQTT and SOAP join HTTP, GraphQL, gRPC, WebSocket, Socket.IO and SSE. Talk to a stream both ways, watch every reply land in one message log, and get the whole collection from the AsyncAPI or WSDL file you already have.</p>
-      </div>
+  <StartRace />
+  <TeamBill />
 
-      <div class="k-s33-win" data-s33>
-        <div class="k-s33-tabs" role="tablist" aria-label="Protocol">
-          {wires.map((wire, i) => (
-            <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-s33-pick={i}><span class={`p-${wire.tag}`}>{wire.label}</span>{wire.name}</button>
-          ))}
-        </div>
-        <div class="k-s33-body">
-          <div class="k-s33-req">
-            <div class="k-s33-target"><span data-s33-tag class={`p-${wires[0].tag}`}>{wires[0].label}</span><code data-s33-target>{wires[0].target}</code></div>
-            <dl class="k-s33-conf" data-s33-conf>
-              {wires[0].conf.map(([key, value]) => (<><dt>{key}</dt><dd>{value}</dd></>))}
-            </dl>
-            <div class="k-s33-actions">
-              <button type="button" class="k-s33-send" data-s33-send>{wires[0].action}</button>
-              <span class="k-s33-hint" data-s33-hint>{wires[0].hint}</span>
-            </div>
-          </div>
-          <div class="k-s33-log">
-            <div class="k-s33-loghead">
-              <span class="k-s33-live" data-s33-status>Connected</span>
-              <span class="k-s33-chips" aria-hidden="true"><i class="on">All</i><i>Received</i><i>Sent</i></span>
-              <span class="k-s33-count"><b data-s33-count>0</b> messages</span>
-            </div>
-            <ol class="k-s33-msgs" data-s33-msgs aria-live="polite"></ol>
-          </div>
-        </div>
-      </div>
-
-      <div class="k-s33-specs">
-        <div class="k-s33-spec">
-          <p class="k-s33-cap"><b>AsyncAPI 2 or 3</b>Kafka and MQTT, in one import</p>
-          <pre><code><span class="d">$ drop</span> shop-events.asyncapi.yaml
-<span class="k">Shop events</span>
-├─ orders.events        <span class="p-kafka">Kafka</span>  producer · consumer
-├─ payments.events      <span class="p-kafka">Kafka</span>  producer · consumer
-└─ shop/+/temperature   <span class="p-mqtt">MQTT</span>   subscription
-<span class="d">vars</span>  <span class="v">{'{{brokers}}'}</span>  <span class="v">{'{{mqttBroker}}'}</span></code></pre>
-          <p class="k-s33-note">Brokers become variables, SASL and TLS come from the servers, and the payload schema guards every producer.</p>
-        </div>
-        <div class="k-s33-spec">
-          <p class="k-s33-cap"><b>WSDL 1.1</b>SOAP from a file or a <code>?wsdl</code> link</p>
-          <pre><code><span class="d">$ paste</span> https://shop.local/Stock.svc?wsdl
-<span class="k">StockService</span>
-├─ BasicHttpBinding     <span class="p-soap">SOAP 1.1</span>  3 operations
-└─ WSHttpBinding        <span class="p-soap">SOAP 1.2</span>  3 operations
-<span class="d">each</span>  POST · SOAPAction · sample envelope</code></pre>
-          <p class="k-s33-note">Imports and includes are followed, so WCF services work, with <code>wsa:Action</code> and <code>wsa:To</code> filled in.</p>
-        </div>
-      </div>
-
-      <ul class="k-s33-promises">
-        {wirePromises.map(item => (
-          <li><h3>{item.title}</h3><p><Rich text={item.text} terms={terms} /></p></li>
-        ))}
-      </ul>
-
-      <div class="k-s33-cta">
-        <a class="k-s33-btn" href={href('docs/guides/request-types/')}><b>See every protocol</b><i aria-hidden="true">→</i></a>
-        <a class="k-source" href={href('changelog/')}>Everything new in 3.3</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="k-features" id="features" aria-labelledby="features-title">
-    <div class="k-features-head">
-      <p class="k-label">Everything around the request</p>
-      <h2 class="k-display" id="features-title">Not just Send.</h2>
-      <p class="k-sub">An agent, your vaults, captured traffic, specs, load tests, mocks and CI, in the same app and the same YAML.</p>
-    </div>
-    {features.map((feature, i) => (
-      <article class={`k-feature ${i % 2 ? 'k-feature-flip' : ''}`}>
-        <div class="k-feature-copy">
-          <p class="k-no"><span class="k-dot" aria-hidden="true"></span>No. {String(i + 1).padStart(2, '0')}</p>
-          <h3>{feature.title}</h3>
-          <p><Rich text={feature.text} terms={terms} /> <a href={href(feature.link)}>{feature.linkLabel}</a></p>
-        </div>
-        <div class={`k-plate k-plate-${feature.plate}`}>
-          {feature.visual === 'agent' && (
-            <figure class="k-card">
-              <figcaption><span>Agent · Shop API</span><span>Claude Code</span></figcaption>
-              <div class="k-chat">
-                <p class="k-chat-me">Why does Refund order fail on staging?</p>
-                <p class="k-chat-tool"><b class="err">✗</b> run_request <span class="dim">Refund order · 401 · 61 ms</span></p>
-                <p class="k-chat-ai">The token expired. I’ll run Login first and add a test for the 401.</p>
-              </div>
-              <div class="k-out"><span class="dim">requests/Refund-order.yml · +6 lines</span><span><b class="ok">Apply</b> · Reject · Allow for this chat</span></div>
-            </figure>
-          )}
-          {feature.visual === 'secrets' && (
-            <figure class="k-card">
-              <figcaption><span>environments/Prod.yml</span><span>1Password</span></figcaption>
-<pre><span class="k">key</span>: dbPassword
-<span class="k">secretRef</span>:
-  <span class="k">provider</span>: <span class="s">1password</span>
-  <span class="k">path</span>: <span class="s">op://Shop/Orders DB</span>
-  <span class="k">field</span>: <span class="s">password</span></pre>
-              <div class="k-out"><span class="dim">On send · 210 ms · cached 5 min in memory</span><span><b class="ok">200</b> Authorization: Bearer [secret]</span></div>
-            </figure>
-          )}
-          {feature.visual === 'yaml' && (
-            <figure class="k-card">
-              <figcaption><span>requests/Refund-order.yml</span><span class="k-git">+10</span></figcaption>
-<pre><span class="k">version</span>: 1
-<span class="k">request</span>:
-    <span class="k">name</span>: Refund order
-    <span class="k">method</span>: POST
-    <span class="k">url</span>: <span class="s">'&#123;&#123;baseUrl&#125;&#125;/orders/&#123;&#123;orderId&#125;&#125;/refund'</span>
-    <span class="k">headers</span>:
-        - <span class="k">key</span>: Authorization
-          <span class="k">value</span>: <span class="s">'Bearer &#123;&#123;kurloSecret:token&#125;&#125;'</span>
-    <span class="k">bodyContent</span>: <span class="s">'&#123;"reason":"damaged"&#125;'</span>
-    <span class="k">testScriptJs</span>: <span class="f">pm.test</span>(<span class="s">"refunded"</span>, …)</pre>
-            </figure>
-          )}
-          {feature.visual === 'terminal' && (
-            <figure class="k-card">
-              <figcaption><span>~/shop-api</span><span>zsh</span></figcaption>
-<pre><span class="dim">$</span> npx -y @kurlo/cli mcp install
-Claude Code   <span class="ok">added</span>
-Codex         <span class="ok">added</span>
-Cursor        <span class="ok">added</span>
-
-<span class="dim">$</span> claude <span class="s">"run Orders, fix what fails"</span>
-<b class="ok">●</b> kurlo · run_collection
-  <span class="dim">⎿</span> 11 passed, <span class="err">1 failed</span>
-<b class="ok">●</b> kurlo · run_request <span class="dim">Create order</span>
-  <span class="dim">⎿</span> <span class="ok">201</span> · tests 3/3</pre>
-            </figure>
-          )}
-          {feature.visual === 'capture' && (
-            <figure class="k-card">
-              <figcaption><span>Capture · shop.test</span><span class="k-live-dot">Recording</span></figcaption>
-<pre><span class="ok">GET</span>  /orders             <span class="ok">200</span>  12 ms
-<span class="ok">GET</span>  /orders/184         <span class="ok">200</span>  15 ms
-<span class="ok">POST</span> /orders/184/payment <span class="ok">202</span>  23 ms
-<span class="dim">TLS</span>  cdn.test:443        <span class="dim">tunnel</span>
-<span class="ok">GET</span>  /orders/184/receipt <span class="err">404</span>  31 ms</pre>
-              <div class="k-out"><span class="dim">Map local · receipt → receipt.json</span><span><b class="ok">Save as request</b> · Export HAR</span></div>
-            </figure>
-          )}
-          {feature.visual === 'specs' && (
-            <figure class="k-card">
-              <figcaption><span>API specs · Billing</span><span>git · v2.4.0</span></figcaption>
-<pre><span class="k">Billing API</span> <span class="dim">· contracts/billing.yaml</span>
-├─ <span class="ok">GET</span>  /invoices          <span class="dim">2 requests</span>
-├─ <span class="ok">POST</span> /invoices          <span class="dim">1 request</span>
-├─ <span class="ok">POST</span> /invoices/&#123;id&#125;/pay <span class="err">none</span>
-└─ <span class="k">Schemas</span> Invoice · Money · Error</pre>
-              <div class="k-out"><span class="dim">v2.5.0 is out · 1 operation changed</span><span><b class="ok">Review</b> · Stay on v2.4.0</span></div>
-            </figure>
-          )}
-          {feature.visual === 'load' && (
-            <figure class="k-card">
-              <figcaption><span>Load test · Checkout flow</span><span>k6 · local</span></figcaption>
-<pre><span class="dim">01</span> <span class="ok">POST</span> /login      → save token
-<span class="dim">02</span> <span class="ok">GET</span>  /products   → status 200
-<span class="dim">03</span> <span class="ok">POST</span> /orders     → status 201</pre>
-              <svg class="k-load-chart" viewBox="0 0 480 110" role="img" aria-label="Example load profile: ramp up to 50 virtual users, hold, then ramp down">
-                <path d="M0 100 L90 20 H350 L440 100 Z" fill="currentColor" opacity="0.15" />
-                <path d="M0 100 L90 20 H350 L440 100 H480" fill="none" stroke="currentColor" stroke-width="2" />
-                <text x="220" y="66" text-anchor="middle" fill="currentColor" font-size="13">50 virtual users · ramp, hold, down</text>
-              </svg>
-              <div class="k-out">
-                <span class="dim">Example result · pass criteria</span>
-                <span><b class="ok">✓</b> p95 response time &lt; 500 ms</span>
-                <span><b class="ok">✓</b> failed requests &lt; 1%</span>
-              </div>
-            </figure>
-          )}
-          {feature.visual === 'ai' && (
-            <figure class="k-card">
-              <figcaption><span>Summarize order · AI</span><span>Anthropic · Haiku 5.5</span></figcaption>
-              <div class="k-chat">
-                <p class="k-chat-me">Summarize order 42 for the support team.</p>
-                <p class="k-chat-tool"><b class="ok">✓</b> get_order <span class="dim">&#123; "id": 42 &#125; · 38 ms</span></p>
-                <p class="k-chat-ai">Order 42: two pigeon mugs, paid €19.00, refunded today as damaged in transit.</p>
-              </div>
-              <div class="k-out"><span class="dim">412 in · 58 out · end_turn · 1.4 s</span><span><b class="ok">✓</b> mentions the refund</span></div>
-            </figure>
-          )}
-          {feature.visual === 'mock' && (
-            <figure class="k-card">
-              <figcaption><span>Mock · Shop API</span><span class="k-live-dot">localhost:3100</span></figcaption>
-<pre><span class="dim">$</span> curl -X POST localhost:3100/orders/42/refund
-&#123;
-  <span class="k">"orderId"</span>: 42,
-  <span class="k">"refunded"</span>: 19.00,
-  <span class="k">"status"</span>: <span class="s">"refunded"</span>
-&#125;</pre>
-              <div class="k-out"><span><b class="ok">201</b> matched example <i>Refunded</i></span></div>
-            </figure>
-          )}
-          {feature.visual === 'ci' && (
-            <figure class="k-card">
-              <figcaption><span>.github/workflows/api.yml</span><span>ubuntu-latest</span></figcaption>
-<pre><span class="dim">$</span> kurlo run . --env CI
-<b class="ok">✓</b> GET  /health            → 200   42ms  [2/2 tests]
-<b class="ok">✓</b> POST /login             → 200   88ms  [1/1 tests]
-<b class="ok">✓</b> POST /orders/42/refund  → 201   84ms  [2/2 tests]
-
-<span class="dim">3 requests, 3 passed, 0 failed · 5/5 assertions · 214ms</span></pre>
-            </figure>
-          )}
-        </div>
-      </article>
-    ))}
-  </section>
-
-  <section class="k-also" aria-labelledby="also-title">
-    <h2 class="k-label" id="also-title">Also in there, no screenshot needed</h2>
-    <div class="k-also-grid">
-      {also.map(item => (
-        <div>
-          <h3>{item.link ? <a href={href(item.link)}>{item.title}</a> : item.title}</h3>
-          <p>{item.text}</p>
-        </div>
+  <section class="ten" id="features" aria-labelledby="ten-title">
+    <h2 class="k-display" id="ten-title">Not just Send.</h2>
+    <div class="board">
+      {features.map(item => (
+        <article class:list={['tile', { wide: item.wide }]}>
+          <div class="copy"><h3>{item.title}</h3><p>{item.text} <a href={href(item.link)} aria-label={`${item.name} guide`}>Guide</a></p></div>
+          <div class={`art k-plate k-plate-${item.plate}`}><FeatureVisual visual={item.visual} /></div>
+        </article>
       ))}
     </div>
-  </section>
-
-  <section class="k-receipts" id="receipts" aria-labelledby="receipts-title" data-tabs>
-    <p class="k-label">Download size, measured</p>
-    <h2 class="k-display" id="receipts-title">Receipts.</h2>
-    <p class="k-sub">No Electron, no bundled Chromium. Kurlo is Go with the WebView your system already has, so the download is a fraction of the others.</p>
-    <div class="k-receipt-tabs" role="tablist" aria-label="Platform">
-      {platforms.map((platform, i) => (
-        <button type="button" role="tab" class={i === 0 ? 'on' : ''} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={platform.id}>{platform.label}</button>
-      ))}
-    </div>
-    {platforms.map((platform, i) => {
-      const rival = smallestRival(platform.id);
-      const top = maxMb(platform.id);
-      return (
-        <div class="k-receipt" role="tabpanel" aria-label={platform.label} data-panel={platform.id} hidden={i !== 0}>
-          <div class="k-big"><b>{timesSmaller(platform.id)}×</b><span>smaller than {rival.name}, the next lightest, on {platform.label}</span></div>
-          <div class="k-bars">
-            {apps.map(app => (
-              <div class={`k-bar ${app === kurloApp ? 'k-bar-kurlo' : ''}`}>
-                <span>{app.name}<i>{app.downloads[platform.id].file}</i></span>
-                <div><i style={`--w:${((mb(app.downloads[platform.id].bytes) / top) * 100).toFixed(2)}%`}></i></div>
-                <b>{formatMb(app.downloads[platform.id].bytes)}</b>
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    })}
-    <p class="k-fine">Size of the official download for each platform on {RECEIPTS_CHECKED_ON}: {apps.map((app, i) => (<>{i > 0 && ', '}<a href={app.source}>{app.name} {app.version}</a></>))}. 1 MB is 1,048,576 bytes.</p>
-  </section>
-
-  <section class="k-parts" id="parts" aria-labelledby="parts-title">
-    <p class="k-label">Under the hood</p>
-    <h2 class="k-display" id="parts-title">What’s in the box.</h2>
-    <p class="k-sub">And what isn’t yet. Every row is checkable in the source.</p>
-    <table class="k-table">
-      <thead><tr><th>Part</th><th>Details</th><th>Status</th></tr></thead>
-      <tbody>
-        {parts.map(p => (
-          <tr>
-            <th>{p.part}</th>
-            <td><Rich text={p.details} terms={terms} /></td>
-            <td><span class={`k-status k-s-${p.tone}`}>{p.status}</span></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </section>
-
-  <section class="k-wrap" id="compare" aria-labelledby="compare-title">
-    <p class="k-label">Side by side</p>
-    <h2 class="k-display" id="compare-title">Next to the others.</h2>
-    <p class="k-sub">All four send requests well. They differ in what you pay, where your data lives and what you need an account for.</p>
-    <div class="k-vs-cards">
-      {competitors.map(competitor => (
-        <a class="k-vs-card" href={href(`vs/${competitor.slug}/`)}>
-          <h3>vs {competitor.name}</h3>
-          <p>{competitor.summary}</p>
-          <ul>
-            {competitor.highlights.map(item => <li><span><Rich text={item} terms={terms} /></span></li>)}
-          </ul>
-          <span class="k-more">Full comparison</span>
-        </a>
-      ))}
-    </div>
-  </section>
-
-  <section class="k-faq" id="faq" aria-labelledby="faq-title">
-    <p class="k-label">FAQ</p>
-    <h2 class="k-display" id="faq-title">Fair questions.</h2>
-    <p class="k-sub">Short answers. All of them true.</p>
-    <div class="k-faq-list">
-      {faq.map(item => (
-        <details>
-          <summary>{item.q}</summary>
-          <p><Rich text={item.a} terms={terms} />{item.link && <> <a href={href(item.link)}>Read more</a></>}</p>
-        </details>
-      ))}
-    </div>
+    <p class="all"><a href={href('features/')}>Everything in Kurlo, with the full list and FAQ</a></p>
   </section>
 
   <EndCta />
-
-  <Fragment slot="scripts">
-    <script define:vars={{ wires }}>
-      (() => {
-        const root = document.querySelector('[data-s33]');
-        if (!root) return;
-        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const tabs = [...root.querySelectorAll('[data-s33-pick]')];
-        const q = name => root.querySelector(`[data-s33-${name}]`);
-        const msgs = q('msgs');
-        const send = q('send');
-        const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        let current = 0;
-        let timers = [];
-        let count = 0;
-        let started = false;
-        let clock = 0;
-
-        const stamp = () => {
-          clock += 137 + Math.floor(Math.random() * 400);
-          const t = new Date(Date.UTC(2026, 11, 3, 10, 24, 0) + clock);
-          return t.toISOString().slice(11, 23);
-        };
-        const push = ([dir, label, body, meta]) => {
-          const li = document.createElement('li');
-          li.className = `k-s33-msg k-s33-m-${dir}`;
-          li.innerHTML = `<span class="k-s33-dir" aria-label="${dir === 'out' ? 'Sent' : dir === 'in' ? 'Received' : 'Event'}">${dir === 'out' ? '↑' : dir === 'in' ? '↓' : '•'}</span><span class="k-s33-time">${stamp()}</span><span class="k-s33-label">${esc(label)}</span><code>${esc(body)}</code>${meta ? `<span class="k-s33-meta">${esc(meta)}</span>` : ''}`;
-          msgs.appendChild(li);
-          while (msgs.children.length > 7) msgs.firstElementChild.remove();
-          count += 1;
-          q('count').textContent = count;
-        };
-        const play = (list, gap) => list.forEach((m, i) => {
-          if (still) { push(m); return; }
-          timers.push(setTimeout(() => push(m), gap * (i + 1)));
-        });
-        const clear = () => { timers.forEach(clearTimeout); timers = []; };
-        const pick = (index, focus) => {
-          clear();
-          current = index;
-          const wire = wires[index];
-          tabs.forEach((tab, i) => {
-            tab.setAttribute('aria-selected', String(i === index));
-            tab.tabIndex = i === index ? 0 : -1;
-          });
-          if (focus) tabs[index].focus();
-          const tag = q('tag');
-          tag.textContent = wire.label;
-          tag.className = `p-${wire.tag}`;
-          q('target').textContent = wire.target;
-          q('conf').innerHTML = wire.conf.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-          send.textContent = wire.action;
-          q('hint').textContent = wire.hint;
-          q('status').textContent = wire.status;
-          msgs.innerHTML = '';
-          count = 0;
-          q('count').textContent = '0';
-          play(wire.stream, 650);
-        };
-        send.addEventListener('click', () => {
-          const wire = wires[current];
-          clear();
-          push(wire.reply[0]);
-          play(wire.reply.slice(1), 420);
-        });
-        tabs.forEach((tab, i) => {
-          tab.addEventListener('click', () => pick(i));
-          tab.addEventListener('keydown', event => {
-            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-            if (!step) return;
-            event.preventDefault();
-            pick((i + step + tabs.length) % tabs.length, true);
-          });
-        });
-        const start = () => { if (!started) { started = true; pick(0); } };
-        if ('IntersectionObserver' in window) {
-          const io = new IntersectionObserver(entries => {
-            if (entries.some(e => e.isIntersecting)) { start(); io.disconnect(); }
-          }, { threshold: 0.3 });
-          io.observe(root);
-        } else {
-          start();
-        }
-      })();
-    </script>
-  </Fragment>
 </SiteLayout>
+
+<style>
+  .ten { scroll-margin-top: 6rem; }
+  .hero { min-height: max(34rem, 100svh); }
+  .hero .k-hero-copy { display: flex; flex-direction: column; min-height: max(34rem, 100svh); padding-top: clamp(5.5rem, 13svh, 8rem); padding-bottom: 5.5rem; }
+  .hero h1 { font-size: min(clamp(5rem, 2rem + 14vw, 13rem), 21svh); }
+  .hero .k-lead { margin: clamp(0.9rem, 2.5svh, 1.75rem) 0 clamp(1rem, 2.5svh, 1.75rem); }
+  .quick { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 1rem; margin: auto 0 0; padding: 0; list-style: none; font-size: 1.1rem; text-shadow: 0 1px 12px rgba(16, 14, 50, 0.9); }
+  .quick b { display: block; font: 400 clamp(2.4rem, 8svh, 4.2rem)/1.05 var(--display); }
+  @media (max-width: 640px) { .quick { grid-template-columns: 1fr 1fr; margin-top: 2rem; } .hero .k-hint { display: none; } }
+  .ten { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
+  .ten .k-display { font-size: clamp(3rem, 1.5rem + 5vw, 5.5rem); }
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2rem; }
+  .tile { display: flex; flex-direction: column; border-radius: 14px; background: var(--card); overflow: hidden; }
+  .wide { grid-column: span 2; }
+  .copy { padding: 1.4rem 1.4rem 1.2rem; }
+  h3 { margin: 0; font-size: 1.4rem; line-height: 1.15; letter-spacing: -0.025em; }
+  .copy p { max-width: 38rem; margin: 0.5rem 0 0; color: var(--ink-2); font-size: 1rem; line-height: 1.45; }
+  .copy a { color: var(--accent-text); }
+  .art { flex: 1; min-height: 17rem; padding: 1.1rem; border-radius: 0; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .art :global(.k-card pre) { font-size: 0.74rem; }
+  @media (max-width: 1000px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .all { margin: 2rem 0 clamp(3.5rem, 7vw, 6rem); }
+  .all a { color: var(--accent-text); font-size: 1.15rem; font-weight: 600; text-underline-offset: 4px; }
+  @media (max-width: 680px) { .board { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; } .wide { grid-column: auto; } .art { min-height: 0; } .tile:nth-child(n + 4) .art { display: none; } .copy { padding: 1.1rem; } }
+</style>
