@@ -38,6 +38,7 @@ const FIELD_LABELS: Record<string, string> = {
   jwtPrivateKey: 'JWT signing private key',
   digestPassword: 'Digest password',
   clientKeyPassword: 'Client key passphrase',
+  schemaRegistryPassword: 'Schema Registry password',
 };
 
 const LIST_LABELS: Record<string, string> = {

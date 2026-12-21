@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/stormhop/kurlo/apps/desktop/internal/kafkaschema"
 	"gopkg.in/yaml.v3"
 )
 
@@ -102,6 +103,9 @@ func kafkaPayloadSchema(doc map[string]any, topic string) (any, error) {
 func loadKafkaSchema(root, path, topic string) kafkaSchema {
 	if path == "" {
 		return kafkaSchema{}
+	}
+	if kind := kafkaschema.FileType(path); kind != "" {
+		return kafkaSchema{err: errors.New("an .avsc or .proto file needs the Avro or Protobuf message format")}
 	}
 	filePath := resolveRequestFilePath(root, path)
 	info, err := os.Stat(filePath)

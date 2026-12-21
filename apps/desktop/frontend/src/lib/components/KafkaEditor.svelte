@@ -9,6 +9,7 @@
   import VariableInput from './VariableInput.svelte';
   import FilePathField from './FilePathField.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
+  import SchemaRegistryRequestSetting from './SchemaRegistryRequestSetting.svelte';
   import Chevron from './Chevron.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import VirtualList from './VirtualList.svelte';
@@ -17,7 +18,9 @@
   const formatFlash = new FormatFlash();
   import SavedPayloadMenu from './SavedPayloadMenu.svelte';
   import { SAVED_MESSAGES_MAX, SAVED_MESSAGES_SEARCH_FROM, savedMessageProblem, uniqueSavedMessageName } from '../savedMessages';
-  import type { KafkaSavedMessage } from '../kafka';
+  import { isRegistryFormat, isSchemaFile, KAFKA_REGISTRY_FORMATS, kafkaSchemaSelection, savedSchemaSelection, type KafkaSavedMessage, type KafkaTopic } from '../kafka';
+  import KafkaSchemaPicker from './KafkaSchemaPicker.svelte';
+  import KafkaMessageType from './KafkaMessageType.svelte';
 
   const vm = editorVm();
 
@@ -49,7 +52,7 @@
   }
 
   function saveMessage(name: string) {
-    const message: KafkaSavedMessage = { id: `kafka-msg-${Date.now().toString(36)}`, name, topic: vm.kafka.topic, key: vm.kafka.key, keyFormat: vm.kafka.keyFormat, value: vm.kafka.format === 'tombstone' ? '' : vm.bodyContent, format: vm.kafka.format };
+    const message: KafkaSavedMessage = { id: `kafka-msg-${Date.now().toString(36)}`, name, topic: vm.kafka.topic, key: vm.kafka.key, keyFormat: vm.kafka.keyFormat, value: vm.kafka.format === 'tombstone' ? '' : vm.bodyContent, format: vm.kafka.format, ...savedSchemaSelection(vm.kafka) };
     vm.kafka.savedMessages = [...vm.kafka.savedMessages, message];
     return message.id;
   }
@@ -57,7 +60,8 @@
   function loadMessage(id: string) {
     const message = vm.kafka.savedMessages.find(item => item.id === id);
     if (!message) return;
-    Object.assign(vm.kafka, { topic: message.topic, key: message.key, keyFormat: message.keyFormat, format: message.format });
+    Object.assign(vm.kafka, { topic: message.topic, key: message.key, keyFormat: message.keyFormat, format: message.format, ...kafkaSchemaSelection(message) });
+    if (message.schemaPath) vm.kafka.schemaPath = message.schemaPath;
     vm.bodyContent = message.value;
   }
 
@@ -75,6 +79,8 @@
     const needle = query.trim().toLowerCase();
     return needle ? items.filter(item => [item.name, item.topic, item.key, item.value].join('\n').toLowerCase().includes(needle)) : items;
   }
+  let verifiesRegistry = $derived(!(vm.schemaRegistryUrl || vm.activeRequestCollection()?.defaults.settings.schemaRegistryUrl || '').trim().startsWith('http://') && Boolean(vm.schemaRegistryUrl || vm.activeRequestCollection()?.defaults.settings.schemaRegistryUrl));
+  let jsonMessage = $derived(vm.kafka.format === 'json' || isRegistryFormat(vm.kafka.format));
   let newTopic = $state('');
   let expanded = $state('');
   let visible = $derived(kafkaDiscovery.topics.filter(name => name.toLowerCase().includes(filter.toLowerCase())).map(name => ({ key: name, height: 30, name })));
@@ -84,6 +90,11 @@
     const rows = vm.kafka.topics;
     vm.kafka.topics = rows.some(t => t.name === name) ? rows.filter(t => t.name !== name) : [...rows, { name }];
     if (expanded === name) expanded = '';
+  }
+  function linkTopicSchema(topic: KafkaTopic, path: string) {
+    if (topic.schemaPath !== path) topic.schemaMessage = '';
+    topic.schemaPath = path;
+    if (/\.proto$/i.test(path.trim())) expanded = topic.name;
   }
   function addTopic() {
     const name = newTopic.trim();
@@ -114,12 +125,15 @@
       <SettingRow title="Secure connection (TLS)" description="Connect to the brokers over TLS.">
         <Switch bind:checked={vm.kafka.tls} />
       </SettingRow>
-      {#if vm.kafka.tls}
-        <SettingRow title="Verify server certificate" description="Check the broker certificate against trusted authorities." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+      {#if vm.kafka.tls || verifiesRegistry}
+        <SettingRow title="Verify server certificate" description={vm.kafka.tls ? 'Check the broker and Schema Registry certificates against trusted authorities.' : 'Check the Schema Registry certificate against trusted authorities.'} note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
           <Switch bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
         </SettingRow>
+      {/if}
+      {#if vm.kafka.tls}
         <ClientCertSetting description="Present a client certificate when the broker requires mutual TLS." />
       {/if}
+      <SchemaRegistryRequestSetting />
       {#if vm.kafka.mode !== 'consume'}
         <SettingRow title="Compression" description="Codec for produced record batches." element="div">
           <Select ariaLabel="Compression" bind:value={vm.kafka.compression} options={choices(['none', 'gzip', 'snappy', 'lz4', 'zstd'])} className="setting-select" />
@@ -156,9 +170,9 @@
           {#each vm.kafka.topics as topic (topic.name)}
             <div class="sub-row">
               <button class="kafka-topic-name" type="button" aria-expanded={expanded === topic.name} aria-label={'Partitions and offsets for ' + topic.name} onclick={() => expanded = expanded === topic.name ? '' : topic.name}>
-                <Chevron direction="right" open={expanded === topic.name} /><span>{topic.name}</span>{#if topic.partitions || topic.startOffset || topic.endOffset}<span class="topic-bounds-dot" aria-hidden="true"></span>{/if}
+                <Chevron direction="right" open={expanded === topic.name} /><span>{topic.name}</span>{#if topic.partitions || topic.startOffset || topic.endOffset || topic.keySchemaPath}<span class="topic-bounds-dot" aria-hidden="true"></span>{/if}
               </button>
-              <FilePathField variant="cell" value={topic.schemaPath ?? ''} onchange={value => topic.schemaPath = value} ariaLabel={'Schema for ' + topic.name} dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
+              <FilePathField variant="cell" value={topic.schemaPath ?? ''} onchange={value => linkTopicSchema(topic, value)} ariaLabel={'Schema for ' + topic.name} dialogTitle="Choose an AsyncAPI, JSON Schema, Avro or Protobuf file" placeholder="Link schema" suggestions={vm.variableSuggestions} />
               <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label={'Remove ' + topic.name} onclick={() => toggle(topic.name)}><AddCloseIcon /></button>
             </div>
             {#if expanded === topic.name}
@@ -166,6 +180,13 @@
                 <label><span>Partitions</span><input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md" placeholder="All, or 0,1" bind:value={topic.partitions} /></label>
                 <label><span>Start offset</span><input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md" placeholder="From “Start from”" bind:value={topic.startOffset} /></label>
                 <label><span>End offset (exclusive)</span><input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md" placeholder="Unbounded" bind:value={topic.endOffset} /></label>
+                {#if isSchemaFile(topic.schemaPath)}
+                  <KafkaMessageType label="Message type" path={topic.schemaPath ?? ''} value={topic.schemaMessage ?? ''} onchange={value => topic.schemaMessage = value} />
+                {/if}
+                <div class="bounds-field"><span>Key schema</span><FilePathField variant="cell" value={topic.keySchemaPath ?? ''} onchange={value => { topic.keySchemaPath = value; topic.keySchemaMessage = ''; }} ariaLabel={'Key schema for ' + topic.name} dialogTitle="Choose an Avro or Protobuf file" placeholder="Link .avsc or .proto" suggestions={vm.variableSuggestions} /></div>
+                {#if isSchemaFile(topic.keySchemaPath)}
+                  <KafkaMessageType label="Key type" path={topic.keySchemaPath ?? ''} value={topic.keySchemaMessage ?? ''} onchange={value => topic.keySchemaMessage = value} />
+                {/if}
               </div>
             {/if}
           {/each}
@@ -202,27 +223,31 @@
       <div class="field-group"><span>Acks</span><Select ariaLabel="Acknowledgements" floating bind:value={vm.kafka.acks} options={[{ value: 'all', label: 'All replicas' }, { value: 'leader', label: 'Leader only' }, { value: 'none', label: 'None' }]} /></div>
       <div class="field-group key-field"><span>Key</span>
         <div class="key-controls">
-          <Select ariaLabel="Key format" floating bind:value={vm.kafka.keyFormat} options={[{ value: 'text', label: 'Text' }, { value: 'json', label: 'JSON' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }]} />
+          <Select ariaLabel="Key format" floating bind:value={vm.kafka.keyFormat} options={[{ value: 'text', label: 'Text' }, { value: 'json', label: 'JSON' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }, ...KAFKA_REGISTRY_FORMATS]} />
           <VariableInput ariaLabel="Message key" className="field field-input" bind:value={vm.kafka.key} suggestions={vm.variableSuggestions} placeholder="No key" />
         </div>
       </div>
     </div>
+    {#if isRegistryFormat(vm.kafka.keyFormat)}<KafkaSchemaPicker forKey />{/if}
     <div class="body-editor-toolbar message-tools">
-      <Select size="sm" floating ariaLabel="Message format" bind:value={vm.kafka.format} options={[{ value: 'json', label: 'JSON' }, { value: 'text', label: 'Text' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }, { value: 'tombstone', label: 'Tombstone (null)' }]} />
-      <BeautifyButton onbeautify={() => editorRef?.format()} beautified={formatFlash.active} disabled={vm.kafka.format !== 'json'} title="Beautify message" />
+      <Select size="sm" floating ariaLabel="Message format" bind:value={vm.kafka.format} options={[{ value: 'json', label: 'JSON' }, { value: 'text', label: 'Text' }, { value: 'hex', label: 'Hex' }, { value: 'base64', label: 'Base64' }, ...KAFKA_REGISTRY_FORMATS, { value: 'tombstone', label: 'Tombstone (null)' }]} />
+      <BeautifyButton onbeautify={() => editorRef?.format()} beautified={formatFlash.active} disabled={!jsonMessage} title="Beautify message" />
       <div class="message-actions">
         {#key vm.activeRequestId}
           <SavedPayloadMenu noun="message" items={vm.kafka.savedMessages} summary={savedSummary} {suggestName} {saveProblem}
             onSave={saveMessage} onLoad={loadMessage} onSend={id => void sendSaved(id)} onRemove={removeMessage} canSend={Boolean(vm.url.trim()) && !vm.loading}
             search={filterSaved} searchFrom={SAVED_MESSAGES_SEARCH_FROM} maxShown={SAVED_MESSAGES_MAX} />
         {/key}
-        <span class="schema-label">Schema</span>
-        <FilePathField variant="cell" bind:value={vm.kafka.schemaPath} ariaLabel="Message schema" dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
+        {#if !isRegistryFormat(vm.kafka.format)}
+          <span class="schema-label">Schema</span>
+          <FilePathField variant="cell" bind:value={vm.kafka.schemaPath} ariaLabel="Message schema" dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
+        {/if}
       </div>
     </div>
+    {#if isRegistryFormat(vm.kafka.format)}<KafkaSchemaPicker />{/if}
     <div class="message-value">
       {#if vm.kafka.format === 'tombstone'}<p class="tombstone-note">The record is sent with a null value. Compacted topics delete the key.</p>{:else}
-      <CodeEditor bind:this={editorRef} viewStateKey={vm.activeRequestId ? `kafka-msg:${vm.activeRequestId}` : ''} onformat={formatFlash.show} bind:value={vm.bodyContent} placeholder={messagePlaceholder(vm.kafka.format)} language={vm.kafka.format === 'json' ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
+      <CodeEditor bind:this={editorRef} viewStateKey={vm.activeRequestId ? `kafka-msg:${vm.activeRequestId}` : ''} onformat={formatFlash.show} bind:value={vm.bodyContent} placeholder={messagePlaceholder(jsonMessage ? 'json' : vm.kafka.format)} language={jsonMessage ? 'json' : 'text'} fillHeight compact testId="kafka-message-editor" ariaLabel="Kafka message value" variableSuggestions={vm.variableSuggestions} />
       {/if}
     </div>
   </div>
@@ -234,7 +259,7 @@
   .producer-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); align-items: start; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
   .producer-fields > label, .field-group { display: grid; gap: var(--space-1); min-width: 0; }
   .topic-field, .key-field { grid-column: span 2; }
-  .producer-fields > label > span, .field-group > span, .bounds span, .option-label, .schema-label { color: var(--text-2); font-size: var(--text-caption); }
+  .producer-fields > label > span, .field-group > span, .bounds label > span, .bounds-field > span, .option-label, .schema-label { color: var(--text-2); font-size: var(--text-caption); }
   .producer-fields input, .bounds input { width: 100%; min-width: 0; }
   .key-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1-5); }
   .tombstone-note { margin: var(--space-3); color: var(--text-2); font-size: var(--text-label); }
@@ -265,7 +290,7 @@
   .kafka-topic-name :global(.chevron.open) { transform: rotate(90deg); }
   .topic-bounds-dot { flex: none; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--accent); }
   .bounds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2) var(--space-2-5); background: var(--surface); }
-  .bounds label { display: grid; gap: var(--space-1); min-width: 0; }
+  .bounds label, .bounds-field { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
   .add-topic { display: flex; gap: var(--space-2); align-items: center; }
   .add-topic input { flex: 1; min-width: 0; }
   .options-head { margin-top: var(--space-2); }

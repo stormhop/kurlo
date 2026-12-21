@@ -29,6 +29,8 @@ export function safeExportSettings(settings: RequestSettings, includeSecrets = f
   return {
     ...settings,
     clientKeyPassword: safeExportValue('password', settings.clientKeyPassword, includeSecrets),
+    schemaRegistryUrl: safeExportUrl(settings.schemaRegistryUrl, includeSecrets),
+    schemaRegistryPassword: safeExportValue('password', settings.schemaRegistryPassword, includeSecrets),
     proxyUrl: safeExportUrl(settings.proxyUrl, includeSecrets),
   };
 }
@@ -186,6 +188,8 @@ function requestHasExportSecrets(req: SavedRequest) {
     || req.headers.some(row => hasRawSecret(row.key, row.value, row.secret))
     || req.formRows.some(row => hasRawSecret(row.key, row.value, row.secret))
     || hasRawSecret('password', req.settings.clientKeyPassword)
+    || hasRawSecret('password', req.settings.schemaRegistryPassword ?? '')
+    || urlHasRawUserInfo(req.settings.schemaRegistryUrl ?? '')
     || urlHasRawUserInfo(req.settings.proxyUrl)
     || urlHasRawSecret(req.settings.proxyUrl)
     || (req.examples ?? []).some(example =>

@@ -1026,6 +1026,10 @@ var __kurloAPI = (function (host) {
     if (typeof record.value === 'string' && !record.encoding) {
       try { record.value = JSON.parse(record.value); } catch (_) {}
     }
+    if (record.keySchema && typeof record.key === 'string' && !record.keyEncoding) {
+      try { record.key = JSON.parse(record.key); } catch (_) {}
+    }
+    record.schema = record.valueSchema || null;
     return record;
   }
   if (host.kafkaRequest) {

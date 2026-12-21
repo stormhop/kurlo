@@ -126,6 +126,8 @@ type HttpRequest struct {
 	Kafka         *KafkaRequest `json:"kafka,omitempty"`
 	Mqtt          *MqttRequest  `json:"mqtt,omitempty"`
 
+	SchemaRegistry *SchemaRegistry `json:"schemaRegistry,omitempty"`
+
 	RequestID        string      `json:"requestId"`
 	WorkspaceID      string      `json:"workspaceId"`
 	Method           string      `json:"method"`

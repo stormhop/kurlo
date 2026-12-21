@@ -120,12 +120,20 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 		k := *req.Kafka
 		k.Topic, k.Key, k.Partition = resolve(k.Topic), resolve(k.Key), resolve(k.Partition)
 		k.SchemaPath, k.Timestamp = resolve(k.SchemaPath), resolve(k.Timestamp)
+		k.KeySchemaPath = resolve(k.KeySchemaPath)
+		k.SchemaSubject, k.SchemaVersion, k.SchemaMessage = resolve(k.SchemaSubject), resolve(k.SchemaVersion), resolve(k.SchemaMessage)
+		k.KeySchemaSubject, k.KeySchemaVersion, k.KeySchemaMessage = resolve(k.KeySchemaSubject), resolve(k.KeySchemaVersion), resolve(k.KeySchemaMessage)
 		k.StartValue, k.StopValue = resolve(k.StartValue), resolve(k.StopValue)
 		k.Topics = append([]model.KafkaTopic(nil), k.Topics...)
 		for i, t := range k.Topics {
-			k.Topics[i] = model.KafkaTopic{SchemaPath: resolve(t.SchemaPath), Name: resolve(t.Name), Partitions: resolve(t.Partitions), StartOffset: resolve(t.StartOffset), EndOffset: resolve(t.EndOffset)}
+			k.Topics[i] = model.KafkaTopic{SchemaPath: resolve(t.SchemaPath), Name: resolve(t.Name), Partitions: resolve(t.Partitions), StartOffset: resolve(t.StartOffset), EndOffset: resolve(t.EndOffset), SchemaMessage: resolve(t.SchemaMessage), KeySchemaPath: resolve(t.KeySchemaPath), KeySchemaMessage: resolve(t.KeySchemaMessage)}
 		}
 		out.Kafka = &k
+	}
+	if req.SchemaRegistry != nil {
+		r := *req.SchemaRegistry
+		r.URL, r.User, r.Password = resolve(r.URL), resolve(r.User), resolve(r.Password)
+		out.SchemaRegistry = &r
 	}
 	out.Params = resolveTemplateRows(req.Params, values)
 	out.PathParams = resolveTemplateRows(req.PathParams, values)

@@ -238,6 +238,14 @@ export function DenyCookieSyncPairing(arg1) {
   return window['go']['api']['App']['DenyCookieSyncPairing'](arg1);
 }
 
+export function DescribeKafkaSchema(arg1, arg2) {
+  return window['go']['api']['App']['DescribeKafkaSchema'](arg1, arg2);
+}
+
+export function DescribeKafkaSchemaFile(arg1, arg2) {
+  return window['go']['api']['App']['DescribeKafkaSchemaFile'](arg1, arg2);
+}
+
 export function DiagnosticsReport() {
   return window['go']['api']['App']['DiagnosticsReport']();
 }
@@ -528,6 +536,10 @@ export function ListCookies(arg1) {
 
 export function ListKafkaTopics(arg1) {
   return window['go']['api']['App']['ListKafkaTopics'](arg1);
+}
+
+export function ListSchemaSubjects(arg1) {
+  return window['go']['api']['App']['ListSchemaSubjects'](arg1);
 }
 
 export function ListSecretImportKeys(arg1) {

@@ -6,6 +6,17 @@ type KafkaTopic struct {
 	Partitions  string `json:"partitions,omitempty"`
 	StartOffset string `json:"startOffset,omitempty"`
 	EndOffset   string `json:"endOffset,omitempty"`
+
+	SchemaMessage    string `json:"schemaMessage,omitempty"`
+	KeySchemaPath    string `json:"keySchemaPath,omitempty"`
+	KeySchemaMessage string `json:"keySchemaMessage,omitempty"`
+}
+
+type SchemaRegistry struct {
+	URL      string `json:"url"`
+	Auth     string `json:"auth,omitempty"`
+	User     string `json:"user,omitempty"`
+	Password string `json:"password,omitempty"`
 }
 
 type KafkaRequest struct {
@@ -27,4 +38,14 @@ type KafkaRequest struct {
 	StartValue  string       `json:"startValue,omitempty"`
 	StopAfter   string       `json:"stopAfter,omitempty"`
 	StopValue   string       `json:"stopValue,omitempty"`
+
+	SchemaSource     string `json:"schemaSource,omitempty"`
+	SchemaSubject    string `json:"schemaSubject,omitempty"`
+	SchemaVersion    string `json:"schemaVersion,omitempty"`
+	SchemaMessage    string `json:"schemaMessage,omitempty"`
+	KeySchemaSource  string `json:"keySchemaSource,omitempty"`
+	KeySchemaPath    string `json:"keySchemaPath,omitempty"`
+	KeySchemaSubject string `json:"keySchemaSubject,omitempty"`
+	KeySchemaVersion string `json:"keySchemaVersion,omitempty"`
+	KeySchemaMessage string `json:"keySchemaMessage,omitempty"`
 }

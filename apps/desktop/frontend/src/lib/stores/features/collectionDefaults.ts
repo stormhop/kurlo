@@ -143,6 +143,10 @@ export const collectionDefaultsFeature = {
       clientCertPath: 'Client certificate',
       clientKeyPath: 'Client key',
       clientKeyPassword: 'Client key passphrase',
+      schemaRegistryUrl: 'Schema Registry',
+      schemaRegistryAuth: 'Schema Registry authentication',
+      schemaRegistryUser: 'Schema Registry username',
+      schemaRegistryPassword: 'Schema Registry password',
       browserEmulation: 'Browser emulation',
       browserOrigin: 'Browser origin',
       browserWithCredentials: 'Browser credentials',
@@ -178,7 +182,8 @@ export const collectionDefaultsFeature = {
     if (key === 'wsMaxMessageSizeMb') return `${value} MB`;
     if (key === 'grpcMaxResponseMessageSizeMb') return `${value} MB`;
     if (key === 'proxyUrl') return this.maskedProxyUrl(String(value).trim());
-    if (key === 'clientKeyPassword') return String(value) ? '••••••' : '';
+    if (key === 'schemaRegistryUrl') return this.maskedProxyUrl(String(value).trim());
+    if (key === 'clientKeyPassword' || key === 'schemaRegistryPassword') return String(value) ? '••••••' : '';
     if (key === 'clientCertPath' || key === 'clientKeyPath') {
       const path = String(value).trim();
       return path ? (path.split(/[\\/]/).pop() ?? path) : '';

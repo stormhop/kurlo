@@ -216,6 +216,14 @@ export const requestSerializationFeature = {
       workspaceId: options.workspaceId ?? this.activeWorkspaceId,
       method: normalizedRequestType === 'kafka' ? 'KAFKA' : isGraphQL ? 'POST' : req.method,
       ...(normalizedRequestType === 'kafka' ? { kafka: kafkaConfig(req.kafka) } : {}),
+      ...(normalizedRequestType === 'kafka' && req.settings.schemaRegistryUrl?.trim() ? {
+        schemaRegistry: {
+          url: resolveValue(req.settings.schemaRegistryUrl.trim()),
+          auth: req.settings.schemaRegistryAuth,
+          user: resolveValue(req.settings.schemaRegistryUser ?? ''),
+          password: resolveValue(req.settings.schemaRegistryPassword ?? ''),
+        },
+      } : {}),
       ...(normalizedRequestType === 'mqtt' ? { mqtt: mqttWire(req.mqtt, resolveValue) } : {}),
       url: normalizedRequestType === 'kafka' || normalizedRequestType === 'mqtt' ? resolveValue(req.url.trim()) : normalizedRequestType === 'ws' || normalizedRequestType === 'socketio'
         ? this.normalizeWebSocketUrlForSend(resolvedUrl)

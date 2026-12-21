@@ -155,8 +155,8 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
 - Run GraphQL subscriptions over WebSocket with the `graphql-ws` protocol (and the older `subscriptions-transport-ws`), with a connection payload and a live event log
 - MQTT 3.1, 3.1.1 and 5 requests over TCP, TLS and WebSocket, directly or through a proxy: subscriptions with wildcards
   and QoS, publishing with properties, last will and a live message log
-- Kafka producer and consumer requests with topic discovery, live records, partition offsets, compression, JSON schema
-  validation, TLS and SASL
+- Kafka producer and consumer requests with topic discovery, live records, partition offsets, compression, Avro and
+  Protobuf through a Schema Registry or schema files, JSON schema validation, TLS and SASL
 - gRPC with server reflection or `.proto` files, and interactive client-streaming and bidirectional calls: send each
   message when you are ready and end the stream yourself
 - Server-Sent Events, WebSocket, Socket.IO and [MCP requests](https://kurlo.dev/docs/guides/request-types/mcp/) — discover

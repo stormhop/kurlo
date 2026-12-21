@@ -430,6 +430,9 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	resolvedAuth := resolveAuthTemplates(httpReq.Auth, values)
 	base.secrets = append([]string(nil), httpReq.SecretEnvironmentValues...)
 	base.secrets = append(base.secrets, requestAuthSecrets(resolvedAuth)...)
+	if r := httpReq.SchemaRegistry; r != nil {
+		base.secrets = append(base.secrets, registrySecrets(&model.SchemaRegistry{User: resolveTemplateValue(r.User, values), Password: resolveTemplateValue(r.Password, values)})...)
+	}
 	if err := tokens.resolveOAuth2Token(&resolvedAuth); err != nil {
 		base.Error = err.Error()
 		redactCLIResult(&base)

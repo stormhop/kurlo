@@ -116,6 +116,10 @@ type cliSettings struct {
 	ClientCertPath         string `json:"clientCertPath"`
 	ClientKeyPath          string `json:"clientKeyPath"`
 	ClientKeyPassword      string `json:"clientKeyPassword"`
+	SchemaRegistryURL      string `json:"schemaRegistryUrl"`
+	SchemaRegistryAuth     string `json:"schemaRegistryAuth"`
+	SchemaRegistryUser     string `json:"schemaRegistryUser"`
+	SchemaRegistryPassword string `json:"schemaRegistryPassword"`
 	BrowserEmulation       bool   `json:"browserEmulation"`
 	BrowserOrigin          string `json:"browserOrigin"`
 	BrowserWithCredentials bool   `json:"browserWithCredentials"`
@@ -381,8 +385,15 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		}
 		method = "KAFKA"
 	}
+	var registry *model.SchemaRegistry
+	if s := req.Settings; kafka != nil && strings.TrimSpace(s.SchemaRegistryURL) != "" {
+		registry = &model.SchemaRegistry{URL: s.SchemaRegistryURL, Auth: s.SchemaRegistryAuth, User: s.SchemaRegistryUser, Password: s.SchemaRegistryPassword}
+	}
 	return model.HttpRequest{
-		Kafka:       kafka,
+		Kafka: kafka,
+
+		SchemaRegistry: registry,
+
 		RequestID:   req.ID,
 		WorkspaceID: req.WorkspaceID,
 		Method:      method,

@@ -16,7 +16,8 @@ import {
   type ThemeVariantId,
 } from '../../theme';
 import { applyUiScale, currentUiScale, saveUiScale, stepUiScale } from '../../uiScale';
-import type { HttpVersion, ProxyConfig, RequestSettings, ShortcutId, Workspace } from '../../types/models';
+import { SCHEMA_REGISTRY_SETTING_KEYS } from '../../collectionDefaults';
+import type { HttpVersion, ProxyConfig, RequestSettings, RequestSettingsOverrides, ShortcutId, Workspace } from '../../types/models';
 
 type PreferencesHost = {
   hasUnsavedEnvironmentChanges: () => boolean;
@@ -44,6 +45,11 @@ type PreferencesHost = {
   clientCertPath: string;
   clientKeyPath: string;
   clientKeyPassword: string;
+  schemaRegistryUrl: string;
+  schemaRegistryAuth: RequestSettings['schemaRegistryAuth'];
+  schemaRegistryUser: string;
+  schemaRegistryPassword: string;
+  requestSettingsOverrides?: RequestSettingsOverrides;
   browserEmulation: boolean;
   browserOrigin: string;
   browserWithCredentials: boolean;
@@ -100,9 +106,10 @@ type PreferencesHost = {
 
 const SETTINGS_STORAGE_KEY = 'kurlo.request.settings.v1';
 
-export function storableRequestSettings<T extends Partial<RequestSettings>>(settings: T): Omit<T, 'clientKeyPassword'> {
+export function storableRequestSettings<T extends Partial<RequestSettings>>(settings: T): Omit<T, 'clientKeyPassword' | 'schemaRegistryPassword'> {
   const copy = { ...settings };
   delete copy.clientKeyPassword;
+  delete copy.schemaRegistryPassword;
   return copy;
 }
 const SHORTCUT_STORAGE_KEY = 'kurlo.shortcuts.v1';
@@ -240,6 +247,10 @@ export const preferencesFeature = {
       clientCertPath: this.clientCertPath,
       clientKeyPath: this.clientKeyPath,
       clientKeyPassword: this.clientKeyPassword,
+      schemaRegistryUrl: this.schemaRegistryUrl,
+      schemaRegistryAuth: this.schemaRegistryAuth,
+      schemaRegistryUser: this.schemaRegistryUser,
+      schemaRegistryPassword: this.schemaRegistryPassword,
       browserEmulation: this.browserEmulation,
       browserOrigin: this.browserOrigin,
       browserWithCredentials: this.browserWithCredentials,
@@ -280,6 +291,10 @@ export const preferencesFeature = {
     this.clientCertPath = settings.clientCertPath ?? DEFAULT_REQUEST_SETTINGS.clientCertPath;
     this.clientKeyPath = settings.clientKeyPath ?? DEFAULT_REQUEST_SETTINGS.clientKeyPath;
     this.clientKeyPassword = settings.clientKeyPassword ?? DEFAULT_REQUEST_SETTINGS.clientKeyPassword;
+    this.schemaRegistryUrl = settings.schemaRegistryUrl ?? DEFAULT_REQUEST_SETTINGS.schemaRegistryUrl;
+    this.schemaRegistryAuth = settings.schemaRegistryAuth ?? DEFAULT_REQUEST_SETTINGS.schemaRegistryAuth;
+    this.schemaRegistryUser = settings.schemaRegistryUser ?? DEFAULT_REQUEST_SETTINGS.schemaRegistryUser;
+    this.schemaRegistryPassword = settings.schemaRegistryPassword ?? DEFAULT_REQUEST_SETTINGS.schemaRegistryPassword;
     this.browserEmulation = settings.browserEmulation ?? DEFAULT_REQUEST_SETTINGS.browserEmulation;
     this.browserOrigin = settings.browserOrigin ?? DEFAULT_REQUEST_SETTINGS.browserOrigin;
     this.browserWithCredentials = settings.browserWithCredentials ?? DEFAULT_REQUEST_SETTINGS.browserWithCredentials;
@@ -354,6 +369,16 @@ export const preferencesFeature = {
   clearClientCertField(this: PreferencesHost, field: 'clientCertPath' | 'clientKeyPath' | 'clientKeyPassword') {
     this[field] = '';
     this.markRequestSettingOverride?.(field);
+  },
+  setSchemaRegistryField<K extends (typeof SCHEMA_REGISTRY_SETTING_KEYS)[number]>(this: PreferencesHost, field: K, value: RequestSettings[K]) {
+    (this as unknown as RequestSettings)[field] = value;
+    const overrides = { ...this.requestSettingsOverrides };
+    const own = SCHEMA_REGISTRY_SETTING_KEYS.some(key => this[key] !== DEFAULT_REQUEST_SETTINGS[key]);
+    for (const key of SCHEMA_REGISTRY_SETTING_KEYS) {
+      if (own) overrides[key] = true;
+      else delete overrides[key];
+    }
+    this.requestSettingsOverrides = overrides;
   },
   loadShortcutSettings(this: PreferencesHost) {
     try {

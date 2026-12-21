@@ -346,6 +346,10 @@ func (a *App) linkSecretsIntoHTTP(ctx context.Context, req *model.HttpRequest) (
 	}
 	if len(values) > 0 {
 		values = append(values, linkedAuthEncodings(resolveAuthTemplates(req.Auth, req.TemplateValues), values)...)
+		if r := req.SchemaRegistry; r != nil {
+			user, password := resolveTemplateValue(r.User, req.TemplateValues), resolveTemplateValue(r.Password, req.TemplateValues)
+			values = append(values, linkedAuthEncodings(model.AuthConfig{Username: user, Password: password}, values)...)
+		}
 		req.SecretEnvironmentValues = append(req.SecretEnvironmentValues, values...)
 	}
 	return linkedHTTPSecrets{values: values, duration: elapsed}, nil

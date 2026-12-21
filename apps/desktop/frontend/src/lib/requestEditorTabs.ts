@@ -145,6 +145,9 @@ const FORMAT_LABELS: Record<string, string> = {
   hex: 'Hex',
   binary: 'Binary',
   tombstone: 'Tombstone',
+  avro: 'Avro',
+  protobuf: 'Protobuf',
+  jsonschema: 'JSON Schema',
   form: 'Form data',
   urlencoded: 'URL-encoded',
 };

@@ -76,6 +76,7 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 		}
 		req = resolved
 	}
+	req.SecretEnvironmentValues = append(req.SecretEnvironmentValues, registrySecrets(req.SchemaRegistry)...)
 	var envDelta environmentDelta
 	scope := beginScriptScope(sm, req.CollectionVariables, req.RequestVariables)
 	ctx := scope.ctx
@@ -101,6 +102,7 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 					return resp
 				}
 				resolved.SecretEnvironmentValues = append(resolved.SecretEnvironmentValues, revealedSecretValues(changed, template.SecretEnvironmentKeys, values)...)
+				resolved.SecretEnvironmentValues = append(resolved.SecretEnvironmentValues, registrySecrets(resolved.SchemaRegistry)...)
 				req = resolved
 				preResult = redactRequestScriptResult(preResult, req.Auth, req.SecretEnvironmentValues)
 			}

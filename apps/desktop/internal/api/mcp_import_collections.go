@@ -389,6 +389,7 @@ func importProtocolExtension(req, extension map[string]any) {
 		delete(settings, "clientCertPath")
 		delete(settings, "clientKeyPath")
 		delete(settings, "clientKeyPassword")
+		delete(settings, "schemaRegistryPassword")
 		req["settings"] = settings
 	}
 	if req["requestType"] == "grpc" {

@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/stormhop/kurlo/apps/desktop/internal/kafkaschema"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
 	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 	"github.com/twmb/franz-go/pkg/kadm"
@@ -37,6 +38,7 @@ type kafkaHeader struct {
 type kafkaRecord struct {
 	Validation  string        `json:"validation,omitempty"`
 	SchemaIssue string        `json:"schemaIssue,omitempty"`
+	KeyIssue    string        `json:"keyIssue,omitempty"`
 	Topic       string        `json:"topic"`
 	Partition   int32         `json:"partition"`
 	Offset      string        `json:"offset,omitempty"`
@@ -46,6 +48,9 @@ type kafkaRecord struct {
 	Value       *string       `json:"value"`
 	Encoding    string        `json:"encoding,omitempty"`
 	Headers     []kafkaHeader `json:"headers"`
+
+	KeySchema   *kafkaschema.Info `json:"keySchema,omitempty"`
+	ValueSchema *kafkaschema.Info `json:"valueSchema,omitempty"`
 }
 
 func kafkaBytes(b []byte) (*string, string) {
@@ -265,15 +270,18 @@ func produceKafka(ctx context.Context, req model.HttpRequest) ([]kafkaRecord, er
 		}
 		r.Timestamp = time.UnixMilli(ms)
 	}
-	var err error
+	decoder, err := newKafkaDecoder(req)
+	if err != nil {
+		return nil, err
+	}
 	if k.Key != "" {
-		r.Key, err = kafkaFieldBytes(k.Key, defaultString(k.KeyFormat, "text"), "key")
+		r.Key, err = decoder.fieldBytes(ctx, req, true)
 		if err != nil {
 			return nil, err
 		}
 	}
 	if k.Format != "tombstone" {
-		r.Value, err = kafkaFieldBytes(req.Body, defaultString(k.Format, "json"), "value")
+		r.Value, err = decoder.fieldBytes(ctx, req, false)
 		if err != nil {
 			return nil, err
 		}
@@ -284,7 +292,9 @@ func produceKafka(ctx context.Context, req model.HttpRequest) ([]kafkaRecord, er
 		}
 	}
 	checked := kafkaRecordView(r)
-	loadKafkaSchema(req.FileRoot, k.SchemaPath, r.Topic).validate(&checked)
+	if kafkaRegistryTypes[k.Format] == "" {
+		loadKafkaSchema(req.FileRoot, k.SchemaPath, r.Topic).validate(&checked)
+	}
 	if checked.Validation == "Invalid" {
 		return nil, fmt.Errorf("the message does not match the schema %s, so it was not sent: %s", k.SchemaPath, checked.SchemaIssue)
 	}
@@ -325,6 +335,9 @@ func produceKafka(ctx context.Context, req model.HttpRequest) ([]kafkaRecord, er
 	}
 	view := kafkaRecordView(r)
 	view.Validation, view.SchemaIssue = checked.Validation, checked.SchemaIssue
+	if decoder.registry != nil || len(decoder.files) > 0 {
+		decoder.decode(ctx, r, &view)
+	}
 	if k.Acks == "none" {
 		view.Offset = ""
 	}

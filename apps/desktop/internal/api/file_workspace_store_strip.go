@@ -12,6 +12,10 @@ var savedRequestFieldDefaults = map[string]any{
 }
 
 var savedRequestSettingDefaults = map[string]any{
+	"schemaRegistryUrl":            "",
+	"schemaRegistryAuth":           "none",
+	"schemaRegistryUser":           "",
+	"schemaRegistryPassword":       "",
 	"allowSendRequest":             false,
 	"httpVersion":                  "auto",
 	"enableSSLVerification":        true,
@@ -94,6 +98,10 @@ var authFieldDefaults = map[string]any{
 var requestRowFieldsForStrip = []string{"params", "pathParams", "vars", "postResponseVars", "headers", "formRows", "sioEvents", "grpcMetadata", "mcpEnv"}
 
 var requestSettingFields = []string{
+	"schemaRegistryUrl",
+	"schemaRegistryAuth",
+	"schemaRegistryUser",
+	"schemaRegistryPassword",
 	"sseDisableReconnect",
 	"sseReconnectIntervalMs",
 	"httpVersion",
@@ -186,7 +194,8 @@ var grpcRequestSettingFields = []string{
 var httpRequestSettingFieldSet = stringSet(httpRequestSettingFields)
 var webSocketRequestSettingFieldSet = stringSet(webSocketRequestSettingFields)
 var socketIORequestSettingFieldSet = stringSet(socketIORequestSettingFields)
-var kafkaRequestSettingFieldSet = stringSet([]string{"timeoutMs", "enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "scriptTimeoutMs", "allowSendRequest"})
+var kafkaRequestSettingFieldSet = stringSet([]string{"timeoutMs", "enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "scriptTimeoutMs", "allowSendRequest", "schemaRegistryUrl", "schemaRegistryAuth", "schemaRegistryUser", "schemaRegistryPassword"})
+var schemaRegistrySettingFields = []string{"schemaRegistryUrl", "schemaRegistryAuth", "schemaRegistryUser", "schemaRegistryPassword"}
 var mqttRequestSettingFieldSet = stringSet([]string{"enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "proxyMode", "proxyUrl", "proxyBypass"})
 
 var grpcRequestSettingFieldSet = stringSet(grpcRequestSettingFields)
@@ -283,6 +292,11 @@ func stripBodyFieldsForType(request map[string]any, requestType string) {
 func stripRealtimeFieldsForType(request map[string]any, requestType string) {
 	if requestType != "kafka" {
 		delete(request, "kafka")
+	} else if kafka := nestedMap(request, "kafka"); kafka != nil {
+		stripEmptyKafkaSchemaFields(kafka)
+		for _, item := range append(mapSlice(kafka["topics"]), mapSlice(kafka["savedMessages"])...) {
+			stripEmptyKafkaSchemaFields(item)
+		}
 	}
 	if requestType != "mqtt" {
 		delete(request, "mqtt")
@@ -410,6 +424,16 @@ func stripEmptySioArgs(request map[string]any) {
 		return
 	}
 	request["sioArgs"] = kept
+}
+
+var kafkaSchemaFields = []string{"schemaSource", "schemaSubject", "schemaVersion", "schemaMessage", "keySchemaSource", "keySchemaPath", "keySchemaSubject", "keySchemaVersion", "keySchemaMessage"}
+
+func stripEmptyKafkaSchemaFields(values map[string]any) {
+	for _, field := range kafkaSchemaFields {
+		if value, ok := values[field].(string); ok && value == "" {
+			delete(values, field)
+		}
+	}
 }
 
 func stripRequestSettingsForType(request map[string]any, requestType string) {

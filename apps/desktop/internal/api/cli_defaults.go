@@ -39,6 +39,9 @@ func applyCollectionDefaults(req cliSavedRequest, collection *cliCollection) cli
 	req.PreRequestScriptJs = joinScripts(append(pre, req.PreRequestScriptJs)...)
 	req.TestScriptJs = joinScripts(append(tests, req.TestScriptJs)...)
 	req.Settings = mergeCollectionSettings(defaults.Settings, req.Settings)
+	if req.RequestType == "kafka" {
+		req.Settings = mergeRegistrySettings(defaults.Settings, req.Settings, req.SettingsOverrides)
+	}
 	req.Settings = mergeBrowserSettings(defaults.Settings, req.Settings, req.SettingsOverrides)
 	return req
 }
@@ -181,6 +184,18 @@ func mergeCollectionSettings(defaults, req cliSettings) cliSettings {
 	}
 	if req.ClientKeyPassword == "" {
 		req.ClientKeyPassword = defaults.ClientKeyPassword
+	}
+	return req
+}
+
+func mergeRegistrySettings(defaults, req cliSettings, overrides map[string]bool) cliSettings {
+	own := req.SchemaRegistryURL != "" || req.SchemaRegistryAuth != "" || req.SchemaRegistryUser != "" || req.SchemaRegistryPassword != ""
+	for _, key := range schemaRegistrySettingFields {
+		own = own || overrides[key]
+	}
+	if !own {
+		req.SchemaRegistryURL, req.SchemaRegistryAuth = defaults.SchemaRegistryURL, defaults.SchemaRegistryAuth
+		req.SchemaRegistryUser, req.SchemaRegistryPassword = defaults.SchemaRegistryUser, defaults.SchemaRegistryPassword
 	}
 	return req
 }

@@ -31,6 +31,7 @@
   import VariableInput from './VariableInput.svelte';
   import FilePathField from './FilePathField.svelte';
   import SecretInput from './SecretInput.svelte';
+  import SchemaRegistrySetting from './SchemaRegistrySetting.svelte';
   import CollapsibleMarkdown from './CollapsibleMarkdown.svelte';
   import OpenApiSyncPanel from './OpenApiSyncPanel.svelte';
   import { vm } from '../stores/app.svelte';
@@ -1008,6 +1009,7 @@
                   <p class="client-cert-hint">The key file defaults to the certificate file when left blank (combined PEM). Use <code>&#123;&#123;variable&#125;&#125;</code> in the passphrase to keep it in workspace secrets.</p>
                 </div>
               </SettingRow>
+              <SchemaRegistrySetting description="Used by every Kafka request in this collection that does not set its own." value={settings} suggestions={variableSuggestions} idPrefix="collection-registry" onchange={(field, value) => Object.assign(settings, { [field]: value })} />
               <SettingRow title="Browser request emulation" description="Send browser-like Origin, User-Agent, and Sec-Fetch headers by default.">
                 <Switch bind:checked={settings.browserEmulation} />
               </SettingRow>

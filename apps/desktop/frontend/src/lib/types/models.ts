@@ -254,7 +254,9 @@ export type Environment = {
   parentId?: string;
   color?: EnvironmentColor;
 };
+export type SchemaRegistryAuth = 'none' | 'basic' | 'bearer';
 export type RequestSettings = {
+  schemaRegistryUrl: string; schemaRegistryAuth: SchemaRegistryAuth; schemaRegistryUser: string; schemaRegistryPassword: string;
   httpVersion: HttpVersion; enableSSLVerification: boolean; followRedirects: boolean;
   followOriginalMethod: boolean; followAuthorizationHeader: boolean; removeRefererHeader: boolean;
   encodeUrlAutomatically: boolean; disableCookieJar: boolean; maxRedirects: number; timeoutMs: number;

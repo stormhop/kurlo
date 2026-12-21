@@ -762,6 +762,7 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 					{Key: "Key", Value: k.Key, Enabled: k.Key != ""},
 					{Key: "Partition", Value: k.Partition, Enabled: k.Partition != ""},
 					{Key: "Value format", Value: defaultString(k.Format, "json"), Enabled: true},
+					{Key: "Schema subject", Value: kafkaSchemaSelection(k, false).Subject, Enabled: kafkaRegistryTypes[k.Format] != "" && k.SchemaSource != "file"},
 				})
 			}
 		}

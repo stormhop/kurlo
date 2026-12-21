@@ -3,6 +3,7 @@
 import {model} from '../models';
 import {api} from '../models';
 import {proxycapture} from '../models';
+import {kafkaschema} from '../models';
 
 export function AckQuit():Promise<void>;
 
@@ -121,6 +122,10 @@ export function DeleteSecretProvider(arg1:string,arg2:string):Promise<api.Secret
 export function DeleteVariable(arg1:string):Promise<void>;
 
 export function DenyCookieSyncPairing(arg1:string):Promise<model.CookieSyncStatus>;
+
+export function DescribeKafkaSchema(arg1:model.HttpRequest,arg2:boolean):Promise<kafkaschema.Details>;
+
+export function DescribeKafkaSchemaFile(arg1:string,arg2:string):Promise<kafkaschema.Details>;
 
 export function DiagnosticsReport():Promise<string>;
 
@@ -267,6 +272,8 @@ export function ListAPISpecVersions(arg1:api.APISpecLocation):Promise<api.APISpe
 export function ListCookies(arg1:string):Promise<Array<model.Cookie>>;
 
 export function ListKafkaTopics(arg1:model.HttpRequest):Promise<Array<string>>;
+
+export function ListSchemaSubjects(arg1:model.HttpRequest):Promise<Array<string>>;
 
 export function ListSecretImportKeys(arg1:string):Promise<Array<api.SecretImportKeys>>;
 

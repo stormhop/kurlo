@@ -1,14 +1,14 @@
 <script lang="ts">
   import { editorVm } from '../stores/editorVm';
   import { kafkaDiscovery, kafkaStreams } from '../stores/kafka.svelte';
-  import type { KafkaRecord } from '../kafka';
+  import { kafkaSchemaLabel, type KafkaRecord } from '../kafka';
   import { tabListKeyboard } from '../a11y';
   import ScriptResults from './ScriptResults.svelte';
   import KurloBird from './KurloBird.svelte';
   import EmptyState from './EmptyState.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import StreamHeader from './StreamHeader.svelte';
-  import { byteLength, clipboardCopy } from '../utils';
+  import { byteLength, clipboardCopy, prettyJson } from '../utils';
   import { hideCleared } from '../streamPanel';
   import VirtualList from './VirtualList.svelte';
 
@@ -86,7 +86,7 @@
 
   function pretty(text: string | null | undefined) {
     if (text === null || text === undefined) return 'null';
-    try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+    return prettyJson(text);
   }
 
   let detailText = $derived.by(() => {
@@ -180,7 +180,7 @@
                   <span class="record-pos">{r.partition}{r.offset ? ' / ' + r.offset : ''}</span>
                   <span class="record-key" class:muted={r.key === null}>{r.key ?? '—'}</span>
                   <span class="record-preview" class:muted={r.value === null}>{preview(r.value)}</span>
-                  <span class="validation" class:bad={!!r.schemaIssue}>{r.validation ?? ''}</span>
+                  <span class="validation" class:bad={!!r.schemaIssue}>{kafkaSchemaLabel(r)}</span>
                 </button>
               {/snippet}
             </VirtualList>
@@ -201,7 +201,8 @@
             {#if detail === 'key' && current?.keyEncoding}<span class="detail-meta">{current.keyEncoding}</span>{/if}
             <button type="button" class="btn btn-ghost btn-sm copy" disabled={!current} onclick={() => clipboardCopy(detailText)}>Copy</button>
           </div>
-          {#if current?.schemaIssue}<div class="stream-error">{current.schemaIssue}</div>{/if}
+          {#if detail === 'key' && current?.keyIssue}<div class="stream-error">{current.keyIssue}</div>
+          {:else if detail !== 'key' && current?.schemaIssue}<div class="stream-error">{current.schemaIssue}</div>{/if}
           <pre>{detailText}</pre>
         </section>
       </div>
@@ -219,8 +220,9 @@
   .stream-columns { flex: 1; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); min-height: 0; }
   section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .record-detail { border-inline-start: 0.0625rem solid var(--border); }
-  .record-head, .kafka-record { display: grid; grid-template-columns: 4.5rem minmax(4rem, 1fr) 6.5rem minmax(3rem, 0.8fr) minmax(0, 2fr) 3rem; align-items: center; gap: var(--space-2); padding: 0 var(--space-2-5); }
+  .record-head, .kafka-record { display: grid; grid-template-columns: 4.5rem minmax(4rem, 1fr) 6.5rem minmax(3rem, 0.8fr) minmax(0, 2fr) 6rem; align-items: center; gap: var(--space-2); padding: 0 var(--space-2-5); }
   .record-head { height: 1.75rem; border-bottom: 0.0625rem solid var(--border-subtle); color: var(--text-3); font-size: var(--text-micro); font-weight: var(--weight-medium); }
+  .record-head > :last-child { text-align: end; }
   section > :global(.record-rows) { flex: 1 1 0; min-height: 0; }
   .kafka-record { width: 100%; height: 1.875rem; border: none; border-bottom: 0.0625rem solid var(--border-subtle); background: transparent; color: var(--text); font: inherit; font-size: var(--text-caption); text-align: start; cursor: pointer; }
   .kafka-record:hover { background: var(--hover); }

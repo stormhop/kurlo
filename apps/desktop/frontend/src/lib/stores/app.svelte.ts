@@ -1012,6 +1012,7 @@ class AppVM {
   declare pickClientCertFile: typeof preferencesFeature.pickClientCertFile;
   declare clearClientCertField: typeof preferencesFeature.clearClientCertField;
   declare setClientCertField: typeof preferencesFeature.setClientCertField;
+  declare setSchemaRegistryField: typeof preferencesFeature.setSchemaRegistryField;
   declare loadShortcutSettings: typeof preferencesFeature.loadShortcutSettings;
   declare saveShortcutSettings: typeof preferencesFeature.saveShortcutSettings;
   declare shortcutCombo: typeof preferencesFeature.shortcutCombo;
@@ -1249,6 +1250,10 @@ class AppVM {
   clientCertPath = $state('');
   clientKeyPath = $state('');
   clientKeyPassword = $state('');
+  schemaRegistryUrl = $state('');
+  schemaRegistryAuth = $state<import('../types/models').SchemaRegistryAuth>('none');
+  schemaRegistryUser = $state('');
+  schemaRegistryPassword = $state('');
   browserEmulation = $state(false);
   browserOrigin = $state('');
   browserWithCredentials = $state(false);

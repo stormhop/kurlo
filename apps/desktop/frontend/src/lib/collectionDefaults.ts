@@ -24,6 +24,10 @@ export const REQUEST_SETTING_KEYS: RequestSettingKey[] = [
   'clientCertPath',
   'clientKeyPath',
   'clientKeyPassword',
+  'schemaRegistryUrl',
+  'schemaRegistryAuth',
+  'schemaRegistryUser',
+  'schemaRegistryPassword',
   'browserEmulation',
   'browserOrigin',
   'browserWithCredentials',
@@ -46,6 +50,8 @@ export const REQUEST_SETTING_KEYS: RequestSettingKey[] = [
   'grpcIncludeDefaultValues',
   'grpcMaxResponseMessageSizeMb',
 ];
+
+export const SCHEMA_REGISTRY_SETTING_KEYS = ['schemaRegistryUrl', 'schemaRegistryAuth', 'schemaRegistryUser', 'schemaRegistryPassword'] as const;
 
 export function emptyCollectionDefaults(): CollectionDefaults {
   return {
@@ -227,7 +233,9 @@ export function mergeCollectionSettings(
   requestOverrides: RequestSettingsOverrides = requestSettingsOverridesFromSettings(requestSettings),
 ): RequestSettings {
   const merged = { ...requestSettings };
+  const ownRegistry = SCHEMA_REGISTRY_SETTING_KEYS.some(key => requestOverrides[key]);
   for (const key of REQUEST_SETTING_KEYS) {
+    if (ownRegistry && (SCHEMA_REGISTRY_SETTING_KEYS as readonly string[]).includes(key)) continue;
     if (!requestOverrides[key]) {
       merged[key] = defaultSettings[key] as never;
     }

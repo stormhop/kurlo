@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stormhop/kurlo/apps/desktop/internal/kafkaschema"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
 	"github.com/twmb/franz-go/pkg/kadm"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -22,9 +23,9 @@ type kafkaPartition struct {
 	id    int32
 }
 type kafkaRange struct {
-	start      int64
-	end        int64
-	schemaPath string
+	start int64
+	end   int64
+	row   model.KafkaTopic
 }
 
 func kafkaNumber(s, label string) (int64, error) {
@@ -143,7 +144,7 @@ func kafkaRanges(ctx context.Context, admin *kadm.Client, k *model.KafkaRequest)
 			}
 		}
 		for p, offset := range partitions {
-			r := kafkaRange{start: offset.Offset, end: -1, schemaPath: row.SchemaPath}
+			r := kafkaRange{start: offset.Offset, end: -1, row: row}
 			start := row.StartOffset
 			if start == "" && k.StartFrom == "offset" {
 				start = k.StartValue
@@ -207,6 +208,10 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 	default:
 		return nil, errors.New("unknown Kafka stop condition")
 	}
+	decoder, err := newKafkaDecoder(req)
+	if err != nil {
+		return nil, err
+	}
 	started := time.Now()
 	cl, err := kafkaClient(req, kgo.KeepControlRecords())
 	if err != nil {
@@ -227,7 +232,11 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 	assign := map[string]map[int32]kgo.Offset{}
 	for p, r := range ranges {
 		if _, ok := schemas[p.topic]; !ok {
-			schemas[p.topic] = loadKafkaSchema(req.FileRoot, r.schemaPath, p.topic)
+			schemas[p.topic] = kafkaSchema{}
+			if kafkaschema.FileType(r.row.SchemaPath) == "" {
+				schemas[p.topic] = loadKafkaSchema(req.FileRoot, r.row.SchemaPath, p.topic)
+			}
+			decoder.linkFiles(ctx, req.FileRoot, p.topic, r.row)
 		}
 		if assign[p.topic] == nil {
 			assign[p.topic] = map[int32]kgo.Offset{}
@@ -283,7 +292,17 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 					return records, errors.New("Kafka stream reached the 16 MiB result limit")
 				}
 				record := kafkaRecordView(r)
-				schemas[r.Topic].validate(&record)
+				decoder.decode(ctx, r, &record)
+				if ctx.Err() != nil {
+					return records, ctx.Err()
+				}
+				size += record.decodedGrowth(r)
+				if size > kafkaMaxBytes {
+					return records, errors.New("Kafka stream reached the 16 MiB result limit")
+				}
+				if record.Validation == "" || record.Validation == "Valid" {
+					schemas[r.Topic].validate(&record)
+				}
 				if onMessage != nil {
 					if ctx.Err() != nil {
 						return records, ctx.Err()

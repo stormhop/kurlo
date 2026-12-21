@@ -1646,6 +1646,35 @@ export namespace api {
 
 }
 
+export namespace kafkaschema {
+	
+	export class Details {
+	    type: string;
+	    id: number;
+	    version: number;
+	    versions: number[];
+	    messages: string[];
+	    example: string;
+	    schema?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Details(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.id = source["id"];
+	        this.version = source["version"];
+	        this.versions = source["versions"];
+	        this.messages = source["messages"];
+	        this.example = source["example"];
+	        this.schema = source["schema"];
+	    }
+	}
+
+}
+
 export namespace model {
 	
 	export class AgentChangeField {
@@ -3462,6 +3491,24 @@ export namespace model {
 	        this.jwtQueryParam = source["jwtQueryParam"];
 	    }
 	}
+	export class SchemaRegistry {
+	    url: string;
+	    auth?: string;
+	    user?: string;
+	    password?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SchemaRegistry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.url = source["url"];
+	        this.auth = source["auth"];
+	        this.user = source["user"];
+	        this.password = source["password"];
+	    }
+	}
 	export class MqttWill {
 	    enabled?: boolean;
 	    topic?: string;
@@ -3674,6 +3721,9 @@ export namespace model {
 	    partitions?: string;
 	    startOffset?: string;
 	    endOffset?: string;
+	    schemaMessage?: string;
+	    keySchemaPath?: string;
+	    keySchemaMessage?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new KafkaTopic(source);
@@ -3686,6 +3736,9 @@ export namespace model {
 	        this.partitions = source["partitions"];
 	        this.startOffset = source["startOffset"];
 	        this.endOffset = source["endOffset"];
+	        this.schemaMessage = source["schemaMessage"];
+	        this.keySchemaPath = source["keySchemaPath"];
+	        this.keySchemaMessage = source["keySchemaMessage"];
 	    }
 	}
 	export class KafkaRequest {
@@ -3707,6 +3760,15 @@ export namespace model {
 	    startValue?: string;
 	    stopAfter?: string;
 	    stopValue?: string;
+	    schemaSource?: string;
+	    schemaSubject?: string;
+	    schemaVersion?: string;
+	    schemaMessage?: string;
+	    keySchemaSource?: string;
+	    keySchemaPath?: string;
+	    keySchemaSubject?: string;
+	    keySchemaVersion?: string;
+	    keySchemaMessage?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new KafkaRequest(source);
@@ -3732,6 +3794,15 @@ export namespace model {
 	        this.startValue = source["startValue"];
 	        this.stopAfter = source["stopAfter"];
 	        this.stopValue = source["stopValue"];
+	        this.schemaSource = source["schemaSource"];
+	        this.schemaSubject = source["schemaSubject"];
+	        this.schemaVersion = source["schemaVersion"];
+	        this.schemaMessage = source["schemaMessage"];
+	        this.keySchemaSource = source["keySchemaSource"];
+	        this.keySchemaPath = source["keySchemaPath"];
+	        this.keySchemaSubject = source["keySchemaSubject"];
+	        this.keySchemaVersion = source["keySchemaVersion"];
+	        this.keySchemaMessage = source["keySchemaMessage"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -3756,6 +3827,7 @@ export namespace model {
 	    kafkaStreamId?: string;
 	    kafka?: KafkaRequest;
 	    mqtt?: MqttRequest;
+	    schemaRegistry?: SchemaRegistry;
 	    requestId: string;
 	    workspaceId: string;
 	    method: string;
@@ -3845,6 +3917,7 @@ export namespace model {
 	        this.kafkaStreamId = source["kafkaStreamId"];
 	        this.kafka = this.convertValues(source["kafka"], KafkaRequest);
 	        this.mqtt = this.convertValues(source["mqtt"], MqttRequest);
+	        this.schemaRegistry = this.convertValues(source["schemaRegistry"], SchemaRegistry);
 	        this.requestId = source["requestId"];
 	        this.workspaceId = source["workspaceId"];
 	        this.method = source["method"];
@@ -6025,6 +6098,7 @@ export namespace model {
 		    return a;
 		}
 	}
+	
 	
 	
 	

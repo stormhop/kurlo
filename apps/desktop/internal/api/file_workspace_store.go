@@ -65,6 +65,7 @@ var requestAuthSecretFields = []string{
 
 var requestSettingSecretFields = []string{
 	"clientKeyPassword",
+	"schemaRegistryPassword",
 }
 
 var requestSecretRowFields = []string{
