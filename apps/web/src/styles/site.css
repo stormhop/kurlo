@@ -58,6 +58,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-anchor: none;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -2106,6 +2107,8 @@ code {
 }
 
 .k-pill {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 0.7rem;

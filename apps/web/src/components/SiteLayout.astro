@@ -143,6 +143,15 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
         nav.classList.add('k-nav-solid');
       }
 
+      let leftTop = false;
+      addEventListener('scroll', () => {
+        if (scrollY > 8) leftTop = true;
+        else if (leftTop && location.hash) {
+          leftTop = false;
+          history.replaceState(history.state, '', location.pathname + location.search);
+        }
+      }, { passive: true });
+
       document.querySelectorAll('[data-copy]').forEach(button => {
         const tag = button.querySelector('[data-copy-tag]');
         const label = tag ? tag.textContent : '';
