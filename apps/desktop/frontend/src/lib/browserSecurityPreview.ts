@@ -16,6 +16,7 @@ type PreviewOrigin = {
 export type BrowserSecurityPreview = {
   active: boolean;
   crossOrigin: boolean;
+  crossSite: boolean;
   stripCookieJar: boolean;
   fetchHeadersApplied: boolean;
   headers: PreviewHeader[];
@@ -59,6 +60,44 @@ function hostForOrigin(hostname: string): string {
 
 function effectivePort(url: URL): string {
   return url.port || defaultPort(url.protocol.replace(/:$/, ''));
+}
+
+const MULTI_PART_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au',
+  'co.jp', 'ne.jp', 'or.jp', 'com.br', 'com.cn', 'com.tw', 'co.in',
+  'co.nz', 'co.kr', 'com.mx', 'com.sg', 'com.hk', 'github.io', 'gitlab.io',
+  'vercel.app', 'netlify.app', 'pages.dev', 'herokuapp.com', 'appspot.com',
+  'cloudfront.net', 's3.amazonaws.com',
+]);
+
+function cookieSiteScheme(url: URL): string {
+  const scheme = url.protocol.replace(/:$/, '').toLowerCase();
+  if (scheme === 'ws') return 'http';
+  if (scheme === 'wss') return 'https';
+  return scheme;
+}
+
+function isIPHost(host: string): boolean {
+  return host.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+}
+
+function registrableSiteForPreview(hostname: string): string {
+  const host = hostname.replace(/\.+$/, '');
+  if (!host || isIPHost(host)) return host;
+  const parts = host.split('.');
+  if (parts.length <= 2) return host;
+  const lastTwo = parts.slice(-2).join('.');
+  if (MULTI_PART_SUFFIXES.has(lastTwo) && parts.length >= 3) {
+    return parts.slice(-3).join('.');
+  }
+  return lastTwo;
+}
+
+function sameSiteForPreview(origin: URL, target: URL): boolean {
+  if (cookieSiteScheme(origin) !== cookieSiteScheme(target)) return false;
+  const originSite = registrableSiteForPreview(normalizedHostname(origin));
+  const targetSite = registrableSiteForPreview(normalizedHostname(target));
+  return Boolean(originSite) && originSite === targetSite;
 }
 
 function originMatchesTarget(origin: URL, target: URL, kind: BrowserSecurityPreviewKind): boolean {
@@ -113,6 +152,7 @@ export function buildBrowserSecurityPreview(input: {
   const result: BrowserSecurityPreview = {
     active,
     crossOrigin: false,
+    crossSite: false,
     stripCookieJar: false,
     fetchHeadersApplied: false,
     headers: [],
@@ -132,6 +172,7 @@ export function buildBrowserSecurityPreview(input: {
 
   if (origin) {
     result.crossOrigin = !origin.url || !target || !originMatchesTarget(origin.url, target, input.kind);
+    result.crossSite = !origin.url || !target || !sameSiteForPreview(origin.url, target);
   }
   result.stripCookieJar = result.crossOrigin && !input.settings.browserWithCredentials;
   result.fetchHeadersApplied = input.kind === 'fetch' && !prepareBlocked;

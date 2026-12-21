@@ -10,6 +10,7 @@ All notable changes to Kurlo are documented here. This project follows
 ### Added
 
 - **Duplicate as…** Open **Duplicate as…** on an HTTP request from the sidebar menu, tab menu, command palette, or `Shift+Cmd/Ctrl+D` to set a new name and HTTP method before creating the copy, then press Enter. Regular **Duplicate** (`Cmd/Ctrl+D`) remains instant in one click.
+- **SameSite cookie checks in CORS emulation.** Browser and CORS emulation now enforces `SameSite` rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) using schemeful same-site matching when sending cookies from the jar, storing `Set-Cookie` responses, and previewing auto-generated `Cookie` headers, with response warnings for each blocked cookie.
 
 ### Changed
 

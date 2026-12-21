@@ -55,6 +55,17 @@ A browser hands page script only part of a cross-origin response: `Cache-Control
 
 With **Enforce CORS** on, the response's Headers tab marks every other header *hidden from page*. They are still shown, and test scripts still see them, so a script can assert on `Access-Control-Allow-Origin`; the mark is there to explain why `response.headers.get("X-Total-Count")` returns `null` in the browser.
 
+## SameSite cookies
+
+**Unreleased.** SameSite cookie checks in browser and CORS emulation will be available in a future Kurlo release.
+
+When browser or CORS emulation is active and cookies are eligible (same-origin, or cross-origin with **Include browser credentials**), Kurlo applies schemeful same-site cookie rules to the cookie jar and incoming `Set-Cookie` headers:
+
+- Same-site requires the same scheme (`http`/`ws` or `https`/`wss`) and the same registrable site (eTLD+1, or exact host for `localhost` and IP addresses). Different ports on the same host and scheme stay same-site; `http://localhost` and `http://127.0.0.1` are cross-site.
+- On a cross-site request or redirect chain, cookies with `SameSite=Strict`, `SameSite=Lax`, or no `SameSite` attribute (which browsers default to `Lax`) are withheld from the `Cookie` header and ignored from `Set-Cookie`.
+- `SameSite=None` cookies always require `Secure` and HTTPS, even on same-site requests.
+- Each withheld or ignored cookie appears as a warning banner in the response panel, and the auto-generated `Cookie` header preview in the **Headers** tab reflects the same filtering.
+
 ## SSE, WebSocket and Socket.IO
 
 SSE validates the actual cross-origin response and follows the redirect rules above but does not run the separate preflight path. WebSocket and Socket.IO settings expose origin/CSP emulation but not browser CORS enforcement; browsers apply their handshake-origin rules instead of Fetch CORS preflights.

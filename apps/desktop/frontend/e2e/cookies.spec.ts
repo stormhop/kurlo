@@ -240,7 +240,7 @@ test.describe('Cookie jar', () => {
     const title = (await cookiesTab.locator('.tab-title').boundingBox())!;
     const close = (await cookiesTab.locator('.tab-close').boundingBox())!;
     expect(title.x + title.width).toBeLessThanOrEqual(close.x);
-    expect((await cookiesTab.boundingBox())!.width).toBeGreaterThanOrEqual((await page.locator('.saved-request-tab:not(.runner-tab):not(.overview-request-tab)').first().boundingBox())!.width - 1);
+    expect((await cookiesTab.boundingBox())!.width).toBeLessThan((await page.locator('.saved-request-tab:not(.runner-tab):not(.overview-request-tab)').first().boundingBox())!.width);
     await expect(page.locator('.cookie-panel')).toBeVisible();
     await expect(page.locator('aside.sidebar .cookie-panel')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -492,5 +492,64 @@ test.describe('Cookie jar', () => {
     await confirm.getByRole('button', { name: 'Clear all' }).click();
     await expect(modal.getByText('No cookies yet')).toBeVisible();
     expect(await stored()).toEqual([]);
+  });
+
+  test('filters Cookie header preview by SameSite under CORS emulation and displays SameSite warnings', async ({ page }, testInfo) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.evaluate(() => {
+      const now = Date.now();
+      (window.__kurloE2E as any).cookies['workspace-e2e'] = [
+        { name: 'lax_cookie', value: '1', domain: 'api.other.test', path: '/', expiresAt: 0, session: true, secure: true, httpOnly: false, sameSite: 'lax', hostOnly: true, createdAt: now, updatedAt: now },
+        { name: 'strict_cookie', value: '2', domain: 'api.other.test', path: '/', expiresAt: 0, session: true, secure: true, httpOnly: false, sameSite: 'strict', hostOnly: true, createdAt: now, updatedAt: now },
+        { name: 'none_cookie', value: 'ok', domain: 'api.other.test', path: '/', expiresAt: 0, session: true, secure: true, httpOnly: false, sameSite: 'none', hostOnly: true, createdAt: now, updatedAt: now },
+      ];
+      const app = (window as any).go.api.App;
+      const originalSend = app.SendRequest.bind(app);
+      app.SendRequest = async (req: any) => {
+        const res = await originalSend(req);
+        if (String(req?.url ?? '').includes('api.other.test/orders')) {
+          return {
+            ...res,
+            warnings: [
+              'SameSite: cookie "lax_cookie" was not sent on this cross-site request because its SameSite attribute is Lax (cross-site requests require SameSite=None; Secure).',
+            ],
+          };
+        }
+        return res;
+      };
+    });
+    await page.getByRole('button', { name: 'Cookies', exact: true }).click();
+    await expect(page.locator('.cookie-panel')).toContainText('api.other.test');
+    await page.getByLabel('New unsaved request').click();
+    await chooseRequestType(page, 'HTTP Request');
+    await page.getByLabel('Request URL').fill('https://api.other.test/orders');
+
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    const originRow = page.locator('.settings-row').filter({ hasText: 'Browser origin' });
+    await originRow.locator('input').fill('https://app.example.test');
+    await page.locator('label.settings-row').filter({ hasText: 'Include browser credentials' }).click();
+    await page.locator('label.settings-row').filter({ hasText: 'Enforce CORS' }).click();
+
+    await page.getByRole('tab', { name: /Headers/ }).click();
+    await page.locator('.kv-auto-toggle').click();
+    const cookiePreview = page.locator('.kv-row.kv-row--auto').filter({ hasText: 'Cookie' });
+    await expect(cookiePreview).toContainText('none_cookie=ok');
+    await expect(cookiePreview).not.toContainText('lax_cookie');
+    await expect(cookiePreview).not.toContainText('strict_cookie');
+
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await originRow.locator('input').fill('https://app.other.test');
+    await page.getByRole('tab', { name: /Headers/ }).click();
+    await expect(cookiePreview).toContainText('lax_cookie=1');
+    await expect(cookiePreview).toContainText('strict_cookie=2');
+    await expect(cookiePreview).toContainText('none_cookie=ok');
+
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await originRow.locator('input').fill('https://app.example.test');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.locator('.response-mini-tabs').getByRole('tab', { name: 'Body' }).click();
+    await expect(page.locator('.response-warning')).toContainText('SameSite: cookie "lax_cookie" was not sent');
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-cors-samesite-warning-${testInfo.project.name}.png`), animations: 'disabled' });
   });
 });

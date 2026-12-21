@@ -501,14 +501,24 @@ func (m *socketIOManager) runConnectionOnce(ctx context.Context, sessionID strin
 		Proxy:            proxyForRequest(req),
 		HandshakeTimeout: websocketHandshakeTimeout(req),
 	}
-	var sioJar *trackedCookieJar
+	var sioJar http.CookieJar
 	if !skipCookieJar {
-		sioJar = m.jars.jar(req.WorkspaceID)
+		jar := m.jars.jar(req.WorkspaceID)
+		if jar != nil {
+			if browserCtx.active {
+				sioJar = browserCredentialsJar{jar: jar, state: &browserCtx}
+			} else {
+				sioJar = jar
+			}
+		}
 	}
 	if sioJar != nil {
 		if cookieURL := socketIOCookieURL(baseURL); cookieURL != nil {
 			for _, cookie := range sioJar.Cookies(cookieURL) {
 				httpReq.AddCookie(cookie)
+			}
+			for _, warning := range browserCtx.cookieWarningList() {
+				callbacks.onEvent(newSysMsg(false, warning))
 			}
 		}
 	}

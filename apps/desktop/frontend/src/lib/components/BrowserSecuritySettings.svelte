@@ -17,12 +17,12 @@
   <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:5173" bind:value={vm.browserOrigin} spellcheck="false" autocomplete="off" oninput={() => vm.markRequestSettingOverride('browserOrigin')} autocorrect="off" autocapitalize="none" />
 </SettingRow>
 
-<SettingRow title="Include browser credentials" description="Require credentialed CORS rules when cookies or auth should be available to browser code." note={vm.collectionSettingDefaultNote('browserWithCredentials')} noteMuted={!vm.collectionSettingIsInherited('browserWithCredentials')}>
+<SettingRow title="Include browser credentials" description="Require credentialed CORS rules and apply SameSite cookie rules when sending or storing cookies." note={vm.collectionSettingDefaultNote('browserWithCredentials')} noteMuted={!vm.collectionSettingIsInherited('browserWithCredentials')}>
   <Switch bind:checked={vm.browserWithCredentials} onchange={() => vm.markRequestSettingOverride('browserWithCredentials')} />
 </SettingRow>
 
 {#if includeEnforceCORS}
-  <SettingRow title="Enforce CORS" description="Run preflight when required and fail the response when browser CORS checks would block it." note={vm.collectionSettingDefaultNote('browserEnforceCORS')} noteMuted={!vm.collectionSettingIsInherited('browserEnforceCORS')}>
+  <SettingRow title="Enforce CORS" description="Run preflight when required, apply SameSite cookie rules, and fail the response when browser CORS checks would block it." note={vm.collectionSettingDefaultNote('browserEnforceCORS')} noteMuted={!vm.collectionSettingIsInherited('browserEnforceCORS')}>
     <Switch bind:checked={vm.browserEnforceCORS} onchange={() => vm.markRequestSettingOverride('browserEnforceCORS')} />
   </SettingRow>
 {/if}

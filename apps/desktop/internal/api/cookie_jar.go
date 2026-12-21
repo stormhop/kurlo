@@ -114,6 +114,68 @@ func (j *trackedCookieJar) Cookies(u *url.URL) []*http.Cookie {
 	return sendable
 }
 
+func (j *trackedCookieJar) CookiesWithMeta(u *url.URL) []model.Cookie {
+	if u == nil {
+		return nil
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+
+	j.pruneExpiredLocked(time.Now())
+	host := strings.Trim(strings.ToLower(u.Hostname()), ".")
+	if host == "" {
+		return nil
+	}
+	reqPath := u.Path
+	if reqPath == "" {
+		reqPath = "/"
+	}
+	out := make([]model.Cookie, 0, len(j.cookies))
+	for _, cookie := range j.cookies {
+		if _, unresolved := kurloSecretKeyFromPlaceholder(cookie.Value); unresolved {
+			continue
+		}
+		domain := strings.Trim(strings.ToLower(cookie.Domain), ".")
+		if domain == "" {
+			continue
+		}
+		if cookie.HostOnly {
+			if host != domain {
+				continue
+			}
+		} else if host != domain && !strings.HasSuffix(host, "."+domain) {
+			continue
+		}
+		cookiePath := cookie.Path
+		if cookiePath == "" {
+			cookiePath = "/"
+		}
+		if reqPath != cookiePath {
+			if !strings.HasPrefix(reqPath, cookiePath) {
+				continue
+			}
+			if !strings.HasSuffix(cookiePath, "/") && reqPath[len(cookiePath)] != '/' {
+				continue
+			}
+		}
+		out = append(out, cookie)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		pi, pj := out[i].Path, out[j].Path
+		if len(pi) != len(pj) {
+			return len(pi) > len(pj)
+		}
+		if out[i].CreatedAt != out[j].CreatedAt {
+			return out[i].CreatedAt < out[j].CreatedAt
+		}
+		if out[i].Domain != out[j].Domain {
+			return out[i].Domain < out[j].Domain
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
 func (j *trackedCookieJar) ListCookies() []model.Cookie {
 	j.mu.Lock()
 	defer j.mu.Unlock()

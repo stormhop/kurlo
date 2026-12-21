@@ -614,7 +614,7 @@ func doRequestWithBodySink(ctx context.Context, req model.HttpRequest, jar http.
 	if explicitCookieHeader && !req.DisableCookieJar {
 		requestJar = receiveOnlyCookieJar{jar: jar}
 	}
-	if browserCtx.active && !browserCtx.withCredentials && requestJar != nil && !req.DisableCookieJar {
+	if browserCtx.active && requestJar != nil && !req.DisableCookieJar {
 		requestJar = browserCredentialsJar{jar: requestJar, state: &browserCtx}
 	}
 	client, sentRequests := buildHTTPClient(req, requestJar, effectiveTimeout, &browserCtx, cache)
@@ -632,6 +632,7 @@ func doRequestWithBodySink(ctx context.Context, req model.HttpRequest, jar http.
 		if multipartNotice != "" {
 			resp.Warnings = append(resp.Warnings, multipartNotice)
 		}
+		resp.Warnings = append(resp.Warnings, browserCtx.cookieWarningList()...)
 		resp.Warnings = append(resp.Warnings, browserWarnings...)
 		resp.BrowserHiddenHeaders = browserHiddenHeaders
 		return resp

@@ -40,6 +40,9 @@ func (b *browserSecurityContext) followRedirect(req model.HttpRequest, next *htt
 			b.corsTainted = true
 			b.crossSiteSeen = true
 		}
+		if b.origin == "null" || b.originURL == nil || !browserSameSite(b.originURL, next.URL) {
+			b.crossSiteCookie = true
+		}
 		b.enforceCORS = b.corsRequested && b.corsTainted
 		next.Header.Set("Origin", b.origin)
 		if b.kind == browserKindFetch {
@@ -107,6 +110,10 @@ func redactedURLOrigin(u *url.URL) string {
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
 }
 
+type metaCookieJar interface {
+	CookiesWithMeta(u *url.URL) []model.Cookie
+}
+
 type browserCredentialsJar struct {
 	jar   http.CookieJar
 	state *browserSecurityContext
@@ -117,15 +124,52 @@ func (j browserCredentialsJar) omit() bool {
 }
 
 func (j browserCredentialsJar) SetCookies(u *url.URL, cookies []*http.Cookie) {
-	if j.omit() {
+	if j.omit() || j.jar == nil {
 		return
 	}
-	j.jar.SetCookies(u, cookies)
+	if j.state == nil || !j.state.active {
+		j.jar.SetCookies(u, cookies)
+		return
+	}
+	crossSite := j.state.isCrossSiteForCookies(u)
+	allowed := make([]*http.Cookie, 0, len(cookies))
+	for _, cookie := range cookies {
+		if reason := sameSiteReceiveBlockReason(cookie, u, crossSite); reason != "" {
+			j.state.addCookieWarning(reason)
+			continue
+		}
+		allowed = append(allowed, cookie)
+	}
+	if len(allowed) > 0 {
+		j.jar.SetCookies(u, allowed)
+	}
 }
 
 func (j browserCredentialsJar) Cookies(u *url.URL) []*http.Cookie {
-	if j.omit() {
+	if j.omit() || j.jar == nil {
 		return nil
+	}
+	if _, receiveOnly := j.jar.(receiveOnlyCookieJar); receiveOnly {
+		return nil
+	}
+	if j.state == nil || !j.state.active {
+		return j.jar.Cookies(u)
+	}
+	if metaJar, ok := j.jar.(metaCookieJar); ok {
+		crossSite := j.state.isCrossSiteForCookies(u)
+		candidates := metaJar.CookiesWithMeta(u)
+		allowed := make([]*http.Cookie, 0, len(candidates))
+		for _, cookie := range candidates {
+			if reason := sameSiteSendBlockReason(cookie, u, crossSite); reason != "" {
+				j.state.addCookieWarning(reason)
+				continue
+			}
+			if cookie.Secure && (u == nil || !isSecureCookieScheme(u.Scheme)) {
+				continue
+			}
+			allowed = append(allowed, &http.Cookie{Name: cookie.Name, Value: cookie.Value})
+		}
+		return allowed
 	}
 	return j.jar.Cookies(u)
 }

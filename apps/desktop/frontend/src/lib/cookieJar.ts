@@ -160,9 +160,24 @@ export function keepMissingSecret(next: CookieJarEntry, original: CookieJarEntry
   return { ...next, value: original.value };
 }
 
-export function cookieHeaderForUrl(cookies: CookieJarEntry[], requestUrl: string, now = Date.now()): string {
+export function cookieAllowedByBrowserSameSite(
+  cookie: CookieJarEntry,
+  options?: { browserEmulation?: boolean; crossSite?: boolean },
+): boolean {
+  if (!options?.browserEmulation) return true;
+  const sameSite = (cookie.sameSite ?? '').trim().toLowerCase();
+  if (sameSite === 'none') return cookie.secure;
+  return !options.crossSite;
+}
+
+export function cookieHeaderForUrl(
+  cookies: CookieJarEntry[],
+  requestUrl: string,
+  now = Date.now(),
+  options?: { browserEmulation?: boolean; crossSite?: boolean },
+): string {
   return cookies
-    .filter(cookie => cookieMatchesUrl(cookie, requestUrl, now) && !cookieValueIsMissingSecret(cookie.value))
+    .filter(cookie => cookieMatchesUrl(cookie, requestUrl, now) && !cookieValueIsMissingSecret(cookie.value) && cookieAllowedByBrowserSameSite(cookie, options))
     .sort((a, b) => (b.path || '/').length - (a.path || '/').length || a.name.localeCompare(b.name))
     .map(cookie => `${cookie.name}=${cookie.value}`)
     .join('; ');

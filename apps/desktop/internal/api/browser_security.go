@@ -6,15 +6,52 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"golang.org/x/net/publicsuffix"
 )
 
 const browserLikeUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+
+type browserCookieWarnings struct {
+	mu   sync.Mutex
+	seen map[string]struct{}
+	list []string
+}
+
+func (w *browserCookieWarnings) add(msg string) {
+	if w == nil || msg == "" {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.seen == nil {
+		w.seen = make(map[string]struct{})
+	}
+	if _, exists := w.seen[msg]; exists {
+		return
+	}
+	w.seen[msg] = struct{}{}
+	w.list = append(w.list, msg)
+}
+
+func (w *browserCookieWarnings) snapshot() []string {
+	if w == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.list) == 0 {
+		return nil
+	}
+	return append([]string(nil), w.list...)
+}
 
 type browserSecurityContext struct {
 	active          bool
@@ -27,6 +64,8 @@ type browserSecurityContext struct {
 	corsRequested   bool
 	corsTainted     bool
 	crossSiteSeen   bool
+	crossSiteCookie bool
+	cookieWarnings  *browserCookieWarnings
 	kind            browserSecurityKind
 }
 
@@ -53,6 +92,7 @@ func prepareBrowserSecurity(req model.HttpRequest, headers http.Header, target *
 	if !ctx.active {
 		return ctx, nil
 	}
+	ctx.cookieWarnings = &browserCookieWarnings{}
 
 	origin := strings.TrimSpace(req.BrowserOrigin)
 	if origin == "" {
@@ -71,6 +111,7 @@ func prepareBrowserSecurity(req model.HttpRequest, headers http.Header, target *
 		ctx.crossOrigin = originURL == nil || !browserOriginMatchesTarget(originURL, target, kind)
 		ctx.corsTainted = ctx.crossOrigin
 		ctx.crossSiteSeen = ctx.crossOrigin
+		ctx.crossSiteCookie = originURL == nil || !browserSameSite(originURL, target)
 		headers.Set("Origin", normalizedOrigin)
 	}
 
@@ -647,6 +688,121 @@ func browserOriginMatchesTarget(origin, target *url.URL, kind browserSecurityKin
 		return cspSelfMatches(origin, target)
 	}
 	return sameOrigin(origin, target)
+}
+
+func cookieSiteScheme(scheme string) string {
+	switch strings.ToLower(scheme) {
+	case "http", "ws":
+		return "http"
+	case "https", "wss":
+		return "https"
+	default:
+		return strings.ToLower(scheme)
+	}
+}
+
+func isSecureCookieScheme(scheme string) bool {
+	return cookieSiteScheme(scheme) == "https"
+}
+
+func registrableSite(hostname string) string {
+	host := strings.ToLower(strings.TrimSuffix(strings.Trim(hostname, "[]"), "."))
+	if host == "" {
+		return ""
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		return addr.Unmap().String()
+	}
+	if site, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil {
+		return site
+	}
+	return host
+}
+
+func browserSameSite(origin, target *url.URL) bool {
+	if origin == nil || target == nil {
+		return false
+	}
+	if cookieSiteScheme(origin.Scheme) != cookieSiteScheme(target.Scheme) {
+		return false
+	}
+	originSite := registrableSite(origin.Hostname())
+	targetSite := registrableSite(target.Hostname())
+	return originSite != "" && originSite == targetSite
+}
+
+func (b *browserSecurityContext) isCrossSiteForCookies(target *url.URL) bool {
+	if b == nil || !b.active || b.origin == "" {
+		return false
+	}
+	if b.crossSiteCookie || b.originURL == nil || target == nil {
+		return true
+	}
+	return !browserSameSite(b.originURL, target)
+}
+
+func (b *browserSecurityContext) addCookieWarning(msg string) {
+	if b != nil && b.cookieWarnings != nil {
+		b.cookieWarnings.add(msg)
+	}
+}
+
+func (b *browserSecurityContext) cookieWarningList() []string {
+	if b == nil || b.cookieWarnings == nil {
+		return nil
+	}
+	return b.cookieWarnings.snapshot()
+}
+
+func sameSiteSendBlockReason(cookie model.Cookie, target *url.URL, crossSite bool) string {
+	sameSite := normalizeSameSite(cookie.SameSite)
+	if sameSite == "none" {
+		if !cookie.Secure {
+			return fmt.Sprintf("SameSite: cookie %q was not sent because SameSite=None requires the Secure attribute.", cookie.Name)
+		}
+		if crossSite && target != nil && !isSecureCookieScheme(target.Scheme) {
+			return fmt.Sprintf("SameSite: cookie %q was not sent on this cross-site request because SameSite=None; Secure requires HTTPS.", cookie.Name)
+		}
+		return ""
+	}
+	if !crossSite {
+		return ""
+	}
+	switch sameSite {
+	case "strict":
+		return fmt.Sprintf("SameSite: cookie %q was not sent on this cross-site request because its SameSite attribute is Strict (cross-site requests require SameSite=None; Secure).", cookie.Name)
+	case "lax":
+		return fmt.Sprintf("SameSite: cookie %q was not sent on this cross-site request because its SameSite attribute is Lax (cross-site requests require SameSite=None; Secure).", cookie.Name)
+	default:
+		return fmt.Sprintf("SameSite: cookie %q was not sent on this cross-site request because it has no SameSite attribute and browsers default it to Lax (cross-site requests require SameSite=None; Secure).", cookie.Name)
+	}
+}
+
+func sameSiteReceiveBlockReason(cookie *http.Cookie, target *url.URL, crossSite bool) string {
+	if cookie == nil || cookie.Name == "" {
+		return ""
+	}
+	sameSite := sameSiteToString(cookie.SameSite)
+	if sameSite == "none" {
+		if !cookie.Secure {
+			return fmt.Sprintf("SameSite: Set-Cookie %q was ignored because SameSite=None requires the Secure attribute.", cookie.Name)
+		}
+		if target != nil && !isSecureCookieScheme(target.Scheme) {
+			return fmt.Sprintf("SameSite: Set-Cookie %q was ignored because SameSite=None; Secure requires HTTPS.", cookie.Name)
+		}
+		return ""
+	}
+	if !crossSite {
+		return ""
+	}
+	switch sameSite {
+	case "strict":
+		return fmt.Sprintf("SameSite: Set-Cookie %q was ignored on this cross-site response because its SameSite attribute is Strict (cross-site responses require SameSite=None; Secure).", cookie.Name)
+	case "lax":
+		return fmt.Sprintf("SameSite: Set-Cookie %q was ignored on this cross-site response because its SameSite attribute is Lax (cross-site responses require SameSite=None; Secure).", cookie.Name)
+	default:
+		return fmt.Sprintf("SameSite: Set-Cookie %q was ignored on this cross-site response because it has no SameSite attribute and browsers default it to Lax (cross-site responses require SameSite=None; Secure).", cookie.Name)
+	}
 }
 
 func cspSelfMatches(protected, target *url.URL) bool {

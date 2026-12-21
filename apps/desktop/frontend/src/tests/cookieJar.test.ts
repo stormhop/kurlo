@@ -172,4 +172,17 @@ describe('cookie form', () => {
     expect(cookieExpiryLabel(cookie({ session: false, expiresAt: now + 86400000 }), now)).toBe('in 1 day');
     expect(cookieExpiryLabel(cookie({ session: false, expiresAt: now + 90 * 86400000 }), now)).toBe('in 3 months');
   });
+
+  it('filters preview cookies by SameSite rules under browser emulation', () => {
+    const entries = [
+      cookie({ name: 'strict_c', value: '1', secure: true, sameSite: 'strict' }),
+      cookie({ name: 'lax_c', value: '2', secure: true, sameSite: 'lax' }),
+      cookie({ name: 'default_c', value: '3', secure: true, sameSite: '' }),
+      cookie({ name: 'none_insecure', value: '4', secure: false, sameSite: 'none' }),
+      cookie({ name: 'none_secure', value: '5', secure: true, sameSite: 'none' }),
+    ];
+    expect(cookieHeaderForUrl(entries, 'https://api.example.test/v1', now)).toBe('default_c=3; lax_c=2; none_insecure=4; none_secure=5; strict_c=1');
+    expect(cookieHeaderForUrl(entries, 'https://api.example.test/v1', now, { browserEmulation: true, crossSite: true })).toBe('none_secure=5');
+    expect(cookieHeaderForUrl(entries, 'https://api.example.test/v1', now, { browserEmulation: true, crossSite: false })).toBe('default_c=3; lax_c=2; none_secure=5; strict_c=1');
+  });
 });

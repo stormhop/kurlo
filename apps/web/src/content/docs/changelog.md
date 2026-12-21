@@ -17,6 +17,7 @@ shorter.
 ### Added
 
 - Use **Duplicate as…** on HTTP requests (`Shift+Cmd/Ctrl+D`, sidebar menu, tab menu, or command palette) to pick a new name and HTTP method in one dialog, while regular **Duplicate** (`Cmd/Ctrl+D`) stays one-click.
+- [CORS and browser emulation](/docs/guides/browser-security/cors/#samesite-cookies) now checks `SameSite` cookie rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) when sending and storing cookies and reports blocked cookies as response warnings.
 
 ### Changed
 

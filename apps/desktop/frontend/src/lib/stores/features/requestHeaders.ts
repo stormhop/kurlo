@@ -96,7 +96,12 @@ export const requestHeadersFeature = {
     } else {
       add('User-Agent', 'Kurlo', 'Kurlo default');
     }
-    if (!request.settings.disableCookieJar && !browserPreview.stripCookieJar && requestUrl) add('Cookie', cookieHeaderForUrl(this.cookies, requestUrl), 'from cookie jar');
+    if (!request.settings.disableCookieJar && !browserPreview.stripCookieJar && requestUrl) {
+      add('Cookie', cookieHeaderForUrl(this.cookies, requestUrl, undefined, {
+        browserEmulation: browserPreview.active,
+        crossSite: browserPreview.crossSite,
+      }), 'from cookie jar');
+    }
     if (requestType === 'ws') {
       add('Connection', 'Upgrade', 'added automatically for WebSocket');
       add('Upgrade', 'websocket', 'added automatically for WebSocket');

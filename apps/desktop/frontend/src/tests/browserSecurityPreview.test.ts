@@ -138,4 +138,48 @@ describe('browser security header preview', () => {
       expect.objectContaining({ key: 'User-Agent', value: BROWSER_LIKE_USER_AGENT }),
     ]);
   });
+
+  it('distinguishes same-site cross-origin from cross-site for SameSite cookie previews', () => {
+    const sameSite = buildBrowserSecurityPreview({
+      settings: settings({ browserEnforceCORS: true, browserWithCredentials: true, browserOrigin: 'https://app.example.test' }),
+      requestUrl: 'https://api.example.test/users',
+      headers: [],
+      kind: 'fetch',
+    });
+    expect(sameSite.crossOrigin).toBe(true);
+    expect(sameSite.crossSite).toBe(false);
+
+    const schemeMismatch = buildBrowserSecurityPreview({
+      settings: settings({ browserEnforceCORS: true, browserWithCredentials: true, browserOrigin: 'http://app.example.test' }),
+      requestUrl: 'https://api.example.test/users',
+      headers: [],
+      kind: 'fetch',
+    });
+    expect(schemeMismatch.crossSite).toBe(true);
+
+    const differentSite = buildBrowserSecurityPreview({
+      settings: settings({ browserEnforceCORS: true, browserWithCredentials: true, browserOrigin: 'https://app.example.test' }),
+      requestUrl: 'https://api.other.test/users',
+      headers: [],
+      kind: 'fetch',
+    });
+    expect(differentSite.crossSite).toBe(true);
+
+    const localhostPorts = buildBrowserSecurityPreview({
+      settings: settings({ browserEnforceCORS: true, browserWithCredentials: true, browserOrigin: 'http://localhost:5173' }),
+      requestUrl: 'http://localhost:8080/users',
+      headers: [],
+      kind: 'fetch',
+    });
+    expect(localhostPorts.crossOrigin).toBe(true);
+    expect(localhostPorts.crossSite).toBe(false);
+
+    const localhostVsIp = buildBrowserSecurityPreview({
+      settings: settings({ browserEnforceCORS: true, browserWithCredentials: true, browserOrigin: 'http://localhost:5173' }),
+      requestUrl: 'http://127.0.0.1:8080/users',
+      headers: [],
+      kind: 'fetch',
+    });
+    expect(localhostVsIp.crossSite).toBe(true);
+  });
 });

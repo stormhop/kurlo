@@ -377,15 +377,31 @@ func (m *websocketManager) runConnectionOnceWithCallbacks(ctx context.Context, s
 	if req.GraphQLSubscription {
 		dialer.Subprotocols = graphqlSubprotocols(headers)
 	}
-	var wsJar *trackedCookieJar
+	var wsJar http.CookieJar
 	if !skipCookieJar {
-		wsJar = m.jars.jar(req.WorkspaceID)
+		jar := m.jars.jar(req.WorkspaceID)
+		if jar != nil {
+			if browserCtx.active {
+				wsJar = browserCredentialsJar{jar: jar, state: &browserCtx}
+			} else {
+				wsJar = jar
+			}
+		}
+	}
+	emittedCookieWarnings := 0
+	emitCookieWarnings := func() {
+		warnings := browserCtx.cookieWarningList()
+		for _, warning := range warnings[emittedCookieWarnings:] {
+			callbacks.onEvent(newWebSocketMessage("system", "notice", nil, "", 0, true, false, warning))
+		}
+		emittedCookieWarnings = len(warnings)
 	}
 	if wsJar != nil {
 		if cookieURL := websocketCookieURL(httpReq.URL); cookieURL != nil {
 			for _, cookie := range wsJar.Cookies(cookieURL) {
 				httpReq.AddCookie(cookie)
 			}
+			emitCookieWarnings()
 		}
 	}
 	dialer.TLSClientConfig = netcfg.ApplyRoots(&tls.Config{InsecureSkipVerify: !req.EnableSSLVerification, MinVersion: tls.VersionTLS12})
@@ -412,6 +428,7 @@ func (m *websocketManager) runConnectionOnceWithCallbacks(ctx context.Context, s
 	if wsJar != nil && resp != nil {
 		if cookieURL := websocketCookieURL(httpReq.URL); cookieURL != nil {
 			wsJar.SetCookies(cookieURL, resp.Cookies())
+			emitCookieWarnings()
 		}
 	}
 	defer func() {

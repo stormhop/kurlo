@@ -308,7 +308,7 @@ func (m *sseManager) runStreamAttempt(
 	var jar http.CookieJar
 	if !sseReq.DisableCookieJar {
 		jar = m.jars.jar(sseReq.WorkspaceID)
-		if browserCtx.active && !browserCtx.withCredentials {
+		if browserCtx.active {
 			jar = browserCredentialsJar{jar: jar, state: &browserCtx}
 		}
 	}
