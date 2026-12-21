@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-22.04
 
     outputs:
-      docs-only: ${{ steps.classify.outputs.docs-only }}
+      site-only: ${{ steps.classify.outputs.site-only }}
 
     steps:
       - name: Checkout
@@ -52,6 +52,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint the site
+        run: npx eslint apps/web
+
       - name: Build web docs
         env:
           KURLO_SITE_URL: ${{ vars.KURLO_SITE_URL }}
@@ -70,7 +73,7 @@ jobs:
     name: Desktop checks
     runs-on: ubuntu-22.04
     needs: ci-changes
-    if: ${{ !cancelled() && needs.ci-changes.outputs.docs-only != 'true' }}
+    if: ${{ !cancelled() && needs.ci-changes.outputs.site-only != 'true' }}
 
     steps:
       - name: Checkout
@@ -154,7 +157,7 @@ jobs:
     name: Build npm CLI
     runs-on: ubuntu-22.04
     needs: ci-changes
-    if: ${{ !cancelled() && needs.ci-changes.outputs.docs-only != 'true' }}
+    if: ${{ !cancelled() && needs.ci-changes.outputs.site-only != 'true' }}
 
     steps:
       - name: Checkout
@@ -189,7 +192,7 @@ jobs:
           CLI_RESULT: ${{ needs.npm-cli.result }}
           WEB_RESULT: ${{ needs.web-checks.result }}
           CLASSIFICATION_RESULT: ${{ needs.ci-changes.result }}
-          EXPECTED_DESKTOP_RESULT: ${{ needs.ci-changes.outputs.docs-only == 'true' && 'skipped' || 'success' }}
+          EXPECTED_DESKTOP_RESULT: ${{ needs.ci-changes.outputs.site-only == 'true' && 'skipped' || 'success' }}
         run: |
           if [ "$CLASSIFICATION_RESULT" != "success" ]; then
             echo "::error::CI change classifier finished with '$CLASSIFICATION_RESULT'"
@@ -206,11 +209,11 @@ jobs:
 
   go-cross-platform:
     name: Go tests (${{ matrix.os }})
-    runs-on: ${{ needs.ci-changes.result == 'success' && needs.ci-changes.outputs.docs-only == 'true' && 'ubuntu-22.04' || matrix.os }}
+    runs-on: ${{ needs.ci-changes.result == 'success' && needs.ci-changes.outputs.site-only == 'true' && 'ubuntu-22.04' || matrix.os }}
     needs: ci-changes
     if: ${{ !cancelled() }}
     env:
-      FULL_CI: ${{ needs.ci-changes.outputs.docs-only != 'true' }}
+      FULL_CI: ${{ needs.ci-changes.outputs.site-only != 'true' }}
 
     strategy:
       fail-fast: false
@@ -252,15 +255,15 @@ jobs:
         if: ${{ env.FULL_CI == 'true' && matrix.race }}
         run: go test -race ./apps/desktop/...
 
-      - name: Keep the required Go status for docs-only changes
+      - name: Keep the required Go status for site changes
         if: ${{ env.FULL_CI != 'true' }}
-        run: echo "Go tests are skipped for docs-only changes."
+        run: echo "Go tests are skipped for site changes."
 
   e2e-tests:
     name: E2E (${{ matrix.suite }})
     runs-on: ubuntu-22.04
     needs: ci-changes
-    if: ${{ !cancelled() && needs.ci-changes.outputs.docs-only != 'true' }}
+    if: ${{ !cancelled() && needs.ci-changes.outputs.site-only != 'true' }}
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-jammy
       options: --shm-size=1g
@@ -322,7 +325,7 @@ jobs:
         env:
           E2E_RESULT: ${{ needs.e2e-tests.result }}
           CLASSIFICATION_RESULT: ${{ needs.ci-changes.result }}
-          EXPECTED_E2E_RESULT: ${{ needs.ci-changes.outputs.docs-only == 'true' && 'skipped' || 'success' }}
+          EXPECTED_E2E_RESULT: ${{ needs.ci-changes.outputs.site-only == 'true' && 'skipped' || 'success' }}
         run: |
           if [ "$CLASSIFICATION_RESULT" != "success" ] || [ "$E2E_RESULT" != "$EXPECTED_E2E_RESULT" ]; then
             echo "::error::Classifier finished with '$CLASSIFICATION_RESULT', E2E suites with '$E2E_RESULT' (expected '$EXPECTED_E2E_RESULT')"

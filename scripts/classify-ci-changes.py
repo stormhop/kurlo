@@ -1,15 +1,19 @@
 import argparse
 import os
-from pathlib import PurePosixPath
 import subprocess
 
 
-DOCS_ROOT = "apps/web/src/content/docs"
+SITE_ROOT = "apps/web/"
+DESKTOP_INPUTS = (
+    "apps/web/package.json",
+    "apps/web/public/schemas/",
+    "apps/web/src/content/docs/docs/reference/kurlo-yaml-format/",
+)
 
 
-def is_docs_path(path):
+def is_site_path(path):
     return path in {"README.md", "CONTRIBUTING.md"} or (
-        path.startswith(f"{DOCS_ROOT}/") and PurePosixPath(path).suffix == ".md"
+        path.startswith(SITE_ROOT) and not path.startswith(DESKTOP_INPUTS)
     )
 
 
@@ -52,15 +56,15 @@ def main():
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     paths = changed_paths(args.base, args.head)
-    docs_only = bool(paths) and all(is_docs_path(path) for path in paths)
+    site_only = bool(paths) and all(is_site_path(path) for path in paths)
     with open(args.output, "a", encoding="utf-8") as output:
-        output.write(f"docs-only={'true' if docs_only else 'false'}\n")
+        output.write(f"site-only={'true' if site_only else 'false'}\n")
     if paths is None:
         print("::warning::Could not determine all changed files. Running full CI.")
     elif not paths:
         print("::notice::No changed files were found. Running full CI.")
-    elif docs_only:
-        print("::notice::Only documentation changed. Running web checks.")
+    elif site_only:
+        print("::notice::Only the site or documentation changed. Running web checks.")
     else:
         print("::notice::Product or executable files changed. Running full CI.")
 

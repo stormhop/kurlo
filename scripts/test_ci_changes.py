@@ -42,36 +42,45 @@ class CIChangeTests(unittest.TestCase):
         )
         return output.read_text().strip()
 
-    def test_docs_only_with_shallow_checkout(self):
-        self.commit_files("README.md", "CONTRIBUTING.md", "apps/web/src/content/docs/changelog.md")
+    def test_site_only_with_shallow_checkout(self):
+        self.commit_files("README.md", "CONTRIBUTING.md", "apps/web/src/content/docs/changelog.md", "apps/web/src/pages/index.astro", "apps/web/src/styles/site.css", "apps/web/src/assets/screenshots/home.png", "apps/web/site.config.mjs")
         head = self.commit_files("apps/web/src/content/docs/docs/line\nbreak.md")
         shallow = self.root / "shallow"
         self.git("clone", "--quiet", "--depth=1", self.repo.as_uri(), str(shallow))
-        self.assertEqual(self.classify(self.base, head, shallow), "docs-only=true")
+        self.assertEqual(self.classify(self.base, head, shallow), "site-only=true")
 
-    def test_product_inputs_and_executable_docs(self):
-        for path in ["CHANGELOG.md", "apps/web/src/content/docs/docs/guide.mdx", ".github/workflows/ci.yml"]:
+    def test_product_inputs(self):
+        for path in [
+            "CHANGELOG.md",
+            "package-lock.json",
+            "scripts/check-web-docs.mjs",
+            ".github/workflows/ci.yml",
+            "apps/website/index.html",
+            "apps/web/package.json",
+            "apps/web/public/schemas/kurlo-workspace-yaml-v1.schema.json",
+            "apps/web/src/content/docs/docs/reference/kurlo-yaml-format/secrets.md",
+        ]:
             with self.subTest(path=path):
                 base = self.git("rev-parse", "HEAD")
-                self.assertEqual(self.classify(base, self.commit_files(path)), "docs-only=false")
+                self.assertEqual(self.classify(base, self.commit_files(path)), "site-only=false")
 
     def test_all_commits_in_a_push(self):
         self.commit_files("apps/desktop/main.go")
         head = self.commit_files("README.md")
-        self.assertEqual(self.classify(self.base, head), "docs-only=false")
+        self.assertEqual(self.classify(self.base, head), "site-only=false")
 
     def test_rename_from_product_to_docs_and_deletion(self):
         base = self.commit_files("product.txt", "other.txt")
         (self.repo / "product.txt").rename(self.repo / "README.md")
         head = self.commit_files()
-        self.assertEqual(self.classify(base, head), "docs-only=false")
+        self.assertEqual(self.classify(base, head), "site-only=false")
         (self.repo / "other.txt").unlink()
-        self.assertEqual(self.classify(head, self.commit_files("apps/web/src/content/docs/page.md")), "docs-only=false")
+        self.assertEqual(self.classify(head, self.commit_files("apps/web/src/content/docs/page.md")), "site-only=false")
 
     def test_empty_or_unavailable_diff(self):
         for base in [self.base, "0" * 40, "missing-base"]:
             with self.subTest(base=base):
-                self.assertEqual(self.classify(base, self.base), "docs-only=false")
+                self.assertEqual(self.classify(base, self.base), "site-only=false")
 
 
 if __name__ == "__main__":
