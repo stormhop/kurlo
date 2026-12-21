@@ -359,6 +359,63 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
     await expect(requestTabs).toHaveCount(initial + 1);
   });
+
+  test('sizes workspace tool tabs adaptively to their labels without crowding the close button', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await installKurloBridge(page, '', 'darwin/e2e', false, {
+      collections: [{ id: 'col-long', workspaceId: 'workspace-e2e', name: 'Very Long Collection Name That Should Truncate' }],
+      requests: [{ id: 'req-1', collectionId: 'col-long', name: 'List accounts', requestType: 'http', method: 'GET', url: 'https://api.example.test/accounts' }],
+      openIds: ['req-1'],
+      activeId: 'req-1',
+    });
+    await page.goto('/');
+
+    const rail = page.getByRole('navigation', { name: 'Kurlo' });
+    await page.getByLabel('Open Git and storage status').click();
+    await rail.getByRole('button', { name: 'Mock server', exact: true }).click();
+    await rail.getByRole('button', { name: 'Cookies', exact: true }).click();
+    await rail.getByRole('button', { name: 'Agent', exact: true }).click();
+
+    const requestTab = page.locator('.saved-request-tab:not(.runner-tab):not(.overview-request-tab)').first();
+    const gitTab = page.locator('.saved-request-tab.git-workspace-tab');
+    const cookiesTab = page.locator('.saved-request-tab.cookies-tab');
+    const mockTab = page.locator('.saved-request-tab.runner-tab', { hasText: 'Mock' });
+    const agentTab = page.locator('.saved-request-tab.runner-tab', { hasText: 'Agent' });
+
+    const requestWidth = (await requestTab.boundingBox())!.width;
+    const gitWidth = (await gitTab.boundingBox())!.width;
+    const mockWidth = (await mockTab.boundingBox())!.width;
+    const cookiesWidth = (await cookiesTab.boundingBox())!.width;
+    const agentWidth = (await agentTab.boundingBox())!.width;
+
+    expect(gitWidth).toBeLessThan(100);
+    expect(gitWidth).toBeLessThan(requestWidth - 30);
+    expect(mockWidth).toBeLessThan(requestWidth - 20);
+    expect(agentWidth).toBeLessThan(requestWidth - 15);
+    expect(cookiesWidth).toBeLessThan(requestWidth);
+
+    for (const tab of [gitTab, mockTab, cookiesTab, agentTab]) {
+      const before = (await tab.boundingBox())!.width;
+      await tab.hover();
+      await expect(tab.locator('.tab-close')).toHaveCSS('opacity', '1');
+      const after = (await tab.boundingBox())!.width;
+      expect(after).toBeCloseTo(before, 1);
+      const title = (await tab.locator('.tab-title').boundingBox())!;
+      const close = (await tab.locator('.tab-close').boundingBox())!;
+      expect(title.x + title.width).toBeLessThanOrEqual(close.x);
+    }
+
+    await rail.getByRole('button', { name: 'Collections', exact: true }).click();
+    await page.locator('.collection-name', { hasText: 'Very Long Collection Name' }).click();
+    const colTab = page.locator('.saved-request-tab.collection-settings-tab');
+    await expect(colTab).toBeVisible();
+    expect((await colTab.boundingBox())!.width).toBeLessThanOrEqual(202);
+
+    await gitTab.hover();
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-adaptive-tabs-light-${testInfo.project.name}.png`), animations: 'disabled' });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-adaptive-tabs-dark-${testInfo.project.name}.png`), animations: 'disabled' });
+  });
 });
 
 test.describe('Request tabs', () => {

@@ -12,6 +12,12 @@ This page lists the notable changes of every Kurlo release, with every fix and l
 in the app and attached to each tag on the [Kurlo releases page](https://github.com/stormhop/kurlo/releases) can be
 shorter.
 
+## Unreleased
+
+### Changed
+
+- Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.
+
 ## 3.3.4
 
 ### Added
