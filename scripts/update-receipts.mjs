@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const receiptsPath = join(root, 'apps/web/src/lib/receipts.ts');
-const readmePath = join(root, 'README.md');
 const repo = 'stormhop/kurlo';
 
 const args = process.argv.slice(2);
@@ -47,17 +46,8 @@ const nextReceipts = receipts.replace(
   `$1${version}$2https://github.com/${repo}/releases/tag/${release.tagName}$3${bytes.macos}$4${bytes.windows}$5${bytes.linux}`,
 );
 
-const readme = readFileSync(readmePath, 'utf8');
-const readmeLine = /the macOS download is [0-9.]+ MB and the Linux one is [0-9.]+ MB/;
-if (!readmeLine.test(readme)) {
-  console.error('README.md: the download size sentence was not found');
-  process.exit(1);
-}
-const nextReadme = readme.replace(readmeLine, `the macOS download is ${formatMb(bytes.macos)} and the Linux one is ${formatMb(bytes.linux)}`);
-
 const changed = [];
 if (nextReceipts !== receipts) changed.push('apps/web/src/lib/receipts.ts');
-if (nextReadme !== readme) changed.push('README.md');
 
 console.log(`Kurlo ${version}: macOS ${formatMb(bytes.macos)}, Windows ${formatMb(bytes.windows)}, Linux ${formatMb(bytes.linux)}`);
 
@@ -71,5 +61,4 @@ if (check) {
 }
 
 if (nextReceipts !== receipts) writeFileSync(receiptsPath, nextReceipts);
-if (nextReadme !== readme) writeFileSync(readmePath, nextReadme);
 console.log(changed.length ? `Updated ${changed.join(', ')}` : 'Already up to date.');

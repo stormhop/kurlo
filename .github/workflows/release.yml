@@ -431,6 +431,19 @@ jobs:
           UPDATE_REPOSITORY: ${{ env.UPDATE_REPOSITORY }}
         run: scripts/publish-release.sh publish "$GITHUB_REF_NAME" release release-notes.md
 
+  web:
+    name: Publish the site
+    needs: publish
+    if: ${{ !contains(github.ref_name, '-') }}
+    uses: ./.github/workflows/web-deploy.yml
+    with:
+      target: production
+      ref: ${{ github.ref_name }}
+    secrets:
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+
   homebrew:
     name: Update Homebrew cask
     needs: publish

@@ -15,7 +15,7 @@ Default keyboard shortcuts for selecting, renaming, duplicating, and organizing 
 | `Alt →` / `Alt ←` | Expand all / collapse all |
 | `Cmd/Ctrl E` | Rename selected item |
 | `Cmd/Ctrl D` | Duplicate selected item |
-| `Shift Cmd/Ctrl D` | Duplicate selected item as… (unreleased) |
+| `Shift Cmd/Ctrl D` | Duplicate selected item as… |
 | `Cmd/Ctrl C` / `Cmd/Ctrl V` | Copy / paste selected item |
 | `Backspace` | Delete selected item |
 

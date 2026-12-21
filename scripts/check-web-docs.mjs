@@ -375,6 +375,15 @@ function checkLegacyFragments() {
   }
 }
 
+function checkUnreleasedMarks(contentFiles) {
+  for (const file of contentFiles) {
+    if (relative(contentRoot, file).startsWith('changelog')) continue;
+    if (/\*\*Unreleased\.\*\*|\(unreleased\)/i.test(read(file))) {
+      fail(`${relative(root, file)} has an unreleased mark; kurlo.dev is published from the release tag, so describe the feature as is`);
+    }
+  }
+}
+
 function checkPagefind() {
   const pagefindDir = join(distRoot, 'pagefind');
   if (!existsSync(pagefindDir)) {
@@ -735,6 +744,7 @@ if (!existsSync(distRoot)) {
   checkPageDescriptions(contentFiles);
   checkCrossLinks(contentFiles);
   checkLegacyFragments();
+  checkUnreleasedMarks(contentFiles);
   checkPagefind();
   checkMarkdownEndpoints();
   checkCodeBackedDocs();

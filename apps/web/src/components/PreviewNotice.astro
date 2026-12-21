@@ -1,0 +1,37 @@
+---
+import { PRIMARY_DOMAIN, SITE_PREVIEW } from '../../site.config.mjs';
+---
+
+{SITE_PREVIEW && (
+  <aside class="preview-notice" aria-label="Preview site">
+    Preview of the next release. <a href={`https://${PRIMARY_DOMAIN}/`}>Go to {PRIMARY_DOMAIN}</a>
+  </aside>
+)}
+
+<style>
+  .preview-notice {
+    position: fixed;
+    inset-block-end: 1rem;
+    inset-inline: 0;
+    z-index: 60;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    margin-inline: auto;
+    padding: 0.5rem 1rem;
+    border-radius: 0.6rem;
+    background: #262a6b;
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-align: center;
+  }
+  .preview-notice a {
+    color: #fff;
+    font-weight: 600;
+  }
+  @media print {
+    .preview-notice {
+      display: none;
+    }
+  }
+</style>

@@ -57,8 +57,6 @@ With **Enforce CORS** on, the response's Headers tab marks every other header *h
 
 ## SameSite cookies
 
-**Unreleased.** SameSite cookie checks in browser and CORS emulation will be available in a future Kurlo release.
-
 When browser or CORS emulation is active and cookies are eligible (same-origin, or cross-origin with **Include browser credentials**), Kurlo applies schemeful same-site cookie rules to the cookie jar and incoming `Set-Cookie` headers:
 
 - Same-site requires the same scheme (`http`/`ws` or `https`/`wss`) and the same registrable site (eTLD+1, or exact host for `localhost` and IP addresses). Different ports on the same host and scheme stay same-site; `http://localhost` and `http://127.0.0.1` are cross-site.

@@ -3,6 +3,7 @@ import '@fontsource/anton';
 import Default from '@astrojs/starlight/components/Footer.astro';
 import { DOCS_HOME, isDocumentationPath } from '../../docs.sidebar.mjs';
 import DocsPageFeedback from './DocsPageFeedback.astro';
+import PreviewNotice from './PreviewNotice.astro';
 
 const path = `/${Astro.locals.starlightRoute.id}/`;
 const docsHome = path === DOCS_HOME;
@@ -30,6 +31,8 @@ const columns = [
   </div>
   <span class="kurlo-site-footer-legal">© 2026 Kurlo · MIT licensed · No account, no cloud, no telemetry</span>
 </div>
+
+<PreviewNotice />
 
 <style>
   .kurlo-site-footer {

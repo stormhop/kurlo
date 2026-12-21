@@ -32,7 +32,11 @@ npm run web:preview    # serves the production build locally
 
 ## Deploy
 
-`kurlo.dev` is served by nginx on a VPS behind Cloudflare. `.github/workflows/web-deploy.yml` builds the site and rsyncs it into a timestamped release directory, then flips a symlink, so publishing is atomic. It runs on every push to `main` that touches `apps/web/**`, and reads the host, the deploy key and the pinned host key from Actions secrets — nothing about the origin server is stated in this repository.
+`kurlo.dev` is served by nginx on a VPS behind Cloudflare. `.github/workflows/web-deploy.yml` builds the site and rsyncs it into a timestamped release directory, then flips a symlink, so publishing is atomic. A push to `main` that touches `apps/web/**` publishes the preview at `next.kurlo.dev`. `kurlo.dev` is published from the release tag by `.github/workflows/release.yml`. The workflow reads the host, the deploy key and the pinned host key from Actions secrets — nothing about the origin server is stated in this repository.
+
+To fix the live site between releases, branch from the latest release tag, change only the site, push the branch, and run **web-deploy** with `production` and the branch name. Merge the fix into `main` too, or the next release drops it. The workflow refuses a branch with app changes. An empty branch name publishes the latest release again.
+
+Write guides for `main` as if the feature were out, without unreleased marks. Download sizes come from the latest GitHub release during the deploy, so `src/lib/receipts.ts` can lag behind. `KURLO_SITE_CHANNEL=preview` adds the preview notice.
 
 Provisioning, the nginx site, TLS issuance and rollback live in the private `stormhop/infra` repository, which also has a `publish.sh` for deploying from a workstation.
 

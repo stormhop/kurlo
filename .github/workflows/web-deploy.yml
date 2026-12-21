@@ -6,25 +6,88 @@ on:
     paths:
       - 'apps/web/**'
       - '.github/workflows/web-deploy.yml'
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+      ref:
+        required: true
+        type: string
+    secrets:
+      DEPLOY_SSH_KEY:
+        required: true
+      DEPLOY_KNOWN_HOSTS:
+        required: true
+      DEPLOY_HOST:
+        required: true
   workflow_dispatch:
+    inputs:
+      target:
+        description: Site to publish
+        required: true
+        type: choice
+        options: [production, preview]
+      ref:
+        description: Hotfix branch or commit; empty means the latest release for production and main for preview
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: web-deploy
+  group: web-deploy-${{ inputs.target || 'preview' }}
   cancel-in-progress: false
+
+env:
+  TARGET: ${{ inputs.target || 'preview' }}
+  GH_TOKEN: ${{ github.token }}
 
 jobs:
   deploy:
+    name: Deploy ${{ inputs.target || 'preview' }}
     runs-on: ubuntu-latest
     environment:
-      name: production
-      url: https://kurlo.dev
+      name: ${{ inputs.target || 'preview' }}
+      url: ${{ inputs.target == 'production' && 'https://kurlo.dev' || 'https://next.kurlo.dev' }}
     steps:
+      - name: Choose the source
+        id: source
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          case "$TARGET" in
+            production) ref="${REF:-$tag}"; domain=kurlo.dev ;;
+            preview) ref="${REF:-main}"; domain=next.kurlo.dev ;;
+            *) echo "::error::unknown target: $TARGET"; exit 1 ;;
+          esac
+          printf 'tag=%s\nref=%s\n' "$tag" "$ref" >> "$GITHUB_OUTPUT"
+          echo "SITE_ROOT=/srv/$domain" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
         with:
+          ref: ${{ steps.source.outputs.ref }}
           fetch-depth: 0
+
+      - name: Allow only site changes on top of the release
+        if: env.TARGET == 'production'
+        env:
+          TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "$TAG" HEAD; then
+            echo "::error::the source does not contain $TAG, the latest release"
+            exit 1
+          fi
+          other="$(git diff --name-only "$TAG" HEAD | grep -vE '^(apps/web/|scripts/|\.github/|README\.md$|CHANGELOG\.md$)' || true)"
+          if [ -n "$other" ]; then
+            echo "::error::the source has unreleased app changes; branch a site hotfix from $TAG"
+            echo "$other"
+            exit 1
+          fi
 
       - uses: actions/setup-node@v7
         with:
@@ -34,8 +97,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Use the download sizes of the latest release
+        env:
+          TAG: ${{ steps.source.outputs.tag }}
+        run: node scripts/update-receipts.mjs "$TAG"
+
       - name: Build site
         env:
+          KURLO_SITE_CHANNEL: ${{ env.TARGET }}
           KURLO_SITE_URL: ${{ vars.KURLO_SITE_URL }}
           KURLO_SITE_BASE: ${{ vars.KURLO_SITE_BASE }}
         run: npm run web:build
@@ -51,7 +120,6 @@ jobs:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          SITE_ROOT: /srv/kurlo.dev
           KEEP_RELEASES: '5'
         run: |
           set -euo pipefail
@@ -64,24 +132,24 @@ jobs:
 
           SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
           RELEASE="$(date -u +%Y%m%d%H%M%S)"
-          TARGET="$SITE_ROOT/releases/$RELEASE"
+          RELEASE_DIR="$SITE_ROOT/releases/$RELEASE"
 
-          $SSH "$DEPLOY_HOST" "mkdir -p '$TARGET'"
+          $SSH "$DEPLOY_HOST" "mkdir -p '$RELEASE_DIR'"
 
           rsync -az --delete \
             --rsh="$SSH" \
             --link-dest="$SITE_ROOT/current" \
-            apps/web/dist/ "$DEPLOY_HOST:$TARGET/"
+            apps/web/dist/ "$DEPLOY_HOST:$RELEASE_DIR/"
 
           $SSH "$DEPLOY_HOST" bash -s <<REMOTE
           set -euo pipefail
-          ln -sfn '$TARGET' '$SITE_ROOT/current.tmp'
+          ln -sfn '$RELEASE_DIR' '$SITE_ROOT/current.tmp'
           mv -Tf '$SITE_ROOT/current.tmp' '$SITE_ROOT/current'
           cd '$SITE_ROOT/releases'
           ls -1dt */ | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
           REMOTE
 
-          echo "published $RELEASE"
+          echo "published $RELEASE to $TARGET"
 
       - name: Remove the deploy key
         if: always()
