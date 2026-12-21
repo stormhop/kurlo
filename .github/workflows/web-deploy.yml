@@ -115,41 +115,74 @@ jobs:
       - name: Check download links
         run: npm run web:check-downloads
 
-      - name: Publish
+      - name: Record the source of the build
+        env:
+          TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          echo "COMMIT=$commit" >> "$GITHUB_ENV"
+          jq -n --arg commit "$commit" --arg version "${TAG#v}" '{commit: $commit, version: $version}' > apps/web/dist/deploy.json
+
+      - name: Get the deploy scripts
+        uses: actions/checkout@v7
+        with:
+          path: .deploy-tools
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Set up the connection
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          KEEP_RELEASES: '5'
         run: |
           set -euo pipefail
-
           install -d -m 0700 ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 0600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 0644 ~/.ssh/known_hosts
+          echo "DEPLOY_SSH=ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts" >> "$GITHUB_ENV"
 
-          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
-          RELEASE="$(date -u +%Y%m%d%H%M%S)"
-          RELEASE_DIR="$SITE_ROOT/releases/$RELEASE"
+      - name: Publish
+        id: publish
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: .deploy-tools/scripts/deploy-site.sh publish apps/web/dist
 
-          $SSH "$DEPLOY_HOST" "mkdir -p '$RELEASE_DIR'"
+      - name: Check the live site
+        id: live
+        env:
+          TAG: ${{ steps.source.outputs.tag }}
+        run: node .deploy-tools/scripts/check-live-site.mjs "$TARGET" "$COMMIT" "${TAG#v}"
 
-          rsync -az --delete \
-            --rsh="$SSH" \
-            --link-dest="$SITE_ROOT/current" \
-            apps/web/dist/ "$DEPLOY_HOST:$RELEASE_DIR/"
+      - name: Return to the previous version
+        if: ${{ failure() && steps.live.outcome == 'failure' }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          PREVIOUS: ${{ steps.publish.outputs.previous }}
+          RELEASE_DIR: ${{ steps.publish.outputs.release-dir }}
+        run: .deploy-tools/scripts/deploy-site.sh rollback "$PREVIOUS" "$RELEASE_DIR"
 
-          $SSH "$DEPLOY_HOST" bash -s <<REMOTE
-          set -euo pipefail
-          ln -sfn '$RELEASE_DIR' '$SITE_ROOT/current.tmp'
-          mv -Tf '$SITE_ROOT/current.tmp' '$SITE_ROOT/current'
-          cd '$SITE_ROOT/releases'
-          ls -1dt */ | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
-          REMOTE
+      - name: Remove old versions
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          KEEP_RELEASES: '5'
+        run: .deploy-tools/scripts/deploy-site.sh finish
 
-          echo "published $RELEASE to $TARGET"
+      - name: Summarize
+        if: always()
+        env:
+          SITE: ${{ env.TARGET == 'production' && 'https://kurlo.dev' || 'https://next.kurlo.dev' }}
+          TAG: ${{ steps.source.outputs.tag }}
+          LIVE: ${{ steps.live.outcome }}
+        run: |
+          case "$LIVE" in
+            success) result="published and checked" ;;
+            failure) result="failed its checks; see the rollback step" ;;
+            *) result="not published" ;;
+          esac
+          printf '### %s\n\n%s: `%s`, downloads of %s.\n' "$SITE" "$result" "${COMMIT:-unknown}" "${TAG:-unknown}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the deploy key
         if: always()

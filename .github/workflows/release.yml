@@ -321,9 +321,40 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  npm-build:
+    name: Build npm packages
+    needs: preflight
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: |
+            apps/desktop/go.sum
+            scripts/build-npm-packages.mjs
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build packages
+        run: node scripts/build-npm-packages.mjs --version "${GITHUB_REF_NAME#v}"
+
+      - name: Pack with file permissions
+        run: tar -cf npm-packages.tar release/npm
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-packages
+          path: npm-packages.tar
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
     name: Publish release
-    needs: [ci, build, sign-macos]
+    needs: [ci, build, sign-macos, npm-build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -502,11 +533,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: apps/desktop/go.mod
-
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -516,8 +542,13 @@ jobs:
       - name: Update npm
         run: npm install -g npm@latest
 
-      - name: Build packages
-        run: node scripts/build-npm-packages.mjs --version "${GITHUB_REF_NAME#v}"
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          name: npm-packages
+
+      - name: Unpack packages
+        run: tar -xf npm-packages.tar
 
       - name: Publish packages
         run: scripts/publish-npm.sh "${GITHUB_REF_NAME#v}"
@@ -532,3 +563,17 @@ jobs:
       wait-minutes: 20
     secrets:
       MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+
+  report:
+    name: Check and report
+    needs: [ci, build, sign-macos, npm-build, publish, web, npm, mcp-registry]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check what was published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: node scripts/check-published-release.mjs "$GITHUB_REF_NAME"
