@@ -1745,9 +1745,10 @@ input::-webkit-calendar-picker-indicator { opacity: 0; }
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  margin: auto;
+  min-height: 0;
+  margin: auto 0;
   padding: var(--space-8) var(--space-6);
-  max-width: 26.25rem;
+  overflow-y: auto;
   color: var(--text-3);
   text-align: center;
 }
@@ -1758,7 +1759,12 @@ input::-webkit-calendar-picker-indicator { opacity: 0; }
   font-weight: var(--weight-semibold);
 }
 
+.response-binary-body > * {
+  flex-shrink: 0;
+}
+
 .response-binary-body p {
+  max-width: 23.25rem;
   margin: 0;
   font-size: var(--text-label);
   line-height: var(--leading-normal);

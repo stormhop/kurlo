@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { overflowFade } from '../overflowFade';
   import { selectName } from '../selectName';
   import KvTable from './KvTable.svelte';
   import PageHeader from './PageHeader.svelte';
@@ -653,7 +654,7 @@
     </PageHeader>
 
     <div class="collection-settings-shell">
-      <div class="tab-bar tabs collection-tabs" role="tablist" use:tabListKeyboard>
+      <div class="tab-bar tab-bar-scroll tabs collection-tabs" role="tablist" use:tabListKeyboard use:overflowFade>
         {#if !isFolder}
         <button class="tab" role="tab" class:active={collectionSettingsTab === 'overview'} aria-selected={collectionSettingsTab === 'overview'} tabindex={collectionSettingsTab === 'overview' ? 0 : -1} type="button" onclick={() => (collectionSettingsTab = 'overview')}>Overview</button>
         {/if}

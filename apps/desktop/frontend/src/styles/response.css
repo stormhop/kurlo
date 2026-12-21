@@ -223,11 +223,23 @@
   flex: 0 0 auto;
 }
 
+.response-status-bar .resp-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.response-status-bar .resp-actions > .btn {
+  flex-shrink: 0;
+}
+
 .response-format-select {
+  flex: 0 1 auto;
+  min-width: 0;
   margin-right: var(--space-1);
 }
 
 .response-format-select .app-select-trigger {
+  max-width: 100%;
   height: var(--control-sm);
   padding: 0 var(--space-2);
   font-size: var(--text-label);

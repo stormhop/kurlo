@@ -551,6 +551,23 @@
   min-width: 0;
 }
 
+.tab-bar-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.tab-bar-scroll::-webkit-scrollbar { display: none; }
+
+.tab-bar-scroll[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, #000 1.75rem);
+}
+.tab-bar-scroll[data-fade-end] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent);
+}
+.tab-bar-scroll[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(to right, transparent, #000 1.75rem, #000 calc(100% - 1.75rem), transparent);
+}
+
 :where(.tab) {
   position: relative;
   display: inline-flex;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tooltipHost } from './tooltipHost';
   import { stickyHoverTooltip } from './stickyHoverTooltip';
   import { mount, onMount, onDestroy, unmount, untrack } from 'svelte';
   import { Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, drawSelection, gutterLineClass, tooltips, hoverTooltip, keymap, placeholder as cmPlaceholder, lineNumbers, highlightActiveLine, highlightActiveLineGutter, type DecorationSet, type ViewUpdate } from '@codemirror/view';
@@ -980,7 +981,7 @@
       readonly ? [] : drawSelection(),
       historyCompartment.of(history()),
       indentOnInput(),
-      ...(completionSource ? [tooltips({ parent: document.body })] : []),
+      ...(completionSource ? [tooltips({ parent: tooltipHost() })] : []),
       autocompletion({
         override: sources,
         tooltipClass: () => completionSource ? 'script-completions' : '',

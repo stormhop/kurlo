@@ -544,14 +544,16 @@
 <style>
   .env-matrix-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
     margin: var(--space-6) 0 var(--space-2-5);
   }
 
   .env-matrix-filter {
-    flex: none;
-    width: 15rem;
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 15rem;
     color: var(--text-3);
   }
 

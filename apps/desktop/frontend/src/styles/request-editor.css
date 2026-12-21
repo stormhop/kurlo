@@ -1428,6 +1428,14 @@
   font-style: normal;
 }
 
+.editor-tooltip-host {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+}
+
 .cm-tooltip.script-completions,
 .cm-tooltip.script-completions .cm-completionInfo {
   color: var(--text);

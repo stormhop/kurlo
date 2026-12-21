@@ -16,6 +16,11 @@ All notable changes to Kurlo are documented here. This project follows
 
 - **Adaptive workspace tool tabs.** Utility tabs such as **Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, and **History** now size to their label instead of using the full minimum width of request tabs, while keeping the close button clear of the title.
 
+### Fixed
+
+- **Small windows and large zoom.** **Tools** of an AI request no longer draws a line through its text, and **Save to file** of a binary response can be scrolled to. **Browser sync**, the variable matrix toolbar, API reference and the response format menu stay inside the window. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
+- **Script editor.** Code completion no longer adds hidden space below the window that the whole app could scroll into.
+
 ## [3.3.4] - 2026-12-20
 
 ### Added

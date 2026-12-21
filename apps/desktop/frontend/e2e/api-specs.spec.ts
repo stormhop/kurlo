@@ -1,8 +1,10 @@
-import { expectResizeHandle } from './support/layout';
+import { expectResizeHandle, zoomToMaximum } from './support/layout';
 import { installKurloBridge } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
 import { captureDocsScreenshot } from './support/screenshots';
 import { expect, test, type Page } from '@playwright/test';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const repo = 'ssh://git@bitbucket.kurlo.test/arch/contracts.git';
 
@@ -183,6 +185,28 @@ test('pins a newer info.version and warns about a silent contract change', async
   await expect(reference.getByRole('button', { name: /Refund invoice/ })).toBeHidden();
   await reference.getByRole('button', { name: 'Back to 1.5.0' }).click();
   await expect(reference.getByRole('button', { name: /Refund invoice/ })).toBeVisible();
+});
+
+test('keeps status codes and field types whole in the smallest window at the largest zoom', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 680 });
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  await dialog.getByRole('checkbox', { name: /orders\/openapi\.yaml/ }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('region', { name: 'API specs' }).getByRole('button', { name: /Billing API/ }).click();
+  await zoomToMaximum(page);
+  const reference = page.getByLabel('API reference');
+  await reference.locator('.apiref-op').filter({ hasText: 'List invoices' }).click();
+  const status = reference.locator('.apiref-status').first();
+  await expect(status).toHaveText('200');
+  expect(await status.evaluate(node => node.getClientRects().length === 1 && node.clientHeight < 2 * parseFloat(getComputedStyle(node).fontSize))).toBe(true);
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'kurlo-overflow-api.png') });
+  const main = await reference.locator('.apiref-main').boundingBox();
+  for (const type of await reference.locator('.apiref-main .apiref-type').all()) {
+    const box = await type.evaluate(node => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect().right; });
+    expect(box).toBeLessThanOrEqual(main!.x + main!.width);
+  }
 });
 
 test('reports a repository that cannot be read', async ({ page }) => {

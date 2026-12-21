@@ -66,6 +66,9 @@
     padding: var(--space-3) var(--space-4) var(--space-4);
     overflow: auto;
   }
+  .ai-tools > * {
+    flex-shrink: 0;
+  }
   .ai-tools-intro {
     margin: 0;
     max-width: 40rem;

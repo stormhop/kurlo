@@ -23,6 +23,11 @@ shorter.
 
 - Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.
 
+### Fixed
+
+- Small windows and large zoom no longer cut off **Tools** of an AI request, **Save to file** of a binary response, **Browser sync**, the variable matrix toolbar, API reference or the response format menu. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
+- Code completion in scripts no longer adds hidden space below the window.
+
 ## 3.3.4
 
 ### Added

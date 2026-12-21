@@ -437,6 +437,30 @@
   background: var(--surface);
 }
 
+@container workspace (max-width: 44rem) {
+  .cookie-panel {
+    flex-basis: 12rem;
+  }
+
+  .cookie-main .settings-row {
+    flex-wrap: wrap;
+  }
+}
+
+@container workspace (max-width: 34rem) {
+  .cookie-panel {
+    flex-basis: 9rem;
+  }
+
+  .cookie-main .cookie-sync-row {
+    flex-wrap: wrap;
+  }
+
+  .cookie-main .cookie-sync-row .field {
+    flex-basis: 100%;
+  }
+}
+
 .cookie-panel-head {
   display: flex;
   align-items: center;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { overflowFade } from '../overflowFade';
   import { DEFAULT_AUTOSAVE_DELAY_MS } from '../autosaveDelay';
   import { NAME_MAX_LENGTH } from '../constants';
   import { tabListKeyboard } from '../a11y';
@@ -362,7 +363,7 @@
       {/if}
     </header>
     <div class="loadtest-tabbar">
-      <div class="tab-bar tabs loadtest-tabs" role="tablist" use:tabListKeyboard>
+      <div class="tab-bar tab-bar-scroll tabs loadtest-tabs" role="tablist" use:tabListKeyboard use:overflowFade>
         <button class="tab" role="tab" aria-selected={loadTestTab === 'flow'} tabindex={loadTestTab === 'flow' ? 0 : -1} type="button" onclick={() => selectTab('flow')}>Flow{#if stepCount}<span class="badge">{stepCount}</span>{/if}{#if flowProblems.some(problem => problem !== 'Add at least one request to the flow.') || nameProblems.length}<span class="loadtest-tab-issue"></span>{/if}</button>
         <button class="tab" role="tab" aria-selected={loadTestTab === 'load'} tabindex={loadTestTab === 'load' ? 0 : -1} type="button" onclick={() => selectTab('load')}>Load &amp; thresholds{#if thresholdCount}<span class="badge">{thresholdCount}</span>{/if}{#if profileProblems.length}<span class="loadtest-tab-issue"></span>{/if}</button>
         <button class="tab" role="tab" aria-selected={loadTestTab === 'data'} tabindex={loadTestTab === 'data' ? 0 : -1} type="button" onclick={() => selectTab('data')}>Data &amp; options{#if dataProblems.length}<span class="loadtest-tab-issue"></span>{/if}</button>

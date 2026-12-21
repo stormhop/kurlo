@@ -570,6 +570,11 @@ test.describe('Send races', () => {
     for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
     const narrow = await state();
     expect(narrow).toEqual({ code: false, text: false, fits: true, centred: true });
+    const format = page.locator('.response-status-bar .response-format-select');
+    const [select, toolbar] = await Promise.all([format, page.locator('.response-status-bar .status-right')].map(target => target.evaluate(node => node.getBoundingClientRect().toJSON())));
+    expect(select.left).toBeGreaterThanOrEqual(toolbar.left - 0.5);
+    await expect(format.locator('.app-select-chevron')).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator('.response-status-bar').getByRole('button', { name: 'Save to file' })).toBeInViewport({ ratio: 0.99 });
     await page.locator('.response-status-bar').screenshot({ path: test.info().outputPath('narrow-status.png') });
 
     await page.setViewportSize({ width: 1800, height: 800 });

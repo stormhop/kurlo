@@ -4164,14 +4164,6 @@
   font-size: var(--text-label);
 }
 
-.collection-tabs {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.collection-tabs::-webkit-scrollbar {
-  display: none;
-}
-
 .collection-overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 26.5rem);

@@ -812,9 +812,12 @@
 
 .apiref-type {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-1-5);
+  gap: 0 var(--space-1-5);
+  min-width: 0;
   color: var(--accent-text);
+  overflow-wrap: anywhere;
 }
 
 .apiref-schema-description {
@@ -883,7 +886,13 @@
   display: none;
 }
 
+.apiref-response summary > :nth-child(2) {
+  max-width: 80%;
+  overflow-wrap: break-word;
+}
+
 .apiref-status {
+  flex-shrink: 0;
   color: var(--text-2);
 }
 
@@ -897,7 +906,7 @@
 }
 
 .apiref-response-schema {
-  flex-shrink: 0;
+  min-width: 0;
   max-width: 50%;
   margin-left: auto;
   overflow: clip;
@@ -1084,6 +1093,14 @@
     overflow: visible;
     border-left: none;
     border-top: 1px solid var(--border-subtle);
+  }
+}
+
+@container (max-width: 24rem) {
+  .apiref-schema-row,
+  .apiref-param {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-0-5);
   }
 }
 
