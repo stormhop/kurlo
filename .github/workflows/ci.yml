@@ -7,8 +7,8 @@ on:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci-changes:
@@ -268,12 +268,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - suite: chromium
-            args: --project=chromium --grep-invert @scale --workers=2
+          - suite: chromium-1
+            args: --project=chromium --grep-invert @scale --workers=2 --shard=1/2
+          - suite: chromium-2
+            args: --project=chromium --grep-invert @scale --workers=2 --shard=2/2
           - suite: webkit-1
-            args: --project=webkit --grep-invert @scale --workers=2 --shard=1/2
+            args: --project=webkit --grep-invert @scale --workers=2 --shard=1/3
           - suite: webkit-2
-            args: --project=webkit --grep-invert @scale --workers=2 --shard=2/2
+            args: --project=webkit --grep-invert @scale --workers=2 --shard=2/3
+          - suite: webkit-3
+            args: --project=webkit --grep-invert @scale --workers=2 --shard=3/3
           - suite: scale
             args: --grep @scale --workers=1
 
