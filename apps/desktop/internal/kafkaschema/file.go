@@ -186,9 +186,15 @@ func siblingAvroTypes(name, source string) ([]reference, error) {
 	if len(root.missing()) == 0 {
 		return nil, nil
 	}
-	matches, err := filepath.Glob(filepath.Join(escapeGlob(filepath.Dir(name)), "*.avsc"))
+	entries, err := os.ReadDir(filepath.Dir(name))
 	if err != nil {
 		return nil, err
+	}
+	var matches []string
+	for _, entry := range entries {
+		if FileType(entry.Name()) == "AVRO" {
+			matches = append(matches, filepath.Join(filepath.Dir(name), entry.Name()))
+		}
 	}
 	if len(matches) > maxSiblingFiles {
 		return nil, fmt.Errorf("the folder has more than %d .avsc files to search for %s", maxSiblingFiles, root.missing()[0])
@@ -241,13 +247,6 @@ func siblingAvroTypes(name, source string) ([]reference, error) {
 		return nil
 	}
 	return refs, visit(root)
-}
-
-func escapeGlob(dir string) string {
-	if os.PathSeparator == '\\' {
-		return dir
-	}
-	return strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`).Replace(dir)
 }
 
 func (f *File) message(name string) (string, error) {
