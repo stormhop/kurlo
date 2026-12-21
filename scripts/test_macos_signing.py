@@ -65,7 +65,12 @@ case "$1 $2" in
 esac
 ''')
         self.tool("create-dmg", 'exit 1')
-        self.tool("make-dmg.sh", 'grep -qx signed "$1/Contents/MacOS/kurlo" && test ! -f "$1/ticket" && touch "$2"')
+        self.tool("make-dmg.sh", '''
+grep -qx signed "$1/Contents/MacOS/kurlo"
+test ! -f "$1/ticket"
+echo "$3" > volume-name
+touch "$2"
+''')
         self.tool("spctl", 'echo "$*" >> checks')
 
     def tool(self, name, body):
@@ -87,6 +92,7 @@ esac
     def test_signed_artifacts_include_tickets_and_keep_source_untouched(self):
         result = self.package()
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "volume-name").read_text().strip(), "Kurlo")
         self.assertEqual((self.root / "submissions").read_text().splitlines(), ["kurlo-3.4.0-darwin-universal.dmg"])
         self.assertEqual((self.app / "Contents/MacOS/kurlo").read_text(), "original")
         self.assertEqual((self.out / "kurlo-darwin-universal").read_text().strip(), "signed")

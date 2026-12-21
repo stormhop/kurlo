@@ -86,7 +86,7 @@ build-macos:
 	cd $(DESKTOP_DIR) && $(GO_ENV) $(WAILS_CMD) build -platform darwin/universal -ldflags "$(LDFLAGS)"
 
 build-macos-dmg: build-macos
-	$(DESKTOP_DIR)/build/darwin/make-dmg.sh "$(MAC_APP)" "$(MAC_DMG)" "Kurlo $(VERSION)"
+	$(DESKTOP_DIR)/build/darwin/make-dmg.sh "$(MAC_APP)" "$(MAC_DMG)" "Kurlo"
 
 build-windows:
 	cd $(DESKTOP_DIR) && $(GO_ENV) $(WAILS_CMD) build -platform windows/$(WIN_ARCH) -nsis -ldflags "$(LDFLAGS)"

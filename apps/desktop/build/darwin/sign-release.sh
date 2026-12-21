@@ -37,7 +37,7 @@ codesign --verify --deep --strict "$app"
 dmg=""
 if command -v create-dmg >/dev/null || [[ -n "${CI:-}" ]]; then
   dmg="$work/kurlo-$version-darwin-universal.dmg"
-  "$darwin/make-dmg.sh" "$app" "$dmg" "Kurlo $version"
+  "$darwin/make-dmg.sh" "$app" "$dmg" "Kurlo"
   codesign --force --timestamp --keychain "$keychain" --sign "$identity" "$dmg"
   submission="$dmg"
 else
