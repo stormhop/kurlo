@@ -16,8 +16,25 @@ env:
   UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
 
 jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Stop if this version is already published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/publish-release.sh check "$GITHUB_REF_NAME"
+
+  ci:
+    name: CI
+    needs: preflight
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build ${{ matrix.artifact }}
+    needs: preflight
     strategy:
       fail-fast: false
       matrix:
@@ -216,10 +233,11 @@ jobs:
           name: kurlo-${{ matrix.artifact }}
           path: release/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14
 
   build-macos:
     name: Build macos
+    needs: preflight
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -244,7 +262,7 @@ jobs:
           path: unsigned.zip
           compression-level: 0
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14
 
   sign-macos:
     name: Sign and notarize macOS
@@ -301,11 +319,11 @@ jobs:
           name: kurlo-macos
           path: release/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14
 
   publish:
     name: Publish release
-    needs: [build, sign-macos]
+    needs: [ci, build, sign-macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -411,16 +429,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPDATE_REPOSITORY: ${{ env.UPDATE_REPOSITORY }}
-        run: |
-          set -euo pipefail
-          channel=(--prerelease=false --latest=true)
-          case "${GITHUB_REF_NAME}" in *-*) channel=(--prerelease --latest=false) ;; esac
-          if gh release view "${GITHUB_REF_NAME}" --repo "${UPDATE_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" release/* --repo "${UPDATE_REPOSITORY}" --clobber
-            gh release edit "${GITHUB_REF_NAME}" --repo "${UPDATE_REPOSITORY}" --title "${GITHUB_REF_NAME}" --notes-file release-notes.md "${channel[@]}"
-          else
-            gh release create "${GITHUB_REF_NAME}" release/* --repo "${UPDATE_REPOSITORY}" --title "${GITHUB_REF_NAME}" --notes-file release-notes.md "${channel[@]}"
-          fi
+        run: scripts/publish-release.sh publish "$GITHUB_REF_NAME" release release-notes.md
 
   homebrew:
     name: Update Homebrew cask
@@ -498,35 +507,7 @@ jobs:
         run: node scripts/build-npm-packages.mjs --version "${GITHUB_REF_NAME#v}"
 
       - name: Publish packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          publish() {
-            local dir="$1" out attempt
-            for attempt in 1 2 3; do
-              if out="$(npm publish "./$dir" --access public --tag latest 2>&1)"; then
-                echo "$out"
-                return 0
-              fi
-              echo "$out"
-              if grep -qi "cannot publish over the previously published versions" <<<"$out"; then
-                echo "already published; skipping"
-                return 0
-              fi
-              grep -qE "E5[0-9]{2}" <<<"$out" || return 1
-              sleep $((attempt * 20))
-            done
-            return 1
-          }
-          for dir in release/npm/@kurlo/*-* release/npm/@kurlo/cli; do
-            name="$(node -p "require('./$dir/package.json').name")"
-            if npm view "$name@$version" version >/dev/null 2>&1; then
-              echo "$name@$version is already on npm"
-              continue
-            fi
-            publish "$dir"
-          done
+        run: scripts/publish-npm.sh "${GITHUB_REF_NAME#v}"
 
   mcp-registry:
     name: Publish to the MCP Registry
