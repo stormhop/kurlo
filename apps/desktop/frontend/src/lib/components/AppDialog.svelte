@@ -4,6 +4,7 @@
   import CheckIcon from './CheckIcon.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { trapFocus } from '../a11y';
+  import { methodColor } from '../utils';
   import type { AppDialogState } from '../types/dialog';
 
   let {
@@ -34,6 +35,38 @@
 
   let richSelect = $derived(dialog.mode === 'select' && Boolean(dialog.options?.some(option => option.icon || option.format || option.description)));
   let choiceColumns = $derived(richSelect && (dialog.options?.length ?? 0) > 5);
+  let hasMethods = $derived(dialog.mode === 'prompt' && Boolean(dialog.methodChoices?.methods.length));
+
+  function selectOnMount(node: HTMLInputElement, enabled?: boolean) {
+    if (enabled) queueMicrotask(() => node.select());
+  }
+
+  function onMethodKeydown(event: KeyboardEvent) {
+    if (dialog.mode !== 'prompt' || !dialog.methodChoices) return;
+    const methods = dialog.methodChoices.methods;
+    if (!methods.length) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      onSubmit();
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onDismiss();
+      return;
+    }
+    const current = Math.max(0, methods.indexOf(dialog.methodChoices.value));
+    let next = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % methods.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + methods.length) % methods.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = methods.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    dialog.methodChoices.value = methods[next];
+    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+  }
 
   const format = $derived(dialog.format ?? dialog.options?.find(option => option.value === inputValue)?.format);
 
@@ -48,7 +81,7 @@
 </script>
 
 <div class="dialog-backdrop dialog-backdrop-top" role="presentation" onmousedown={(event) => event.target === event.currentTarget && onDismiss()}>
-  <div class="modal app-dialog" class:wide={choiceColumns} class:with-choices={richSelect} role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" tabindex="-1" use:trapFocus>
+  <div class="modal app-dialog" class:wide={choiceColumns} class:with-choices={richSelect} class:has-methods={hasMethods} role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" tabindex="-1" use:trapFocus>
     <div class="modal-head dialog-head">
       <h2 class="modal-title" id="app-dialog-title">{dialog.title}</h2>
       {#if dialog.direction && format}<TransferIcon {format} direction={dialog.direction} />{/if}
@@ -58,9 +91,14 @@
       <p>{dialog.message}</p>
     {/if}
     {#if dialog.mode === 'prompt'}
+      {#if hasMethods}
+        <label class="dialog-field-label" for="app-dialog-input">Name</label>
+      {/if}
       <input
+        id="app-dialog-input"
         bind:value={inputValue}
         onkeydown={onInputKeydown}
+        use:selectOnMount={dialog.selectAll}
         placeholder={dialog.placeholder || 'Name'}
         maxlength={dialog.maxLength}
         spellcheck="false"
@@ -69,6 +107,24 @@
         autocorrect="off"
         autocapitalize="none"
       />
+      {#if dialog.methodChoices}
+        <div class="dialog-field">
+          <span class="dialog-field-label" id="app-dialog-method-label">Method</span>
+          <div class="segmented dialog-method-picker" role="radiogroup" aria-labelledby="app-dialog-method-label">
+            {#each dialog.methodChoices.methods as method (method)}
+              <button
+                class={`segmented-item dialog-method-item ${methodColor(method)}`}
+                type="button"
+                role="radio"
+                aria-checked={dialog.methodChoices.value === method}
+                tabindex={dialog.methodChoices.value === method ? 0 : -1}
+                onclick={() => { if (dialog.mode === 'prompt' && dialog.methodChoices) dialog.methodChoices.value = method; }}
+                onkeydown={onMethodKeydown}
+              >{method}</button>
+            {/each}
+          </div>
+        </div>
+      {/if}
       {#each dialog.toggles ?? [] as toggle, index (index)}
         <label class="dialog-toggle">
           <input class="check" type="checkbox" bind:checked={toggle.checked} />
@@ -157,7 +213,7 @@
         {#if dialog.mode !== 'alert'}
           <button class="btn btn-secondary btn-lg" type="button" onclick={onCancel}>{dialog.cancelLabel}</button>
         {/if}
-        <button class="btn btn-primary btn-lg" class:btn-danger={dialog.danger} type="button" onclick={dialog.mode === 'alert' ? onDismiss : onSubmit}>{dialog.confirmLabel}</button>
+        <button class="btn btn-primary btn-lg" class:btn-danger={dialog.danger} type="button" disabled={dialog.mode === 'prompt' && !inputValue.trim()} onclick={dialog.mode === 'alert' ? onDismiss : onSubmit}>{dialog.confirmLabel}</button>
       {/if}
     </div>
   </div>

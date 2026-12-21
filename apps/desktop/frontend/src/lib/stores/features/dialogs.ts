@@ -1,5 +1,6 @@
 import { NAME_MAX_LENGTH, clampName } from '../../constants';
 import type { AppDialogState, DialogHeading, DialogOption, DialogToggle } from '../../types/dialog';
+import type { Method } from '../../types/models';
 
 type DialogToggleInput = Omit<DialogToggle, 'checked'> & { checked?: boolean };
 
@@ -56,6 +57,35 @@ export const dialogFeature = {
   async openNameDialog(this: DialogHost, title: string, initialValue = '', message = '') {
     const name = await dialogFeature.openPromptDialog.call(this, title, clampName(initialValue), message, 'Name', 'Save', NAME_MAX_LENGTH);
     return name === null ? null : clampName(name);
+  },
+  openDuplicateAsDialog(this: DialogHost, title: string, initialName: string, methods?: Method[], initialMethod?: Method) {
+    this.closeFloatingMenus();
+    this.dialogSelectOpen = false;
+    this.dialogInputValue = clampName(initialName);
+    const methodChoices = methods?.length
+      ? { methods, value: initialMethod && methods.includes(initialMethod) ? initialMethod : methods[0] }
+      : undefined;
+    return new Promise<{ name: string; method?: Method } | null>((resolve) => {
+      let live: AppDialogState | null = null;
+      this.appDialog = {
+        mode: 'prompt',
+        title,
+        message: '',
+        confirmLabel: 'Duplicate',
+        cancelLabel: 'Cancel',
+        danger: false,
+        placeholder: 'Request name',
+        maxLength: NAME_MAX_LENGTH,
+        selectAll: true,
+        methodChoices,
+        resolve: (value) => {
+          if (typeof value !== 'string') return resolve(null);
+          const method = live?.mode === 'prompt' ? live.methodChoices?.value : undefined;
+          resolve({ name: clampName(value), method });
+        },
+      };
+      live = this.appDialog;
+    });
   },
   openConfirmDialog(this: DialogHost, title: string, message: string, confirmLabel = 'Continue', danger = false) {
     this.closeFloatingMenus();

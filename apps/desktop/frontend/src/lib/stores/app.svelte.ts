@@ -721,6 +721,7 @@ class AppVM {
   declare renameRequest: typeof requestCrudFeature.renameRequest;
   declare copyRequests: typeof requestCrudFeature.copyRequests;
   declare duplicateRequest: typeof requestCrudFeature.duplicateRequest;
+  declare duplicateRequestAs: typeof requestCrudFeature.duplicateRequestAs;
   declare deleteRequest: typeof requestCrudFeature.deleteRequest;
   declare deleteRequests: typeof requestCrudFeature.deleteRequests;
   declare removeRequests: typeof requestCrudFeature.removeRequests;
@@ -987,6 +988,7 @@ class AppVM {
   declare openPromptDialog: typeof dialogFeature.openPromptDialog;
   declare openPromptWithToggleDialog: typeof dialogFeature.openPromptWithToggleDialog;
   declare openNameDialog: typeof dialogFeature.openNameDialog;
+  declare openDuplicateAsDialog: typeof dialogFeature.openDuplicateAsDialog;
   declare openConfirmDialog: typeof dialogFeature.openConfirmDialog;
   declare openAlertDialog: typeof dialogFeature.openAlertDialog;
   declare openSelectDialog: typeof dialogFeature.openSelectDialog;

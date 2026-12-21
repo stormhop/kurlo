@@ -75,7 +75,7 @@ export function agentSidebarMaxWidth(viewportWidth: number): number {
 
 const REQUEST_SCOPED_SHORTCUTS = new Set<ShortcutId>([
   'send-request', 'cancel-request', 'copy-curl', 'find-replace', 'toggle-response-layout', 'toggle-right-sidebar',
-  'duplicate-item', 'rename-item', 'copy-item', 'paste-item', 'delete-item',
+  'duplicate-item', 'duplicate-item-as', 'rename-item', 'copy-item', 'paste-item', 'delete-item',
   'next-item', 'previous-item', 'expand-item', 'collapse-item', 'expand-all', 'collapse-all',
 ]);
 
@@ -204,6 +204,7 @@ type UiShellHost = {
   requestSelection: RequestSelection;
   dismissDialog: () => void;
   duplicateRequest: (id: string) => Promise<unknown>;
+  duplicateRequestAs: (id: string) => Promise<unknown>;
   eventToCombo: (event: KeyboardEvent) => string;
   expandActiveCollection: () => Promise<unknown>;
   expandAllCollections: () => Promise<unknown>;
@@ -565,6 +566,7 @@ export const uiShellFeature = {
     else if (id === 'search') this.openGlobalSearch();
     else if (id === 'duplicate-item' && this.requestSelection.ids.length > 1) await this.duplicateRequests(this.requestSelection.ids);
     else if (id === 'duplicate-item' && targetRequestId) await this.duplicateRequest(targetRequestId);
+    else if (id === 'duplicate-item-as' && targetRequestId) await this.duplicateRequestAs(targetRequestId);
     else if (id === 'rename-item' && targetRequestId) await this.renameRequest(targetRequestId);
     else if (id === 'copy-item') this.copyActiveRequestItem();
     else if (id === 'paste-item') await this.pasteCopiedRequestItem();

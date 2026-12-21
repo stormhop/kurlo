@@ -442,6 +442,11 @@ class TestApp {
   workspaceDiagnosticKey(diagnostic: { path?: string }) { return diagnostic.path ?? 'diagnostic'; }
   openPromptDialog(_title: DialogHeading, initialValue = '') { return Promise.resolve(this.prompts.shift() ?? initialValue); }
   openNameDialog(title: string, initialValue = '') { return this.openPromptDialog(title, initialValue); }
+  duplicateAsResults: Array<{ name: string; method?: Method } | null> = [];
+  openDuplicateAsDialog(_title: string, initialName: string, _methods?: Method[], initialMethod?: Method) {
+    if (this.duplicateAsResults.length) return Promise.resolve(this.duplicateAsResults.shift() ?? null);
+    return Promise.resolve({ name: initialName, method: initialMethod });
+  }
   toggles: boolean[] = [];
   openPromptWithToggleDialog() {
     const value = this.prompts.shift() ?? '';

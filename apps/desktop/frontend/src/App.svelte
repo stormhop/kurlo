@@ -888,6 +888,7 @@
     toggleRequestMenu={vm.toggleRequestMenu}
     renameRequest={vm.renameRequest}
     duplicateRequest={vm.duplicateRequest}
+    duplicateRequestAs={vm.duplicateRequestAs}
     copyRequestCurl={vm.copyRequestCurl}
     openRequestToSide={vm.openRequestToSide}
     revealInFileManager={vm.revealInFileManager}

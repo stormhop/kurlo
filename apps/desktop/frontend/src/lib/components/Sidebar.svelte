@@ -120,6 +120,7 @@
     toggleRequestMenu,
     renameRequest,
     duplicateRequest,
+    duplicateRequestAs = () => {},
     copyRequestCurl,
     openRequestToSide,
     revealInFileManager,
@@ -220,6 +221,7 @@
     toggleRequestMenu: (id: string, event: MouseEvent) => void;
     renameRequest: (id: string, name?: string) => void | Promise<void>;
     duplicateRequest: (id: string) => void;
+    duplicateRequestAs?: (id: string) => void;
     copyRequestCurl: (id: string) => void;
     openRequestToSide: (id: string) => void;
     revealInFileManager?: (kind: 'request' | 'collection', id: string) => void;
@@ -1118,6 +1120,7 @@
                     {toggleRequestMenu}
                     {renameRequest}
                     {duplicateRequest}
+                    {duplicateRequestAs}
                     {copyRequestCurl}
                     {openRequestToSide}
                     {revealInFileManager}
@@ -1196,6 +1199,7 @@
               {toggleRequestMenu}
               {renameRequest}
               {duplicateRequest}
+              {duplicateRequestAs}
               {copyRequestCurl}
               {openRequestToSide}
               {revealInFileManager}

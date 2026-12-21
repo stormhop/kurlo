@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { handleMenuKeydown } from '../menuKeyboard';
   import { vm } from '../stores/app.svelte';
-  import { fileManagerLabel, requestSupportsCurl } from '../utils';
+  import { fileManagerLabel, requestKindFor, requestSupportsCurl } from '../utils';
   import { writeClipboard } from '../textEditing';
   import PinIcon from './PinIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -83,6 +83,9 @@
     <div class="menu-separator" role="separator"></div>
     <button class="menu-item" role="menuitem" type="button" disabled={requestId === vm.activeRequestId} onclick={() => run(() => vm.openRequestToSide(requestId))}><MenuIcon name="split" />Open to the side</button>
     <button class="menu-item" role="menuitem" type="button" onclick={() => run(() => vm.duplicateRequest(requestId))}><MenuIcon name="duplicate" />Duplicate</button>
+    {#if requestKindFor(request) === 'http'}
+      <button class="menu-item" role="menuitem" type="button" onclick={() => run(() => vm.duplicateRequestAs(requestId))}><MenuIcon name="duplicate" />Duplicate as…</button>
+    {/if}
     <button class="menu-item" role="menuitem" type="button" disabled={!request.url} onclick={() => run(() => writeClipboard(request.url))}><MenuIcon name="link" />Copy URL</button>
     {#if requestSupportsCurl(request)}
       <button class="menu-item" role="menuitem" type="button" onclick={() => run(() => vm.copyRequestCurl(requestId))}><MenuIcon name="copy" />Copy as cURL</button>

@@ -18,6 +18,10 @@
   overflow: hidden;
 }
 
+.app-dialog.has-methods {
+  width: min(28rem, 100%);
+}
+
 .app-dialog.wide {
   width: min(46rem, 100%);
 }
@@ -95,6 +99,60 @@
   border-color: var(--accent-hover);
   box-shadow: var(--focus-ring);
 }
+
+.app-dialog .dialog-field-label {
+  display: block;
+  margin: var(--space-3) var(--space-4) 0;
+  color: var(--text-2);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.app-dialog .dialog-field-label + input:not(.check) {
+  margin-top: var(--space-1-5);
+}
+
+.app-dialog .dialog-field {
+  margin: var(--space-3) var(--space-4) 0;
+}
+
+.app-dialog .dialog-field > .dialog-field-label {
+  margin: 0 0 var(--space-1-5);
+}
+
+.dialog-method-picker {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: var(--space-0-5);
+}
+
+.dialog-method-item {
+  flex: 1 0 auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  padding: 0 var(--space-2);
+}
+
+.dialog-method-picker .dialog-method-item:not([aria-checked="true"]):not(:hover) {
+  color: var(--text-3);
+}
+
+.dialog-method-picker .dialog-method-item.method-get[aria-checked="true"],
+.dialog-method-picker .dialog-method-item.method-get:hover:not(:disabled) { color: var(--get); }
+.dialog-method-picker .dialog-method-item.method-post[aria-checked="true"],
+.dialog-method-picker .dialog-method-item.method-post:hover:not(:disabled) { color: var(--post); }
+.dialog-method-picker .dialog-method-item.method-put[aria-checked="true"],
+.dialog-method-picker .dialog-method-item.method-put:hover:not(:disabled) { color: var(--put); }
+.dialog-method-picker .dialog-method-item.method-patch[aria-checked="true"],
+.dialog-method-picker .dialog-method-item.method-patch:hover:not(:disabled) { color: var(--patch); }
+.dialog-method-picker .dialog-method-item.method-delete[aria-checked="true"],
+.dialog-method-picker .dialog-method-item.method-delete:hover:not(:disabled) { color: var(--delete); }
+.dialog-method-picker .dialog-method-item.method-head[aria-checked="true"],
+.dialog-method-picker .dialog-method-item.method-head:hover:not(:disabled) { color: var(--head); }
+.dialog-method-picker .dialog-method-item.method-options[aria-checked="true"],
+.dialog-method-picker .dialog-method-item.method-options:hover:not(:disabled) { color: var(--options); }
 
 .dialog-select {
   position: relative;

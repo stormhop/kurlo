@@ -4,6 +4,7 @@ export const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio'
 
 export const BROWSER_LIKE_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
 export const METHODS: Method[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'SSE'];
+export const HTTP_METHODS: Method[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 export const RAW_BODY_TYPES: RawBodyType[] = ['text', 'json', 'html', 'xml'];
 
 export const RAW_BODY_CONTENT_TYPES: Record<string, string> = {
@@ -116,6 +117,7 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
   { id: 'copy-item', group: 'Sidebar', label: 'Copy item', defaultCombo: 'Meta+C' },
   { id: 'paste-item', group: 'Sidebar', label: 'Paste item', defaultCombo: 'Meta+V' },
   { id: 'duplicate-item', group: 'Sidebar', label: 'Duplicate item', defaultCombo: 'Meta+D' },
+  { id: 'duplicate-item-as', group: 'Sidebar', label: 'Duplicate item as…', defaultCombo: 'Shift+Meta+D' },
   { id: 'delete-item', group: 'Sidebar', label: 'Delete item', defaultCombo: 'Backspace' },
   { id: 'request-url', group: 'Request', label: 'Request URL', defaultCombo: 'Meta+L' },
   { id: 'send-request', group: 'Request', label: 'Send request', defaultCombo: 'Meta+Enter' },

@@ -2,7 +2,7 @@ import { cancelQuit, confirmQuit, loadRequestExamples } from '../../backend';
 import { normalizeRequestExamples, requestExamplesPending } from '../../examples';
 import type { HttpResponse, McpResponse } from '../../backend';
 import type { ResponseFormatChoice } from '../../responseFormat';
-import { DEFAULT_COLLECTION, MAX_FOLDER_REQUESTS, RAW_BODY_TYPES, clampName } from '../../constants';
+import { DEFAULT_COLLECTION, HTTP_METHODS, MAX_FOLDER_REQUESTS, RAW_BODY_TYPES, clampName } from '../../constants';
 import { addCollectionFolderPath, folderCollapsedByDefault } from '../../collections';
 import {
   DEFAULT_GRAPHQL_QUERY,
@@ -34,7 +34,7 @@ import type {
   SavedRequest,
   Workspace,
 } from '../../types/models';
-import { newEntityId, newRequestId, requestTabLabel } from '../../utils';
+import { newEntityId, newRequestId, requestKindFor, requestTabLabel } from '../../utils';
 import { requestDiffersFromSavedSnapshot } from '../../manualSave';
 import type { TopView } from '../ui';
 
@@ -161,6 +161,7 @@ type RequestCrudHost = {
   openDraftRequests: () => SavedRequest[];
   openPromptDialog: (title: string, initialValue?: string, message?: string) => Promise<string | null>;
   openNameDialog: (title: string, initialValue?: string, message?: string) => Promise<string | null>;
+  openDuplicateAsDialog: (title: string, initialName: string, methods?: Method[], initialMethod?: Method) => Promise<{ name: string; method?: Method } | null>;
   openSaveChangesDialog: (name: string) => Promise<'save' | 'discard' | 'cancel'>;
   openSelectDialog: (title: string, message: string, options: DialogOption[], confirmLabel?: string, cancelLabel?: string) => Promise<string | false | null>;
   openWorkspaceDiagnostic: (diagnostics?: SavedRequest['workspaceDiagnostics']) => void;
@@ -1020,9 +1021,13 @@ export const requestCrudFeature = {
     });
   },
 
-  async duplicateRequest(this: RequestCrudHost, id: string) {
+  async duplicateRequest(this: RequestCrudHost, id: string, override?: { name?: string; method?: Method }) {
     if (!this.guardWorkspaceWritable('Duplicating requests')) return;
-    const [copy] = await requestCrudFeature.copyRequests.call(this, [id], req => ({ name: `${requestTabLabel(req)} Copy`, nameAuto: false }), true);
+    const [copy] = await requestCrudFeature.copyRequests.call(this, [id], req => ({
+      name: override?.name ? clampName(override.name) : `${requestTabLabel(req)} Copy`,
+      nameAuto: false,
+      ...(override?.method && requestKindFor(req) === 'http' ? { method: override.method } : {}),
+    }), true);
     if (!copy) return;
     if (await refuseFolderOverflow(this, [copy])) return;
     this.requests = [...this.requests, copy];
@@ -1032,6 +1037,23 @@ export const requestCrudFeature = {
     this.applySavedRequest(copy);
     this.topView = 'request';
     await this.persistRequestStore(this.requests, copy.id, this.openRequestIds);
+  },
+
+  async duplicateRequestAs(this: RequestCrudHost, id: string) {
+    if (!this.guardWorkspaceWritable('Duplicating requests')) return;
+    const source = id === this.activeRequestId
+      ? this.snapshotActiveRequest({ forPersistence: true })
+      : this.requestForEditing(id) ?? this.requestsById.get(id);
+    if (!source || requestKindFor(source) !== 'http') return;
+    this.openRequestMenuId = '';
+    const result = await this.openDuplicateAsDialog(
+      'Duplicate request as',
+      `${requestTabLabel(source)} Copy`,
+      HTTP_METHODS,
+      source.method,
+    );
+    if (!result) return;
+    await requestCrudFeature.duplicateRequest.call(this, id, result);
   },
 
   forgetRequestResponses(this: RequestCrudHost, ids: string[]) {

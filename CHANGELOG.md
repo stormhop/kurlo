@@ -7,6 +7,10 @@ All notable changes to Kurlo are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- **Duplicate as…** Open **Duplicate as…** on an HTTP request from the sidebar menu, tab menu, command palette, or `Shift+Cmd/Ctrl+D` to set a new name and HTTP method before creating the copy, then press Enter. Regular **Duplicate** (`Cmd/Ctrl+D`) remains instant in one click.
+
 ### Changed
 
 - **Adaptive workspace tool tabs.** Utility tabs such as **Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, and **History** now size to their label instead of using the full minimum width of request tabs, while keeping the close button clear of the title.

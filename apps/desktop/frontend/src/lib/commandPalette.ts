@@ -17,6 +17,7 @@ export type PaletteCommand = {
 export type PaletteContext = {
   hasActiveRequest: boolean;
   canCopyCurl: boolean;
+  canDuplicateAs?: boolean;
   autosave: boolean;
   canSaveAll?: boolean;
   codePanelAvailable: boolean;
@@ -97,6 +98,7 @@ export function buildPaletteCommands(ctx: PaletteContext): PaletteCommand[] {
     commands.push(
       { id: 'request-url', group: 'Request', label: 'Edit URL', keywords: 'focus address', shortcut: 'request-url', run: () => ctx.runShortcut('request-url') },
       { id: 'request-duplicate', group: 'Request', label: 'Duplicate request', keywords: 'copy clone', shortcut: 'duplicate-item', run: () => ctx.runShortcut('duplicate-item') },
+      ...(ctx.canDuplicateAs ? [{ id: 'request-duplicate-as', group: 'Request' as const, label: 'Duplicate request as…', keywords: 'copy clone method crud rename', shortcut: 'duplicate-item-as' as const, run: () => ctx.runShortcut('duplicate-item-as') }] : []),
       { id: 'request-rename', group: 'Request', label: 'Rename request', shortcut: 'rename-item', run: () => ctx.runShortcut('rename-item') },
     );
     if (ctx.canCopyCurl) {

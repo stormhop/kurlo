@@ -14,6 +14,10 @@ shorter.
 
 ## Unreleased
 
+### Added
+
+- Use **Duplicate as…** on HTTP requests (`Shift+Cmd/Ctrl+D`, sidebar menu, tab menu, or command palette) to pick a new name and HTTP method in one dialog, while regular **Duplicate** (`Cmd/Ctrl+D`) stays one-click.
+
 ### Changed
 
 - Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.

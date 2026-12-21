@@ -3,7 +3,7 @@
   import type { AgentChatSummary, UpdateInfo } from '../backend';
   import { agentStore, codexAgentStore, claudeAgentStore, agentModeFor, agentNavigation, agentStoreFor } from '../stores/agent.svelte';
   import type { SavedRequest, ShortcutId } from '../types/models';
-  import { requestSupportsCurl, requestTabLabel } from '../utils';
+  import { requestKindFor, requestSupportsCurl, requestTabLabel } from '../utils';
   import { buildPaletteCommands } from '../commandPalette';
   import { vm } from '../stores/app.svelte';
   import { appLazyComponents as lazy } from '../stores/lazyComponents.svelte';
@@ -62,6 +62,7 @@
   let paletteCommands = $derived(vm.globalSearchOpen ? buildPaletteCommands({
     hasActiveRequest: vm.topView === 'request' && Boolean(vm.activeRequest),
     canCopyCurl: Boolean(vm.activeRequest && requestSupportsCurl(vm.activeRequest)),
+    canDuplicateAs: Boolean(vm.activeRequest && requestKindFor(vm.activeRequest) === 'http'),
     autosave: vm.autosave,
     canSaveAll: vm.hasUnsavedRequestWork,
     codePanelAvailable: vm.codePanelAvailable,

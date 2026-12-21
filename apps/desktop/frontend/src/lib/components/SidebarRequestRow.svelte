@@ -2,7 +2,7 @@
   import { selectName } from '../selectName';
   import type { DropPlacement } from '../collections';
   import { NAME_MAX_LENGTH } from '../constants';
-  import { fileManagerLabel, requestSupportsCurl } from '../utils';
+  import { fileManagerLabel, requestKindFor, requestSupportsCurl } from '../utils';
   import RequestTypeBadge from './RequestTypeBadge.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import { floatingMenu } from '../floatingMenu';
@@ -22,6 +22,7 @@
     toggleRequestMenu,
     renameRequest,
     duplicateRequest,
+    duplicateRequestAs = () => {},
     copyRequestCurl,
     openRequestToSide,
     revealInFileManager,
@@ -56,6 +57,7 @@
     toggleRequestMenu: (id: string, event: MouseEvent) => void;
     renameRequest: (id: string, name?: string) => void | Promise<void>;
     duplicateRequest: (id: string) => void;
+    duplicateRequestAs?: (id: string) => void;
     copyRequestCurl: (id: string) => void;
     openRequestToSide: (id: string) => void;
     revealInFileManager?: (kind: 'request' | 'collection', id: string) => void;
@@ -233,6 +235,7 @@
       <button class="menu-item" type="button" onclick={() => openRequestToSide(req.id)} disabled={disabled || req.id === activeRequestId}><MenuIcon name="split" />Open to the side</button>
       <button class="menu-item" type="button" onclick={() => renameRequest(req.id)} disabled={disabled}><MenuIcon name="rename" />Rename</button>
       <button class="menu-item" type="button" onclick={() => duplicateRequest(req.id)} disabled={disabled}><MenuIcon name="duplicate" />Duplicate</button>
+      {#if requestKindFor(req) === 'http'}<button class="menu-item" type="button" onclick={() => duplicateRequestAs(req.id)} disabled={disabled}><MenuIcon name="duplicate" />Duplicate as…</button>{/if}
       {#if !req.isDraft}<button class="menu-item" type="button" onclick={() => toggleRequestPinned(req.id)} disabled={disabled}><MenuIcon name="star" />{starred ? 'Unstar' : 'Star'}</button>{/if}
       {#if requestSupportsCurl(req)}<button class="menu-item" type="button" onclick={() => copyRequestCurl(req.id)} disabled={disabled}><MenuIcon name="copy" />Copy as cURL</button>{/if}
       {#if createLoadTestFromRequest && !req.isDraft && req.collectionId && (!req.requestType || req.requestType === 'http' || req.requestType === 'graphql')}<button class="menu-item" type="button" onclick={() => createLoadTestFromRequest(req.id)} disabled={disabled}><MenuIcon name="load" />Load test this request</button>{/if}

@@ -146,7 +146,7 @@ export type ShortcutId =
   | 'close-tab' | 'force-close-tab' | 'next-tab' | 'previous-tab'
   | 'tab-1' | 'tab-2' | 'tab-3' | 'tab-4' | 'tab-5' | 'tab-6' | 'tab-7' | 'tab-8' | 'last-tab'
   | 'reopen-tab' | 'new-request' | 'request-url' | 'send-request'
-  | 'search-sidebar' | 'duplicate-item' | 'rename-item' | 'copy-item' | 'paste-item' | 'delete-item'
+  | 'search-sidebar' | 'duplicate-item' | 'duplicate-item-as' | 'rename-item' | 'copy-item' | 'paste-item' | 'delete-item'
   | 'next-item' | 'previous-item' | 'expand-item' | 'collapse-item' | 'expand-all' | 'collapse-all'
   | 'settings' | 'shortcut-help' | 'search' | 'toggle-left-sidebar' | 'toggle-right-sidebar'
   | 'zoom-in' | 'zoom-out' | 'zoom-reset'
