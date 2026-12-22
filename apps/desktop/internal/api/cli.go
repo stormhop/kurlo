@@ -891,6 +891,7 @@ func loadCLIWorkspaceWithSecrets(root string, secrets map[string]string) ([]map[
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
+	attachWorkspaceSpecs(workspaces, collections, requests)
 	return workspaces, collections, requests, flattenCLIEnvironments(environments), nil
 }
 

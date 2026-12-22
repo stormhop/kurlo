@@ -10,6 +10,10 @@ import (
 )
 
 func runNatsRequest(ctx context.Context, req model.HttpRequest, sm *state.Manager, before model.ScriptResult, delta *environmentDelta) (model.HttpResponse, model.ScriptResult) {
+	req, err := withNatsSpecFiles(ctx, req)
+	if err != nil {
+		return model.HttpResponse{Error: err.Error()}, model.ScriptResult{}
+	}
 	if req.Nats.Mode != "subscribe" || req.Nats.OnMessage == "" {
 		return executeNats(ctx, req, nil), model.ScriptResult{}
 	}

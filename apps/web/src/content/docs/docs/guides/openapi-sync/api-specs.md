@@ -7,13 +7,13 @@ When your team writes the spec first and builds the server after it, the spec li
 
 ## Add specs from a Git repository
 
-1. In the sidebar, under **API specs**, click **+**.
+1. In the sidebar, open the **Specs** tab and click **+**.
 2. Keep **Git repository** selected, enter the repository address, such as `ssh://git@bitbucket.example.com/arch/contracts.git` or `https://github.com/team/contracts.git`, and click **Find specs**.
 3. Choose how versions are read with **Follow**: **Version**, **Tag** or **Branch**, and pick the branch or the tag. With **Tag**, Kurlo lists the specs in that tag.
 4. Tick the specs to add. Kurlo lists every OpenAPI 3.x and Swagger 2.0 file on the branch by its `info.title`, with its path, version and number of operations or webhooks. In a long list, type in **Filter by path or title**, and use **Clear all** or **Select all** for the specs shown. Files that other specs `$ref`, such as `shared/components.yaml`, are fetched with them and cannot be added on their own, even when they have an `openapi` header of their own. Files with neither operations nor webhooks are listed under **No operations** and are not ticked: add one to read its schemas in the reference. Kurlo creates no collection for a spec without operations, including one with webhooks only; its reference opens on the first webhook or on **Schemas**.
 5. Leave **Create a collection for each spec** ticked to get a request per operation, or clear it to only read the reference. Click **Add**.
 
-![The Add API specs dialog with a Bitbucket repository, Version selected and the specs found on main](../../../../../assets/screenshots/api-specs-add.png)
+![The Add specs dialog with a Bitbucket repository, Version selected and the specs found on main](../../../../../assets/screenshots/api-specs-add.png)
 
 To keep a file out of the list, such as a template for new APIs or an old proof of concept, point at it and click **Ignore**. Ignored files move to **Ignored** at the end of the list and are saved with the source in the workspace, so the whole team skips them. **Restore** brings one back. To change the list later, open the source and click **Add spec**; with nothing ticked, the button saves the list as **Save**.
 
@@ -34,9 +34,11 @@ Kurlo fetches the repository every 30 minutes while the app is open, and when yo
 - **A newer version.** `info.version` on the branch went up, or a newer tag appeared. The spec gets a dot in the sidebar and the source page offers **Review**.
 - **A contract that changed while its version did not.** The newest version on the branch changed its files, or files it `$ref`s, but `info.version` stayed the same. This usually means someone forgot to raise the version. Kurlo checks the branch even when the spec is pinned to an older version. **Mark as seen** hides the warning until the next change.
 
-Both changes appear as a yellow dot next to the spec in the sidebar and a note on the source page. Click the arrow next to a source or **API specs** to collapse it. The dot stays visible.
+Both changes appear as a yellow dot next to the spec in the sidebar and a note on the source page. Click the arrow next to a source to collapse it. The dot stays visible on the source and on the **Specs** tab.
 
-The sidebar names each spec by its `info.title`. When several specs from one source share a title, Kurlo adds the folder that tells them apart, such as **Profile API** `user-profile`. Hover over a spec to see its full path. The sidebar filter finds specs by path, name, version or source. Drag the line above **API specs** to resize the section. Kurlo remembers its height.
+The sidebar names each spec by its `info.title`. When several specs from one source share a title, Kurlo adds the folder that tells them apart, such as **Profile API** `user-profile`. Hover over a spec to see its full path. **Filter specs** above the tabs finds specs by path, name, version or source. The **Collections** tab has its own filter.
+
+The **•••** button of a source or spec, or a right-click on it, opens its actions: fetch, review a new version, create a collection, copy the path or remove it. Hover over a linked spec and click the collection icon to jump to its collection; the book icon on a collection takes you back to the spec. **•••** next to the tabs fetches every source at once and collapses or expands them all.
 
 <span id="specs-from-a-url-or-a-file"></span>
 
@@ -44,14 +46,14 @@ The sidebar names each spec by its `info.title`. When several specs from one sou
 
 A spec that is not in a repository you can read, such as a partner's API, can be added by URL or by file path. Choose **URL** or **File system** in the same dialog. For a file, click **Choose file…**, drop the file onto the dialog or type its path; **Name** suggests the spec's `info.title`.
 
-For a folder of specs, click **Choose folder…**, drop the folder onto the dialog or type its path. Kurlo searches the folder and its subfolders the same way it searches a repository: it lists every OpenAPI and Swagger file by its `info.title`, ticks the specs with operations, and shows files that other specs `$ref` as shared. Each spec you tick is added as a file of its own, so it reads the latest content and is checked for changes on its own. The folder is read once: to pick up a spec added to it later, open the dialog with the folder again. Specs that are already in API specs are marked **Already added**.
+For a folder of specs, click **Choose folder…**, drop the folder onto the dialog or type its path. Kurlo searches the folder and its subfolders the same way it searches a repository: it lists every OpenAPI and Swagger file by its `info.title`, ticks the specs with operations, and shows files that other specs `$ref` as shared. Each spec you tick is added as a file of its own, so it reads the latest content and is checked for changes on its own. The folder is read once: to pick up a spec added to it later, open the dialog with the folder again. Specs that are already in the workspace are marked **Already added**.
 
-![The Add API specs dialog listing the specs found in a local folder](../../../../../assets/screenshots/api-specs-add-folder.png)
+![The Add specs dialog listing the specs found in a local folder](../../../../../assets/screenshots/api-specs-add-folder.png)
 
 You can also drop an OpenAPI or Swagger file, or a folder of specs, from your file manager:
 
-- **Onto API specs** in the sidebar: the dialog opens with the file or folder filled in, so you decide which specs to add and whether to create collections.
-- **Anywhere else** in the window: Kurlo adds the spec and creates a collection linked to it at once. A file that is already in API specs opens its reference instead. These specs have no versions to pick: Kurlo reads the latest content. Files the spec `$ref`s are read too.
+- **Onto the list in the Specs tab** of the sidebar: the dialog opens with the file or folder filled in, so you decide which specs to add and whether to create collections.
+- **Anywhere else** in the window: Kurlo adds the spec and creates a collection linked to it at once. A file that is already in Specs opens its reference instead. These specs have no versions to pick: Kurlo reads the latest content. Files the spec `$ref`s are read too.
 
 A URL or a file path may use `{{variables}}` from the active environment.
 
@@ -76,7 +78,7 @@ The version menu in the header lets you read another version or branch without c
 
 ## Link a collection to a spec
 
-A collection created from a spec is linked to it already. To link an existing collection, open its settings, choose the **OpenAPI** tab, pick the spec under **Workspace API spec** and click **Link**. Requests are matched to operations by method and path, as with any [OpenAPI source](/docs/guides/openapi-sync/connect/).
+A collection created from a spec is linked to it already. To link an existing collection, open its settings, choose the **OpenAPI** tab, pick the spec under **Workspace spec** and click **Link**. Requests are matched to operations by method and path, as with any [OpenAPI source](/docs/guides/openapi-sync/connect/).
 
 ![The source page of a Git repository with a newer version of a spec and its pinned version](../../../../../assets/screenshots/api-specs-source.png)
 
@@ -84,14 +86,15 @@ A collection created from a spec is linked to it already. To link an existing co
 
 - The list of sources and specs is saved in `workspace.yml` under `apiSpecs`, and a linked collection has `openapi.spec`. Both go to Git with the workspace. The fields are in the [YAML format reference](/docs/reference/kurlo-yaml-format/workspace/#api-specs).
 - Kurlo keeps a partial copy of each repository in its own data folder, not in the workspace. Files over 1 MB are downloaded only when a spec needs them.
-- Spec search looks at the first 400 YAML and JSON files of a branch or a local folder and skips folders such as `node_modules`, `vendor`, `build` and those starting with a dot.
+- Spec search looks at the first 400 YAML and JSON files and 5,000 `.proto` files of a branch or a local folder and skips folders such as `node_modules`, `vendor`, `build` and those starting with a dot.
 - A `$ref` must stay inside the repository. A `$ref` to a URL is kept as it is and is not followed.
 - The version history covers the latest 1000 commits that touch the spec and the files it `$ref`s.
-- AsyncAPI files are listed but not added; [import them](/docs/guides/import-export/asyncapi/) instead.
+- `.proto` and AsyncAPI files from the same repository are described in [gRPC and AsyncAPI specs](/docs/guides/openapi-sync/proto-asyncapi/).
 - `kurlo openapi check` fetches the repository and compares the collection with the pinned version, so it works in CI too. See [OpenAPI sync in CI and teams](/docs/guides/openapi-sync/automation/).
 
 ## See also
 
+- [gRPC and AsyncAPI specs](/docs/guides/openapi-sync/proto-asyncapi/)
 - [Review OpenAPI changes](/docs/guides/openapi-sync/review/)
 - [Connect an OpenAPI spec](/docs/guides/openapi-sync/connect/)
 - [Git workspaces](/docs/guides/git-workspaces/)

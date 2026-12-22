@@ -673,7 +673,7 @@ test.describe('Starred requests', () => {
   }));
 
   for (const scale of [1, 1.5]) {
-    test(`keeps 40 starred requests in a ten-row list above the collections at ${scale}`, async ({ page }, testInfo) => {
+    test(`scrolls 40 starred requests together with the collections at ${scale}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1100, height: 900 });
       const requests = requestsFor(40);
       await installKurloBridge(page, '', 'browser/e2e', false, {
@@ -685,28 +685,18 @@ test.describe('Starred requests', () => {
       });
       await page.addInitScript(value => localStorage.setItem('kurlo.uiScale.v1', String(value)), scale);
       await page.goto('/');
-      const head = page.getByRole('button', { name: 'Starred 40' });
-      await expect(head).toHaveAttribute('aria-expanded', 'true');
-      const list = page.locator('.starred-list');
-      const collectionsHead = page.locator('.collections-head').filter({ hasText: 'Collections' });
-
-      const geometry = await list.evaluate(node => {
-        const row = node.querySelector('.collection-request-wrap')!.getBoundingClientRect().height;
-        return { rows: Math.round(node.clientHeight / row), scrolls: node.scrollHeight > node.clientHeight };
-      });
-      expect(geometry.rows).toBe(10);
-      expect(geometry.scrolls).toBe(true);
-      await expect.poll(() => list.locator('.collection-request-wrap').count()).toBe(40);
-      const listBottom = await list.evaluate(node => node.getBoundingClientRect().bottom);
-      const headTop = await collectionsHead.evaluate(node => node.getBoundingClientRect().top);
-      expect(headTop).toBeGreaterThanOrEqual(listBottom - 1);
-
+      await expect(page.getByRole('button', { name: 'Starred 40' })).toHaveAttribute('aria-expanded', 'true');
+      const list = page.locator('.collection-list');
+      const tabs = page.getByRole('tablist', { name: 'Sidebar tree' });
+      const tabsTop = (await tabs.boundingBox())!.y;
+      const last = list.locator('.starred-row').filter({ hasText: 'Order 40' });
       await list.hover();
-      for (let step = 0; step < 4; step += 1) await page.mouse.wheel(0, 3000);
-      await expect.poll(() => list.evaluate(node => Math.ceil(node.scrollTop + node.clientHeight) >= node.scrollHeight)).toBe(true);
-      const last = list.locator('.collection-request-wrap').filter({ hasText: 'Order 40' });
-      await expect(last).toBeVisible();
-      expect(await collectionsHead.evaluate(node => node.getBoundingClientRect().top)).toBe(headTop);
+      await expect.poll(async () => {
+        if (await last.count() && await last.evaluate(node => { const box = node.getBoundingClientRect(); const view = node.closest('.collection-list')!.getBoundingClientRect(); return box.bottom <= view.bottom && box.top >= view.top; })) return true;
+        await page.mouse.wheel(0, 200);
+        return false;
+      }).toBe(true);
+      expect((await tabs.boundingBox())!.y).toBe(tabsTop);
 
       await last.hover();
       await last.getByRole('button', { name: 'Request menu' }).click();
@@ -721,11 +711,10 @@ test.describe('Starred requests', () => {
       await reviewShot(page, { path: join(tmpdir(), `kurlo-starred-40-${scale}-${testInfo.project.name}.png`), animations: 'disabled' });
 
       await menu.getByRole('button', { name: 'Unstar' }).click();
-      await expect(page.getByRole('button', { name: 'Starred 39' })).toBeVisible();
       await expect.poll(() => page.evaluate(() => (window.__kurloE2E.store as { starredRequestIds?: string[] }).starredRequestIds?.length)).toBe(39);
-
+      await list.evaluate(node => { node.scrollTop = 0; });
       await page.getByRole('button', { name: 'Starred 39' }).click();
-      await expect(list).toHaveCount(0);
+      await expect(list.locator('.starred-row')).toHaveCount(0);
       expect(await page.evaluate(() => localStorage.getItem('kurlo.sidebar.starredCollapsed.v1'))).toBe('1');
     });
   }
@@ -739,7 +728,7 @@ test.describe('Starred requests', () => {
     });
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Starred 1' })).toBeVisible();
-    await expect(page.locator('.starred-list')).toContainText('Order 2');
+    await expect(page.locator('.starred-row')).toContainText('Order 2');
 
     await page.locator('.collection-list .collection-request-wrap').filter({ hasText: 'Order 3' }).getByRole('button', { name: 'Star request' }).click();
     await expect(page.getByRole('button', { name: 'Starred 2' })).toBeVisible();

@@ -260,3 +260,15 @@ func messageAt(file protoreflect.FileDescriptor, index []int) (protoreflect.Mess
 	}
 	return found, nil
 }
+
+func ProtobufExample(descriptor protoreflect.MessageDescriptor) (string, error) {
+	value := dynamicpb.NewMessage(descriptor)
+	fillProtobufExample(value, map[protoreflect.FullName]bool{})
+	encoded, err := protojson.MarshalOptions{EmitDefaultValues: true}.Marshal(value)
+	if err != nil {
+		return "", protobufError(err)
+	}
+	var compact bytes.Buffer
+	err = json.Compact(&compact, encoded)
+	return compact.String(), err
+}

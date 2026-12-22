@@ -127,6 +127,8 @@ export function DescribeKafkaSchema(arg1:model.HttpRequest,arg2:boolean):Promise
 
 export function DescribeKafkaSchemaFile(arg1:string,arg2:string):Promise<kafkaschema.Details>;
 
+export function DescribeSpecSchema(arg1:string,arg2:string,arg3:string,arg4:Record<string, model.SpecSource>):Promise<kafkaschema.Details>;
+
 export function DiagnosticsReport():Promise<string>;
 
 export function DiscoverLocalAiServers():Promise<model.AiLocalDiscovery>;
@@ -257,7 +259,7 @@ export function GrpcStreamSend(arg1:string,arg2:string):Promise<model.GrpcStream
 
 export function InspectAPISpecFolder(arg1:string):Promise<api.APISpecFolderInfo>;
 
-export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.APISpecRepoInfo>;
+export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:string,arg4:boolean,arg5:Array<string>):Promise<api.APISpecRepoInfo>;
 
 export function InspectAmqp(arg1:model.HttpRequest):Promise<model.AmqpBroker>;
 
@@ -377,7 +379,7 @@ export function Quit():Promise<void>;
 
 export function ReadAPISpec(arg1:api.APISpecLocation):Promise<api.APISpecReadResult>;
 
-export function ReadAPISpecFile(arg1:string):Promise<api.APISpecReadResult>;
+export function ReadAPISpecFile(arg1:string,arg2:Array<string>):Promise<api.APISpecReadResult>;
 
 export function ReadCollectionTextFiles(arg1:string):Promise<api.CollectionTextFilesResult>;
 
@@ -388,6 +390,8 @@ export function ReadNatsContext(arg1:string):Promise<model.NatsContextSettings>;
 export function ReadOpenAPIBaseSpec(arg1:string):Promise<api.OpenAPISpecFileResult>;
 
 export function ReadOpenAPISourceFile(arg1:string):Promise<api.OpenAPISpecFileResult>;
+
+export function ReadProtoSpecText(arg1:string,arg2:string):Promise<api.APISpecReadResult>;
 
 export function ReadProxyResponseFile(arg1:string):Promise<string>;
 

@@ -5,8 +5,8 @@
   import { buildApiReference, filterReferenceOperations, operationDetail, operationTitle, referenceCoverage, schemaDetail, schemaUsage, type ApiReferenceModel, type RefOperation } from '../apiReference';
   import { untrack } from 'svelte';
   import { apiReferenceViews } from '../workspaceViewState';
-  import { apiSpecFollow, apiSpecSourceLabel } from '../apiSpecs';
-  import { methodColor } from '../utils';
+  import { apiSpecFollow, apiSpecIsCallable, apiSpecSourceLabel, apiSpecVersionText } from '../apiSpecs';
+  import { methodColor, requestKindFor } from '../utils';
   import { floatingMenu } from '../floatingMenu';
   import ApiSchemaTable from './ApiSchemaTable.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
@@ -16,6 +16,7 @@
   import Chevron from './Chevron.svelte';
   import VirtualList from './VirtualList.svelte';
   import PaneResizer from './PaneResizer.svelte';
+  import RequestTypeIcon from './RequestTypeIcon.svelte';
 
   let { view }: { view: Extract<ApiSpecView, { kind: 'reference' }> } = $props();
 
@@ -130,7 +131,7 @@
         readCommit = '';
         warnings = [];
       } else {
-        throw new Error('Pick an API spec in the sidebar.');
+        throw new Error('Pick a spec in the sidebar.');
       }
       rawSpec = parsed;
       model = buildApiReference(parsed);
@@ -174,9 +175,22 @@
   });
   const schemaRows = $derived(filteredSchemas.map(name => ({ key: name, height: 28 })));
   let versionFilter = $state('');
-  const shownVersions = $derived(versionFilter.trim() ? versions.filter(version => version.version.toLowerCase().includes(versionFilter.trim().toLowerCase())) : versions);
+  const shownVersions = $derived(versionFilter.trim() ? versions.filter(version => `${version.version} ${version.note ?? ''}`.toLowerCase().includes(versionFilter.trim().toLowerCase())) : versions);
   const requestsForCurrent = $derived(current ? coverage.get(current.key) ?? [] : []);
   const title = $derived(model?.title || spec?.name || collection?.name || 'API reference');
+
+  const callable = $derived(apiSpecIsCallable(rawSpec));
+
+  function shown(version: string) {
+    return apiSpecVersionText(spec, version);
+  }
+
+  function operationColor(operation: RefOperation) {
+    if (operation.webhook) return 'method-sse';
+    if (model?.kind === 'proto') return 'method-grpc';
+    if (model?.kind === 'asyncapi') return operation.method === 'SEND' ? 'method-sse' : 'method-kafka';
+    return methodColor(operation.method);
+  }
 
   function selectOperation(operation: RefOperation) {
     vm.setApiReferenceView({ operation: operation.key, tab: 'operations' });
@@ -217,6 +231,7 @@
     const parts = [];
     if (version.version === pinned) parts.push('pinned');
     if (version.latest) parts.push(pickerTab === 'branches' ? 'current' : 'newest');
+    if (version.note) parts.push(version.note);
     if (version.date) parts.push(new Date(version.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
     return parts.join(' · ');
   }
@@ -241,14 +256,14 @@
   <PaneResizer bind:value={asideWidth} bind:resizing={asideResizing} min={14} max={40} side="end" label={label} storageKey={asideWidthKey} />
 {/snippet}
 
-<div class="apiref" aria-label="API reference">
+<div class="apiref" class:apiref-wide-methods={model !== null && model.kind !== 'openapi'} aria-label="API reference">
   <header class="apiref-head">
     <h1 class="apiref-title">{title}</h1>
-    {#if model?.formatVersion}<span class="apiref-chip">{model.formatVersion.startsWith('2') ? 'Swagger' : 'OpenAPI'} {model.formatVersion}</span>{/if}
+    {#if model?.formatVersion}<span class="apiref-chip">{model.kind === 'proto' ? 'gRPC' : model.kind === 'asyncapi' ? 'AsyncAPI' : model.formatVersion.startsWith('2') ? 'Swagger' : 'OpenAPI'} {model.formatVersion}</span>{/if}
     {#if spec && source?.git}
       <div class="apiref-version-wrap">
         <button class="btn btn-secondary btn-sm apiref-version" type="button" aria-haspopup="listbox" aria-expanded={pickerOpen} aria-label="Version" onclick={openPicker}>
-          <span class="apiref-mono">{chipLabel()}</span><Chevron />
+          <span class="apiref-mono">{shown(chipLabel())}</span><Chevron />
         </button>
         {#if pickerOpen}
           <div class="menu apiref-picker" role="dialog" aria-label="Choose a version" use:floatingMenu>
@@ -267,7 +282,7 @@
               <div class="apiref-picker-list" role="listbox" aria-label={pickerTab === 'branches' ? 'Branches' : 'Versions'}>
                 {#each shownVersions as version (version.version + version.commit)}
                   <button class="menu-item apiref-picker-item" role="option" aria-selected={pickerTab === 'branches' ? version.latest === true : (view.version || pinned) === version.version} type="button" onclick={() => pickVersion(version)}>
-                    <span class="apiref-mono">{version.version}</span>
+                    <span class="apiref-mono">{shown(version.version)}</span>
                     <span class="apiref-picker-meta">{versionNote(version)}</span>
                   </button>
                 {/each}
@@ -275,6 +290,7 @@
             {/if}
             <div class="apiref-picker-note">
               {#if pickerTab === 'branches'}Switching the branch changes it for every spec of {source.name}.
+              {:else if follow === 'version' && spec.kind === 'proto'}Commits that changed {spec.path} or its imports on {source.branch || 'the default branch'}.
               {:else if follow === 'version'}From <code>info.version</code> in the history of {spec.path} on {source.branch || 'the default branch'}.
               {:else}Git tags of {source.name}.{/if}
             </div>
@@ -297,16 +313,16 @@
 
   {#if spec && viewingOther}
     <div class="apiref-banner" data-kind="info" role="status">
-      <span>You are reading {view.version}. The workspace is pinned to {pinned || 'the newest version'}.</span>
-      <button class="btn btn-secondary btn-sm" type="button" onclick={() => vm.setApiReferenceView({ version: '' })}>Back to {pinned || 'pinned'}</button>
-      <button class="btn btn-primary btn-sm" type="button" onclick={() => spec && vm.pinApiSpecVersion(spec.id, view.version)} disabled={vm.workspaceBlocked}>Pin {view.version}</button>
+      <span>You are reading {shown(view.version)}. The workspace is pinned to {shown(pinned) || 'the newest version'}.</span>
+      <button class="btn btn-secondary btn-sm" type="button" onclick={() => vm.setApiReferenceView({ version: '' })}>Back to {shown(pinned) || 'pinned'}</button>
+      <button class="btn btn-primary btn-sm" type="button" onclick={() => spec && vm.pinApiSpecVersion(spec.id, view.version)} disabled={vm.workspaceBlocked}>Pin {shown(view.version)}</button>
     </div>
   {/if}
   {#if spec && !viewingOther && status?.newer}
     <div class="apiref-banner" data-kind="warning" role="status">
-      <span>{status.newer} is available on {source?.branch || 'the default branch'}. {linkedCollections.length ? 'The collection stays on ' + (pinned || readVersion) + ' until you review.' : ''}</span>
-      <button class="btn btn-secondary btn-sm" type="button" onclick={() => status && vm.setApiReferenceView({ version: status.newer })}>Read {status.newer}</button>
-      <button class="btn btn-primary btn-sm" type="button" onclick={() => spec && status && vm.pinApiSpecVersion(spec.id, status.newer)} disabled={vm.workspaceBlocked}>Review {status.newer}</button>
+      <span>{shown(status.newer)} is available on {source?.branch || 'the default branch'}. {linkedCollections.length ? 'The collection stays on ' + shown(pinned || readVersion) + ' until you review.' : ''}</span>
+      <button class="btn btn-secondary btn-sm" type="button" onclick={() => status && vm.setApiReferenceView({ version: status.newer })}>Read {shown(status.newer)}</button>
+      <button class="btn btn-primary btn-sm" type="button" onclick={() => spec && status && vm.reviewApiSpecVersion(spec.id, status.newer)} disabled={vm.workspaceBlocked}>Review {shown(status.newer)}</button>
     </div>
   {/if}
   {#if spec && status?.silent}
@@ -339,7 +355,7 @@
                 {:else if item.operation}
                   {@const operation = item.operation}
                   <button class="apiref-op" class:active={view.operation === operation.key} class:deprecated={operation.deprecated} type="button" onclick={() => selectOperation(operation)} aria-current={view.operation === operation.key ? 'true' : undefined}>
-                    <span class="collection-method {operation.webhook ? 'method-sse' : methodColor(operation.method)}">{operation.webhook ? 'EVENT' : operation.method}</span>
+                    <span class="collection-method {operationColor(operation)}">{operation.webhook ? 'EVENT' : operation.method}</span>
                     <span class="apiref-op-name">{operation.webhook ? operation.path : operationTitle(operation)}</span>
                     {#if coverageCollection && !operation.webhook}
                       <span class="apiref-cover" class:covered={coverage.has(operation.key)} role="img" aria-label={coverage.has(operation.key) ? 'Has a request' : 'No request yet'}></span>
@@ -361,14 +377,15 @@
               <h2 class="apiref-op-title">{operationTitle(current)}{#if current.deprecated}<span class="apiref-flag">deprecated</span>{/if}</h2>
               <div class="apiref-endpoint-row">
                 <div class="apiref-endpoint">
-                  <span class="collection-method {current.webhook ? 'method-sse' : methodColor(current.method)}">{current.webhook ? 'EVENT' : current.method}</span>
+                  <span class="collection-method {operationColor(current)}">{current.webhook ? 'EVENT' : current.method}</span>
                   {#if !current.webhook && model.servers[0]}<span class="apiref-muted apiref-mono apiref-server">{model.servers[0]}</span>{/if}
                   <span class="apiref-mono apiref-path">{current.path}</span>
                 </div>
-                {#if !current.webhook}
+                {#if !current.webhook && callable}
                   <button class="btn btn-primary apiref-try" type="button" onclick={() => current && tryIt(current)} disabled={vm.workspaceBlocked}>Try it</button>
                 {/if}
               </div>
+              {#if current.note}<p class="apiref-muted apiref-note">{current.note}</p>{/if}
               {#if current.operationId}<div class="apiref-muted apiref-mono">operationId: {current.operationId}</div>{/if}
               {#if current.description}<div class="apiref-description"><Markdown source={current.description} /></div>{/if}
               {#if current.security.length}<div class="apiref-muted">Auth: {current.security.join(', ')}</div>{/if}
@@ -393,6 +410,24 @@
                   {/each}
                 </section>
               {/if}
+            {/each}
+            {#each current.sections as section, index (index)}
+              <section class="apiref-section" aria-label={section.title}>
+                <h3 class="apiref-section-title apiref-section-named">{section.title}</h3>
+                {#if section.description}<p class="apiref-muted">{section.description}</p>{/if}
+                {#each section.contents as content (content.mediaType)}
+                  <div class="apiref-media">{#if model.kind !== 'proto'}<span class="apiref-mono">{content.mediaType}</span>{/if}{#if content.schemaName && content.schemaName !== 'any'}<span class="apiref-muted apiref-mono">{content.schemaName}</span>{/if}</div>
+                  <ApiSchemaTable rows={content.rows} onSchema={openSchema} label={`${section.title} fields`} />
+                  {#if !content.rows.length && !content.example}<p class="apiref-muted">No fields.</p>{/if}
+                  {#if content.example && (model.kind !== 'proto' || content.rows.length)}<pre class="apiref-example">{content.example}</pre>{/if}
+                {/each}
+                {#if section.headers.length}
+                  <div class="apiref-media"><span class="apiref-muted">Headers</span></div>
+                  {#each section.headers as header (header.name)}
+                    <div class="apiref-param"><div class="apiref-schema-name"><span class="apiref-mono">{header.name}</span></div><div class="apiref-schema-detail"><span class="apiref-type apiref-mono">{header.type}</span>{#if header.description}<span class="apiref-schema-description">{header.description}</span>{/if}</div></div>
+                  {/each}
+                {/if}
+              </section>
             {/each}
             {#if current.requestBody}
               <section class="apiref-section" aria-label="Request body">
@@ -442,7 +477,7 @@
                 {#if requestsForCurrent.length}
                   {#each requestsForCurrent as request (request.id)}
                     <button class="btn btn-ghost apiref-request" type="button" onclick={() => vm.switchRequest(request.id)}>
-                      <span class="collection-method {methodColor(request.method)}">{request.method}</span>{request.name}
+                      {#if model.kind === 'openapi'}<span class="collection-method {methodColor(request.method)}">{request.method}</span>{:else}<RequestTypeIcon kind={requestKindFor(request)} />{/if}{request.name}
                     </button>
                   {/each}
                 {:else}
@@ -456,15 +491,17 @@
               <div class="apiref-card-title">Collection</div>
               {#if linkedCollections.length}
                 {#each linkedCollections as linked (linked.id)}
-                  <button class="btn btn-ghost apiref-request" type="button" onclick={() => vm.openOpenApiSettings(linked.id)}><MenuIcon name="collection" />{linked.name}</button>
+                  <button class="btn btn-ghost apiref-request" type="button" onclick={() => linked.openapi?.spec === spec?.id ? vm.openOpenApiSettings(linked.id) : vm.openCollectionSettings(linked.id)}><MenuIcon name="collection" />{linked.name}</button>
                 {/each}
+              {:else if model.operations.length && !callable}
+                <p class="apiref-muted">Kurlo has no requests for this protocol, so the spec is here to read.</p>
               {:else if model.operations.length}
                 <p class="apiref-muted">No collection uses this spec yet.</p>
                 <button class="btn btn-secondary" type="button" onclick={() => spec && vm.createCollectionFromApiSpec(spec.id)} disabled={vm.workspaceBlocked}>Create collection from spec</button>
               {:else}
                 <p class="apiref-muted">This spec has no operations, so it gets no collection.</p>
               {/if}
-              {#if readCommit}<p class="apiref-muted apiref-mono">{readVersion ? `${readVersion} · ` : ''}{readCommit.slice(0, 8)}</p>{/if}
+              {#if readCommit}<p class="apiref-muted apiref-mono">{readVersion && !readCommit.startsWith(readVersion) ? `${readVersion} · ` : ''}{readCommit.slice(0, 8)}</p>{/if}
             </div>
           {/if}
         </aside>
@@ -520,7 +557,7 @@
                   {@const operation = allOperations.find(item => item.key === key)}
                   {#if operation}
                     <button class="btn btn-ghost apiref-request" type="button" onclick={() => selectOperation(operation)}>
-                      <span class="collection-method {operation.webhook ? 'method-sse' : methodColor(operation.method)}">{operation.webhook ? 'EVENT' : operation.method}</span>{operation.path}
+                      <span class="collection-method {operationColor(operation)}">{operation.webhook ? 'EVENT' : operation.method}</span>{model?.kind === 'openapi' ? operation.path : operationTitle(operation)}
                     </button>
                   {/if}
                 {/each}

@@ -30,7 +30,7 @@ Right-click (or click the `⋯` button on hover) on any request to reveal:
 
 ## Reordering requests
 
-Open **⋯** next to **Collections**. Under **Sort requests**, choose how requests appear at the collection root and inside each folder. **Manual** is the default and shows the saved order. **By name** lists requests alphabetically within each group. Kurlo remembers your choice across workspaces and restarts on this device. The Collection Runner uses the saved order in either view.
+Open **•••** next to the **Collections** and **Specs** tabs. Under **Sort requests**, choose how requests appear at the collection root and inside each folder. **Manual** is the default and shows the saved order. **By name** lists requests alphabetically within each group. Kurlo remembers your choice across workspaces and restarts on this device. The Collection Runner uses the saved order in either view.
 
 To change the saved order, choose **Manual** and clear the sidebar search. Hover a request to reveal its `⋮⋮` handle, then drag it onto the top or bottom half of another request in the same folder or at the collection root. A line shows where it will land. Kurlo saves this order in `collection.yml`.
 

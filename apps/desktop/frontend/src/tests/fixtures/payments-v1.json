@@ -1,0 +1,179 @@
+{
+  "protobuf": "proto3",
+  "info": {
+    "title": "payments.v1.Payments"
+  },
+  "package": "payments.v1",
+  "services": [
+    {
+      "name": "Payments",
+      "fullName": "payments.v1.Payments",
+      "description": "Moves money between accounts.",
+      "methods": [
+        {
+          "name": "Create",
+          "fullName": "payments.v1.Payments/Create",
+          "description": "Creates a payment. The amount is reserved at once.",
+          "input": {
+            "$ref": "#/components/schemas/payments.v1.CreateRequest"
+          },
+          "output": {
+            "$ref": "#/components/schemas/payments.v1.Payment"
+          }
+        },
+        {
+          "name": "Cancel",
+          "fullName": "payments.v1.Payments/Cancel",
+          "description": "Cancels a payment that is not captured yet.",
+          "input": {
+            "$ref": "#/components/schemas/payments.v1.CancelRequest"
+          },
+          "output": {
+            "$ref": "#/components/schemas/payments.v1.Payment"
+          }
+        },
+        {
+          "name": "Watch",
+          "fullName": "payments.v1.Payments/Watch",
+          "description": "Streams every change of a payment.",
+          "serverStreaming": true,
+          "input": {
+            "$ref": "#/components/schemas/payments.v1.WatchRequest"
+          },
+          "output": {
+            "$ref": "#/components/schemas/payments.v1.Payment"
+          }
+        }
+      ]
+    }
+  ],
+  "messages": [
+    "payments.v1.CreateRequest",
+    "payments.v1.CancelRequest",
+    "payments.v1.WatchRequest",
+    "payments.v1.Payment"
+  ],
+  "components": {
+    "schemas": {
+      "payments.v1.CreateRequest": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "Account to charge.",
+            "x-proto-number": 1,
+            "x-proto-name": "account_id"
+          },
+          "amount": {
+            "type": "string",
+            "format": "int64",
+            "x-proto-number": 2
+          },
+          "card": {
+            "type": "string",
+            "x-proto-number": 3,
+            "x-proto-oneof": "target"
+          },
+          "iban": {
+            "type": "string",
+            "x-proto-number": 4,
+            "x-proto-oneof": "target"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "x-proto-number": 5
+          }
+        },
+        "example": {
+          "accountId": "",
+          "amount": "0",
+          "card": "",
+          "labels": {
+            "": ""
+          }
+        }
+      },
+      "payments.v1.Payment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-proto-number": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/payments.v1.Status",
+            "x-proto-number": 2
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "x-proto-number": 3,
+            "x-proto-name": "created_at"
+          },
+          "total": {
+            "$ref": "#/components/schemas/common.v1.Money",
+            "x-proto-number": 4
+          }
+        },
+        "example": {
+          "id": "",
+          "status": "STATUS_UNSPECIFIED",
+          "createdAt": "1970-01-01T00:00:00Z",
+          "total": {
+            "currency": "",
+            "units": "0"
+          }
+        }
+      },
+      "payments.v1.CancelRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-proto-number": 1
+          }
+        },
+        "example": {
+          "id": ""
+        }
+      },
+      "payments.v1.WatchRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-proto-number": 1
+          }
+        },
+        "example": {
+          "id": ""
+        }
+      },
+      "payments.v1.Status": {
+        "type": "string",
+        "enum": [
+          "STATUS_UNSPECIFIED",
+          "STATUS_RESERVED",
+          "STATUS_CAPTURED"
+        ]
+      },
+      "common.v1.Money": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "x-proto-number": 1
+          },
+          "units": {
+            "type": "string",
+            "format": "int64",
+            "x-proto-number": 2
+          }
+        }
+      }
+    }
+  }
+}

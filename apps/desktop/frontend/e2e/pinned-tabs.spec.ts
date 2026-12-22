@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { openRecentlyDeleted } from './support/actions';
 import { installKurloBridge } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
 
@@ -229,7 +230,7 @@ test('pinned tabs restore their positions when a collection is removed and resto
   await page.locator('.undo-toast').getByRole('button', { name: 'Dismiss' }).click();
   await page.getByLabel('Workspace switcher').click();
   await page.locator('.workspace-menu-select').filter({ hasText: 'Commerce' }).click();
-  await page.getByRole('button', { name: 'Recently deleted', exact: true }).click();
+  await openRecentlyDeleted(page);
   await page.getByRole('menuitem', { name: 'Restore collection Shop API' }).click();
   await expect(pins(page)).toHaveText(['Profile', 'Refresh']);
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.store.openIds?.slice(0, 2))).toEqual(['tab-2', 'tab-1']);

@@ -8,7 +8,8 @@
   import StopMatchFields from './StopMatchFields.svelte';
   import Select from './Select.svelte';
   import VariableInput from './VariableInput.svelte';
-  import FilePathField from './FilePathField.svelte';
+  import SchemaPathField from './SchemaPathField.svelte';
+  import { specReferenceId } from '../apiSpecs';
   import ClientCertSetting from './ClientCertSetting.svelte';
   import SchemaRegistryRequestSetting from './SchemaRegistryRequestSetting.svelte';
   import Chevron from './Chevron.svelte';
@@ -95,7 +96,7 @@
   function linkTopicSchema(topic: KafkaTopic, path: string) {
     if (topic.schemaPath !== path) topic.schemaMessage = '';
     topic.schemaPath = path;
-    if (/\.proto$/i.test(path.trim())) expanded = topic.name;
+    if (/\.proto$/i.test(path.trim()) || specReferenceId(path)) expanded = topic.name;
   }
   function addTopic() {
     const name = newTopic.trim();
@@ -173,7 +174,7 @@
               <button class="kafka-topic-name" type="button" aria-expanded={expanded === topic.name} aria-label={'Partitions and offsets for ' + topic.name} onclick={() => expanded = expanded === topic.name ? '' : topic.name}>
                 <Chevron direction="right" open={expanded === topic.name} /><span>{topic.name}</span>{#if topic.partitions || topic.startOffset || topic.endOffset || topic.keySchemaPath}<span class="topic-bounds-dot" aria-hidden="true"></span>{/if}
               </button>
-              <FilePathField variant="cell" value={topic.schemaPath ?? ''} onchange={value => linkTopicSchema(topic, value)} ariaLabel={'Schema for ' + topic.name} dialogTitle="Choose an AsyncAPI, JSON Schema, Avro or Protobuf file" placeholder="Link schema" suggestions={vm.variableSuggestions} />
+              <SchemaPathField kinds={['asyncapi', 'proto']} value={topic.schemaPath ?? ''} onchange={value => linkTopicSchema(topic, value)} ariaLabel={'Schema for ' + topic.name} dialogTitle="Choose an AsyncAPI, JSON Schema, Avro or Protobuf file" placeholder="Link schema" suggestions={vm.variableSuggestions} />
               <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label={'Remove ' + topic.name} onclick={() => toggle(topic.name)}><AddCloseIcon /></button>
             </div>
             {#if expanded === topic.name}
@@ -182,9 +183,9 @@
                 <label><span>Start offset</span><input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md" placeholder="From “Start from”" bind:value={topic.startOffset} /></label>
                 <label><span>End offset (exclusive)</span><input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md" placeholder="Unbounded" bind:value={topic.endOffset} /></label>
                 {#if isSchemaFile(topic.schemaPath)}
-                  <KafkaMessageType label="Message type" path={topic.schemaPath ?? ''} value={topic.schemaMessage ?? ''} onchange={value => topic.schemaMessage = value} />
+                  <KafkaMessageType label="Message type" path={topic.schemaPath ?? ''} topic={topic.name} value={topic.schemaMessage ?? ''} onchange={value => topic.schemaMessage = value} />
                 {/if}
-                <div class="bounds-field"><span>Key schema</span><FilePathField variant="cell" value={topic.keySchemaPath ?? ''} onchange={value => { topic.keySchemaPath = value; topic.keySchemaMessage = ''; }} ariaLabel={'Key schema for ' + topic.name} dialogTitle="Choose an Avro or Protobuf file" placeholder="Link .avsc or .proto" suggestions={vm.variableSuggestions} /></div>
+                <div class="bounds-field"><span>Key schema</span><SchemaPathField kinds={['proto']} value={topic.keySchemaPath ?? ''} onchange={value => { topic.keySchemaPath = value; topic.keySchemaMessage = ''; }} ariaLabel={'Key schema for ' + topic.name} dialogTitle="Choose an Avro or Protobuf file" placeholder="Link .avsc or .proto" suggestions={vm.variableSuggestions} /></div>
                 {#if isSchemaFile(topic.keySchemaPath)}
                   <KafkaMessageType label="Key type" path={topic.keySchemaPath ?? ''} value={topic.keySchemaMessage ?? ''} onchange={value => topic.keySchemaMessage = value} />
                 {/if}
@@ -242,7 +243,7 @@
         {/key}
         {#if !isRegistryFormat(vm.kafka.format)}
           <span class="schema-label">Schema</span>
-          <FilePathField variant="cell" bind:value={vm.kafka.schemaPath} ariaLabel="Message schema" dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
+          <SchemaPathField kinds={['asyncapi']} bind:value={vm.kafka.schemaPath} ariaLabel="Message schema" dialogTitle="Choose AsyncAPI or JSON Schema" placeholder="Link schema" suggestions={vm.variableSuggestions} />
         {/if}
       </div>
     </div>

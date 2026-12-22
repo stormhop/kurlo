@@ -1,9 +1,10 @@
 <script lang="ts">
   import { editorVm } from '../stores/editorVm';
   import { resolveFilePathTemplate } from '../filePathField';
+  import { describeSchemaFile } from '../schemaFile';
   import Select from './Select.svelte';
 
-  let { label, path, value, onchange }: { label: string; path: string; value: string; onchange: (value: string) => void } = $props();
+  let { label, path, value, topic = '', onchange }: { label: string; path: string; topic?: string; value: string; onchange: (value: string) => void } = $props();
 
   const vm = editorVm();
 
@@ -19,10 +20,10 @@
     let current = true;
     messages = [];
     error = '';
-    const describe = window.go?.api?.App?.DescribeKafkaSchemaFile;
-    if (resolved.unresolved || !describe) return;
+    const address = resolveFilePathTemplate(topic, vm.variableSuggestions).path;
+    if (resolved.unresolved) return;
     const timer = setTimeout(() => {
-      describe(resolved.path, '').then(
+      describeSchemaFile(resolved.path, '', address).then(
         details => { if (current) messages = details.messages ?? []; },
         cause => { if (current) error = String(cause).replace(/^Error: /, ''); },
       );

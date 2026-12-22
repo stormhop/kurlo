@@ -1,0 +1,19 @@
+syntax = "proto3";
+package google.type;
+option cc_enable_arenas = true;
+option go_package = "google.golang.org/genproto/googleapis/type/phone_number;phone_number";
+option java_multiple_files = true;
+option java_outer_classname = "PhoneNumberProto";
+option java_package = "com.google.type";
+option objc_class_prefix = "GTP";
+message PhoneNumber {
+  oneof kind {
+    string e164_number = 1;
+    ShortCode short_code = 2;
+  }
+  string extension = 3;
+  message ShortCode {
+    string region_code = 1;
+    string number = 2;
+  }
+}

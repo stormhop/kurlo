@@ -506,7 +506,8 @@
   function apiSpecTabTitle() {
     const view = apiSpecVm.apiSpecView;
     if (!view) return '';
-    if (view.kind === 'source') return apiSpecVm.apiSpecSourceById(view.sourceId)?.name ?? 'API specs';
+    if (view.kind === 'source') return apiSpecVm.apiSpecSourceById(view.sourceId)?.name ?? 'Specs';
+    if (view.kind === 'review') return `${apiSpecVm.apiSpecById(view.specId)?.name ?? 'Spec'} · Review`;
     const name = view.specId ? apiSpecVm.apiSpecById(view.specId)?.name : apiSpecVm.collections.find(collection => collection.id === view.collectionId)?.name;
     return `${name ?? 'API'} · Reference`;
   }
@@ -677,7 +678,7 @@
                     {/if}
                   </span>
                   <span>{workspace.name}</span>
-                  <small>{workspace.isInvalid ? 'Fix workspace.yml first' : `${workspaceCollectionCountFor(workspace.id)} collections · ${workspaceRequestCountFor(workspace.id)} requests${workspace.apiSpecs?.specs.length ? ` · ${workspace.apiSpecs.specs.length} API spec${workspace.apiSpecs.specs.length === 1 ? '' : 's'}` : ''}`}</small>
+                  <small>{workspace.isInvalid ? 'Fix workspace.yml first' : `${workspaceCollectionCountFor(workspace.id)} collections · ${workspaceRequestCountFor(workspace.id)} requests${workspace.apiSpecs?.specs.length ? ` · ${workspace.apiSpecs.specs.length} spec${workspace.apiSpecs.specs.length === 1 ? '' : 's'}` : ''}`}</small>
                 </button>
                 {#if workspaces.length >= 2}
                   <button class="btn btn-ghost btn-danger btn-icon workspace-delete-btn" type="button" onclick={(event) => { event.stopPropagation(); deleteWorkspace(workspace.id); }} aria-label="Delete workspace" disabled={workspaceBlocked || workspace.isInvalid}>
@@ -798,7 +799,7 @@
             <MenuIcon name="docs" />
             <span class="tab-title">{apiSpecTabTitle()}</span>
           </button>
-          <button class="tab-close" type="button" onclick={() => apiSpecVm.closeApiSpecView()} aria-label="Close API spec tab"><AddCloseIcon /></button>
+          <button class="tab-close" type="button" onclick={() => apiSpecVm.closeApiSpecView()} aria-label="Close spec tab"><AddCloseIcon /></button>
         </div>
       {/if}
       {#if agentTabOpen}

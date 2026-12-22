@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  apiSpecAttention,
   apiSpecFileEntries,
+  apiSpecGroupAttention,
   apiSpecForFile,
   apiSpecCandidateGroup,
   apiSpecHasOperations,
@@ -178,7 +180,10 @@ describe('API spec names and candidates', () => {
     expect(apiSpecCandidateGroup({ ...base, kind: 'swagger' })).toBe('empty');
     expect(apiSpecCandidateGroup({ ...base, error: 'broken $ref' })).toBe('spec');
     expect(apiSpecCandidateGroup({ ...base, kind: 'shared', referencedBy: 1 })).toBe('other');
-    expect(apiSpecCandidateGroup({ ...base, kind: 'asyncapi' })).toBe('other');
+    expect(apiSpecCandidateGroup({ ...base, kind: 'asyncapi' })).toBe('empty');
+    expect(apiSpecCandidateGroup({ ...base, kind: 'asyncapi', operations: 1 })).toBe('spec');
+    expect(apiSpecCandidateGroup({ ...base, kind: 'proto', messages: 3 })).toBe('empty');
+    expect(apiSpecCandidateGroup({ ...base, kind: 'proto', operations: 2 })).toBe('spec');
   });
 
   it('counts only path operations as something to send', () => {
@@ -239,5 +244,17 @@ describe('file specs', () => {
       { source: { id: 'billing-3', name: 'Billing', file: 'contracts/billing/v2.yaml' }, specs: [{ id: 'billing-4', name: 'Billing', source: 'billing-3' }] },
       { source: { id: 'orders', name: 'Orders', file: 'contracts/orders.yaml' }, specs: [{ id: 'orders-2', name: 'Orders', source: 'orders' }] },
     ]);
+  });
+});
+
+describe('spec attention', () => {
+  it('puts an unreadable spec above a newer version or a silent change', () => {
+    expect(apiSpecAttention({ state: 'ok', newer: '', silent: '' })).toBe('');
+    expect(apiSpecAttention({ state: 'ok', newer: '1.5.0', silent: '' })).toBe('warning');
+    expect(apiSpecAttention({ state: 'ok', newer: '', silent: '1.4.0' })).toBe('warning');
+    expect(apiSpecAttention({ state: 'error', newer: '1.5.0', silent: '' })).toBe('error');
+    expect(apiSpecGroupAttention(['', 'warning', 'error'])).toBe('error');
+    expect(apiSpecGroupAttention(['', 'warning'])).toBe('warning');
+    expect(apiSpecGroupAttention([])).toBe('');
   });
 });

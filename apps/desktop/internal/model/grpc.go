@@ -15,6 +15,9 @@ type GrpcRequest struct {
 	ProtoFilePath    string   `json:"protoFilePath"`
 	ProtoImportPaths []string `json:"protoImportPaths"`
 
+	Specs    map[string]SpecSource `json:"specs,omitempty"`
+	FileRoot string                `json:"-"`
+
 	UseTLS                   bool              `json:"useTls"`
 	EnableSSLVerification    bool              `json:"enableSSLVerification"`
 	ServerName               string            `json:"serverName"`

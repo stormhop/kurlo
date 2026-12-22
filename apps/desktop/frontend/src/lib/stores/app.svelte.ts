@@ -1,3 +1,4 @@
+import { readSidebarTab } from '../sidebarTab';
 import type { PostmanReport, PostmanTarget } from '../postmanReport';
 import { kafkaConfig } from '../kafka';
 import { amqpConfig } from '../amqp';
@@ -44,7 +45,7 @@ import {
 } from '../utils';
 import type {
   Method, BodyType, RawBodyType, HttpVersion, RequestTab, ScriptTab, ResponseTab, GrpcResponseTab, GrpcStreamState,
-  AuthType, OAuth2GrantType, OAuth2ClientAuth, SidebarView, ShortcutId, KVRow,
+  AuthType, OAuth2GrantType, OAuth2ClientAuth, SidebarTab, SidebarView, ShortcutId, KVRow,
   Workspace, Collection, Environment,
    RequestSettingsOverrides, ProxyConfig, SavedRequest, BodyVariant, RequestHistoryEntry, RequestStore,
   CollectionGroup, HistoryDayGroup,
@@ -364,6 +365,13 @@ class AppVM {
   declare setApiSpecStatus: typeof apiSpecsFeature.setApiSpecStatus;
   declare collectionsForApiSpec: typeof apiSpecsFeature.collectionsForApiSpec;
   declare saveWorkspaceApiSpecs: typeof apiSpecsFeature.saveWorkspaceApiSpecs;
+  declare requestsForApiSpec: typeof apiSpecsFeature.requestsForApiSpec;
+  declare setCollectionSpecs: typeof apiSpecsFeature.setCollectionSpecs;
+  declare specRequestsWithExamples: typeof apiSpecsFeature.specRequestsWithExamples;
+  declare importSpecCollection: typeof apiSpecsFeature.importSpecCollection;
+  declare reviewApiSpecVersion: typeof apiSpecsFeature.reviewApiSpecVersion;
+  declare moveApiSpecVersion: typeof apiSpecsFeature.moveApiSpecVersion;
+  declare setApiSpecProtoPaths: typeof apiSpecsFeature.setApiSpecProtoPaths;
   declare addApiSpecSource: typeof apiSpecsFeature.addApiSpecSource;
   declare addApiSpecSources: typeof apiSpecsFeature.addApiSpecSources;
   declare linkCollectionToApiSpec: typeof apiSpecsFeature.linkCollectionToApiSpec;
@@ -979,6 +987,7 @@ class AppVM {
   declare closeFloatingMenus: typeof menuFeature.closeFloatingMenus;
   declare toggleRequestMenu: typeof menuFeature.toggleRequestMenu;
   declare toggleLoadTestMenu: typeof menuFeature.toggleLoadTestMenu;
+  declare toggleSpecMenu: typeof menuFeature.toggleSpecMenu;
   declare toggleCollectionMenu: typeof menuFeature.toggleCollectionMenu;
   declare toggleFolderMenu: typeof menuFeature.toggleFolderMenu;
   declare toggleHistoryHeaderMenu: typeof menuFeature.toggleHistoryHeaderMenu;
@@ -1504,6 +1513,7 @@ class AppVM {
   folderCollapseState = $state<Record<string, boolean>>({});
   starredRequestIds = $state<Set<string>>(new Set());
   sidebarSearch = $state('');
+  specsSearch = $state('');
   sidebarReveal = $state.raw<{ id: string }>({ id: '' });
   requestSortMode = $state(readRequestSortMode());
   workspaceMenuOpen = $state(false);
@@ -1528,6 +1538,7 @@ class AppVM {
   collectionSettingsSaveState = $state<'idle' | 'saving' | 'saved'>('idle');
   openFolderMenuKey = $state('');
   openLoadTestMenuId = $state('');
+  openSpecMenuKey = $state('');
   activeLoadTestId = $state('');
   activeLoadTestCollectionId = $state('');
   loadTestTab = $state<LoadTestTab>('flow');
@@ -1585,6 +1596,7 @@ class AppVM {
   declare openLoadTestReport: typeof loadRunFeature.openLoadTestReport;
   declare saveLoadTestSummary: typeof loadRunFeature.saveLoadTestSummary;
   sidebarView = $state<SidebarView>('collections');
+  sidebarTab = $state<SidebarTab>(readSidebarTab());
   requestHistory = $state.raw<RequestHistoryEntry[]>([]);
   historyHeaderMenuOpen = $state(false);
   openHistoryMenuId = $state('');

@@ -6,11 +6,15 @@
   import CollectionIconPicker from './CollectionIconPicker.svelte';
   import { collectionIcons, type CollectionRef } from '../collectionIcons.svelte';
   import CollectionTreeMenu from './CollectionTreeMenu.svelte';
-  import ApiSpecsSidebarSection from './ApiSpecsSidebarSection.svelte';
+  import SpecsTree from './SpecsTree.svelte';
+  import SpecsTreeMenu from './SpecsTreeMenu.svelte';
+  import { apiSpecAttention, apiSpecGroupAttention } from '../apiSpecs';
+  import { writeSidebarTab } from '../sidebarTab';
+  import { tabListKeyboard } from '../a11y';
   import { vm as appVm } from '../stores/app.svelte';
   import { loadRunKey } from '../loadTests';
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import RequestTypeBadge from './RequestTypeBadge.svelte';
   import SidebarRequestRow from './SidebarRequestRow.svelte';
@@ -44,6 +48,8 @@
   import { EMPTY_SELECTION, applySelectionClick, pruneSelection, selectAllRequests, selectionModifiers, type RequestBatchActions, type RequestSelection } from '../sidebarSelection';
   type CollectionSidebarRow =
     | { type: 'onboarding'; key: string; height: number }
+    | { type: 'starred-group'; key: string; height: number }
+    | { type: 'starred'; key: string; height: number; req: SavedRequest }
     | { type: 'request'; key: string; height: number; req: SavedRequest; depth: number; menuKey: string }
     | { type: 'collection'; key: string; height: number; group: CollectionGroup }
     | { type: 'collection-empty'; key: string; height: number; collectionId: string; depth: number }
@@ -69,7 +75,6 @@
   const HISTORY_DAY_ROW_HEIGHT = 36;
   const ENVIRONMENT_ROW_HEIGHT = 46;
   const ENVIRONMENT_NONE_ROW_HEIGHT = 46;
-  const PINNED_REQUEST_DEPTH = -1;
   const STARRED_COLLAPSED_KEY = 'kurlo.sidebar.starredCollapsed.v1';
   const COLLECTION_CHILD_DEPTH = 0;
   const VIRTUAL_OVERSCAN = 8 * ROW_HEIGHT;
@@ -328,22 +333,14 @@
   let historyListEl = $state<HTMLElement | undefined>();
   let environmentListEl = $state<HTMLElement | undefined>();
   let collectionScrollTop = $state(0);
+  let collectionRestoreTop = 0;
   let historyScrollTop = $state(0);
   let environmentScrollTop = $state(0);
   let collectionViewportHeight = $state(0);
   let historyViewportHeight = $state(0);
   let environmentViewportHeight = $state(0);
   let pinnedCollapsed = $state(readStarredCollapsed());
-  let starredListEl = $state<HTMLElement | undefined>();
-  let starredScrollTop = $state(0);
-  let starredViewportHeight = $state(0);
-  const starredRowHeights = new SvelteMap<string, number>();
   let starredExpanded = $derived(!pinnedCollapsed || Boolean(sidebarSearch.trim()));
-  let starredRows = $derived(pinnedRequests.map(req => ({ key: `pinned:${req.id}`, height: REQUEST_ROW_HEIGHT, req })));
-  let starredOverscan = $derived(virtualOverscan(starredViewportHeight, VIRTUAL_OVERSCAN * $uiScale));
-  const starredGrowth = new WindowGrowth((): boolean => canGrowWindow(visibleStarredRows));
-  let visibleStarredRows = $derived(virtualizeRows(starredRows, starredScrollTop, starredViewportHeight, starredOverscan, ROW_HEIGHT * $uiScale, starredRowHeights, $uiScale, starredGrowth.extra));
-
   function readStarredCollapsed(): boolean {
     try {
       return localStorage.getItem(STARRED_COLLAPSED_KEY) === '1';
@@ -362,19 +359,49 @@
     }
   }
 
-  function syncStarredViewport(force = true) {
-    if (!starredListEl) return;
-    starredViewportHeight = starredListEl.clientHeight;
-    starredScrollTop = windowScrollTop(starredScrollTop, starredListEl.scrollTop, starredOverscan, force);
-  }
-
-  function onStarredScroll() {
-    if (starredListEl) starredGrowth.scrolled(starredListEl.scrollTop, starredListEl.clientHeight, visibleStarredRows.before, visibleStarredRows.totalHeight - visibleStarredRows.after);
-    clearRequestHover();
-    syncStarredViewport(false);
-  }
-
   const collectionRowHeights = new SvelteMap<string, number>();
+  const allSpecs = $derived(appVm.workspaceApiSpecs());
+  const filtering = $derived(Boolean(sidebarSearch.trim()));
+  const treeFilterLabel = $derived(appVm.sidebarTab === 'specs' ? 'Filter specs' : 'Filter requests');
+  const specsAttention = $derived(apiSpecGroupAttention((allSpecs?.specs ?? []).map(spec => apiSpecAttention(appVm.apiSpecStatusOf(spec.id)))));
+  const anyCollectionOpen = $derived(collectionGroups.some(group => !group.collection.collapsed));
+  $effect(() => {
+    writeSidebarTab(appVm.sidebarTab);
+  });
+
+  let specsTree = $state<SpecsTree>();
+  let specsScrollTop = $state(0);
+  let treeMenuButton = $state<HTMLButtonElement>();
+  let recentlyDeletedOpen = $state(false);
+  const recentlyDeleted = $derived(appVm.trashForWorkspace(appVm.activeWorkspaceId, ['request', 'folder', 'collection']).length);
+
+  function linkedSpec(collection: Collection) {
+    const specId = collection.openapi?.spec || collection.specs?.[0] || '';
+    return allSpecs?.specs.some(spec => spec.id === specId) ? specId : '';
+  }
+
+  async function showLinkedSpec(specId: string) {
+    appVm.specsSearch = '';
+    appVm.openApiReference({ specId });
+    appVm.sidebarTab = 'specs';
+    await tick();
+    specsTree?.revealSpec(specId);
+  }
+
+  async function showLinkedCollection(collectionId: string) {
+    sidebarSearch = '';
+    appVm.sidebarTab = 'collections';
+    await openCollectionSettings(collectionId);
+    const collection = collectionsById.get(collectionId);
+    if (collection?.collapsed) toggleCollectionCollapsed(collectionId);
+    await tick();
+    requestAnimationFrame(() => {
+      syncCollectionViewport();
+      const row = collectionRows.find(candidate => candidate.key === `collection:${collectionId}`);
+      if (row) scrollToCollectionRow(row);
+    });
+  }
+
   const showCollectionIcons = $derived(activeWorkspaceCollections().some(collection => collectionIcons.has(collection)));
 
   function editCollectionIcon(collection: CollectionRef) {
@@ -421,7 +448,6 @@
   let visibleEnvironmentRows = $derived(virtualizeRows(environmentRows, environmentScrollTop, environmentViewportHeight, environmentOverscan, ROW_HEIGHT * $uiScale, undefined, $uiScale, environmentGrowth.extra));
 
   const windowGrowths: Array<[WindowGrowth, () => VirtualRow[], () => VirtualWindow<VirtualRow>]> = [
-    [starredGrowth, () => starredRows, () => visibleStarredRows],
     [collectionGrowth, () => collectionRows, () => visibleCollectionRows],
     [historyGrowth, () => historyRows, () => visibleHistoryRows],
     [environmentGrowth, () => environmentRows, () => visibleEnvironmentRows],
@@ -459,7 +485,7 @@
 
   $effect(() => {
     const el = collectionListEl;
-    if (el && collectionScrollTop > 0 && el.scrollTop === 0) el.scrollTop = collectionScrollTop;
+    if (el && collectionRestoreTop > 0 && el.scrollTop === 0) el.scrollTop = collectionRestoreTop;
   });
 
   $effect(() => {
@@ -468,19 +494,12 @@
   });
 
   $effect(() => {
-    const el = starredListEl;
-    if (el && starredScrollTop > 0 && el.scrollTop === 0) el.scrollTop = starredScrollTop;
-  });
-
-  $effect(() => {
     sidebarView;
     collectionRows.length;
     historyRows.length;
     environmentRows.length;
-    starredRows.length;
-    starredExpanded;
+    appVm.sidebarTab;
     requestAnimationFrame(() => {
-      syncStarredViewport();
       syncCollectionViewport();
       syncHistoryViewport();
       syncEnvironmentViewport();
@@ -488,7 +507,6 @@
   });
 
   const measureRow = createRowMeasurer(collectionRowHeights);
-  const measureStarredRow = createRowMeasurer(starredRowHeights);
 
   function trackViewport(node: HTMLElement, sync: () => void) {
     const observer = new ResizeObserver(() => sync());
@@ -528,6 +546,7 @@
 
   $effect(() => {
     const target = appVm.sidebarRenameTarget;
+    if (target && appVm.sidebarTab !== 'collections') untrack(() => (appVm.sidebarTab = 'collections'));
     if (!target || !collectionListEl) return;
     const row = collectionRows.find(candidate => target.folderPath.length
       ? candidate.type === 'folder' && candidate.collectionId === target.collectionId && candidate.folder.path.join('\u0000') === target.folderPath.join('\u0000')
@@ -560,6 +579,7 @@
   }
 
   function onCollectionScroll() {
+    if (collectionListEl) collectionRestoreTop = collectionListEl.scrollTop;
     if (collectionListEl) collectionGrowth.scrolled(collectionListEl.scrollTop, collectionListEl.clientHeight, visibleCollectionRows.before, visibleCollectionRows.totalHeight - visibleCollectionRows.after);
     clearRequestHover();
     syncCollectionViewport(false);
@@ -625,6 +645,10 @@
     const hasSearch = Boolean(sidebarSearch.trim());
     if (!collectionGroups.length && !pinnedRequests.length && !hasSearch) {
       rows.push({ type: 'onboarding', key: 'onboarding', height: ONBOARDING_ROW_HEIGHT });
+    }
+    if (pinnedRequests.length) {
+      rows.push({ type: 'starred-group', key: 'starred', height: COLLECTION_ROW_HEIGHT });
+      if (starredExpanded) for (const req of pinnedRequests) rows.push({ type: 'starred', key: `pinned:${req.id}`, height: REQUEST_ROW_HEIGHT, req });
     }
     for (const group of collectionGroups) {
       rows.push({ type: 'collection', key: `collection:${group.collection.id}`, height: COLLECTION_ROW_HEIGHT, group });
@@ -1087,58 +1111,9 @@
           <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
           <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
         </svg>
-        <input bind:this={sidebarSearchInput} bind:value={sidebarSearch} placeholder="Filter requests and API specs…" aria-label="Filter requests and API specs" spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
+        <input bind:this={sidebarSearchInput} bind:value={() => appVm.sidebarTab === 'specs' ? appVm.specsSearch : sidebarSearch, value => { if (appVm.sidebarTab === 'specs') appVm.specsSearch = value; else sidebarSearch = value; }} placeholder={`${treeFilterLabel}…`} aria-label={treeFilterLabel} spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
       </div>
-      {#if pinnedRequests.length}
-        <section class="starred-section" aria-label="Starred requests">
-          <button
-            class="pinned-head"
-            class:collapsed={!starredExpanded}
-            type="button"
-            onclick={toggleStarredCollapsed}
-            aria-expanded={starredExpanded}
-          >
-            <Chevron collapsed={!starredExpanded} />
-            <span>Starred</span>
-            <span class="collection-count">{pinnedRequests.length}</span>
-          </button>
-          {#if starredExpanded}
-            <div class="starred-list" role="list" bind:this={starredListEl} use:trackViewport={syncStarredViewport} onscroll={onStarredScroll}>
-              <div class="sidebar-virtual-spacer" style={`height: ${visibleStarredRows.before}px`}></div>
-              {#each visibleStarredRows.rows as row (row.key)}
-                <div class="sidebar-vrow" role="listitem" use:measureStarredRow={row.key}>
-                  <SidebarRequestRow
-                    req={row.req}
-                    depth={PINNED_REQUEST_DEPTH}
-                    menuKey={row.key}
-                    hovered={hoveredRowKey === row.key}
-                    {activeRequestId}
-                    {topView}
-                    {openRequestMenuId}
-                    {requestTabLabel}
-                    {switchRequest}
-                    {toggleRequestMenu}
-                    {renameRequest}
-                    {duplicateRequest}
-                    {duplicateRequestAs}
-                    {copyRequestCurl}
-                    {openRequestToSide}
-                    {revealInFileManager}
-                    {createLoadTestFromRequest}
-                    {toggleRequestPinned}
-                    {deleteRequest}
-                    {openWorkspaceDiagnostic}
-                    starred
-                    disabled={workspaceBlocked}
-                  />
-                </div>
-              {/each}
-              <div class="sidebar-virtual-spacer" style={`height: ${visibleStarredRows.after}px`}></div>
-            </div>
-          {/if}
-        </section>
-      {/if}
-      {#if selectionBatch}
+      {#if selectionBatch && appVm.sidebarTab === 'collections'}
         <div class="collections-head sidebar-selection-bar" role="status" aria-label="Request selection">
           <span class="sidebar-selection-count">{selectionBatch.count} selected</span>
           <div class="collections-head-actions">
@@ -1147,17 +1122,35 @@
           </div>
         </div>
       {:else}
-        <div class="collections-head">
-          <span>Collections</span>
+        <div class="collections-head sidebar-tree-head">
+          <div class="sidebar-tree-tabs" role="tablist" aria-label="Sidebar tree" use:tabListKeyboard>
+            <button class="btn btn-ghost btn-sm sidebar-tree-tab" type="button" role="tab" id="sidebar-tab-collections" aria-controls="sidebar-tree-panel" aria-selected={appVm.sidebarTab === 'collections'} tabindex={appVm.sidebarTab === 'collections' ? 0 : -1} onclick={() => (appVm.sidebarTab = 'collections')}>
+              Collections
+            </button>
+            <button class="btn btn-ghost btn-sm sidebar-tree-tab" type="button" role="tab" id="sidebar-tab-specs" aria-controls="sidebar-tree-panel" aria-selected={appVm.sidebarTab === 'specs'} tabindex={appVm.sidebarTab === 'specs' ? 0 : -1} onclick={() => (appVm.sidebarTab = 'specs')}>
+              Specs
+              {#if specsAttention}<span class="apispec-sidebar-dot" data-kind={specsAttention} role="img" aria-label="Some specs need attention"></span>{/if}
+            </button>
+          </div>
           <div class="collections-head-actions">
-            <RecentlyDeleted kinds={['request', 'folder', 'collection']} disabled={workspaceBlocked} />
-            <CollectionTreeMenu {requestSortMode} {setRequestSortMode} {openPostmanImport} {openPostmanReport} {workspaceBlocked} />
-            <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={createCollection} aria-label="New collection" disabled={workspaceBlocked}><AddCloseIcon add /></button>
+            {#if appVm.sidebarTab === 'collections'}
+              <CollectionTreeMenu {requestSortMode} {setRequestSortMode} {openPostmanImport} {openPostmanReport} {workspaceBlocked} anyOpen={anyCollectionOpen} canFold={collectionGroups.length > 0 && !filtering} toggleAll={() => void (anyCollectionOpen ? appVm.collapseAllCollections() : appVm.expandAllCollections())} deletedCount={recentlyDeleted} openRecentlyDeleted={() => (recentlyDeletedOpen = true)} bind:trigger={treeMenuButton} />
+              <RecentlyDeleted kinds={['request', 'folder', 'collection']} disabled={workspaceBlocked} anchor={treeMenuButton} bind:open={recentlyDeletedOpen} />
+              <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={createCollection} aria-label="New collection" disabled={workspaceBlocked}><AddCloseIcon add /></button>
+            {:else}
+              <SpecsTreeMenu {workspaceBlocked} canFold={!appVm.specsSearch.trim()} />
+              <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={() => appVm.openAddApiSpecs()} aria-label="Add specs" disabled={workspaceBlocked}><AddCloseIcon add /></button>
+            {/if}
           </div>
         </div>
       {/if}
+      <div class="sidebar-tree-panel" id="sidebar-tree-panel" role="tabpanel" aria-labelledby={`sidebar-tab-${appVm.sidebarTab}`}>
+      {#if appVm.sidebarTab === 'collections'}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div class="collection-list" role="list" tabindex="-1" bind:this={collectionListEl} use:trackViewport={syncCollectionViewport} onscroll={onCollectionScroll} onkeydown={onCollectionListKeydown}>
+        {#if filtering && !collectionRows.length}
+          <EmptyState size="sidebar" title="No requests match this filter" className="history-empty" />
+        {/if}
         <div class="sidebar-virtual-spacer" style={`height: ${visibleCollectionRows.before}px`}></div>
         {#each visibleCollectionRows.rows as row (row.key)}
           <div class="sidebar-vrow" use:measureRow={row.key}>
@@ -1172,6 +1165,40 @@
                 <button class="btn btn-primary" type="button" onclick={createCollection} disabled={workspaceBlocked}>New collection</button>
                 <button class="btn btn-secondary" type="button" onclick={openPostmanImport} disabled={workspaceBlocked}>Import collection</button>
               </div>
+            </div>
+          {:else if row.type === 'starred-group'}
+            <button class="starred-head" type="button" onclick={toggleStarredCollapsed} aria-expanded={starredExpanded} disabled={filtering}>
+              <Chevron collapsed={!starredExpanded} />
+              <MenuIcon name="star" />
+              <span>Starred</span>
+              <span class="collection-count">{pinnedRequests.length}</span>
+            </button>
+          {:else if row.type === 'starred'}
+            <div class="starred-row" role="listitem">
+              <SidebarRequestRow
+                req={row.req}
+                depth={COLLECTION_CHILD_DEPTH}
+                menuKey={row.key}
+                hovered={hoveredRowKey === row.key}
+                {activeRequestId}
+                {topView}
+                {openRequestMenuId}
+                {requestTabLabel}
+                {switchRequest}
+                {toggleRequestMenu}
+                {renameRequest}
+                {duplicateRequest}
+                {duplicateRequestAs}
+                {copyRequestCurl}
+                {openRequestToSide}
+                {revealInFileManager}
+                {createLoadTestFromRequest}
+                {toggleRequestPinned}
+                {deleteRequest}
+                {openWorkspaceDiagnostic}
+                starred
+                disabled={workspaceBlocked}
+              />
             </div>
           {:else if row.type === 'request'}
             <SidebarRequestRow
@@ -1289,6 +1316,9 @@
                     disabled={workspaceBlocked}
                   ></button>
                 {/if}
+                {#if linkedSpec(row.group.collection)}
+                  <button class="btn btn-ghost btn-icon btn-sm sidebar-link-btn" type="button" aria-label={`Show the spec of ${row.group.collection.name}`} onclick={(event) => { event.stopPropagation(); void showLinkedSpec(linkedSpec(row.group.collection)); }} disabled={workspaceBlocked}><MenuIcon name="docs" /></button>
+                {/if}
                 <span class="collection-count">{row.group.requests.length}</span>
                 {#if !row.group.collection.isInvalid}
                   <button class="btn btn-ghost btn-icon btn-sm collection-menu-btn" type="button" onclick={(event) => toggleCollectionMenu(row.group.collection.id, event)} aria-label="Collection menu" disabled={workspaceBlocked}>•••</button>
@@ -1305,7 +1335,7 @@
                     <button class="menu-item" type="button" onclick={() => duplicateCollection(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="duplicate" />Duplicate</button>
                     <button class="menu-item" type="button" onclick={() => openFindReplace(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="replace" />Find and replace…</button>
                     <button class="menu-item" type="button" onclick={() => openOpenApiSettings(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="import" />OpenAPI sync…</button>
-                    {#if row.group.collection.openapi}<button class="menu-item" type="button" onclick={() => appVm.openApiReference({ collectionId: row.group.collection.id })}><MenuIcon name="docs" />API reference</button>{/if}
+                    {#if linkedSpec(row.group.collection)}<button class="menu-item" type="button" onclick={() => showLinkedSpec(linkedSpec(row.group.collection))}><MenuIcon name="docs" />Show spec</button>{:else if row.group.collection.openapi}<button class="menu-item" type="button" onclick={() => appVm.openApiReference({ collectionId: row.group.collection.id })}><MenuIcon name="docs" />API reference</button>{/if}
                     <button class="menu-item" type="button" onclick={() => buildCollectionDocs(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="docs" />Build documentation</button>
                     <button class="menu-item" type="button" onclick={() => exportCollection(row.group.collection.id)} disabled={workspaceBlocked}><MenuIcon name="export" />Export…</button>
                     {#if revealInFileManager && fileManagerLabel()}<button class="menu-item" type="button" onclick={() => revealInFileManager('collection', row.group.collection.id)}><MenuIcon name="open" />{fileManagerLabel()}</button>{/if}
@@ -1472,7 +1502,10 @@
         {/each}
         <div class="sidebar-virtual-spacer" style={`height: ${visibleCollectionRows.after}px`}></div>
       </div>
-      <ApiSpecsSidebarSection {workspaceBlocked} filter={sidebarSearch} />
+      {:else}
+        <SpecsTree bind:this={specsTree} bind:scrollTop={specsScrollTop} {workspaceBlocked} filter={appVm.specsSearch} showCollection={showLinkedCollection} />
+      {/if}
+      </div>
     </div>
   {:else if sidebarView === 'history'}
     <div class="history-panel">

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { vm } from '../stores/app.svelte';
   import { inspectApiSpecRepo, type ApiSpecVersion } from '../backend';
-  import { API_SPEC_FOLLOW_LABELS, API_SPEC_FOLLOWS, apiSpecFollow, apiSpecSourceAddress, apiSpecSourceKind, apiSpecSourceLabel } from '../apiSpecs';
+  import { API_SPEC_FOLLOW_LABELS, API_SPEC_FOLLOWS, API_SPEC_KIND_LABELS, apiSpecFollow, apiSpecKindOf, apiSpecProtoPaths, apiSpecVersionText, apiSpecSourceAddress, apiSpecSourceKind, apiSpecSourceLabel } from '../apiSpecs';
   import type { ApiSpec, ApiSpecFollow } from '../types/models';
   import BirdSpinner from './BirdSpinner.svelte';
   import EmptyState from './EmptyState.svelte';
@@ -12,6 +12,7 @@
 
   const source = $derived(vm.apiSpecSourceById(sourceId));
   const specs = $derived((vm.workspaceApiSpecs()?.specs ?? []).filter(spec => spec.source === sourceId));
+  const protoSpecs = $derived(specs.filter(spec => spec.kind === 'proto'));
   const follow = $derived(apiSpecFollow(source));
   const checking = $derived(Boolean(vm.apiSpecSourceChecking[sourceId]));
   const sourceError = $derived(vm.apiSpecSourceErrors[sourceId] ?? '');
@@ -37,7 +38,7 @@
     if (checked) return;
     if (!repo) return;
     void (async () => {
-      const info = await inspectApiSpecRepo(repo, source?.branch ?? '', '', false);
+      const info = await inspectApiSpecRepo(repo, source?.branch ?? '', '', false, source?.protoPaths);
       if (seq !== loadSeq) return;
       if (!info.error) {
         branches = info.branches;
@@ -68,7 +69,7 @@
     if (status.state === 'checking') return 'Checking…';
     if (status.state === 'error') return status.message;
     if (status.newer && status.silent) return `${status.newer} available · ${status.silent} changed without a new version`;
-    if (status.newer) return `${status.newer} available`;
+    if (status.newer) return `${apiSpecVersionText(spec, status.newer)} available`;
     if (status.silent) return `${status.silent} changed without a new version`;
     if (status.state === 'idle') return '';
     return 'Up to date';
@@ -95,9 +96,10 @@
     if (source.branch) lines.push(`    branch: ${source.branch}`);
     if (source.url) lines.push(`    url: ${source.url}`);
     if (source.file) lines.push(`    file: ${source.file}`);
+    if (source.protoPaths?.length) lines.push(`    protoPaths: [${source.protoPaths.join(', ')}]`);
     lines.push('specs:');
     for (const spec of specs.slice(0, 3)) {
-      lines.push(`  - id: ${spec.id}`, `    source: ${spec.source}`);
+      lines.push(`  - id: ${spec.id}`, ...(spec.kind ? [`    kind: ${spec.kind}`] : []), `    source: ${spec.source}`);
       if (spec.path) lines.push(`    path: ${spec.path}`);
       if (spec.version) lines.push(`    version: ${spec.version}`);
     }
@@ -127,8 +129,8 @@
           {@const status = vm.apiSpecStatusOf(spec.id)}
           {#if status.newer}
             <div class="apiref-banner" data-kind="warning" role="status">
-              <span><strong>{spec.name} {status.newer}</strong> on {source.branch || defaultBranch || 'the default branch'}. {vm.collectionsForApiSpec(spec.id).length ? `The collection stays on ${spec.version || status.version} until you review.` : ''}</span>
-              <button class="btn btn-primary btn-sm" type="button" onclick={() => vm.pinApiSpecVersion(spec.id, status.newer)} disabled={vm.workspaceBlocked}>Review {status.newer}</button>
+              <span><strong>{spec.name} {apiSpecVersionText(spec, status.newer)}</strong> on {source.branch || defaultBranch || 'the default branch'}. {vm.collectionsForApiSpec(spec.id).length ? `The collection stays on ${apiSpecVersionText(spec, spec.version || status.version)} until you review.` : ''}</span>
+              <button class="btn btn-primary btn-sm" type="button" onclick={() => vm.reviewApiSpecVersion(spec.id, status.newer)} disabled={vm.workspaceBlocked}>Review {apiSpecVersionText(spec, status.newer)}</button>
             </div>
           {/if}
           {#if status.silent}
@@ -154,10 +156,17 @@
               <span class="apiref-muted">{checkedLabel()}</span>
             </div>
             <p class="apiref-muted">
-              {#if follow === 'version'}Version reads <code>info.version</code> of each spec: a version is the newest commit on the branch with that number.
+              {#if follow === 'version'}Version reads <code>info.version</code> of each spec: a version is the newest commit on the branch with that number.{#if protoSpecs.length}{' '}For <code>.proto</code> files, a version is a commit that changed the file or its imports.{/if}
               {:else if follow === 'tag'}Tag pins each spec to a git tag.
               {:else}Branch follows every commit.{/if}
             </p>
+          </section>
+        {/if}
+        {#if protoSpecs.length && !source.url}
+          <section class="apiref-section" aria-label="Proto import paths">
+            <h2 class="apiref-section-title">Proto import paths</h2>
+            <input class="field field-md field-mono" placeholder="Found automatically" aria-label="Proto import paths" value={(source.protoPaths ?? []).join(', ')} disabled={vm.workspaceBlocked} onchange={event => vm.setApiSpecProtoPaths(source.id, apiSpecProtoPaths(event.currentTarget.value))} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
+            <p class="apiref-muted">Kurlo finds imports by itself. Set folders, separated by commas, only when it asks for them.</p>
           </section>
         {/if}
         <section class="apiref-section" aria-label="Specs">
@@ -176,20 +185,20 @@
                 {@const linked = vm.collectionsForApiSpec(spec.id)}
                 <div class="apispec-table-row" role="row">
                   <span role="cell"><button class="btn-link apiref-mono apispec-path" type="button" onclick={() => vm.openApiReference({ specId: spec.id })}>{#each (spec.path || spec.name).split('/') as part, index (index)}{#if index}/<wbr />{/if}{part}{/each}</button></span>
-                  <span role="cell">{spec.name}</span>
+                  <span role="cell">{spec.name}{#if spec.kind}{' '}<span class="apiref-chip">{API_SPEC_KIND_LABELS[apiSpecKindOf(spec.kind)]}</span>{/if}</span>
                   <span role="cell">
                     {#if source.git && follow !== 'branch' && (versionLists[spec.id]?.length ?? 0) > 0}
-                      <Select value={spec.version || status.version} options={(versionLists[spec.id] ?? []).map(item => ({ value: item.version, label: item.latest ? `${item.version} (newest)` : item.version }))} ariaLabel={`Pinned version of ${spec.name}`} size="sm" searchable floating disabled={vm.workspaceBlocked} onChange={value => vm.pinApiSpecVersion(spec.id, value)} />
+                      <Select value={spec.version || status.version} options={(versionLists[spec.id] ?? []).map(item => ({ value: item.version, label: [apiSpecVersionText(spec, item.version) + (item.latest ? ' (newest)' : ''), item.note].filter(Boolean).join(' · ') }))} ariaLabel={`Pinned version of ${spec.name}`} size="sm" searchable floating disabled={vm.workspaceBlocked} onChange={value => vm.pinApiSpecVersion(spec.id, value)} />
                     {:else}
-                      <span class="apiref-mono">{spec.version || status.version || '—'}</span>
+                      <span class="apiref-mono">{apiSpecVersionText(spec, spec.version || status.version) || '—'}</span>
                     {/if}
                   </span>
                   <span role="cell">
                     {#if linked.length}
-                      {#each linked as collection (collection.id)}<button class="btn-link" type="button" onclick={() => vm.openOpenApiSettings(collection.id)}>{collection.name}</button>{/each}
-                    {:else if status.operations > 0}
+                      {#each linked as collection (collection.id)}<button class="btn-link" type="button" onclick={() => collection.openapi?.spec === spec.id ? vm.openOpenApiSettings(collection.id) : vm.openCollectionSettings(collection.id)}>{collection.name}</button>{/each}
+                    {:else if status.operations > 0 && status.callable}
                       <button class="btn-link" type="button" onclick={() => vm.createCollectionFromApiSpec(spec.id)} disabled={vm.workspaceBlocked}>Create collection</button>
-                    {:else if status.operations === 0}
+                    {:else if status.operations >= 0}
                       <span class="apiref-muted">Reference only</span>
                     {/if}
                   </span>

@@ -42,7 +42,7 @@ func inspectAPISpecFolder(root, source string) APISpecFolderInfo {
 		info.Error = fmt.Sprintf("%s is a file, not a folder", source)
 		return info
 	}
-	names, truncated, err := apiSpecFolderFiles(dir)
+	names, protos, truncated, err := apiSpecFolderFiles(dir)
 	if err != nil {
 		info.Error = err.Error()
 		return info
@@ -58,6 +58,7 @@ func inspectAPISpecFolder(root, source string) APISpecFolderInfo {
 	info.Candidates = apiSpecCandidates(names, cache, func(name string) (apiSpecBundle, error) {
 		return bundleAPISpecWith(name, reader, true)
 	})
+	info.Candidates = append(info.Candidates, folderProtoCandidates(dir, protos)...)
 	for i := range info.Candidates {
 		candidate := &info.Candidates[i]
 		abs := filepath.Join(dir, filepath.FromSlash(candidate.Path))
@@ -69,8 +70,21 @@ func inspectAPISpecFolder(root, source string) APISpecFolderInfo {
 	return info
 }
 
-func apiSpecFolderFiles(dir string) ([]string, bool, error) {
-	var names []string
+func folderProtoCandidates(dir string, names []string) []APISpecCandidate {
+	base := volumePath(dir)
+	absolute := make([]string, len(names))
+	for i, name := range names {
+		absolute[i] = path.Join(base, name)
+	}
+	candidates := protoSpecCandidates(absolute, localProtoTree(filepath.VolumeName(dir), nil))
+	for i := range candidates {
+		candidates[i].Path = names[i]
+	}
+	return candidates
+}
+
+func apiSpecFolderFiles(dir string) ([]string, []string, bool, error) {
+	var names, protos []string
 	visited := 0
 	truncated := false
 	err := filepath.WalkDir(dir, func(current string, entry fs.DirEntry, err error) error {
@@ -102,20 +116,29 @@ func apiSpecFolderFiles(dir string) ([]string, bool, error) {
 			}
 			return nil
 		}
-		if !entry.Type().IsRegular() || !apiSpecScanCandidate(rel) {
+		proto := apiSpecProtoCandidate(rel)
+		if !entry.Type().IsRegular() || !proto && !apiSpecScanCandidate(rel) {
 			return nil
 		}
 		if info, err := entry.Info(); err != nil || info.Size() > apiSpecMaxScanFileSize {
 			return nil
 		}
+		if proto {
+			if len(protos) < apiSpecMaxProtoFiles {
+				protos = append(protos, rel)
+			} else {
+				truncated = true
+			}
+			return nil
+		}
 		if len(names) >= apiSpecMaxScanFiles {
 			truncated = true
-			return filepath.SkipAll
+			return nil
 		}
 		names = append(names, rel)
 		return nil
 	})
-	return names, truncated, err
+	return names, protos, truncated, err
 }
 
 func apiSpecFolderReader(dir string, cache map[string][]byte) apiSpecFileReader {

@@ -6,15 +6,21 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 )
 
-func readAPISpecLocalFile(root, source string) APISpecReadResult {
+func readAPISpecLocalFile(root, source string, protoPaths ...string) APISpecReadResult {
 	file := readOpenAPISourceFile(root, source)
 	if file.Error != "" {
 		return APISpecReadResult{Error: file.Error}
+	}
+	if isProtoSpecPath(file.Path) {
+		document, err := readLocalSpecDocument(file.Path, localProtoRoots(root, protoPaths))
+		if err != nil {
+			return APISpecReadResult{Error: err.Error()}
+		}
+		return document.result()
 	}
 	return bundleLocalAPISpec(file.Path, file.Content)
 }
@@ -24,50 +30,28 @@ func bundleLocalAPISpec(absPath, content string) APISpecReadResult {
 	if err != nil {
 		return APISpecReadResult{Error: fmt.Sprintf("%s: %v", filepath.Base(absPath), err)}
 	}
-	title, version := apiSpecInfo(node)
 	if !apiSpecHasExternalRefs(node) {
-		return APISpecReadResult{Content: content, Title: title, Version: version, Files: []string{filepath.Base(absPath)}}
+		title, version := apiSpecInfo(node)
+		return APISpecReadResult{Kind: apiSpecKind(node), Content: content, Title: title, Version: version, Files: []string{filepath.Base(absPath)}}
 	}
-	dir := filepath.Dir(absPath)
-	base := filepath.Base(absPath)
-	reader := func(rel string) ([]byte, error) {
-		if rel == base {
-			return []byte(content), nil
-		}
-		target := filepath.Join(dir, filepath.FromSlash(rel))
-		info, err := os.Stat(target)
-		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				return nil, fmt.Errorf("%s: the file %s does not exist", base, rel)
-			}
-			return nil, err
-		}
-		if info.IsDir() {
-			return nil, fmt.Errorf("%s: %s is a folder", base, rel)
-		}
-		if info.Size() > maxTextFileReadSize {
-			return nil, fmt.Errorf("%s is larger than %d MB", rel, maxTextFileReadSize/(1024*1024))
-		}
-		return os.ReadFile(target)
-	}
-	bundle, err := bundleAPISpecWith(base, reader, true)
+	document, err := readLocalSpecDocument(absPath, nil)
 	if err != nil {
 		return APISpecReadResult{Error: err.Error()}
 	}
-	data, err := apiSpecJSON(bundle.root)
-	if err != nil {
-		return APISpecReadResult{Error: err.Error()}
-	}
-	title, version = apiSpecInfo(bundle.root)
-	files := make([]string, len(bundle.files))
-	for i, file := range bundle.files {
-		files[i] = path.Clean(file)
-	}
-	return APISpecReadResult{Content: string(data), Title: title, Version: version, Files: files, Warnings: bundle.warnings}
+	return document.result()
 }
 
-func (a *App) InspectAPISpecRepo(repo, branch, tag string, fetch bool) APISpecRepoInfo {
-	return defaultAPISpecRepos.inspect(repo, branch, tag, fetch)
+func (a *App) ReadProtoSpecText(name, content string) APISpecReadResult {
+	name = strings.TrimSuffix(filepath.Base(filepath.ToSlash(name)), ".proto") + ".proto"
+	document, err := protoSpecDocument(name, listedProtoTree([]string{name}, func(string) ([]byte, error) { return []byte(content), nil }, nil))
+	if err != nil {
+		return APISpecReadResult{Error: err.Error()}
+	}
+	return document.result()
+}
+
+func (a *App) InspectAPISpecRepo(repo, branch, tag string, fetch bool, protoPaths []string) APISpecRepoInfo {
+	return defaultAPISpecRepos.inspect(repo, branch, tag, fetch, protoPaths...)
 }
 
 func (a *App) FetchAPISpecRepo(repo string) APISpecVersionsResult {
@@ -86,11 +70,11 @@ func (a *App) ReadAPISpec(location APISpecLocation) APISpecReadResult {
 	return defaultAPISpecRepos.read(location)
 }
 
-func (a *App) ReadAPISpecFile(source string) APISpecReadResult {
+func (a *App) ReadAPISpecFile(source string, protoPaths []string) APISpecReadResult {
 	if strings.TrimSpace(source) == "" {
 		return APISpecReadResult{Error: "the spec path is empty"}
 	}
-	return readAPISpecLocalFile(fileWorkspaceStorePath(), source)
+	return readAPISpecLocalFile(fileWorkspaceStorePath(), source, protoPaths...)
 }
 
 type APISpecFilePath struct {
@@ -172,20 +156,22 @@ func pathWithin(parent, child string) bool {
 }
 
 type workspaceAPISpecSource struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	Git             string  `json:"git"`
-	URL             string  `json:"url"`
-	File            string  `json:"file"`
-	Follow          string  `json:"follow"`
-	Branch          string  `json:"branch"`
-	Headers         []cliKV `json:"headers"`
-	SkipTLSVerified bool    `json:"skipTlsVerification"`
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Git             string   `json:"git"`
+	URL             string   `json:"url"`
+	File            string   `json:"file"`
+	Follow          string   `json:"follow"`
+	Branch          string   `json:"branch"`
+	ProtoPaths      []string `json:"protoPaths"`
+	Headers         []cliKV  `json:"headers"`
+	SkipTLSVerified bool     `json:"skipTlsVerification"`
 }
 
 type workspaceAPISpec struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
+	Kind    string `json:"kind"`
 	Source  string `json:"source"`
 	Path    string `json:"path"`
 	Version string `json:"version"`
@@ -246,7 +232,7 @@ func readWorkspaceAPISpec(ctx context.Context, root string, workspaces []map[str
 		if _, err := defaultAPISpecRepos.fetch(source.Git); err != nil {
 			return "", source.Git, err
 		}
-		location := APISpecLocation{Repo: source.Git, Follow: source.Follow, Branch: source.Branch, Path: spec.Path, Version: spec.Version}
+		location := APISpecLocation{Repo: source.Git, Follow: source.Follow, Branch: source.Branch, Path: spec.Path, Version: spec.Version, ProtoPaths: source.ProtoPaths}
 		result := defaultAPISpecRepos.read(location)
 		where := source.Git + " " + spec.Path
 		if result.Version != "" {

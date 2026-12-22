@@ -1,3 +1,4 @@
+import { specReferenceId } from '../../apiSpecs';
 import { grpcDiscover, grpcStreamEnd, grpcStreamSend, openDirectoryDialog, openFileDialog, sendGrpcRequest } from '../../backend';
 import { emptyHttpResponse, emptyScriptResult } from '../../wire';
 import type { GrpcRequest, HttpResponse } from '../../backend';
@@ -135,14 +136,15 @@ export const grpcFeature = {
   setGrpcProtoFilePath(this: GrpcHost, path: string, options: { discover?: boolean } = {}) {
     const nextPath = path.trim();
     this.grpcProtoFilePath = nextPath;
-    this.grpcProtoFileName = nextPath ? (nextPath.split(/[\\/]/).pop() ?? nextPath) : '';
+    this.grpcProtoFileName = nextPath && !specReferenceId(nextPath) ? (nextPath.split(/[\\/]/).pop() ?? nextPath) : '';
+    if (specReferenceId(nextPath)) this.grpcProtoImportPaths = [];
     if (nextPath) this.grpcUseReflection = false;
     this.grpcServiceError = '';
     if (!nextPath) {
       this.grpcServiceStatus = '';
       this.grpcServiceDefinition = { source: '', services: [], methods: [] };
     } else {
-      this.grpcServiceStatus = `Selected ${this.grpcProtoFileName}`;
+      this.grpcServiceStatus = this.grpcProtoFileName ? `Selected ${this.grpcProtoFileName}` : '';
     }
     this.scheduleActiveRequestPersist();
     if (options.discover && nextPath) void this.discoverGrpcServices();

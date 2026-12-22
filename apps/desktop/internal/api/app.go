@@ -999,6 +999,7 @@ func (a *App) SendGrpcRequest(req model.GrpcRequest) model.GrpcResponse {
 	if err != nil {
 		return model.GrpcResponse{Error: linkedSecretErrorMessage(err)}
 	}
+	req.FileRoot = fileWorkspaceStorePath()
 	invoke := doGrpcRequest
 	var session *grpcStreamSession
 	if req.Interactive && req.RequestID != "" {
@@ -1045,6 +1046,11 @@ func (a *App) GrpcDiscover(req model.GrpcRequest) model.GrpcServiceDefinition {
 	baseCtx := context.Background()
 	if a.ctx != nil {
 		baseCtx = a.ctx
+	}
+	req.FileRoot = fileWorkspaceStorePath()
+	req, err := withGrpcSpecFiles(baseCtx, req)
+	if err != nil {
+		return model.GrpcServiceDefinition{Error: err.Error()}
 	}
 	ctx := baseCtx
 	if req.TimeoutMs > 0 {

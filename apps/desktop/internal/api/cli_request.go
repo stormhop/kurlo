@@ -163,11 +163,12 @@ type cliExample struct {
 
 type cliSavedRequest struct {
 	Kafka                  *model.KafkaRequest `json:"kafka,omitempty"`
-	Nats                   *model.NatsRequest  `json:"nats,omitempty"`
-	Amqp                   *model.AmqpRequest  `json:"amqp,omitempty"`
-	Mqtt                   *model.MqttRequest  `json:"mqtt,omitempty"`
-	CollectionVariables    map[string]string   `json:"-"`
-	CollectionSecretValues []string            `json:"-"`
+	specs                  map[string]model.SpecSource
+	Nats                   *model.NatsRequest `json:"nats,omitempty"`
+	Amqp                   *model.AmqpRequest `json:"amqp,omitempty"`
+	Mqtt                   *model.MqttRequest `json:"mqtt,omitempty"`
+	CollectionVariables    map[string]string  `json:"-"`
+	CollectionSecretValues []string           `json:"-"`
 
 	WorkspaceID          string   `json:"-"`
 	OpenAPI              string   `json:"openapi"`
@@ -417,6 +418,8 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		Amqp:  rabbit,
 
 		SchemaRegistry: registry,
+
+		Specs: resolvedSpecSources(req.specs, values),
 
 		RequestID:   req.ID,
 		WorkspaceID: req.WorkspaceID,

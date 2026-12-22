@@ -174,8 +174,9 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
   collection
 - OpenAPI sync — keep a collection linked to its spec URL or file, review new, changed and removed endpoints with a
   three-way merge that keeps your edits, with no monthly limit; `kurlo openapi check` flags drift in CI
-- API specs — list the OpenAPI specs your services depend on, read them from a Git repository by `info.version`, tag or
-  branch, browse each one as an API reference with schemas and coverage, and try any operation
+- Specs — list the OpenAPI, `.proto` and AsyncAPI specs your services depend on, read them from a Git repository by
+  version, tag or branch, browse each one as a reference with schemas and coverage, and try any operation; gRPC, Kafka
+  and NATS requests take their schemas straight from the pinned spec
 - Export Postman v2.1 JSON, Postman v3 folders with native gRPC, Insomnia v4, OpenAPI/Swagger, OpenCollection YAML, and
   all-data backups
 

@@ -1,6 +1,6 @@
 import type { HttpResponse } from '../../backend';
 import type { AppDialogState } from '../../types/dialog';
-import type { RequestType, SavedRequest, ShortcutId, SidebarView } from '../../types/models';
+import type { RequestType, SavedRequest, ShortcutId, SidebarTab, SidebarView } from '../../types/models';
 import { requestSupportsCurl } from '../../utils';
 import {
   clamp,
@@ -181,6 +181,7 @@ type UiShellHost = {
   inFlightRequestIds: Set<string>;
   environmentMenuOpen: boolean;
   sidebarView: SidebarView;
+  sidebarTab: SidebarTab;
   collectionImportToast: string;
   cancelActiveRequest: () => Promise<unknown>;
   copyRequestCurl: (id: string) => Promise<unknown>;
@@ -597,7 +598,10 @@ export const uiShellFeature = {
     else if (id === 'find-replace' && this.activeRequest && !this.activeRequest.isDraft) await this.openFindReplace(this.activeRequest.collectionId, this.activeRequest.folderPath ?? []);
     else if (id === 'close-other-tabs') await this.closeOtherRequestTabs();
     else if (id === 'close-all-tabs') await this.closeAllRequestTabs();
-    else if (id === 'go-collections') this.showSidebarView('collections');
+    else if (id === 'go-collections') {
+      this.sidebarTab = 'collections';
+      this.showSidebarView('collections');
+    }
     else if (id === 'go-environments') this.showSidebarView('environments');
     else if (id === 'go-history') this.showSidebarView('history');
     else if (id === 'go-agent') this.showSidebarView('agent');

@@ -73,6 +73,12 @@
     whatsNewAvailable,
     showSidebarView: (view) => {
       vm.sidebarView = view;
+      if (view === 'collections') vm.sidebarTab = 'collections';
+      vm.sidebarHidden = false;
+    },
+    showSpecs: () => {
+      vm.sidebarView = 'collections';
+      vm.sidebarTab = 'specs';
       vm.sidebarHidden = false;
     },
     openGlobals: () => vm.openGlobals(),

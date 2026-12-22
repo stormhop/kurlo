@@ -7,7 +7,7 @@ Narrow the sidebar to the requests you are looking for, or change a value across
 
 ## Search
 
-The sidebar search input filters requests by name, URL, and method as you type:
+On the **Collections** tab, **Filter requests** narrows the sidebar by name, URL, and method as you type. The **Specs** tab has its own filter for [specs](/docs/guides/openapi-sync/api-specs/), and each tab keeps what you typed:
 
 - Plain text matches request names and URLs
 - Prefixing with `m:` filters by method (`m:POST users`)

@@ -1,0 +1,11 @@
+syntax = "proto3";
+package google.type;
+option go_package = "google.golang.org/genproto/googleapis/type/fraction;fraction";
+option java_multiple_files = true;
+option java_outer_classname = "FractionProto";
+option java_package = "com.google.type";
+option objc_class_prefix = "GTP";
+message Fraction {
+  int64 numerator = 1;
+  int64 denominator = 2;
+}

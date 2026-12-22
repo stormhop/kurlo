@@ -8,6 +8,10 @@ import (
 )
 
 func runKafkaRequest(ctx context.Context, req model.HttpRequest, sm *state.Manager, before model.ScriptResult, delta *environmentDelta) (model.HttpResponse, model.ScriptResult) {
+	req, err := withKafkaSpecFiles(ctx, req)
+	if err != nil {
+		return model.HttpResponse{Error: err.Error()}, model.ScriptResult{}
+	}
 	if req.Kafka.Mode != "consume" || req.Kafka.OnMessage == "" {
 		return executeKafka(ctx, req, nil), model.ScriptResult{}
 	}

@@ -11,7 +11,7 @@ There are two ways in:
 
 - **When you import.** **Import collection → OpenAPI / Swagger from URL** has **Keep in sync with this URL** ticked by default. The new collection is linked to that URL straight away.
 - **For an existing collection.** Open the collection's **•••** menu and choose **OpenAPI sync…**, or open its settings and the **OpenAPI** tab. Enter the spec's URL, or a file path relative to the workspace folder, such as `../api/openapi.yaml` in a monorepo, and click **Connect**. **Choose file…** picks a file, or drop one onto the field.
-- **From a spec in the workspace.** When the spec is listed under [API specs](/docs/guides/openapi-sync/api-specs/), for example from a Git repository, pick it under **Workspace API spec** on the same tab and click **Link**. Its version is then pinned on the spec.
+- **From a spec in the workspace.** When the spec is listed in [Specs](/docs/guides/openapi-sync/api-specs/), for example from a Git repository, pick it under **Workspace spec** on the same tab and click **Link**. Its version is then pinned on the spec.
 
 The source and its request headers can use `{{variables}}` from the collection and the active environment, for example `https://{{host}}/v3/api-docs` with `Authorization: Bearer {{specToken}}`. Keep tokens in a secret variable rather than in the header itself, because the source settings are saved in `collection.yml`. **Skip TLS certificate check** is there for specs served with a self-signed or internal certificate.
 

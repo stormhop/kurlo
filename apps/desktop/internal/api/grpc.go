@@ -321,7 +321,12 @@ func sendGrpcRequestWith(requestCtx context.Context, req model.GrpcRequest, sm *
 		}
 	}
 
-	resp = invoke(requestCtx, req, emit)
+	withSpec, err := withGrpcSpecFiles(requestCtx, req)
+	if err != nil {
+		resp = model.GrpcResponse{Error: err.Error()}
+	} else {
+		resp = invoke(requestCtx, withSpec, emit)
+	}
 	resp.PreRequestResult = preResult
 
 	if req.TestScript != "" && resp.Error != grpcStreamingRequired {

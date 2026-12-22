@@ -108,6 +108,12 @@ workspace:
         source: contracts
         path: billing/openapi.yaml
         version: 1.4.0
+      - id: payments
+        name: payments.v1.Payments
+        kind: proto
+        source: contracts
+        path: proto/payments/v1/payments.proto
+        version: 3f9a1c2e4b7d
       - id: partner
         name: Partner API
         source: partner
@@ -118,8 +124,12 @@ workspace:
 | `git`, `url`, `file` | Where the source is. Set one. `git` is any address your git can fetch; `url` and `file` may use `{{variables}}`; a relative `file` is read from the workspace folder. A `url` source may also have `headers` and `skipTlsVerification`. |
 | `follow` | For `git`: `version` reads `info.version` from the history of each spec file, `tag` uses git tags, `branch` follows every commit. Defaults to `version`. |
 | `branch` | For `git`: the branch read in `version` and `branch` modes. Defaults to the repository's default branch. |
-| `ignore` | For `git`: spec files inside the repository that **Add API specs** lists as ignored, such as templates. |
+| `ignore` | For `git`: spec files inside the repository that **Add specs** lists as ignored, such as templates. |
+| `protoPaths` | Folders to search for the imports of `.proto` files, relative to the repository or, for a `file` source, to the workspace folder. Needed only when Kurlo cannot find an import by itself. |
+| `kind` | For a spec: `proto` or `asyncapi`. Without it, the spec is OpenAPI. |
 | `path` | For a spec of a `git` source: the spec file inside the repository. |
-| `version` | The pinned version: an `info.version` value, or a tag in `tag` mode. Empty follows the newest. |
+| `version` | The pinned version: an `info.version` value, a commit for a `.proto` file, or a tag in `tag` mode. Empty follows the newest. |
 
 No credentials are stored here: each person reads the repository with their own git access. A collection links to a spec with `openapi.spec`, see [OpenAPI source](/docs/reference/kurlo-yaml-format/collection/#openapi-source).
+
+A request takes its schema from a `.proto` or AsyncAPI spec with `spec:` and the id in place of a file path: `spec:payments` in `grpcProtoFilePath`, and in `schemaPath` or `keySchemaPath` of `kafka` and `nats`. A collection created from such a spec lists it in `specs`, for example `specs: [payments]`.

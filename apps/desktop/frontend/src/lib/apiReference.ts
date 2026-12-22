@@ -1,6 +1,11 @@
 import { deref, openApiOperationKey, schemaExample } from './openapi';
-import type { SavedRequest } from './types/models';
+import type { ApiSpecKind, SavedRequest } from './types/models';
 import { API_SPEC_OPERATION_METHODS } from './apiSpecs';
+import { amqpConfig } from './amqp';
+import { kafkaConfig } from './kafka';
+import { mqttConfig } from './mqtt';
+import { natsConfig } from './nats';
+import { asyncApiReferenceOperations } from './asyncapi';
 
 export const MAX_SCHEMA_ROWS = 400;
 export const MAX_ENUM_VALUES = 40;
@@ -24,6 +29,7 @@ export type SchemaRow = {
 export type RefContent = { mediaType: string; schemaName: string; rows: SchemaRow[]; example: string };
 export type RefParameter = { name: string; location: string; required: boolean; deprecated: boolean; description: string; type: string; example: string; rows: SchemaRow[] };
 export type RefResponse = { status: string; description: string; contents: RefContent[]; headers: RefParameter[] };
+export type RefSection = { title: string; description: string; contents: RefContent[]; headers: RefParameter[] };
 export type RefOperation = {
   key: string;
   method: string;
@@ -40,10 +46,13 @@ export type RefOperationDetail = RefOperation & {
   requestBody: { required: boolean; description: string; contents: RefContent[] } | null;
   responses: RefResponse[];
   security: string[];
+  note: string;
+  sections: RefSection[];
 };
 export type RefTag = { name: string; description: string; operations: RefOperation[] };
 export type RefSchema = { name: string; description: string; rows: SchemaRow[]; example: string };
 export type ApiReferenceModel = {
+  kind: ApiSpecKind;
   title: string;
   version: string;
   formatVersion: string;
@@ -55,7 +64,7 @@ export type ApiReferenceModel = {
   schemaNames: string[];
 };
 
-type OperationSource = { method: string; path: string; pathItem: Record<string, unknown>; operation: Record<string, unknown>; webhook: boolean };
+type OperationSource = { method: string; path: string; pathItem: Record<string, unknown>; operation: Record<string, unknown>; webhook: boolean; detail?: (summary: RefOperation) => RefOperationDetail };
 type ModelState = {
   spec: Record<string, unknown>;
   swagger: boolean;
@@ -134,7 +143,15 @@ function constraintsOf(schema: Record<string, unknown>): string[] {
   if (schema.const !== undefined) out.push(`always ${typeof schema.const === 'object' ? JSON.stringify(schema.const) : str(schema.const)}`);
   if (schema.readOnly === true) out.push('read only');
   if (schema.writeOnly === true) out.push('write only');
+  if (schema['x-proto-number'] !== undefined) out.push(`field ${str(schema['x-proto-number'])}`);
+  if (str(schema['x-proto-name'])) out.push(str(schema['x-proto-name']));
+  if (str(schema['x-proto-oneof'])) out.push(`one of ${str(schema['x-proto-oneof'])}`);
+  if (schema['x-proto-optional'] === true) out.push('optional');
   return out;
+}
+
+function protoFields(property: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(property).filter(([key]) => key.startsWith('x-proto-')));
 }
 
 type RowState = { rows: SchemaRow[]; root: unknown; counter: number };
@@ -215,10 +232,10 @@ function addPropertyRow(state: RowState, name: string, property: unknown, requir
     type: schemaTypeLabel(property, state.root),
     refName: named && isSchemaRef(named) ? refName(named) : '',
     required,
-    description: str(schema.description) || (isRecord(property) ? str(property.description) : ''),
-    constraints: constraintsOf(schema),
+    description: (isRecord(property) && 'x-proto-number' in property ? str(property.description) : '') || str(schema.description) || (isRecord(property) ? str(property.description) : ''),
+    constraints: constraintsOf(ref && isRecord(property) ? { ...schema, ...protoFields(property) } : schema),
     enumValues: arr(schema.enum).map(value => typeof value === 'object' ? JSON.stringify(value) : str(value)),
-    deprecated: schema.deprecated === true,
+    deprecated: schema.deprecated === true || (isRecord(property) && property.deprecated === true),
     cyclic: cyclic || Boolean(itemsRef && seen.has(itemsRef)),
   })) return;
   if (cyclic || (itemsRef && seen.has(itemsRef))) return;
@@ -357,7 +374,7 @@ function operationDetailOf(spec: Record<string, unknown>, summary: RefOperation,
     }
   }
   const security = arr(operation.security ?? spec.security).flatMap(item => isRecord(item) ? Object.keys(item) : []);
-  return { ...summary, description: str(operation.description), parameters, requestBody, responses, security: [...new Set(security)] };
+  return { ...summary, description: str(operation.description), parameters, requestBody, responses, security: [...new Set(security)], note: '', sections: [] };
 }
 
 function serversOf(spec: Record<string, unknown>): string[] {
@@ -378,8 +395,107 @@ function serversOf(spec: Record<string, unknown>): string[] {
   return [`${scheme}://${host}${str(spec.basePath)}`];
 }
 
+function groupedModel(spec: Record<string, unknown>, kind: ApiSpecKind, formatVersion: string, servers: string[], operations: RefOperation[], sources: Map<string, OperationSource>, descriptions: Map<string, string>): ApiReferenceModel {
+  const info = isRecord(spec.info) ? spec.info : {};
+  const groups = new Map<string, RefOperation[]>();
+  for (const operation of operations) groups.set(operation.tags[0], [...(groups.get(operation.tags[0]) ?? []), operation]);
+  const schemas = isRecord(spec.components) && isRecord(spec.components.schemas) ? spec.components.schemas : {};
+  const model: ApiReferenceModel = {
+    kind,
+    title: str(info.title) || 'API',
+    version: str(info.version),
+    formatVersion,
+    description: str(info.description),
+    servers,
+    tags: [...groups].map(([name, list]) => ({ name, description: descriptions.get(name) ?? '', operations: list })),
+    operations,
+    webhooks: [],
+    schemaNames: Object.keys(schemas),
+  };
+  modelState.set(model, { spec, swagger: false, sources, details: new Map(), schemas: new Map(), usedBy: null, usage: new Map() });
+  return model;
+}
+
+const emptyDetail = { parameters: [], requestBody: null, responses: [], security: [] };
+
+function schemaSection(title: string, schema: unknown, mediaType: string, root: unknown, extra: Partial<RefSection> & { example?: string } = {}): RefSection {
+  const [content] = contentsOf({ [mediaType]: { schema, ...(extra.example ? { example: extra.example } : {}) } }, root);
+  return { title, description: extra.description ?? '', headers: extra.headers ?? [], contents: [content] };
+}
+
+export function protoMethodLabel(method: Record<string, unknown>): string {
+  if (method.clientStreaming && method.serverStreaming) return 'BIDI';
+  if (method.clientStreaming) return 'CLIENT';
+  return method.serverStreaming ? 'SERVER' : 'UNARY';
+}
+
+const PROTO_STREAM_NOTES: Record<string, string> = {
+  BIDI: 'Both sides stream messages.',
+  CLIENT: 'The client streams messages, and the server answers once.',
+  SERVER: 'The server streams its answer.',
+};
+
+function buildProtoReference(spec: Record<string, unknown>): ApiReferenceModel {
+  const operations: RefOperation[] = [];
+  const sources = new Map<string, OperationSource>();
+  const descriptions = new Map<string, string>();
+  for (const service of arr(spec.services).filter(isRecord)) {
+    const tag = str(service.fullName);
+    descriptions.set(tag, str(service.description));
+    for (const method of arr(service.methods).filter(isRecord)) {
+      const key = str(method.fullName);
+      const label = protoMethodLabel(method);
+      operations.push({ key, method: label, path: key, summary: str(method.name), operationId: '', tags: [tag], deprecated: method.deprecated === true, webhook: false });
+      sources.set(key, {
+        method: label, path: key, pathItem: {}, webhook: false,
+        operation: { requestBody: method.input, responses: method.output },
+        detail: summary => ({
+          ...summary, ...emptyDetail,
+          description: str(method.description),
+          note: PROTO_STREAM_NOTES[label] ?? '',
+          sections: [schemaSection('Request', method.input, 'message', spec), schemaSection('Response', method.output, 'message', spec)],
+        }),
+      });
+    }
+  }
+  return groupedModel(spec, 'proto', str(spec.protobuf), [], operations, sources, descriptions);
+}
+
+function buildAsyncApiReference(spec: Record<string, unknown>): ApiReferenceModel {
+  const { servers, operations: found } = asyncApiReferenceOperations(spec);
+  const operations: RefOperation[] = [];
+  const sources = new Map<string, OperationSource>();
+  const descriptions = new Map<string, string>();
+  for (const item of found) {
+    descriptions.set(item.channel, item.channelDescription);
+    operations.push({ key: item.key, method: item.sends ? 'SEND' : 'RECEIVE', path: item.address, summary: item.title, operationId: item.id, tags: [item.channel], deprecated: false, webhook: false });
+    sources.set(item.key, {
+      method: item.sends ? 'SEND' : 'RECEIVE', path: item.address, pathItem: {}, webhook: false,
+      operation: { responses: item.messages.map(message => [message.payload, message.headers]) },
+      detail: summary => ({
+        ...summary, ...emptyDetail,
+        description: item.description === item.title ? '' : item.description,
+        note: item.note,
+        sections: item.messages.map(message => ({
+          title: message.title,
+          description: message.description === message.title ? '' : message.description,
+          contents: message.schemaText
+            ? [{ mediaType: message.mediaType, schemaName: '', rows: [], example: message.schemaText }]
+            : schemaSection(message.title, message.payload, message.mediaType, spec, { example: message.example }).contents,
+          headers: isRecord(message.headers) && isRecord(message.headers.properties)
+            ? Object.entries(message.headers.properties).map(([name, schema]) => parameterOf({ name, in: 'header', schema, description: isRecord(schema) ? schema.description : '' }, spec))
+            : [],
+        })),
+      }),
+    });
+  }
+  return groupedModel(spec, 'asyncapi', str(spec.asyncapi), servers, operations, sources, descriptions);
+}
+
 export function buildApiReference(specValue: unknown): ApiReferenceModel {
   const spec = isRecord(specValue) ? specValue : {};
+  if (spec.protobuf) return buildProtoReference(spec);
+  if (spec.asyncapi) return buildAsyncApiReference(spec);
   const swagger = Boolean(spec.swagger);
   const info = isRecord(spec.info) ? spec.info : {};
   const operations: RefOperation[] = [];
@@ -419,6 +535,7 @@ export function buildApiReference(specValue: unknown): ApiReferenceModel {
   const tags = [...groups.entries()].filter(([, list]) => list.length).map(([name, list]) => ({ name, description: tagDescriptions.get(name) ?? '', operations: list }));
   const schemaSource = swagger ? spec.definitions : isRecord(spec.components) ? spec.components.schemas : undefined;
   const model: ApiReferenceModel = {
+    kind: 'openapi',
     title: str(info.title) || 'API',
     version: str(info.version),
     formatVersion: str(spec.openapi) || str(spec.swagger),
@@ -440,7 +557,7 @@ export function operationDetail(model: ApiReferenceModel, key: string): RefOpera
   if (!state || !summary || !source) return null;
   const cached = state.details.get(key);
   if (cached) return cached;
-  const detail = operationDetailOf(state.spec, summary, source, state.swagger);
+  const detail = source.detail?.(summary) ?? operationDetailOf(state.spec, summary, source, state.swagger);
   state.details.set(key, detail);
   return detail;
 }
@@ -522,8 +639,46 @@ export function schemaUsage(model: ApiReferenceModel, name: string): string[] {
   return usage;
 }
 
+export function requestOperationKeys(model: ApiReferenceModel, request: SavedRequest): string[] {
+  if (model.kind === 'proto') {
+    const method = (request.grpcMethod ?? '').trim().replace(/^\//, '').replace(/\.([^./]+)$/, '/$1');
+    return request.requestType === 'grpc' ? model.operations.filter(operation => operation.key === method).map(operation => operation.key) : [];
+  }
+  if (model.kind !== 'asyncapi') return request.openapi ? [request.openapi] : [];
+  const { produce, consume } = requestAddresses(request);
+  return model.operations.filter(operation => (operation.method === 'RECEIVE' ? produce : consume).some(address => addressMatches(operation.path, address))).map(operation => operation.key);
+}
+
+function requestAddresses(request: SavedRequest): { produce: string[]; consume: string[] } {
+  const kafka = kafkaConfig(request.kafka);
+  const nats = natsConfig(request.nats);
+  const mqtt = mqttConfig(request.mqtt);
+  const amqp = amqpConfig(request.amqp);
+  if (request.requestType === 'kafka') return kafka.mode === 'consume' ? { produce: [], consume: kafka.topics.map(topic => topic.name) } : { produce: [kafka.topic], consume: [] };
+  if (request.requestType === 'nats') return nats.mode === 'subscribe' ? { produce: [], consume: nats.subjects } : { produce: [nats.subject], consume: [] };
+  if (request.requestType === 'mqtt') return { produce: [mqtt.topic, ...mqtt.savedMessages.map(message => message.topic)], consume: mqtt.topics.map(topic => topic.name) };
+  if (request.requestType === 'amqp') {
+    if (amqp.mode === 'consume') return { produce: [], consume: amqp.source === 'queue' ? [amqp.queue] : [...amqp.bindingKeys, amqp.exchange] };
+    return { produce: [amqp.routingKey, amqp.exchange], consume: [] };
+  }
+  return { produce: [], consume: [] };
+}
+
+function addressMatches(template: string, address: string): boolean {
+  if (!template || !address) return false;
+  const shape = (value: string) => value.trim().replace(/\{\{[^{}]+\}\}|\{[^{}]+\}/g, '*').split(/([./])/).map(part => (part === '+' ? '*' : part)).join('');
+  return shape(template) === shape(address);
+}
+
 export function referenceCoverage(model: ApiReferenceModel, requests: SavedRequest[], collectionId: string): Map<string, SavedRequest[]> {
   const coverage = new Map<string, SavedRequest[]>();
+  if (model.kind !== 'openapi') {
+    for (const request of requests) {
+      if (request.collectionId !== collectionId) continue;
+      for (const key of requestOperationKeys(model, request)) coverage.set(key, [...(coverage.get(key) ?? []), request]);
+    }
+    return coverage;
+  }
   const keys = new Set(model.operations.map(operation => operation.key));
   for (const request of requests) {
     if (request.collectionId !== collectionId || !request.openapi || !keys.has(request.openapi)) continue;

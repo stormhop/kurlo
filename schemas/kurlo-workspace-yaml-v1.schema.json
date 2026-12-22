@@ -262,18 +262,19 @@
       "type": "object",
       "additionalProperties": true,
       "required": ["id"],
-      "description": "Where API specs come from. Set one of git, url or file.",
+      "description": "Where specs come from: OpenAPI, .proto and AsyncAPI. Set one of git, url or file.",
       "properties": {
         "id": { "$ref": "#/definitions/id" },
         "name": { "type": "string" },
         "git": { "type": "string", "description": "Repository address as git understands it: ssh://, git@host:path, https:// or a local path. Kurlo only fetches from it." },
         "url": { "type": "string", "description": "URL of a single spec. May use {{variables}}." },
         "file": { "type": "string", "description": "Path of a single spec. A relative path is read from the workspace folder. May use {{variables}}." },
-        "follow": { "type": "string", "enum": ["version", "tag", "branch"], "description": "version: versions come from info.version in the spec's history on the branch. tag: git tags. branch: the newest commit." },
+        "follow": { "type": "string", "enum": ["version", "tag", "branch"], "description": "version: versions come from info.version in the spec's history on the branch, or from the commits that changed a .proto file and its imports. tag: git tags. branch: the newest commit." },
         "branch": { "type": "string", "description": "Branch read in version and branch modes. Default: the repository's default branch." },
         "headers": { "type": "array", "items": { "$ref": "#/definitions/kvRow" } },
         "skipTlsVerification": { "type": "boolean" },
-        "ignore": { "type": "array", "items": { "type": "string" }, "description": "For git: spec files inside the repository that Add API specs lists as ignored, such as templates." }
+        "ignore": { "type": "array", "items": { "type": "string" }, "description": "For git: spec files inside the repository that Add specs lists as ignored, such as templates." },
+        "protoPaths": { "type": "array", "items": { "type": "string" }, "description": "Folders to search for the imports of .proto files, relative to the repository or, for a file, to the workspace folder. Needed only when Kurlo cannot find an import by itself." }
       }
     },
     "apiSpec": {
@@ -283,9 +284,10 @@
       "properties": {
         "id": { "$ref": "#/definitions/id" },
         "name": { "type": "string" },
+        "kind": { "type": "string", "enum": ["openapi", "proto", "asyncapi"], "description": "Default: openapi." },
         "source": { "type": "string", "description": "Id of the source in apiSpecs.sources." },
         "path": { "type": "string", "description": "Path of the spec file inside a git source." },
-        "version": { "type": "string", "description": "Pinned version: an info.version value, or a tag in tag mode. Empty follows the newest." }
+        "version": { "type": "string", "description": "Pinned version: an info.version value, a commit for a .proto file, or a tag in tag mode. Empty follows the newest." }
       }
     },
     "secretProvider": {
@@ -397,6 +399,7 @@
           "description": "Pinned environment selected when the collection is opened. Defaults to the first pinned environment."
         },
         "defaults": { "$ref": "#/definitions/collectionDefaults" },
+        "specs": { "type": "array", "items": { "type": "string" }, "description": "Ids of the .proto and AsyncAPI specs under apiSpecs in workspace.yml that this collection was created from." },
         "openapi": {
           "type": "object",
           "additionalProperties": true,
@@ -551,7 +554,7 @@
           "items": { "$ref": "#/definitions/kvRow" }
         },
         "grpcUseReflection": { "type": "boolean" },
-        "grpcProtoFilePath": { "type": "string" },
+        "grpcProtoFilePath": { "type": "string", "description": "Path of a .proto file, or spec:<id> for a spec listed under apiSpecs in workspace.yml." },
         "grpcProtoFileName": { "type": "string" },
         "grpcProtoImportPaths": {
           "type": "array",
@@ -563,7 +566,7 @@
             "mode": { "type": "string", "enum": ["produce", "consume"] },
             "keyFormat": { "type": "string", "enum": ["text", "json", "hex", "base64", "avro", "protobuf", "jsonschema"] },
             "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "avro", "protobuf", "jsonschema", "tombstone"] },
-            "schemaPath": { "type": "string" },
+            "schemaPath": { "type": "string", "description": "Path of a schema file, or spec:<id> for a spec listed under apiSpecs in workspace.yml." },
             "schemaSource": { "type": "string", "enum": ["registry", "file"] },
             "keySchemaSource": { "type": "string", "enum": ["registry", "file"] },
             "keySchemaPath": { "type": "string" },
@@ -640,7 +643,7 @@
             "mode": { "type": "string", "enum": ["request", "publish", "subscribe"] },
             "subject": { "type": "string", "description": "Subject a request or message is sent to." },
             "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "protobuf"] },
-            "schemaPath": { "type": "string", "description": "A .proto file that encodes a protobuf message, or decodes the messages a subscription receives." },
+            "schemaPath": { "type": "string", "description": "A .proto file, or spec:<id>, that encodes a protobuf message or decodes the messages a subscription receives." },
             "schemaMessage": { "type": "string", "description": "Message type in schemaPath. Needed when the file has several." },
             "replyMessage": { "type": "string", "description": "Message type that decodes replies to a protobuf request. Empty leaves them as they are." },
             "replies": { "type": "string", "enum": ["first", "all"], "description": "Take the first reply, or collect all of them for replyWaitMs." },

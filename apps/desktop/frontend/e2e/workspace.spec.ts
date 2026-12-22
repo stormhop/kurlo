@@ -1,6 +1,6 @@
 import type { E2EWindow } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
-import { chooseRequestSection, chooseRequestType, clickTabClose, collectionRow, fillCodeEditor, fillPrompt } from './support/actions';
+import { chooseRequestSection, chooseRequestType, clickTabClose, collectionRow, fillCodeEditor, fillPrompt, openRecentlyDeleted } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
 
@@ -624,14 +624,17 @@ test('undoes a deletion and restores items from Recently deleted', async ({ page
   await toast.getByRole('button', { name: 'Dismiss' }).click();
   await expect(toast).toHaveCount(0);
   await expect.poll(storedNames).toEqual([]);
-  await page.getByRole('button', { name: 'Recently deleted', exact: true }).click();
+  await openRecentlyDeleted(page);
   const menu = page.getByRole('menu', { name: 'Recently deleted' });
   await expect(menu).toContainText('Billing API');
   await reviewShot(page, { path: join(tmpdir(), `kurlo-recently-deleted-${testInfo.project.name}.png`), animations: 'disabled' });
   if (testInfo.project.name === 'chromium') await captureDocsScreenshot(page, 'recently-deleted');
   await menu.getByRole('menuitem', { name: 'Restore collection Billing API' }).click();
   await expect(collectionRow(page, 'Billing API')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Recently deleted', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Collection tree menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Collapse all' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Recently deleted…' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect.poll(storedNames).toEqual(expect.arrayContaining(['https://api.example.test/invoices', 'https://api.example.test/refunds']));
 });
 
@@ -660,7 +663,7 @@ for (const scale of [1, 1.5]) {
     }
 
     await page.locator('.undo-toast').getByRole('button', { name: 'Dismiss' }).click();
-    await page.getByRole('button', { name: 'Recently deleted', exact: true }).click();
+    await openRecentlyDeleted(page);
     const menu = page.getByRole('menu', { name: 'Recently deleted' });
     const list = page.getByTestId('recently-deleted-list');
     await expect(menu).toContainText('20 of 20');
@@ -682,10 +685,13 @@ for (const scale of [1, 1.5]) {
     await expect(menu.getByRole('menuitem', { name: 'Clear list' })).toBeInViewport();
     await oldest.click();
     await expect(page.locator('.collection-request-wrap').filter({ hasText: 'Request 03' })).toHaveCount(1);
-    await page.getByRole('button', { name: 'Recently deleted', exact: true }).click();
+    await openRecentlyDeleted(page);
     await expect(list.getByRole('menuitem')).toHaveCount(19);
     await menu.getByRole('menuitem', { name: 'Clear list' }).click();
-    await expect(page.getByRole('button', { name: 'Recently deleted', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Collection tree menu' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Collapse all' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Recently deleted…' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
   });
 }
 
@@ -714,9 +720,9 @@ test('reorders requests by dragging above and below siblings and restores the sa
   await expect.poll(titles).toEqual(['Nested one', 'Nested two', 'Alpha', 'Bravo', 'Charlie', 'Outside']);
   await row('Nested two').dragTo(row('Nested one'), { targetPosition: { x: 80, y: 3 } });
   await expect.poll(titles).toEqual(['Nested two', 'Nested one', 'Alpha', 'Bravo', 'Charlie', 'Outside']);
-  await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('Alpha');
+  await page.getByRole('textbox', { name: 'Filter requests' }).fill('Alpha');
   await expect(row('Alpha')).toHaveAttribute('draggable', 'false');
-  await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('');
+  await page.getByRole('textbox', { name: 'Filter requests' }).fill('');
   await expect(row('Alpha')).toHaveAttribute('draggable', 'true');
   await expect.poll(() => page.evaluate(() => {
     const requests = window.__kurloE2E.store.requests as Array<{ id: string }>;
@@ -816,9 +822,14 @@ test('moves requests into empty and nested folders and back to the collection ro
   await expect(request).toBeVisible();
   await expect.poll(savedPath).toEqual(['Empty']);
   await expect(request).toHaveAttribute('style', /--tree-depth: 1/);
-  for (const text of [folder('Empty').locator('.folder-title'), folder('Empty').locator('.collection-count'), page.locator('.collection-folder').filter({ hasText: 'Move API' }).locator('.collection-count')]) {
-    await text.hover();
-    await expect(text).toHaveCSS('cursor', 'default');
+  await folder('Empty').locator('.folder-title').hover();
+  await expect(folder('Empty').locator('.folder-title')).toHaveCSS('cursor', 'default');
+  for (const row of [folder('Empty'), page.locator('.collection-folder').filter({ hasText: 'Move API' })]) {
+    const count = row.locator('.collection-count');
+    await expect(count).toHaveCSS('cursor', 'default');
+    await row.hover();
+    await expect(count).toHaveCSS('opacity', '0');
+    await expect(row.getByRole('button', { name: /^(Folder|Collection) menu$/ })).toHaveCSS('opacity', '1');
   }
   await page.locator('.collection-name', { hasText: 'Move API' }).dblclick();
   await expect(page.getByLabel('Collection name')).toHaveCSS('cursor', 'text');
@@ -914,7 +925,7 @@ test('selects several requests, drags them together and deletes and restores the
   await expect(page.locator('.undo-toast')).toContainText('Deleted 3 requests');
   await expect(bar).toHaveCount(0);
   await page.locator('.undo-toast').getByRole('button', { name: 'Dismiss' }).click();
-  await page.getByRole('button', { name: 'Recently deleted', exact: true }).click();
+  await openRecentlyDeleted(page);
   await page.getByRole('menuitem', { name: 'Restore request 3 requests' }).click();
   await expect.poll(titles).toEqual(['Charlie', 'Delta', 'Echo', 'Alpha', 'Bravo', 'Zulu']);
 
@@ -965,7 +976,7 @@ test('selects several requests, drags them together and deletes and restores the
   await expect.poll(titles).toEqual(['Bravo', 'Charlie', 'Delta', 'Echo', 'Zulu', 'Alpha']);
 });
 
-test('closes the collection tree menu and Recently deleted with a second click on their button', async ({ page }) => {
+test('folds the collections and opens Recently deleted from the collection tree menu', async ({ page }) => {
   await installKurloBridge(page, '', 'browser/e2e', false, {
     collections: [{ id: 'menu-api', workspaceId: 'workspace-e2e', name: 'Menu API' }],
     folderCollapsed: {},
@@ -991,14 +1002,18 @@ test('closes the collection tree menu and Recently deleted with a second click o
   await row.locator('.collection-request').click({ button: 'right' });
   await row.locator('.request-menu').getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Delete/ }).click();
-  const deleted = page.getByRole('button', { name: 'Recently deleted', exact: true });
   const deletedList = page.getByRole('menu', { name: 'Recently deleted' });
-  for (let round = 0; round < 2; round += 1) {
-    await deleted.click();
-    await expect(deletedList).toBeVisible();
-    await deleted.click();
-    await expect(deletedList).toHaveCount(0);
-  }
+  await openRecentlyDeleted(page);
+  await expect(deletedList).toBeVisible();
+  await expect(treeList).toHaveCount(0);
+  await page.locator('.sidebar-search input').click();
+  await expect(deletedList).toHaveCount(0);
+  await treeMenu.click();
+  await page.getByRole('menuitem', { name: 'Collapse all' }).click();
+  await expect(row).toHaveCount(0);
+  await treeMenu.click();
+  await page.getByRole('menuitem', { name: 'Expand all' }).click();
+  await expect(page.locator('.collection-title', { hasText: /^Two$/ })).toBeVisible();
 });
 
 test('opens the workspace overview from the workspace switcher', async ({ page }) => {

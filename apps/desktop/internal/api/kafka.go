@@ -296,7 +296,7 @@ func produceKafka(ctx context.Context, req model.HttpRequest) ([]kafkaRecord, er
 		loadKafkaSchema(req.FileRoot, k.SchemaPath, r.Topic).validate(&checked)
 	}
 	if checked.Validation == "Invalid" {
-		return nil, fmt.Errorf("the message does not match the schema %s, so it was not sent: %s", k.SchemaPath, checked.SchemaIssue)
+		return nil, fmt.Errorf("the message does not match the schema %s, so it was not sent: %s", schemaFileLabel(k.SchemaPath), checked.SchemaIssue)
 	}
 	opts := []kgo.Opt{kgo.AllowIdempotentProduceCancellation()}
 	if k.Partition != "" {

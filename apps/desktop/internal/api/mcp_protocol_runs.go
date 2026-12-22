@@ -59,7 +59,7 @@ func (s *mcpServer) protocolGRPC(run *mcpRunContext, req cliSavedRequest, values
 	}
 	path := func(text string) string {
 		text = resolveTemplateValue(text, values)
-		if text != "" && !filepath.IsAbs(text) {
+		if text != "" && !isSpecReference(text) && !filepath.IsAbs(text) {
 			return filepath.Join(s.opts.workspace, text)
 		}
 		return text
@@ -88,6 +88,7 @@ func (s *mcpServer) protocolGRPC(run *mcpRunContext, req cliSavedRequest, values
 		Message: httpReq.Body, Metadata: metadata, Auth: httpReq.Auth,
 		UseReflection: boolOr(settings.GrpcUseReflection, boolOr(req.GrpcUseReflection, true)),
 		ProtoFilePath: path(req.GrpcProtoFilePath), ProtoImportPaths: imports,
+		Specs: httpReq.Specs, FileRoot: s.opts.workspace,
 		UseTLS: boolOr(settings.GrpcUseTLS, false), EnableSSLVerification: httpReq.EnableSSLVerification,
 		ServerName:     resolveTemplateValue(settings.GrpcServerName, values),
 		ClientCertPath: httpReq.ClientCertPath, ClientKeyPath: httpReq.ClientKeyPath, ClientKeyPassword: httpReq.ClientKeyPassword,

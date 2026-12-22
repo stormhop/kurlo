@@ -4,7 +4,7 @@ import { loadTestFingerprint, normalizeLoadTest } from '../../loadTests';
 import { presetExecutor } from '../../loadPresets';
 import { flattenedEnvironment } from '../../environmentInheritance';
 import { filesystemNameFromName } from '../../normalizers';
-import type { Collection, Environment, KVRow, PersistRequestStore, SavedRequest, SidebarView } from '../../types/models';
+import type { Collection, Environment, KVRow, PersistRequestStore, SavedRequest, SidebarTab, SidebarView } from '../../types/models';
 import { newEntityId, requestTabLabel } from '../../utils';
 import type { K6ExportResult, LoadDataPreview, LoadStep, LoadTest } from '../../wire';
 import type { TopView } from '../ui';
@@ -32,6 +32,7 @@ type LoadTestHost = {
   requests: SavedRequest[];
   requestForEditing: (id: string) => SavedRequest | undefined;
   sidebarView: SidebarView;
+  sidebarTab: SidebarTab;
   topView: TopView;
   closeFloatingMenus: () => void;
   guardWorkspaceWritable: (action?: string) => boolean;
@@ -185,6 +186,7 @@ export const loadTestFeature = {
     this.activeLoadTestCollectionId = collectionId;
     this.activeLoadTestId = loadTestId;
     this.sidebarView = 'collections';
+    this.sidebarTab = 'collections';
     this.topView = 'loadtest';
   },
 
@@ -233,6 +235,7 @@ export const loadTestFeature = {
     this.activeLoadTestCollectionId = collectionId;
     this.activeLoadTestId = test.id;
     this.sidebarView = 'collections';
+    this.sidebarTab = 'collections';
     this.topView = 'loadtest';
   },
 

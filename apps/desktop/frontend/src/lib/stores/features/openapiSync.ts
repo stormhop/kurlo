@@ -138,7 +138,7 @@ export const openApiSyncFeature = {
     if (!source) throw new Error('This collection has no OpenAPI source.');
     if (source.spec) {
       const linked = this.apiSpecById?.(source.spec, collection.workspaceId);
-      if (!linked || !this.loadApiSpec) throw new Error('The API spec linked to this collection is no longer in the workspace.');
+      if (!linked || !this.loadApiSpec) throw new Error('The spec linked to this collection is no longer in the workspace.');
       await this.refreshApiSpecSource?.(linked.source, { force: !conditional, workspaceId: collection.workspaceId });
       const loadedSpec = await this.loadApiSpec(source.spec, undefined, collection.workspaceId);
       if (conditional && loadedSpec.hash === localRecord(collection.id).etag) return { kind: 'unchanged' };

@@ -106,7 +106,7 @@ test.describe('Audit regressions', () => {
     for (let step = 0; step < 6; step++) await page.mouse.wheel(0, 4000);
     await expect.poll(() => list.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
     expect(await list.locator('.sidebar-vrow').count()).toBe(total);
-    await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('Request 0007');
+    await page.getByRole('textbox', { name: 'Filter requests' }).fill('Request 0007');
     await expect(list.getByRole('button', { name: /Request 0007/ })).toBeVisible();
     await list.evaluate(node => {
       const before = node.querySelectorAll('.sidebar-vrow').length;
@@ -118,7 +118,7 @@ test.describe('Audit regressions', () => {
       });
       observer.observe(node, { childList: true });
     });
-    await page.getByRole('textbox', { name: 'Filter requests and API specs' }).fill('');
+    await page.getByRole('textbox', { name: 'Filter requests' }).fill('');
     const restored = await page.waitForFunction(() => Number(document.documentElement.dataset.restoredCollectionRows) || false);
     expect(await restored.jsonValue()).toBeLessThan(150);
     await expect.poll(() => list.locator('.sidebar-vrow').count(), { timeout: 5000 }).toBe(total);

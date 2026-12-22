@@ -246,6 +246,10 @@ export function DescribeKafkaSchemaFile(arg1, arg2) {
   return window['go']['api']['App']['DescribeKafkaSchemaFile'](arg1, arg2);
 }
 
+export function DescribeSpecSchema(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['DescribeSpecSchema'](arg1, arg2, arg3, arg4);
+}
+
 export function DiagnosticsReport() {
   return window['go']['api']['App']['DiagnosticsReport']();
 }
@@ -506,8 +510,8 @@ export function InspectAPISpecFolder(arg1) {
   return window['go']['api']['App']['InspectAPISpecFolder'](arg1);
 }
 
-export function InspectAPISpecRepo(arg1, arg2, arg3, arg4) {
-  return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3, arg4);
+export function InspectAPISpecRepo(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function InspectAmqp(arg1) {
@@ -746,8 +750,8 @@ export function ReadAPISpec(arg1) {
   return window['go']['api']['App']['ReadAPISpec'](arg1);
 }
 
-export function ReadAPISpecFile(arg1) {
-  return window['go']['api']['App']['ReadAPISpecFile'](arg1);
+export function ReadAPISpecFile(arg1, arg2) {
+  return window['go']['api']['App']['ReadAPISpecFile'](arg1, arg2);
 }
 
 export function ReadCollectionTextFiles(arg1) {
@@ -768,6 +772,10 @@ export function ReadOpenAPIBaseSpec(arg1) {
 
 export function ReadOpenAPISourceFile(arg1) {
   return window['go']['api']['App']['ReadOpenAPISourceFile'](arg1);
+}
+
+export function ReadProtoSpecText(arg1, arg2) {
+  return window['go']['api']['App']['ReadProtoSpecText'](arg1, arg2);
 }
 
 export function ReadProxyResponseFile(arg1) {

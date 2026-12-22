@@ -218,10 +218,10 @@ describe('sidebar scrolling', () => {
   it('gives every sidebar scroller its own stacking context so WebKit paints the rows in one layer', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(new URL('../styles/shell-sidebar.css', import.meta.url), 'utf8');
-    const rule = css.match(/\.collection-list,\s*\.starred-list,\s*\.history-list,\s*\.environment-list\s*\{([^}]*)\}/);
+    const rule = css.match(/\.collection-list,\s*\.history-list,\s*\.environment-list\s*\{([^}]*)\}/);
     expect(rule?.[1]).toMatch(/position:\s*relative/);
     expect(rule?.[1]).toMatch(/z-index:\s*0/);
-    expect(css).toMatch(/\.starred-list:has\(\.menu\)[^{]*\{\s*z-index:\s*auto/);
+    expect(css).toMatch(/\.collection-list:has\(\.menu\)[^{]*\{\s*z-index:\s*auto/);
   });
 });
 

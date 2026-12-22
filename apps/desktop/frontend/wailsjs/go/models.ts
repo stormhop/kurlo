@@ -12,6 +12,9 @@ export namespace api {
 	    refFiles: number;
 	    referencedBy: number;
 	    error?: string;
+	    services?: number;
+	    messages?: number;
+	    protocols?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new APISpecCandidate(source);
@@ -30,6 +33,9 @@ export namespace api {
 	        this.refFiles = source["refFiles"];
 	        this.referencedBy = source["referencedBy"];
 	        this.error = source["error"];
+	        this.services = source["services"];
+	        this.messages = source["messages"];
+	        this.protocols = source["protocols"];
 	    }
 	}
 	export class APISpecFilePath {
@@ -94,6 +100,7 @@ export namespace api {
 	    branch: string;
 	    path: string;
 	    version: string;
+	    protoPaths?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new APISpecLocation(source);
@@ -106,9 +113,11 @@ export namespace api {
 	        this.branch = source["branch"];
 	        this.path = source["path"];
 	        this.version = source["version"];
+	        this.protoPaths = source["protoPaths"];
 	    }
 	}
 	export class APISpecReadResult {
+	    kind?: string;
 	    content: string;
 	    title: string;
 	    version: string;
@@ -126,6 +135,7 @@ export namespace api {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
 	        this.content = source["content"];
 	        this.title = source["title"];
 	        this.version = source["version"];
@@ -193,6 +203,7 @@ export namespace api {
 	    commit: string;
 	    date: string;
 	    latest?: boolean;
+	    note?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new APISpecVersion(source);
@@ -204,6 +215,7 @@ export namespace api {
 	        this.commit = source["commit"];
 	        this.date = source["date"];
 	        this.latest = source["latest"];
+	        this.note = source["note"];
 	    }
 	}
 	export class APISpecVersionsResult {
@@ -3557,6 +3569,58 @@ export namespace model {
 	        this.natsCredentials = source["natsCredentials"];
 	    }
 	}
+	export class SpecSource {
+	    name: string;
+	    kind?: string;
+	    git?: string;
+	    url?: string;
+	    file?: string;
+	    follow?: string;
+	    branch?: string;
+	    path?: string;
+	    version?: string;
+	    protoPaths?: string[];
+	    headers?: KeyValue[];
+	    skipTlsVerification?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpecSource(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.git = source["git"];
+	        this.url = source["url"];
+	        this.file = source["file"];
+	        this.follow = source["follow"];
+	        this.branch = source["branch"];
+	        this.path = source["path"];
+	        this.version = source["version"];
+	        this.protoPaths = source["protoPaths"];
+	        this.headers = this.convertValues(source["headers"], KeyValue);
+	        this.skipTlsVerification = source["skipTlsVerification"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class SchemaRegistry {
 	    url: string;
 	    auth?: string;
@@ -4006,6 +4070,7 @@ export namespace model {
 	    amqpStreamId?: string;
 	    amqp?: AmqpRequest;
 	    schemaRegistry?: SchemaRegistry;
+	    specs?: Record<string, SpecSource>;
 	    requestId: string;
 	    workspaceId: string;
 	    method: string;
@@ -4104,6 +4169,7 @@ export namespace model {
 	        this.amqpStreamId = source["amqpStreamId"];
 	        this.amqp = this.convertValues(source["amqp"], AmqpRequest);
 	        this.schemaRegistry = this.convertValues(source["schemaRegistry"], SchemaRegistry);
+	        this.specs = this.convertValues(source["specs"], SpecSource, true);
 	        this.requestId = source["requestId"];
 	        this.workspaceId = source["workspaceId"];
 	        this.method = source["method"];
@@ -4902,6 +4968,7 @@ export namespace model {
 	    useReflection: boolean;
 	    protoFilePath: string;
 	    protoImportPaths: string[];
+	    specs?: Record<string, SpecSource>;
 	    useTls: boolean;
 	    enableSSLVerification: boolean;
 	    serverName: string;
@@ -4943,6 +5010,7 @@ export namespace model {
 	        this.useReflection = source["useReflection"];
 	        this.protoFilePath = source["protoFilePath"];
 	        this.protoImportPaths = source["protoImportPaths"];
+	        this.specs = this.convertValues(source["specs"], SpecSource, true);
 	        this.useTls = source["useTls"];
 	        this.enableSSLVerification = source["enableSSLVerification"];
 	        this.serverName = source["serverName"];
@@ -5232,6 +5300,7 @@ export namespace model {
 	        this.error = source["error"];
 	    }
 	}
+	
 	
 	
 	
@@ -6466,6 +6535,7 @@ export namespace model {
 	        this.error = source["error"];
 	    }
 	}
+	
 	
 	
 	export class UpdateInfo {

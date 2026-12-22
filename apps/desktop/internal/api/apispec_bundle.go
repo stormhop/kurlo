@@ -41,8 +41,17 @@ type apiSpecBundler struct {
 	additionKey []string
 	usedNames   map[string]bool
 	swagger     bool
+	asyncapi    bool
+	aliases     []apiSpecAlias
+	owners      map[*yaml.Node]bool
 	allowParent bool
 	depth       int
+}
+
+type apiSpecAlias struct {
+	file    string
+	pointer string
+	local   string
 }
 
 var apiSpecComponentNameUnsafe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
@@ -127,7 +136,7 @@ func apiSpecInfo(root *yaml.Node) (title, version string) {
 	return apiSpecScalar(info, "title"), apiSpecScalar(info, "version")
 }
 
-var apiSpecOperationMethods = []string{"get", "put", "post", "delete", "options", "head", "patch"}
+var apiSpecOperationMethods = []string{"get", "put", "post", "delete", "options", "head", "patch", "query"}
 
 func apiSpecLocalTarget(root, node *yaml.Node) *yaml.Node {
 	seen := map[string]bool{}
@@ -201,9 +210,13 @@ func bundleAPISpecWith(rootFile string, read apiSpecFileReader, allowParent bool
 		return apiSpecBundle{}, err
 	}
 	if root.Kind != yaml.MappingNode {
-		return apiSpecBundle{}, fmt.Errorf("%s is not an OpenAPI document", rootFile)
+		return apiSpecBundle{}, fmt.Errorf("%s is not an OpenAPI or AsyncAPI document", rootFile)
 	}
 	b.swagger = apiSpecMapGet(root, "swagger") != nil
+	b.asyncapi = apiSpecKind(root) == apiSpecKindAsyncAPI
+	if err := b.aliasRootSections(root); err != nil {
+		return apiSpecBundle{}, err
+	}
 	b.reserveExistingNames(root)
 	out, err := b.walk(root, rootFile)
 	if err != nil {
@@ -232,9 +245,11 @@ func (b *apiSpecBundler) load(file string) (*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	node, err := parseAPISpecNode(data)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %v", file, err)
+	node := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: string(data)}
+	if !isProtoSpecPath(file) {
+		if node, err = parseAPISpecNode(data); err != nil {
+			return nil, fmt.Errorf("%s: %v", file, err)
+		}
 	}
 	b.docs[file] = node
 	b.files = append(b.files, file)
@@ -244,6 +259,9 @@ func (b *apiSpecBundler) load(file string) (*yaml.Node, error) {
 func (b *apiSpecBundler) componentKinds() []string {
 	if b.swagger {
 		return []string{"definitions", "parameters", "responses"}
+	}
+	if b.asyncapi {
+		return []string{"schemas", "servers", "channels", "operations", "messages", "securitySchemes", "serverVariables", "parameters", "correlationIds", "replies", "replyAddresses", "externalDocs", "tags", "operationTraits", "messageTraits", "serverBindings", "channelBindings", "operationBindings", "messageBindings"}
 	}
 	return []string{"schemas", "responses", "parameters", "examples", "requestBodies", "headers", "securitySchemes", "links", "callbacks", "pathItems"}
 }
@@ -377,7 +395,75 @@ func (b *apiSpecBundler) componentTarget(pointer string, target *yaml.Node) (str
 	return "", "", false
 }
 
+func (b *apiSpecBundler) aliasRootSections(root *yaml.Node) error {
+	b.owners = map[*yaml.Node]bool{}
+	if !b.asyncapi {
+		return nil
+	}
+	for _, section := range []string{"servers", "channels", "operations"} {
+		entries := apiSpecMapGet(root, section)
+		if entries == nil || entries.Kind != yaml.MappingNode {
+			continue
+		}
+		for i := 0; i+1 < len(entries.Content); i += 2 {
+			entry := apiSpecDeref(entries.Content[i+1])
+			file, pointer := splitAPISpecRef(apiSpecScalar(entry, "$ref"))
+			if file == "" || strings.Contains(file, "://") {
+				continue
+			}
+			resolved, err := b.resolveFile(b.rootFile, file)
+			if err != nil {
+				return err
+			}
+			if resolved == b.rootFile {
+				continue
+			}
+			b.owners[entry] = true
+			name := strings.ReplaceAll(strings.ReplaceAll(entries.Content[i].Value, "~", "~0"), "/", "~1")
+			b.aliases = append(b.aliases, apiSpecAlias{file: resolved, pointer: strings.TrimSuffix(pointer, "/"), local: "#/" + section + "/" + name})
+		}
+	}
+	return nil
+}
+
+func (b *apiSpecBundler) aliased(file, pointer string) string {
+	for _, alias := range b.aliases {
+		if alias.file != file {
+			continue
+		}
+		if pointer == alias.pointer {
+			return alias.local
+		}
+		if rest, ok := strings.CutPrefix(pointer, alias.pointer+"/"); ok {
+			return alias.local + "/" + rest
+		}
+	}
+	return ""
+}
+
+func (b *apiSpecBundler) rootEntry(file, pointer string, siblings []*yaml.Node) (*yaml.Node, error) {
+	doc, err := b.load(file)
+	if err != nil {
+		return nil, err
+	}
+	target, err := resolveAPISpecPointer(doc, pointer)
+	if err != nil {
+		return nil, fmt.Errorf("%s: $ref %s#%s: %v", b.rootFile, file, pointer, err)
+	}
+	content, err := b.walk(target, file)
+	if err != nil || content.Kind != yaml.MappingNode {
+		return content, err
+	}
+	for i := 0; i+1 < len(siblings); i += 2 {
+		apiSpecMapSet(content, siblings[i].Value, siblings[i+1])
+	}
+	return content, nil
+}
+
 func (b *apiSpecBundler) external(file, pointer string, siblings []*yaml.Node) (*yaml.Node, error) {
+	if local := b.aliased(file, pointer); local != "" {
+		return refNode(local, siblings), nil
+	}
 	b.depth++
 	defer func() { b.depth-- }()
 	if b.depth > apiSpecMaxRefDepth {
@@ -469,6 +555,14 @@ func (b *apiSpecBundler) walk(node *yaml.Node, file string) (*yaml.Node, error) 
 					return nil, err
 				}
 				siblings = append(siblings, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: node.Content[i].Value}, value)
+			}
+			if b.owners[node] {
+				target, pointer := splitAPISpecRef(strings.TrimSpace(refValue.Value))
+				resolved, err := b.resolveFile(file, target)
+				if err != nil {
+					return nil, err
+				}
+				return b.rootEntry(resolved, pointer, siblings)
 			}
 			return b.ref(refValue.Value, file, siblings)
 		}

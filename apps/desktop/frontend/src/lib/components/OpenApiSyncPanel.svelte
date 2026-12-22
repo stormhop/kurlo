@@ -27,7 +27,7 @@
 
   const linkedSpec = $derived(collection.openapi?.spec ? vm.apiSpecById(collection.openapi.spec, collection.workspaceId) : undefined);
   const linkedSource = $derived(linkedSpec ? vm.apiSpecSourceById(linkedSpec.source, collection.workspaceId) : undefined);
-  const workspaceSpecs = $derived(vm.workspaceApiSpecs(collection.workspaceId)?.specs ?? []);
+  const workspaceSpecs = $derived((vm.workspaceApiSpecs(collection.workspaceId)?.specs ?? []).filter(spec => !spec.kind));
 
   $effect(() => {
     const key = `${collection.id}\u001f${JSON.stringify(collection.openapi ?? null)}`;
@@ -110,7 +110,7 @@
 
   {#if collection.openapi?.spec}
   <div class="settings-list">
-    <SettingRow title="API spec" element="div" className="openapi-linked-spec">
+    <SettingRow title="Spec" element="div" className="openapi-linked-spec">
       {#snippet description()}
         {#if linkedSpec}
           {linkedSpec.name}{linkedSource ? ` · ${linkedSource.name}` : ''}{linkedSpec.path ? ` · ${linkedSpec.path}` : ''}{linkedSpec.version ? ` · pinned ${linkedSpec.version}` : ''}. The version is chosen on the spec, for every collection that uses it.
@@ -129,9 +129,9 @@
   {:else}
   {#if !connected && workspaceSpecs.length}
     <div class="settings-list">
-      <SettingRow title="Workspace API spec" description="Link a spec listed under API specs. Its version is pinned on the spec." element="div">
+      <SettingRow title="Workspace spec" description="Link a spec listed under Specs. Its version is pinned on the spec." element="div">
         <span class="openapi-linked-actions">
-          <Select value={linkSpecId} options={workspaceSpecs.map(spec => ({ value: spec.id, label: spec.path ? `${spec.name} · ${spec.path}` : spec.name }))} className="setting-select" ariaLabel="Workspace API spec" onChange={value => (linkSpecId = value)} />
+          <Select value={linkSpecId} options={workspaceSpecs.map(spec => ({ value: spec.id, label: spec.path ? `${spec.name} · ${spec.path}` : spec.name }))} className="setting-select" ariaLabel="Workspace spec" onChange={value => (linkSpecId = value)} />
           <button class="btn btn-secondary" type="button" disabled={!linkSpecId || busy || workspaceBlocked} onclick={() => run(() => vm.connectCollectionToApiSpec(collection.id, linkSpecId))}>Link</button>
         </span>
       </SettingRow>

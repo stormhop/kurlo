@@ -7,6 +7,7 @@ import { amqpConfig, type AmqpConfig } from './amqp';
 import { natsConfig, type NatsConfig } from './nats';
 import { mqttConfig, type MqttFormat, type MqttQoS, type MqttSavedMessage, type MqttTopic, type MqttVersion } from './mqtt';
 import { deref, schemaExample, stringifyJson } from './openapi';
+import { specReferenceId } from './apiSpecs';
 import { parseYaml } from './yaml';
 
 type Doc = Record<string, unknown>;
@@ -17,7 +18,7 @@ type Server = { name: string; protocol: Protocol; address: string; description: 
 
 type ChannelInfo = { key: string; title: string; address: string; topic: string; matchesSchema: boolean; description: string; parameters: Record<string, unknown>; servers: string[]; bindings: Set<string>; amqp: Doc };
 
-type MessageInfo = { name: string; title: string; description: string; payload: string; format: KafkaConfig['format']; key: string; keyFormat: KafkaConfig['keyFormat']; headers: KVRow[]; amqpType: string };
+type MessageInfo = { name: string; title: string; description: string; payload: string; format: KafkaConfig['format']; key: string; keyFormat: KafkaConfig['keyFormat']; headers: KVRow[]; amqpType: string; schemaKind: '' | 'avro' | 'protobuf' };
 
 type Operation = { id: string; title: string; description: string; produce: boolean; channel: ChannelInfo; messages: MessageInfo[]; bindings: Doc; amqp: Doc; queue: string; reply: boolean };
 
@@ -170,6 +171,12 @@ function payloadSchema(doc: Doc, message: Doc): unknown {
   return !format || JSON_SCHEMA_FORMAT.test(format) ? payload : undefined;
 }
 
+function schemaKindOf(doc: Doc, message: Doc): MessageInfo['schemaKind'] {
+  const payload = deref(doc, message.payload);
+  const format = (isRecord(payload) && 'schemaFormat' in payload ? asText(payload.schemaFormat) : asText(message.schemaFormat)).toLowerCase();
+  return format.includes('avro') ? 'avro' : format.includes('protobuf') ? 'protobuf' : '';
+}
+
 function messageInfo(doc: Doc, value: unknown, fallbackName: string, defaultContentType: string, bindings: Set<string>): MessageInfo[] {
   const message = deref(doc, value);
   if (!isRecord(message)) return [];
@@ -210,6 +217,7 @@ function messageInfo(doc: Doc, value: unknown, fallbackName: string, defaultCont
     keyFormat: keyIsText ? 'text' : 'json',
     headers,
     amqpType: asText(bindingOf(message, 'amqp').messageType),
+    schemaKind: schemaKindOf(doc, message),
   }];
 }
 
@@ -317,7 +325,7 @@ function channelProtocols(operation: Operation, byName: Map<string, Server>, ava
   return bindings.has('mqtt') ? ['mqtt'] : bindings.has('nats') ? ['nats'] : bindings.has('amqp') ? ['amqp'] : ['kafka'];
 }
 
-function savedRequest(base: Omit<SavedRequest, 'id' | 'filesystemName' | 'params' | 'bodyType' | 'rawBodyType' | 'bodyFilePath' | 'bodyFileName' | 'formRows' | 'preRequestScriptJs' | 'testScriptJs' | 'settings'>): SavedRequest {
+export function savedRequest(base: Omit<SavedRequest, 'id' | 'filesystemName' | 'params' | 'bodyType' | 'rawBodyType' | 'bodyFilePath' | 'bodyFileName' | 'formRows' | 'preRequestScriptJs' | 'testScriptJs' | 'settings'>): SavedRequest {
   const id = newRequestId();
   return {
     ...base,
@@ -422,7 +430,9 @@ function kafkaRequests(doc: Doc, found: Operation[], kafkaServers: Server[], col
     }));
   };
   for (const operation of found) {
-    const linked = schemaPath && operation.channel.matchesSchema ? schemaPath : '';
+    const fromSpec = Boolean(specReferenceId(schemaPath));
+    const linked = schemaPath && (fromSpec || operation.channel.matchesSchema) ? schemaPath : '';
+    const encoded = operation.messages.filter(message => message.schemaKind);
     if (operation.produce) {
       const messages = operation.messages.length ? operation.messages : [null];
       for (const message of messages) {
@@ -430,11 +440,12 @@ function kafkaRequests(doc: Doc, found: Operation[], kafkaServers: Server[], col
         push(operation, label, {
           mode: 'produce', topic: operation.channel.topic, schemaPath: linked,
           format: message?.format ?? 'json', key: message?.key ?? '', keyFormat: message?.keyFormat ?? 'text',
+          ...(fromSpec && message?.schemaKind ? { format: message.schemaKind, schemaSource: 'file', schemaMessage: encoded.length > 1 ? message.name : '' } : {}),
         }, message);
       }
     } else {
       push(operation, operation.title, {
-        mode: 'consume', topics: [{ name: operation.channel.topic, ...(linked ? { schemaPath: linked } : {}) }],
+        mode: 'consume', topics: [{ name: operation.channel.topic, ...(linked && encoded.length < 2 ? { schemaPath: linked } : {}) }],
         startFrom: 'latest', stopAfter: 'records', stopValue: '10',
       }, null);
     }
@@ -516,7 +527,7 @@ function mqttRequest(doc: Doc, found: Operation[], mqttServers: Server[], collec
 
 type BrokerNames = { protocol: 'nats' | 'amqp'; label: string; address: string; fallback: string };
 
-function brokerCollection(doc: Doc, found: Operation[], servers: Server[], names: BrokerNames) {
+function brokerCollection(doc: Doc, addressed: Operation[], servers: Server[], names: BrokerNames) {
   const variables: KVRow[] = servers.length
     ? servers.map((server, index) => row(names.address, server.address, notes(server.name, server.description), index === 0))
     : [row(names.address, names.fallback, `${names.label} server`)];
@@ -528,7 +539,7 @@ function brokerCollection(doc: Doc, found: Operation[], servers: Server[], names
     auth.basicPass = `{{${prefix}Password}}`;
     variables.push(row(`${prefix}Username`, '', `${names.label} user name`), row(`${prefix}Password`, '', `${names.label} password`));
   }
-  variables.push(...parameterVariables(doc, found.filter(operation => operation.produce), publishTopic));
+  variables.push(...parameterVariables(doc, addressed, publishTopic));
   return { variables, auth };
 }
 
@@ -560,32 +571,38 @@ function brokerRequests(found: Operation[], names: BrokerNames, auth: AuthState,
 
 const wildcardAddress = (operation: Operation) => operation.channel.address.split('.').map(part => (/\{[^{}]+\}/.test(part) ? '*' : part)).join('.');
 
-function natsRequests(doc: Doc, found: Operation[], servers: Server[], collectionId: string, collectionName: string): AsyncApiImport {
+function natsRequests(doc: Doc, found: Operation[], servers: Server[], collectionId: string, collectionName: string, schemaPath: string): AsyncApiImport {
   const names: BrokerNames = { protocol: 'nats', label: 'NATS', address: 'natsServer', fallback: 'nats://localhost:4222' };
-  const { variables, auth } = brokerCollection(doc, found, servers, names);
+  const { variables, auth } = brokerCollection(doc, found.filter(operation => operation.produce), servers, names);
   const requests = brokerRequests(found, names, auth, collectionId, collectionName, (operation, message) => {
     const nats: Partial<NatsConfig> = operation.produce
       ? { mode: operation.reply ? 'request' : 'publish', subject: publishTopic(operation), format: message?.format === 'text' ? 'text' : 'json' }
       : { mode: 'subscribe', subjects: [wildcardAddress(operation)], stopAfter: 'records', stopValue: '10' };
-    return { nats: { ...natsConfig(), ...nats } };
+    const encoded = operation.messages.filter(item => item.schemaKind === 'protobuf');
+    const typed = specReferenceId(schemaPath) && (operation.produce ? message?.schemaKind === 'protobuf' : encoded.length === 1);
+    const schema: Partial<NatsConfig> = typed ? { format: 'protobuf', schemaPath, schemaMessage: message && encoded.length > 1 ? message.name : '' } : {};
+    return { nats: { ...natsConfig(), ...nats, ...schema } };
   }, operation => operation.queue && `Queue group: ${operation.queue}`);
   return { requests, variables };
 }
 
 function amqpRequests(doc: Doc, found: Operation[], servers: Server[], collectionId: string, collectionName: string): AsyncApiImport {
   const names: BrokerNames = { protocol: 'amqp', label: 'RabbitMQ', address: 'rabbitmq', fallback: 'amqp://localhost:5672' };
-  const { variables, auth } = brokerCollection(doc, found, servers, names);
   const nested = (value: unknown, field: string) => (isRecord(value) ? asText(value[field]) : '');
+  const exchangeOf = ({ channel }: Operation) => {
+    const name = nested(channel.amqp.exchange, 'name');
+    return channel.amqp.is === 'queue' || name === 'default' ? '' : name;
+  };
+  const { variables, auth } = brokerCollection(doc, found.filter(operation => operation.produce || !exchangeOf(operation)), servers, names);
   const queueOf = (operation: Operation) => nested(operation.channel.amqp.queue, 'name');
   const requests = brokerRequests(found, names, auth, collectionId, collectionName, (operation, message) => {
     const { channel } = operation;
     const toQueue = channel.amqp.is === 'queue';
-    const declared = nested(channel.amqp.exchange, 'name');
-    const exchange = toQueue || declared === 'default' ? '' : declared;
+    const exchange = exchangeOf(operation);
     const keys = asArray(operation.amqp.cc).map(asText).filter(Boolean);
     if (!operation.produce) {
       const bindingKeys = nested(channel.amqp.exchange, 'type') === 'fanout' ? [] : keys.length ? keys : [wildcardAddress(operation)];
-      const amqp: Partial<AmqpConfig> = toQueue
+      const amqp: Partial<AmqpConfig> = !exchange
         ? { source: 'queue', queue: queueOf(operation) || publishTopic(operation), read: 'browse' }
         : { source: 'exchange', exchange, bindingKeys };
       return { amqp: { ...amqpConfig(), mode: 'consume', stopValue: '10', ...amqp } };
@@ -624,7 +641,7 @@ export function asyncApiImport(value: unknown, collectionId: string, collectionN
   const kafka = kafkaOps.length ? kafkaRequests(doc, kafkaOps, list.filter(server => server.protocol === 'kafka'), collectionId, collectionName, schemaPath) : { requests: [], variables: [] };
   const mqtt = mqttOps.length ? mqttRequest(doc, mqttOps, list.filter(server => server.protocol === 'mqtt'), collectionId, kafkaOps.length ? 'MQTT session' : collectionName) : { requests: [], variables: [] };
   const natsOps = found.filter(operation => channelProtocols(operation, byName, available).includes('nats'));
-  const nats = natsOps.length ? natsRequests(doc, natsOps, list.filter(server => server.protocol === 'nats'), collectionId, collectionName) : { requests: [], variables: [] };
+  const nats = natsOps.length ? natsRequests(doc, natsOps, list.filter(server => server.protocol === 'nats'), collectionId, collectionName, schemaPath) : { requests: [], variables: [] };
   const amqpOps = found.filter(operation => channelProtocols(operation, byName, available).includes('amqp'));
   const amqp = amqpOps.length ? amqpRequests(doc, amqpOps, list.filter(server => server.protocol === 'amqp'), collectionId, collectionName) : { requests: [], variables: [] };
   for (const request of mqtt.requests) request.collection = collectionName;
@@ -633,4 +650,86 @@ export function asyncApiImport(value: unknown, collectionId: string, collectionN
     if (!variables.some(existing => existing.key === variable.key && existing.value === variable.value)) variables.push(variable);
   }
   return { requests: [...kafka.requests, ...mqtt.requests, ...nats.requests, ...amqp.requests], variables };
+}
+
+export type AsyncApiReferenceMessage = { title: string; description: string; payload: unknown; headers: unknown; mediaType: string; example: string; schemaText: string };
+export type AsyncApiReferenceOperation = { key: string; id: string; title: string; description: string; channel: string; channelDescription: string; address: string; sends: boolean; note: string; messages: AsyncApiReferenceMessage[] };
+
+function referenceMessages(doc: Doc, value: unknown, fallback: string): AsyncApiReferenceMessage[] {
+  const message = deref(doc, value);
+  if (!isRecord(message)) return [];
+  const alternatives = asArray(message.oneOf);
+  if (alternatives.length) return alternatives.flatMap((item, index) => referenceMessages(doc, item, `${fallback} ${index + 1}`));
+  const schema = payloadSchema(doc, message);
+  const raw = deref(doc, message.payload);
+  const inner = isRecord(raw) && 'schemaFormat' in raw && 'schema' in raw;
+  const encoded = schema === undefined && raw !== undefined ? deref(doc, inner ? raw.schema : raw) : undefined;
+  const example = asArray(message.examples).map(item => deref(doc, item)).find(isRecord);
+  const format = inner ? asText(raw.schemaFormat) : asText(message.schemaFormat);
+  return [{
+    title: asText(message.title) || asText(message.name) || asText(message.messageId) || fallback,
+    description: asText(message.description) || asText(message.summary),
+    payload: schema === undefined ? undefined : isRecord(message.payload) && !inner ? message.payload : schema,
+    headers: deref(doc, message.headers),
+    mediaType: encoded === undefined ? asText(message.contentType) || asText(doc.defaultContentType) || 'application/json' : format,
+    example: example && 'payload' in example ? stringifyJson(example.payload) : '',
+    schemaText: encoded === undefined ? '' : typeof encoded === 'string' ? encoded : JSON.stringify(encoded, null, 2),
+  }];
+}
+
+const BROKER_LABELS: Record<Protocol, [string, string]> = {
+  kafka: ['produce', 'consume'], mqtt: ['publish', 'subscribe'], nats: ['publish', 'subscribe'], amqp: ['publish', 'consume'],
+};
+
+export function asyncApiReferenceOperations(value: unknown): { servers: string[]; operations: AsyncApiReferenceOperation[] } {
+  const doc = isRecord(value) ? value : {};
+  const { list, other } = servers(doc);
+  const channels = isRecord(doc.channels) ? doc.channels : {};
+  const byName = new Map(list.map(server => [server.name, server]));
+  const available = new Set(list.map(server => server.protocol));
+  const found: AsyncApiReferenceOperation[] = [];
+  const add = (key: string, id: string, raw: Doc, channelKey: string, sends: boolean, sources: unknown[], declared = true) => {
+    const channel = channelInfo(doc, channelKey, channels[channelKey]);
+    if (!channel) return;
+    const operation = { channel, produce: !sends } as Operation;
+    const protocol = list.length || !other.length ? channelProtocols(operation, byName, available)[0] : undefined;
+    const verb = protocol ? BROKER_LABELS[protocol][sends ? 1 : 0] : '';
+    found.push({
+      key, id: declared ? id : '',
+      title: asText(raw.title) || asText(raw.summary) || (declared ? id : channel.title),
+      description: asText(raw.description) || asText(raw.summary),
+      channel: channel.title, channelDescription: channel.description, address: channel.address || channel.topic, sends,
+      note: `The service ${sends ? 'sends' : 'receives'} this message.${verb ? ` In Kurlo you ${verb} it.` : ` Kurlo has no ${[...new Set(other)].join(' or ')} requests, so it is here to read.`}`,
+      messages: sources.flatMap((item, index) => referenceMessages(doc, item, sources.length > 1 ? `Message ${index + 1}` : 'Message')),
+    });
+  };
+  if (majorVersion(doc) >= 3) {
+    const used = new Set<string>();
+    for (const [id, raw] of Object.entries(isRecord(doc.operations) ? doc.operations : {})) {
+      const operation = deref(doc, raw);
+      const channelKey = isRecord(operation) ? refKey(operation.channel, '#/channels/') : '';
+      const channel = deref(doc, channels[channelKey]);
+      if (!isRecord(operation) || !isRecord(channel)) continue;
+      used.add(channelKey);
+      const listed = asArray(operation.messages);
+      add(id, id, operation, channelKey, asText(operation.action) === 'send', listed.length ? listed : Object.values(isRecord(channel.messages) ? channel.messages : {}));
+    }
+    for (const [key, raw] of Object.entries(channels)) {
+      const channel = deref(doc, raw);
+      if (used.has(key) || !isRecord(channel)) continue;
+      const messages = Object.values(isRecord(channel.messages) ? channel.messages : {});
+      add(`receive ${key}`, key, {}, key, false, messages, false);
+      add(`send ${key}`, key, {}, key, true, messages, false);
+    }
+  } else {
+    for (const [key, raw] of Object.entries(channels)) {
+      const channel = deref(doc, raw);
+      if (!isRecord(channel)) continue;
+      for (const action of ['publish', 'subscribe'] as const) {
+        const operation = deref(doc, channel[action]);
+        if (isRecord(operation)) add(`${action} ${key}`, asText(operation.operationId) || `${action} ${key}`, operation, key, action === 'subscribe', [operation.message]);
+      }
+    }
+  }
+  return { servers: list.map(server => server.address), operations: found };
 }

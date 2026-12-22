@@ -1,3 +1,4 @@
+import { specReferenceId } from './apiSpecs';
 import type { HttpRequest } from './wire';
 
 type KafkaWire = NonNullable<HttpRequest['kafka']>;
@@ -72,6 +73,7 @@ export function kafkaConfig(input?: KafkaInput): KafkaConfig {
 }
 
 export function isSchemaFile(path: string | undefined): boolean {
+  if (specReferenceId(path)) return true;
   return /\.(avsc|proto)$/i.test(path?.trim() ?? '');
 }
 

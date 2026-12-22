@@ -7,7 +7,7 @@ The terms the docs use, in alphabetical order, each with a link to where it is e
 
 ## API spec
 
-An OpenAPI or Swagger spec listed in the workspace, read only, from a Git repository, a URL or a file. Kurlo shows it as an API reference and can keep a collection in step with the version you pin. See [API specs and reference](/docs/guides/openapi-sync/api-specs/).
+An OpenAPI, Swagger, `.proto` or AsyncAPI spec listed in the workspace, read only, from a Git repository, a URL or a file. Kurlo shows it as an API reference and can keep a collection in step with the version you pin. See [API specs and reference](/docs/guides/openapi-sync/api-specs/).
 
 ## Assertion
 

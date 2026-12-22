@@ -5,13 +5,13 @@
 
   const KIND_ICONS = { request: 'request', folder: 'folder', collection: 'collection', environment: 'restore' } as const;
 
-  let { kinds, disabled = false }: { kinds: TrashKind[]; disabled?: boolean } = $props();
+  let { kinds, disabled = false, anchor, open = $bindable(false) }: { kinds: TrashKind[]; disabled?: boolean; anchor?: HTMLButtonElement; open?: boolean } = $props();
 
-  let open = $state(false);
   let openAtPointerDown = false;
   let root = $state<HTMLDivElement>();
   let menuEl = $state<HTMLDivElement>();
-  let trigger = $state<HTMLButtonElement>();
+  let ownTrigger = $state<HTMLButtonElement>();
+  const trigger = $derived(anchor ?? ownTrigger);
   const entries = $derived(vm.trashForWorkspace(vm.activeWorkspaceId, kinds));
 
   function closeOnFocusOut(event: FocusEvent) {
@@ -75,9 +75,11 @@
 {#if entries.length}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="recently-deleted" bind:this={root} onfocusout={closeOnFocusOut} onkeydown={onKeydown}>
-    <button bind:this={trigger} class="btn btn-ghost btn-icon btn-sm collection-add recently-deleted-trigger" type="button" aria-label="Recently deleted" aria-haspopup="menu" aria-expanded={open} onpointerdown={() => (openAtPointerDown = open)} onclick={() => { open = !(open || openAtPointerDown); openAtPointerDown = false; }} {disabled}>
-      <MenuIcon name="trash" />
-    </button>
+    {#if !anchor}
+      <button bind:this={ownTrigger} class="btn btn-ghost btn-icon btn-sm collection-add recently-deleted-trigger" type="button" aria-label="Recently deleted" aria-haspopup="menu" aria-expanded={open} onpointerdown={() => (openAtPointerDown = open)} onclick={() => { open = !(open || openAtPointerDown); openAtPointerDown = false; }} {disabled}>
+        <MenuIcon name="trash" />
+      </button>
+    {/if}
     {#if open}
       <!-- svelte-ignore a11y_interactive_supports_focus -->
       <div class="menu recently-deleted-menu" role="menu" aria-label="Recently deleted" bind:this={menuEl} use:placeMenu onfocusout={closeOnFocusOut} onkeydown={onKeydown}>

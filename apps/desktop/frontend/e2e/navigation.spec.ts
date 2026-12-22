@@ -614,19 +614,19 @@ test.describe('Request toolbar and sidebar menu placement', () => {
           await expect(menu).toHaveCount(0);
         }
       };
-      const starred = page.locator('.starred-list .collection-request-wrap');
+      const starred = page.locator('.starred-row .collection-request-wrap');
       await assertMenu(starred.locator('.collection-request'), starred.getByLabel('Request menu'), starred.locator('.request-menu'));
       const collection = page.locator('.collection-folder').filter({ hasText: 'API' });
       await assertMenu(collection, collection.getByLabel('Collection menu'), collection.locator('.collection-menu'));
       const collapsed = collection.getByLabel('Expand collection');
       if (await collapsed.isVisible()) await collapsed.click();
-      const root = page.locator('.collection-list .collection-request-wrap').filter({ hasText: 'Root request' });
+      const root = page.locator('.collection-list .sidebar-vrow > .collection-request-wrap').filter({ hasText: 'Root request' });
       await assertMenu(root.locator('.collection-request'), root.getByLabel('Request menu'), root.locator('.request-menu'));
       const folder = page.locator('.collection-subfolder').filter({ hasText: 'Orders' });
       await assertMenu(folder, folder.getByLabel('Folder menu'), folder.locator('.folder-menu'));
       const expandFolder = folder.getByLabel('Expand folder');
       if (await expandFolder.isVisible()) await expandFolder.click();
-      const nested = page.locator('.collection-list .collection-request-wrap').filter({ hasText: 'Nested request' });
+      const nested = page.locator('.collection-list .sidebar-vrow > .collection-request-wrap').filter({ hasText: 'Nested request' });
       await assertMenu(nested.locator('.collection-request'), nested.getByLabel('Request menu'), nested.locator('.request-menu'));
       const expandLoads = page.getByLabel('Expand load tests', { exact: true });
       if (await expandLoads.isVisible()) await expandLoads.click();

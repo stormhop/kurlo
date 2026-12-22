@@ -3,6 +3,7 @@ import { amqpConfig } from '../../amqp';
 import { natsConfig } from '../../nats';
 import { mqttWire } from '../../mqttWire';
 import { emptyAuthConfig, emptyHttpRequest } from '../../wire';
+import { requestSpecPaths, specWireSources } from '../../apiSpecs';
 import type { AiMessage, AiRequest, GrpcRequest, HttpRequest } from '../../backend';
 import { aiOptionalNumber } from './ai';
 import {
@@ -30,6 +31,7 @@ import type {
   ProxyConfig,
   RequestType,
   SavedRequest,
+  Workspace,
 } from '../../types/models';
 
 const RAW_BODY_TYPES = ['text', 'json', 'html', 'xml'] as const;
@@ -95,6 +97,13 @@ function iterationFieldsForSend(run: RunnableIteration): RunnableIteration {
   };
 }
 
+function specFieldsForSend(host: Pick<RequestSerializationHost, 'activeWorkspaceId' | 'workspaces'>, req: SavedRequest, resolve: (value: string) => string, workspaceId = host.activeWorkspaceId): Pick<HttpRequest, 'specs'> {
+  const paths = requestSpecPaths(req);
+  if (!paths.length) return {};
+  const specs = specWireSources(host.workspaces?.find(workspace => workspace.id === workspaceId)?.apiSpecs, paths, resolve);
+  return specs ? { specs } : {};
+}
+
 export function callableFromScripts(host: Pick<RequestSerializationHost, 'collectionForRequest' | 'normalizeRequestTypeValue' | 'requestsById'>, workspaceId: string): LinkedRequestCandidate[] {
   const out: LinkedRequestCandidate[] = [];
   for (const saved of host.requestsById.values()) {
@@ -108,6 +117,7 @@ export function callableFromScripts(host: Pick<RequestSerializationHost, 'collec
 }
 
 export type RequestSerializationHost = {
+  workspaces?: Workspace[];
   promptAnswers?: Record<string, string>;
   proxyConfig: ProxyConfig;
   activeWorkspaceId: string;
@@ -238,6 +248,7 @@ export const requestSerializationFeature = {
     const resolvedUrl = defer ? req.url.trim() : resolveQueryUrl(req.url.trim(), resolveValue);
     return {
       workspaceId: options.workspaceId ?? this.activeWorkspaceId,
+      ...specFieldsForSend(this, req, value => this.resolveTemplate(value, envValues), options.workspaceId),
       method: normalizedRequestType === 'kafka' ? 'KAFKA' : normalizedRequestType === 'nats' ? 'NATS' : normalizedRequestType === 'amqp' ? 'AMQP' : isGraphQL ? 'POST' : req.method,
       ...(normalizedRequestType === 'kafka' ? { kafka: kafkaConfig(req.kafka) } : {}),
       ...(normalizedRequestType === 'nats' ? { nats: natsConfig(req.nats) } : {}),
@@ -454,6 +465,7 @@ export const requestSerializationFeature = {
     return {
       requestId,
       workspaceId: this.activeWorkspaceId,
+      ...specFieldsForSend(this, req, value => this.resolveTemplate(value, envValues)),
       target: this.resolveTemplate(req.url.trim(), envValues),
       fullMethod: this.resolveTemplate(req.grpcMethod ?? '', envValues),
       message: this.resolveTemplate(req.bodyContent || DEFAULT_GRPC_MESSAGE, envValues),

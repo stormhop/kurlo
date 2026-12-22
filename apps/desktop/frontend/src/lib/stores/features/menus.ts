@@ -3,6 +3,7 @@ type MenuHost = {
   openCollectionMenuId: string;
   openFolderMenuKey: string;
   openLoadTestMenuId: string;
+  openSpecMenuKey: string;
   historyHeaderMenuOpen: boolean;
   openHistoryMenuId: string;
   openFormTypeMenuId: number | null;
@@ -16,6 +17,7 @@ function closeMenus(host: MenuHost) {
   host.openCollectionMenuId = '';
   host.openFolderMenuKey = '';
   host.openLoadTestMenuId = '';
+  host.openSpecMenuKey = '';
   host.historyHeaderMenuOpen = false;
   host.openHistoryMenuId = '';
   host.openFormTypeMenuId = null;
@@ -48,6 +50,10 @@ export const menuFeature = {
   toggleLoadTestMenu(this: MenuHost, id: string, event: MouseEvent) {
     const open = this.openLoadTestMenuId === id ? '' : id;
     toggleMenu(this, event, () => (this.openLoadTestMenuId = open));
+  },
+  toggleSpecMenu(this: MenuHost, key: string, event: MouseEvent) {
+    const open = this.openSpecMenuKey === key ? '' : key;
+    toggleMenu(this, event, () => (this.openSpecMenuKey = open));
   },
   toggleHistoryHeaderMenu(this: MenuHost, event: MouseEvent) {
     const open = !this.historyHeaderMenuOpen;

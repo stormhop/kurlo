@@ -39,6 +39,7 @@
     if (vm.lastPostmanReport !== report || !available(target)) return;
     if (target.kind === 'request') {
       vm.sidebarView = 'collections';
+      vm.sidebarTab = 'collections';
       const current = vm.activeRequestId === target.id && vm.topView === 'request';
       await vm.switchRequest(target.id);
       if (vm.activeRequestId !== target.id || vm.lastPostmanReport !== report) return;

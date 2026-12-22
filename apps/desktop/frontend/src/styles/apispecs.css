@@ -1,30 +1,96 @@
 .apispec-sidebar {
+  position: relative;
+  z-index: 0;
+  flex: 1;
+  min-height: 0;
+  margin-right: calc(var(--space-2) * -1);
+  padding-right: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+}
+
+.apispec-sidebar:has(.menu) {
+  z-index: auto;
+}
+
+.apispec-sidebar-group {
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  max-height: 40%;
-  min-height: 0;
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--border-subtle);
 }
 
-.apispec-sidebar.collapsed {
-  max-height: none;
+.apispec-sidebar-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 1.75rem;
+  padding-left: var(--space-1);
+  border-radius: var(--radius-md);
 }
 
-.apispec-sidebar.sized {
-  max-height: var(--apispec-sidebar-height, 40%);
+.apispec-sidebar-line:hover {
+  background: var(--hover);
 }
 
-.apispec-sidebar:has(> .pane-resizer) {
-  padding-top: 0;
-  border-top: none;
+.apispec-sidebar-line.active {
+  background: var(--selected);
 }
 
-.apispec-sidebar.resizing {
-  cursor: row-resize;
-  -webkit-user-select: none;
-  user-select: none;
+.apispec-sidebar-row {
+  appearance: none;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--text-body);
+  text-align: left;
+}
+
+.apispec-sidebar-source,
+.apispec-sidebar-line.active .apispec-sidebar-row {
+  color: var(--text);
+}
+
+.apispec-sidebar-source {
+  font-weight: var(--weight-medium);
+}
+
+.apispec-sidebar-spec {
+  margin-left: var(--space-0-5);
+  padding-left: var(--space-8);
+}
+
+.apispec-sidebar-kind {
+  flex: 0 0 2rem;
+  color: var(--head);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.apispec-sidebar-line:not(.menu-open) > .apispec-sidebar-spec:is(:hover, :focus-visible) > .apispec-path-tip {
+  display: block;
+  padding: var(--space-1-5) var(--space-2);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.apispec-sidebar-name {
+  flex: 1;
+  min-width: 0;
+  overflow: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .apispec-sidebar-titled {
@@ -40,137 +106,17 @@
 }
 
 .apispec-sidebar-hint {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 2rem;
   overflow: clip;
   text-overflow: ellipsis;
   color: var(--text-3);
 }
 
-.apispec-sidebar-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  color: var(--text-3);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-}
-
-.apispec-sidebar-toggle:hover {
-  color: var(--text-2);
-}
-
-.apispec-sidebar-chevron {
-  transition: transform var(--dur-fast);
-}
-
-.apispec-sidebar-chevron.collapsed {
-  transform: rotate(-90deg);
-}
-
-.apispec-sidebar-count {
-  color: var(--text-3);
-  font-weight: var(--weight-regular);
-}
-
-.apispec-sidebar-source-row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.apispec-sidebar-expand {
-  flex-shrink: 0;
-  width: 1rem;
-  min-width: 1rem;
-  padding: 0;
-}
-
-.apispec-sidebar-expand[aria-expanded="true"]:not(:hover) {
-  background: transparent;
-  color: var(--text-2);
-}
-
-.apispec-sidebar-empty {
-  margin: 0;
-  padding: var(--space-1) var(--space-2) var(--space-2);
-  color: var(--text-3);
-  font-size: var(--text-label);
-}
-
-.apispec-sidebar-list {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: none;
-  padding-bottom: var(--space-1);
-}
-
-.apispec-sidebar-group {
-  display: flex;
-  flex-direction: column;
-}
-
-.apispec-sidebar-row {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-width: 0;
-  height: 1.75rem;
-  padding: 0 var(--space-2);
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--text-body);
-  text-align: left;
-}
-
-.apispec-sidebar-source {
-  padding-left: var(--space-1);
-}
-
-.apispec-sidebar-spec {
-  padding-left: var(--space-8);
-}
-
-.apispec-sidebar-spec:is(:hover, :focus-visible) > .apispec-path-tip {
-  display: block;
-  padding: var(--space-1-5) var(--space-2);
-  font-family: var(--font-mono);
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-
-.apispec-sidebar-source {
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-
-.apispec-sidebar-row:hover {
-  background: var(--hover);
-}
-
-.apispec-sidebar-row.active {
-  background: var(--selected);
-  color: var(--text);
-}
-
-.apispec-sidebar-name {
-  flex: 1;
-  min-width: 0;
-  overflow: clip;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .apispec-sidebar-meta {
   flex-shrink: 0;
+  min-width: 2.5rem;
+  text-align: right;
   color: var(--text-3);
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
@@ -214,6 +160,12 @@
 
 .apispec-add-modes {
   align-self: flex-start;
+}
+
+.apispec-add-kinds {
+  align-self: flex-start;
+  width: fit-content;
+  margin-bottom: var(--space-2);
 }
 
 .apispec-add-field {
@@ -555,11 +507,6 @@
   margin-inline: calc(var(--space-1) * -1);
 }
 
-.apispec-sidebar > .pane-resizer {
-  height: 0.5rem;
-  margin: 0 0 calc(var(--space-1) * -1);
-}
-
 .apiref-resizing {
   cursor: col-resize;
   -webkit-user-select: none;
@@ -759,6 +706,12 @@
 .apiref-schema-more {
   padding-top: var(--space-2);
   border-top: 1px solid var(--border-subtle);
+}
+
+.apiref-section-title.apiref-section-named,
+.apiref-wide-methods .apiref-nav-group {
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .apiref-section {
@@ -1040,7 +993,10 @@
 }
 
 .apispec-table-row .btn-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   text-align: left;
+  white-space: normal;
 }
 
 .apiref-content,

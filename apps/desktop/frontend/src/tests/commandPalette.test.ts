@@ -13,6 +13,7 @@ function context(overrides: Partial<PaletteContext> = {}): PaletteContext {
     themeMode: 'system',
     whatsNewAvailable: true,
     showSidebarView: vi.fn(),
+    showSpecs: vi.fn(),
     openGlobals: vi.fn(),
     openCollectionRunner: vi.fn(),
     openMockServer: vi.fn(),

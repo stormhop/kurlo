@@ -8,7 +8,7 @@ A gRPC request calls a method on a gRPC server. You write the message as JSON, a
 ## Call a method
 
 1. Choose **gRPC** in the method menu and enter the target: `host:port`, or a `grpc://` or `grpcs://` style target.
-2. Open **Service definition** and choose **Use server reflection** if the server supports it. Otherwise select a `.proto` file and use **Add import path** for the files it imports.
+2. Open **Service definition** and choose **Use server reflection** if the server supports it. Otherwise choose a [`.proto` spec of the workspace](/docs/guides/openapi-sync/proto-asyncapi/), or select a `.proto` file and use **Add import path** for the files it imports.
 3. Select the service and method.
 4. Write the message in **Message** as JSON in protobuf JSON shape. Once a method is selected, the empty editor shows its example; **Use example message** puts it in the editor. An empty message sends the method's default message.
 5. Add metadata in **Metadata** if the server needs it. **Bulk edit** takes pasted `key:value` lines.

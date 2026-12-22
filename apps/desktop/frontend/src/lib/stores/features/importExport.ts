@@ -351,7 +351,7 @@ export const importExportFeature = {
       }
       const source = file.error ? null : detectImportSource(name, file.content)
         ?? (/\.postman_(collection|environment|globals)\.json$/i.test(name) ? 'postman' : null);
-      if (source === 'openapi') {
+      if (source === 'openapi' || source === 'asyncapi' || (!file.error && /\.proto$/i.test(name))) {
         await this.addApiSpecFile(file.path || path, { createCollections: true });
         continue;
       }

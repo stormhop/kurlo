@@ -44,7 +44,7 @@ To hear from every instance of a service, set **Replies** to **All replies** and
 
 ## Use Protobuf messages
 
-1. Choose **Protobuf** as the message format and link the `.proto` file.
+1. Choose **Protobuf** as the message format and link the `.proto` file, or choose a [spec of the workspace](/docs/guides/openapi-sync/proto-asyncapi/).
 2. Choose the **Message type** if the file has several.
 3. Write the message as JSON. **Insert example** adds one with every field.
 4. For a request, choose the **Reply type** to see the reply as JSON. With **Not decoded**, Kurlo shows the reply as it arrived.

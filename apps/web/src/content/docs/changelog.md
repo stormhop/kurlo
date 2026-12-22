@@ -22,6 +22,7 @@ shorter.
 - [Compress request bodies](/docs/guides/request-settings/http-transport/#compress-the-request-body) with gzip, and [connect a host to another address](/docs/guides/request-settings/http-transport/#connect-to-another-address) without changing DNS. Pasted cURL commands keep `--resolve` and `--connect-to`.
 - Send `QUERY` and [any method you type](/docs/guides/request-types/http/), such as `PURGE`.
 - [View a binary response as hex](/docs/guides/response-viewer/preview/#binary-responses), page by page.
+- [gRPC and AsyncAPI in Specs](/docs/guides/openapi-sync/proto-asyncapi/): add `.proto` and AsyncAPI files from Git, a folder, a file or a URL next to OpenAPI, read them as a reference and create collections from them. gRPC, Kafka and NATS requests take the schema from the pinned version, also in the MCP server and, for Kafka and NATS, in `kurlo run`, and **Review** shows what a new version changes.
 - [NATS requests](/docs/guides/request-types/nats/): call services, publish to a subject or JetStream, and read live subjects or stored streams, with JSON or Protobuf messages. Import the connection from a `nats` CLI context. They work with scripts, the Collection Runner, `kurlo run` and [AsyncAPI import](/docs/guides/import-export/asyncapi/#nats-requests).
 - [RabbitMQ requests](/docs/guides/request-types/rabbitmq/): publish and see whether a queue got the message, call RPC services, watch an exchange, and browse or take messages from a queue. They work with scripts, the Collection Runner, `kurlo run` and [AsyncAPI import](/docs/guides/import-export/asyncapi/#rabbitmq-requests).
 - Wait for one message in [Kafka](/docs/guides/request-types/kafka/#wait-for-one-record), [NATS](/docs/guides/request-types/nats/#wait-for-one-message) and [RabbitMQ](/docs/guides/request-types/rabbitmq/#wait-for-one-message): stop at the one with a given field value and skip other traffic.
@@ -31,6 +32,7 @@ shorter.
 
 ### Changed
 
+- API specs moved from the bottom of the sidebar to a [**Specs** tab](/docs/guides/openapi-sync/api-specs/) next to **Collections**. Each tab uses the full height and keeps its scroll position and its own filter. Sources and specs have their own **•••** menu, and an icon on hover jumps between a collection and its spec. **Starred** scrolls with the collections, and **Recently deleted** is in the **•••** menu next to the tabs.
 - The [request picker](/docs/guides/request-types/choose/) shows HTTP methods in one row and groups the other protocols by purpose. It works with the arrow keys and scrolls in small windows.
 - **Save as example**, **Save to file**, **Fold all** and **Wrap lines** are now in the **•••** menu of the response, which leaves room for the status in narrow panes.
 - Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.

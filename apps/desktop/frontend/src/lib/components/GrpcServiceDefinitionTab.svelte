@@ -1,11 +1,22 @@
 <script lang="ts">
   import BirdSpinner from './BirdSpinner.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
+  import Select from './Select.svelte';
+  import { apiSpecVersionText, specReference, specReferenceId } from '../apiSpecs';
+  import { vm as appVm } from '../stores/app.svelte';
   import { editorVm } from '../stores/editorVm';
 
   const vm = editorVm();
 
-  let schemaValue = $derived(vm.grpcProtoFilePath);
+  const specId = $derived(specReferenceId(vm.grpcProtoFilePath));
+  const spec = $derived(specId ? appVm.apiSpecById(specId) : undefined);
+  const specs = $derived((appVm.workspaceApiSpecs()?.specs ?? []).filter(item => item.kind === 'proto'));
+  let schemaValue = $derived(specId ? '' : vm.grpcProtoFilePath);
+
+  function useSpec(value: string) {
+    if (!value) vm.clearGrpcProtoFile();
+    else if (value !== vm.grpcProtoFilePath) vm.setGrpcProtoFilePath(value, { discover: true });
+  }
 
   function inputValue(event: Event): string {
     const target = event.currentTarget;
@@ -24,6 +35,7 @@
 
   function useReflection() {
     const methodCount = vm.grpcSelectableMethods().length;
+    if (specId) vm.clearGrpcProtoFile();
     vm.grpcUseReflection = true;
     vm.grpcServiceError = '';
     vm.grpcServiceStatus = methodCount
@@ -36,6 +48,19 @@
 
 <div class="graphql-schema-panel graphql-schema-empty-panel">
   <div class="graphql-schema-import-wrap">
+    {#if specs.length || specId}
+      <div class="grpc-spec">
+        <span class="grpc-spec-label">Spec from this workspace</span>
+        <div class="grpc-spec-row">
+          <Select value={specId ? specReference(specId) : ''} options={[{ value: '', label: 'None' }, ...(specId && !spec ? [{ value: specReference(specId), label: `${specId} (not in this workspace)` }] : []), ...specs.map(item => ({ value: specReference(item.id), label: item.name }))]} ariaLabel="Spec from this workspace" searchable={specs.length > 8} floating disabled={vm.grpcServiceLoading} onChange={useSpec} />
+          {#if spec}
+            <span class="grpc-spec-version">{apiSpecVersionText(spec, spec.version || appVm.apiSpecStatusOf(spec.id).version)}</span>
+            <button class="btn-link" type="button" onclick={() => appVm.openApiReference({ specId, operation: vm.grpcMethod })}>Open reference</button>
+          {/if}
+        </div>
+      </div>
+      <div class="graphql-schema-or-row" aria-hidden="true"><span>or</span></div>
+    {/if}
     <div class="graphql-schema-select-wrap">
       <div class="graphql-schema-select-row">
         <div class="graphql-schema-select-field">
@@ -76,7 +101,7 @@
       </button>
     </div>
 
-    {#if vm.grpcProtoFileName || vm.grpcProtoImportPaths.length}
+    {#if !specId && (vm.grpcProtoFileName || vm.grpcProtoImportPaths.length)}
       <div class="grpc-proto-summary">
         {#if vm.grpcProtoFileName}
           <div class="grpc-proto-row">
@@ -155,6 +180,29 @@
 </div>
 
 <style>
+  .grpc-spec {
+    display: grid;
+    gap: var(--space-1-5);
+  }
+
+  .grpc-spec-label {
+    color: var(--text-2);
+    font-size: var(--text-label);
+  }
+
+  .grpc-spec-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .grpc-spec-version {
+    color: var(--text-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+  }
+
   .grpc-proto-summary {
     display: flex;
     flex-direction: column;

@@ -7,7 +7,7 @@ By the end of this tutorial, your workspace tracks an OpenAPI repository by vers
 
 ## 1. Add a Git repository of specs
 
-1. In the sidebar, click **+** under **API specs**.
+1. In the sidebar, open the **Specs** tab and click **+**.
 2. Enter the Git repository URL (SSH or HTTPS) and click **Find specs**.
 3. Choose **Follow: Version** (tracks `info.version` from each file's Git history), **Tag**, or **Branch**, and pick the branch.
 4. Tick the specs your workspace uses, leave **Create a collection for each spec** enabled, and click **Add**.
@@ -16,7 +16,7 @@ Kurlo stores the source and pinned spec versions in `workspace.yml` (`apiSpecs`)
 
 ## 2. Browse the API reference and try an operation
 
-1. Click a spec under **API specs** in the sidebar to open its reference.
+1. Click a spec in the **Specs** tab of the sidebar to open its reference.
 2. Filter operations by tag, inspect parameters, request/response field trees, and **Schemas** (with **Used in** links).
 3. Click **Try it** next to any operation path to open a prefilled draft request in the linked collection, then save it if you want to keep it.
 

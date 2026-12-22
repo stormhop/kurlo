@@ -27,6 +27,7 @@ export type PaletteContext = {
   themeMode: AppThemeMode;
   whatsNewAvailable: boolean;
   showSidebarView: (view: SidebarView) => void;
+  showSpecs: () => void;
   openGlobals: () => unknown;
   openCollectionRunner: () => unknown;
   openMockServer: () => unknown;
@@ -56,6 +57,7 @@ const GROUP_ORDER: PaletteGroup[] = ['Request', 'Create', 'Go to', 'View', 'Secr
 export function buildPaletteCommands(ctx: PaletteContext): PaletteCommand[] {
   const commands: PaletteCommand[] = [
     { id: 'go-collections', group: 'Go to', label: 'Collections', keywords: 'sidebar requests tree', shortcut: 'go-collections', run: () => ctx.showSidebarView('collections') },
+    { id: 'go-specs', group: 'Go to', label: 'Specs', keywords: 'sidebar openapi api reference contracts', run: ctx.showSpecs },
     { id: 'go-environments', group: 'Go to', label: 'Environments', keywords: 'variables env matrix', shortcut: 'go-environments', run: () => ctx.showSidebarView('environments') },
     { id: 'go-history', group: 'Go to', label: 'History', keywords: 'recent sent', shortcut: 'go-history', run: () => ctx.showSidebarView('history') },
     { id: 'go-agent', group: 'Go to', label: 'Agent', keywords: 'ai chat assistant llm', shortcut: 'go-agent', run: () => ctx.showSidebarView('agent') },

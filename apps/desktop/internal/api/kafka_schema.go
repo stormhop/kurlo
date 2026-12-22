@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -41,22 +42,40 @@ func kafkaSchemaObject(root map[string]any, value any) (map[string]any, error) {
 	return nil, errors.New("circular AsyncAPI reference")
 }
 
-func kafkaPayloadSchema(doc map[string]any, topic string) (any, error) {
-	if doc["asyncapi"] == nil {
-		return doc, nil
-	}
+func kafkaChannel(doc map[string]any, topic string) map[string]any {
 	channels, _ := doc["channels"].(map[string]any)
-	for name, value := range channels {
-		channel, err := kafkaSchemaObject(doc, value)
+	names := make([]string, 0, len(channels))
+	for name := range channels {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var templated map[string]any
+	for _, name := range names {
+		channel, err := kafkaSchemaObject(doc, channels[name])
 		if err != nil {
 			continue
 		}
 		if address, ok := channel["address"].(string); ok {
 			name = address
 		}
-		if name != topic {
-			continue
+		bindings, _ := channel["bindings"].(map[string]any)
+		bound, _ := bindings["kafka"].(map[string]any)
+		if name == topic || bound["topic"] == topic {
+			return channel
 		}
+		if templated == nil && asyncAPIAddressMatches(name, topic) {
+			templated = channel
+		}
+	}
+	return templated
+}
+
+func kafkaPayloadSchema(doc map[string]any, topic string) (any, error) {
+	if doc["asyncapi"] == nil {
+		return doc, nil
+	}
+	channel := kafkaChannel(doc, topic)
+	if channel != nil {
 		var messages []any
 		for _, op := range []string{"publish", "subscribe"} {
 			if channel[op] != nil {

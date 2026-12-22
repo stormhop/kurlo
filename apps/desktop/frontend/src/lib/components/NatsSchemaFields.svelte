@@ -2,7 +2,9 @@
   import { resolveFilePathTemplate } from '../filePathField';
   import { editorVm } from '../stores/editorVm';
   import { prettyJson } from '../utils';
-  import FilePathField from './FilePathField.svelte';
+  import SchemaPathField from './SchemaPathField.svelte';
+  import { specReferenceId } from '../apiSpecs';
+  import { describeSchemaFile } from '../schemaFile';
   import Select from './Select.svelte';
 
   let { sending = false }: { sending?: boolean } = $props();
@@ -14,7 +16,7 @@
   let path = $derived(vm.nats.schemaPath);
   let resolved = $derived(resolveFilePathTemplate(path, vm.variableSuggestions));
   let file = $derived(resolved.unresolved ? '' : resolved.path);
-  let wrongType = $derived(Boolean(file) && !/\.proto$/i.test(file));
+  let wrongType = $derived(Boolean(file) && !specReferenceId(file) && !/\.proto$/i.test(file));
   let typed = $derived(messages.length > 1 || Boolean(vm.nats.schemaMessage));
   let messageOptions = $derived(typeOptions(messages.length > 1 ? 'Choose a type' : 'Default', vm.nats.schemaMessage));
   let replyOptions = $derived(typeOptions('Not decoded', vm.nats.replyMessage));
@@ -24,9 +26,8 @@
   }
 
   function describe(name: string) {
-    const app = window.go?.api?.App;
-    if (!app?.DescribeKafkaSchemaFile) throw new Error('Schema files require the desktop app');
-    return app.DescribeKafkaSchemaFile(file, name);
+    const subject = sending ? vm.nats.subject : vm.nats.subjects[0] ?? '';
+    return describeSchemaFile(file, name, resolveFilePathTemplate(subject, vm.variableSuggestions).path);
   }
 
   function problem(cause: unknown) {
@@ -80,7 +81,7 @@
 <div class="schema-fields" class:sending role="group" aria-label="Protobuf schema">
   <div class="schema-field schema-file">
     <span>{sending ? 'Schema' : 'Decode Protobuf with'}</span>
-    <FilePathField variant="cell" value={path} onchange={setPath} ariaLabel="Protobuf schema file" dialogTitle="Choose a .proto file" placeholder="Link .proto file" suggestions={vm.variableSuggestions} />
+    <SchemaPathField kinds={['proto', 'asyncapi']} value={path} onchange={setPath} ariaLabel="Protobuf schema file" dialogTitle="Choose a .proto file" placeholder="Link .proto file" suggestions={vm.variableSuggestions} />
   </div>
   {#if path.trim() && typed}
     <div class="schema-field"><span>Message type</span><Select size="md" floating ariaLabel="Message type" bind:value={vm.nats.schemaMessage} options={messageOptions} onChange={() => (error = '')} /></div>

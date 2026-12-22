@@ -4,7 +4,9 @@
   import { prettyJson } from '../utils';
   import { isSchemaFile, type KafkaSchemaDetails } from '../kafka';
   import { resolveFilePathTemplate } from '../filePathField';
-  import FilePathField from './FilePathField.svelte';
+  import SchemaPathField from './SchemaPathField.svelte';
+  import { specReferenceId } from '../apiSpecs';
+  import { describeSchemaFile } from '../schemaFile';
   import Select from './Select.svelte';
   import VariableInput from './VariableInput.svelte';
 
@@ -130,9 +132,7 @@
   async function readFile() {
     const resolved = resolveFilePathTemplate(path, vm.variableSuggestions);
     if (resolved.unresolved) throw new Error('A variable in the file path has no value.');
-    const describe = window.go?.api?.App?.DescribeKafkaSchemaFile;
-    if (!describe) throw new Error('Schema files require the desktop app');
-    return describe(resolved.path, message);
+    return describeSchemaFile(resolved.path, message, resolveFilePathTemplate(vm.kafka.topic, vm.variableSuggestions).path) as Promise<KafkaSchemaDetails>;
   }
 
   function exampleOf(found: KafkaSchemaDetails) {
@@ -166,7 +166,7 @@
   {/if}
   {#if fromFile}
     <div class="picker-subject">
-      <FilePathField variant="cell" value={path} onchange={setPath} ariaLabel={`${part} schema file`} dialogTitle={format === 'avro' ? 'Choose an .avsc file' : 'Choose a .proto file'} placeholder={format === 'avro' ? 'Link .avsc file' : 'Link .proto file'} suggestions={vm.variableSuggestions} />
+      <SchemaPathField kinds={format === 'avro' ? ['asyncapi'] : forKey ? ['proto'] : ['proto', 'asyncapi']} value={path} onchange={setPath} ariaLabel={`${part} schema file`} dialogTitle={format === 'avro' ? 'Choose an .avsc file' : 'Choose a .proto file'} placeholder={format === 'avro' ? 'Link .avsc file' : 'Link .proto file'} suggestions={vm.variableSuggestions} />
     </div>
   {:else if registryUrl}
     <div class="picker-subject">
@@ -179,11 +179,11 @@
     <button type="button" class="btn btn-secondary btn-sm" onclick={() => (vm.requestTab = 'settings')}>Open Settings</button>
   {/if}
   {#if fromFile || registryUrl}
-    {#if format === 'protobuf' && (!fromFile || (details?.messages?.length ?? 0) > 1 || message)}
+    {#if (format === 'protobuf' || (fromFile && specReferenceId(path))) && (!fromFile || (details?.messages?.length ?? 0) > 1 || message)}
       <Select size="md" floating ariaLabel={`${part} type`} value={message} options={messageOptions} onChange={next => update('Message', next)} />
     {/if}
     <button type="button" class="btn btn-ghost btn-sm" disabled={busy || !ready} onclick={insertExample}>Insert example</button>
-    {#if fromFile && path && !path.includes('{{') && !isSchemaFile(path)}
+    {#if fromFile && path && !path.includes('{{') && !specReferenceId(path) && !isSchemaFile(path)}
       <p class="picker-problem" role="status">Choose {format === 'avro' ? 'an .avsc' : 'a .proto'} file.</p>
     {:else if error}
       <p class="picker-problem" role="status">{error}</p>

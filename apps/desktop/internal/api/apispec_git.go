@@ -39,6 +39,8 @@ type APISpecLocation struct {
 	Branch  string `json:"branch"`
 	Path    string `json:"path"`
 	Version string `json:"version"`
+
+	ProtoPaths []string `json:"protoPaths,omitempty"`
 }
 
 type APISpecCandidate struct {
@@ -53,6 +55,10 @@ type APISpecCandidate struct {
 	RefFiles      int    `json:"refFiles"`
 	ReferencedBy  int    `json:"referencedBy"`
 	Error         string `json:"error,omitempty"`
+
+	Services  int      `json:"services,omitempty"`
+	Messages  int      `json:"messages,omitempty"`
+	Protocols []string `json:"protocols,omitempty"`
 }
 
 type APISpecRepoInfo struct {
@@ -74,6 +80,7 @@ type APISpecVersion struct {
 	Commit  string `json:"commit"`
 	Date    string `json:"date"`
 	Latest  bool   `json:"latest,omitempty"`
+	Note    string `json:"note,omitempty"`
 }
 
 type APISpecVersionsResult struct {
@@ -85,6 +92,7 @@ type APISpecVersionsResult struct {
 }
 
 type APISpecReadResult struct {
+	Kind      string   `json:"kind,omitempty"`
 	Content   string   `json:"content"`
 	Title     string   `json:"title"`
 	Version   string   `json:"version"`
@@ -482,19 +490,14 @@ func shortAPISpecCommit(commit string) string {
 
 func apiSpecScanCandidate(name string) bool {
 	lower := strings.ToLower(name)
-	if !(strings.HasSuffix(lower, ".yaml") || strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".json")) {
+	if !(strings.HasSuffix(lower, ".yaml") || strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".json")) || apiSpecSkippedFolder(name) {
 		return false
-	}
-	for _, part := range strings.Split(lower, "/") {
-		if part == "node_modules" || part == "vendor" || part == "target" || part == "build" || part == "dist" || strings.HasPrefix(part, ".") {
-			return false
-		}
 	}
 	base := path.Base(lower)
 	return base != "package.json" && base != "package-lock.json" && base != "tsconfig.json" && base != "composer.json"
 }
 
-func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepoInfo {
+func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool, protoPaths ...string) APISpecRepoInfo {
 	repo, err := normalizeAPISpecRepo(repo)
 	if err != nil {
 		return APISpecRepoInfo{Error: err.Error()}
@@ -553,19 +556,33 @@ func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepo
 		info.Error = err.Error()
 		return info
 	}
-	var names []string
-	for _, entry := range tree {
-		if !apiSpecScanCandidate(entry.path) || entry.size > apiSpecMaxScanFileSize {
+	var names, protos []string
+	all := make([]string, len(tree))
+	for i, entry := range tree {
+		all[i] = entry.path
+		if entry.size > apiSpecMaxScanFileSize {
+			continue
+		}
+		if apiSpecProtoCandidate(entry.path) {
+			if len(protos) < apiSpecMaxProtoFiles {
+				protos = append(protos, entry.path)
+			} else {
+				info.Truncated = true
+			}
+			continue
+		}
+		if !apiSpecScanCandidate(entry.path) {
 			continue
 		}
 		if len(names) >= apiSpecMaxScanFiles {
 			info.Truncated = true
-			break
+			continue
 		}
 		names = append(names, entry.path)
 	}
-	specs := make([]string, len(names))
-	for i, name := range names {
+	wanted := append(append([]string(nil), names...), protos...)
+	specs := make([]string, len(wanted))
+	for i, name := range wanted {
 		specs[i] = commit + ":" + name
 	}
 	blobs, err := apiSpecReadBlobs(dir, specs)
@@ -574,7 +591,7 @@ func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepo
 		return info
 	}
 	cache := map[string][]byte{}
-	for _, name := range names {
+	for _, name := range wanted {
 		if data, ok := blobs[commit+":"+name]; ok {
 			cache[name] = data
 		}
@@ -582,6 +599,7 @@ func (r *apiSpecRepos) inspect(repo, branch, tag string, fetch bool) APISpecRepo
 	info.Candidates = apiSpecCandidates(names, cache, func(name string) (apiSpecBundle, error) {
 		return bundleAPISpec(name, apiSpecBlobReader(dir, commit, cache))
 	})
+	info.Candidates = append(info.Candidates, protoSpecCandidates(protos, listedProtoTree(all, apiSpecBlobReader(dir, commit, cache), protoPaths))...)
 	return info
 }
 
@@ -605,24 +623,26 @@ func apiSpecCandidates(names []string, cache map[string][]byte, bundleOf func(na
 		title, version := apiSpecInfo(node)
 		candidate := APISpecCandidate{Path: name, Kind: kind, Title: title, Version: version, FormatVersion: apiSpecFormatVersion(node), Operations: apiSpecOperationCount(node), Webhooks: apiSpecWebhookCount(node)}
 		candidateSet[name] = true
-		if kind != "asyncapi" {
-			bundle, err := bundleOf(name)
-			if err != nil {
-				candidate.Error = err.Error()
+		bundle, err := bundleOf(name)
+		if err != nil {
+			candidate.Error = err.Error()
+		} else {
+			candidate.RefFiles = len(bundle.files) - 1
+			if kind == apiSpecKindAsyncAPI {
+				candidate.Operations, candidate.Protocols = asyncAPIOutline(bundle.root)
 			} else {
-				candidate.RefFiles = len(bundle.files) - 1
 				candidate.Operations = apiSpecOperationCount(bundle.root)
 				candidate.Webhooks = apiSpecWebhookCount(bundle.root)
-				for _, file := range bundle.files[1:] {
-					referencedBy[file]++
-				}
+			}
+			for _, file := range bundle.files[1:] {
+				referencedBy[file]++
 			}
 		}
 		candidates = append(candidates, candidate)
 	}
 	for i := range candidates {
 		candidate := &candidates[i]
-		if candidate.Kind == "asyncapi" || candidate.Error != "" || candidate.Operations > 0 || candidate.Webhooks > 0 || referencedBy[candidate.Path] == 0 {
+		if candidate.Error != "" || candidate.Operations > 0 || candidate.Webhooks > 0 || referencedBy[candidate.Path] == 0 {
 			continue
 		}
 		candidate.Kind = "shared"
@@ -660,43 +680,57 @@ func (r *apiSpecRepos) prepare(loc APISpecLocation) (string, APISpecLocation, fu
 	if err != nil {
 		return "", loc, func() {}, err
 	}
+	unlock := r.lock(repo)
+	if _, err := r.ensureLocked(repo, false); err != nil {
+		unlock()
+		return "", loc, func() {}, err
+	}
+	dir, loc, err := r.locate(loc)
+	if err != nil {
+		unlock()
+		return "", loc, func() {}, err
+	}
+	return dir, loc, unlock, nil
+}
+
+func (r *apiSpecRepos) locate(loc APISpecLocation) (string, APISpecLocation, error) {
+	repo, err := normalizeAPISpecRepo(loc.Repo)
+	if err != nil {
+		return "", loc, err
+	}
 	loc.Repo = repo
 	loc.Follow = normalizeAPISpecFollow(loc.Follow)
 	loc.Branch = strings.TrimSpace(loc.Branch)
 	loc.Version = strings.TrimSpace(loc.Version)
 	if loc.Path != "" {
-		cleaned, err := cleanAPISpecPath(loc.Path)
-		if err != nil {
-			return "", loc, func() {}, err
+		if loc.Path, err = cleanAPISpecPath(loc.Path); err != nil {
+			return "", loc, err
 		}
-		loc.Path = cleaned
 	}
-	unlock := r.lock(repo)
-	dir, err := r.ensureLocked(repo, false)
-	if err != nil {
-		unlock()
-		return "", loc, func() {}, err
-	}
+	dir := r.dir(repo)
 	if loc.Branch == "" {
 		loc.Branch = apiSpecDefaultBranch(dir)
 	}
 	if loc.Branch != "" && !validAPISpecRefName(loc.Branch) {
-		unlock()
-		return "", loc, func() {}, fmt.Errorf("%q is not a branch name", loc.Branch)
+		return "", loc, fmt.Errorf("%q is not a branch name", loc.Branch)
 	}
-	return dir, loc, unlock, nil
+	return dir, loc, nil
 }
 
 type apiSpecHistoryEntry struct {
 	commit  string
 	date    string
 	version string
+	note    string
 }
 
 func apiSpecHistory(dir string, loc APISpecLocation) ([]apiSpecHistoryEntry, string, error) {
 	head, err := apiSpecCommit(dir, "refs/heads/"+loc.Branch)
 	if err != nil {
 		return nil, "", fmt.Errorf("The branch %s was not found in the repository.", loc.Branch)
+	}
+	if isProtoSpecPath(loc.Path) {
+		return protoSpecHistory(dir, head, loc)
 	}
 	paths := []string{loc.Path}
 	if bundle, err := bundleAPISpec(loc.Path, apiSpecBlobReader(dir, head, map[string][]byte{})); err == nil {
@@ -736,7 +770,37 @@ func apiSpecHistory(dir string, loc APISpecLocation) ([]apiSpecHistoryEntry, str
 	return kept, head, nil
 }
 
-func apiSpecVersionsFromHistory(history []apiSpecHistoryEntry) []APISpecVersion {
+func protoSpecHistory(dir, head string, loc APISpecLocation) ([]apiSpecHistoryEntry, string, error) {
+	paths := []string{loc.Path}
+	if tree, err := gitProtoTree(dir, head, loc.ProtoPaths); err == nil {
+		if set, err := tree.Load(loc.Path); err == nil {
+			paths = set.Paths
+		}
+	}
+	if !apiSpecPathExists(dir, head, loc.Path) {
+		return nil, head, nil
+	}
+	args := append([]string{"log", "--format=%H%x00%cI%x00%s", "--max-count=" + strconv.Itoa(apiSpecMaxProtoLog), head, "--"}, paths...)
+	out, err := apiSpecGit(dir, apiSpecLocalTimeout, nil, args...)
+	if err != nil {
+		return nil, head, err
+	}
+	var entries []apiSpecHistoryEntry
+	for _, line := range strings.Split(string(out), "\n") {
+		parts := strings.SplitN(strings.TrimSpace(line), "\x00", 3)
+		if len(parts) == 3 && len(parts[0]) >= apiSpecCommitLength {
+			entries = append(entries, apiSpecHistoryEntry{commit: parts[0], date: parts[1], version: parts[0][:apiSpecCommitLength], note: parts[2]})
+		}
+	}
+	return entries, head, nil
+}
+
+func apiSpecPathExists(dir, commit, name string) bool {
+	_, err := apiSpecGit(dir, apiSpecLocalTimeout, nil, "cat-file", "-e", commit+":"+name)
+	return err == nil
+}
+
+func apiSpecVersionsFromHistory(history []apiSpecHistoryEntry, byCommit bool) []APISpecVersion {
 	seen := map[string]bool{}
 	var versions []APISpecVersion
 	for _, entry := range history {
@@ -748,10 +812,13 @@ func apiSpecVersionsFromHistory(history []apiSpecHistoryEntry) []APISpecVersion 
 			continue
 		}
 		seen[label] = true
-		versions = append(versions, APISpecVersion{Version: label, Commit: entry.commit, Date: entry.date})
+		versions = append(versions, APISpecVersion{Version: label, Commit: entry.commit, Date: entry.date, Note: entry.note})
 	}
 	if len(versions) > 0 {
 		versions[0].Latest = true
+	}
+	if byCommit {
+		return versions
 	}
 	sort.SliceStable(versions, func(i, j int) bool {
 		return compareAPISpecVersions(versions[i].Version, versions[j].Version) > 0
@@ -799,10 +866,76 @@ func (r *apiSpecRepos) versions(loc APISpecLocation) APISpecVersionsResult {
 			result.Error = fmt.Sprintf("%s is not on the branch %s.", loc.Path, loc.Branch)
 			return result
 		}
-		result.Versions = apiSpecVersionsFromHistory(history)
+		result.Versions = apiSpecVersionsFromHistory(history, isProtoSpecPath(loc.Path))
 		result.Head = history[0].version
 	}
 	return result
+}
+
+func apiSpecPinnedCommit(dir string, loc APISpecLocation) (commit, ref string, err error) {
+	switch loc.Follow {
+	case apiSpecFollowTag:
+		tag := loc.Version
+		if tag == "" {
+			tags := apiSpecTags(dir)
+			if len(tags) == 0 {
+				return "", "", errors.New("The repository has no tags yet.")
+			}
+			tag = tags[0].name
+		}
+		if !validAPISpecRefName(tag) {
+			return "", "", fmt.Errorf("%q is not a tag name", tag)
+		}
+		if commit, err = apiSpecCommit(dir, "refs/tags/"+tag); err != nil {
+			return "", "", fmt.Errorf("The tag %s was not found in the repository.", tag)
+		}
+		return commit, tag, nil
+	case apiSpecFollowBranch:
+		branch := defaultString(loc.Version, loc.Branch)
+		if !validAPISpecRefName(branch) {
+			return "", "", fmt.Errorf("%q is not a branch name", branch)
+		}
+		if commit, err = apiSpecCommit(dir, "refs/heads/"+branch); err != nil {
+			return "", "", fmt.Errorf("The branch %s was not found in the repository.", branch)
+		}
+		return commit, branch, nil
+	}
+	if loc.Version == "" {
+		if commit, err = apiSpecCommit(dir, "refs/heads/"+loc.Branch); err != nil {
+			return "", "", fmt.Errorf("The branch %s was not found in the repository.", loc.Branch)
+		}
+		return commit, loc.Branch, nil
+	}
+	if isProtoSpecPath(loc.Path) {
+		if !apiSpecCommitPattern.MatchString(loc.Version) {
+			return "", "", fmt.Errorf("%q is not a commit", loc.Version)
+		}
+		if commit, err = apiSpecCommit(dir, loc.Version); err != nil {
+			return "", "", fmt.Errorf("The commit %s was not found in the repository.", loc.Version)
+		}
+		return commit, loc.Branch, nil
+	}
+	history, _, err := apiSpecHistory(dir, loc)
+	if err != nil {
+		return "", "", err
+	}
+	for _, entry := range history {
+		if defaultString(entry.version, "(no version)") == loc.Version {
+			return entry.commit, loc.Branch, nil
+		}
+	}
+	return "", "", fmt.Errorf("Version %s of %s was not found on the branch %s.", loc.Version, loc.Path, loc.Branch)
+}
+
+func gitSpecDocument(dir, commit string, loc APISpecLocation) (apiSpecDocument, error) {
+	if !isProtoSpecPath(loc.Path) {
+		return bundledSpecDocument(loc.Path, apiSpecBlobReader(dir, commit, map[string][]byte{}), false)
+	}
+	tree, err := gitProtoTree(dir, commit, loc.ProtoPaths)
+	if err != nil {
+		return apiSpecDocument{}, err
+	}
+	return protoSpecDocument(loc.Path, tree)
 }
 
 func (r *apiSpecRepos) read(loc APISpecLocation) APISpecReadResult {
@@ -814,81 +947,35 @@ func (r *apiSpecRepos) read(loc APISpecLocation) APISpecReadResult {
 	if loc.Path == "" {
 		return APISpecReadResult{Error: "the spec path is empty"}
 	}
-	result := APISpecReadResult{FetchedAt: r.fetchedAt(dir)}
-	var commit string
-	switch loc.Follow {
-	case apiSpecFollowTag:
-		tag := loc.Version
-		if tag == "" {
-			tags := apiSpecTags(dir)
-			if len(tags) == 0 {
-				return APISpecReadResult{Error: "The repository has no tags yet."}
-			}
-			tag = tags[0].name
-		}
-		if !validAPISpecRefName(tag) {
-			return APISpecReadResult{Error: fmt.Sprintf("%q is not a tag name", tag)}
-		}
-		commit, err = apiSpecCommit(dir, "refs/tags/"+tag)
-		if err != nil {
-			return APISpecReadResult{Error: fmt.Sprintf("The tag %s was not found in the repository.", tag)}
-		}
-		result.Ref = tag
-	case apiSpecFollowBranch:
-		branch := loc.Branch
-		if loc.Version != "" {
-			branch = loc.Version
-		}
-		if !validAPISpecRefName(branch) {
-			return APISpecReadResult{Error: fmt.Sprintf("%q is not a branch name", branch)}
-		}
-		commit, err = apiSpecCommit(dir, "refs/heads/"+branch)
-		if err != nil {
-			return APISpecReadResult{Error: fmt.Sprintf("The branch %s was not found in the repository.", branch)}
-		}
-		result.Ref = branch
-	default:
-		if loc.Version == "" {
-			commit, err = apiSpecCommit(dir, "refs/heads/"+loc.Branch)
-			if err != nil {
-				return APISpecReadResult{Error: fmt.Sprintf("The branch %s was not found in the repository.", loc.Branch)}
-			}
-		} else {
-			history, _, err := apiSpecHistory(dir, loc)
-			if err != nil {
-				return APISpecReadResult{Error: err.Error()}
-			}
-			for _, entry := range history {
-				label := entry.version
-				if label == "" {
-					label = "(no version)"
-				}
-				if label == loc.Version {
-					commit = entry.commit
-					break
-				}
-			}
-			if commit == "" {
-				return APISpecReadResult{Error: fmt.Sprintf("Version %s of %s was not found on the branch %s.", loc.Version, loc.Path, loc.Branch)}
-			}
-		}
-		result.Ref = loc.Branch
-	}
-	bundle, err := bundleAPISpec(loc.Path, apiSpecBlobReader(dir, commit, map[string][]byte{}))
+	commit, ref, err := apiSpecPinnedCommit(dir, loc)
 	if err != nil {
 		return APISpecReadResult{Error: err.Error()}
 	}
-	content, err := apiSpecJSON(bundle.root)
+	document, err := gitSpecDocument(dir, commit, loc)
 	if err != nil {
 		return APISpecReadResult{Error: err.Error()}
 	}
-	result.Content = string(content)
-	result.Title, result.Version = apiSpecInfo(bundle.root)
-	result.Commit = commit
-	result.Date = apiSpecCommitDate(dir, commit)
-	result.Files = bundle.files
-	result.Warnings = bundle.warnings
+	result := document.result()
+	result.Ref, result.Commit, result.Date, result.FetchedAt = ref, commit, apiSpecCommitDate(dir, commit), r.fetchedAt(dir)
+	if document.kind == apiSpecKindProto {
+		result.Version = protoSpecVersion(dir, commit, loc, document.files)
+	}
 	return result
+}
+
+func protoSpecVersion(dir, commit string, loc APISpecLocation, files []string) string {
+	if loc.Follow == apiSpecFollowTag {
+		return ""
+	}
+	out, err := apiSpecGit(dir, apiSpecLocalTimeout, nil, append([]string{"log", "--format=%H", "--max-count=1", commit, "--"}, files...)...)
+	if last := strings.TrimSpace(string(out)); err == nil && len(last) >= apiSpecCommitLength {
+		return last[:apiSpecCommitLength]
+	}
+	return commit[:apiSpecCommitLength]
+}
+
+func (d apiSpecDocument) result() APISpecReadResult {
+	return APISpecReadResult{Kind: d.kind, Content: d.content, Title: d.title, Version: d.version, Files: d.files, Warnings: d.warnings}
 }
 
 func compareAPISpecVersions(a, b string) int {

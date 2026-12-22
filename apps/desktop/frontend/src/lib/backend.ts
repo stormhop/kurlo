@@ -525,21 +525,21 @@ export async function readOpenApiSourceFile(source: string): Promise<OpenApiSpec
   return (await window.go?.api?.App?.ReadOpenAPISourceFile?.(source)) ?? NO_BRIDGE_SPEC;
 }
 
-export type ApiSpecLocation = { repo: string; follow: string; branch: string; path: string; version: string };
-export type ApiSpecCandidate = { path: string; file?: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; webhooks?: number; refFiles: number; referencedBy: number; error?: string };
+export type ApiSpecLocation = { repo: string; follow: string; branch: string; path: string; version: string; protoPaths?: string[] };
+export type ApiSpecCandidate = { path: string; file?: string; kind: string; title?: string; version?: string; formatVersion?: string; operations: number; webhooks?: number; refFiles: number; referencedBy: number; services?: number; messages?: number; protocols?: string[]; error?: string };
 export type ApiSpecRepoInfo = { repo: string; defaultBranch: string; branch: string; tag?: string; commit: string; branches: string[]; tags: string[]; candidates: ApiSpecCandidate[]; fetchedAt: number; truncated?: boolean; error?: string };
-export type ApiSpecVersion = { version: string; commit: string; date: string; latest?: boolean };
+export type ApiSpecVersion = { version: string; commit: string; date: string; latest?: boolean; note?: string };
 export type ApiSpecVersionsResult = { follow: string; versions: ApiSpecVersion[]; head: string; fetchedAt: number; error?: string };
-export type ApiSpecReadResult = { content: string; title: string; version: string; ref: string; commit: string; date: string; files: string[]; warnings?: string[]; fetchedAt: number; error?: string };
+export type ApiSpecReadResult = { kind?: string; content: string; title: string; version: string; ref: string; commit: string; date: string; files: string[]; warnings?: string[]; fetchedAt: number; error?: string };
 
-const NO_BRIDGE_API_SPECS = 'API specs from Git are only available in the desktop app.';
+const NO_BRIDGE_API_SPECS = 'Specs from Git are only available in the desktop app.';
 
 function emptyApiSpecRead(error: string): ApiSpecReadResult {
   return { content: '', title: '', version: '', ref: '', commit: '', date: '', files: [], fetchedAt: 0, error };
 }
 
-export async function inspectApiSpecRepo(repo: string, branch: string, tag: string, fetch: boolean): Promise<ApiSpecRepoInfo> {
-  const result = await window.go?.api?.App?.InspectAPISpecRepo?.(repo, branch, tag, fetch) as ApiSpecRepoInfo | undefined;
+export async function inspectApiSpecRepo(repo: string, branch: string, tag: string, fetch: boolean, protoPaths: string[] = []): Promise<ApiSpecRepoInfo> {
+  const result = await window.go?.api?.App?.InspectAPISpecRepo?.(repo, branch, tag, fetch, protoPaths) as ApiSpecRepoInfo | undefined;
   if (!result) return { repo, defaultBranch: '', branch: '', commit: '', branches: [], tags: [], candidates: [], fetchedAt: 0, error: NO_BRIDGE_API_SPECS };
   return { ...result, branches: result.branches ?? [], tags: result.tags ?? [], candidates: result.candidates ?? [] };
 }
@@ -562,8 +562,21 @@ export async function readApiSpec(location: ApiSpecLocation): Promise<ApiSpecRea
   return { ...result, files: result.files ?? [] };
 }
 
-export async function readApiSpecFile(source: string): Promise<ApiSpecReadResult> {
-  const result = await window.go?.api?.App?.ReadAPISpecFile?.(source) as ApiSpecReadResult | undefined;
+export type SpecSchemaDetails = { type: string; messages?: string[]; example: string };
+
+export async function describeSpecSchema(path: string, message: string, topic: string, specs: HttpRequest['specs']): Promise<SpecSchemaDetails> {
+  const app = window.go?.api?.App;
+  if (!app?.DescribeSpecSchema) throw new Error('Schemas from Specs require the desktop app.');
+  return app.DescribeSpecSchema(path, message, topic, specs ?? {});
+}
+
+export async function readProtoSpecText(name: string, content: string): Promise<ApiSpecReadResult> {
+  const result = await window.go?.api?.App?.ReadProtoSpecText?.(name, content) as ApiSpecReadResult | undefined;
+  return result ? { ...result, files: result.files ?? [] } : emptyApiSpecRead('Reading .proto specs is only available in the desktop app.');
+}
+
+export async function readApiSpecFile(source: string, protoPaths: string[] = []): Promise<ApiSpecReadResult> {
+  const result = await window.go?.api?.App?.ReadAPISpecFile?.(source, protoPaths) as ApiSpecReadResult | undefined;
   if (result) return { ...result, files: result.files ?? [] };
   const legacy = await readOpenApiSourceFile(source);
   return { ...emptyApiSpecRead(legacy.error ?? ''), content: legacy.content, ...(legacy.error ? {} : { error: undefined }) };

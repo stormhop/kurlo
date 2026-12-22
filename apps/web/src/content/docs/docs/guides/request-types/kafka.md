@@ -90,6 +90,8 @@ Many topics carry plain Avro or Protobuf with no schema ID. Link the schema file
 - **Consume.** Choose an `.avsc` or `.proto` file in the **Schema** column of the topic. Click the topic to choose the Protobuf **Message type** or to link a **Key schema**.
 - **Produce.** Pick **Avro** or **Protobuf** as the format, switch the schema source from **Registry** to **File** and choose the file. The message is sent as plain bytes, without a schema ID.
 
+When the schema is in a Git repository, add it to **Specs** and choose it in the same field: see [gRPC and AsyncAPI specs](/docs/guides/openapi-sync/proto-asyncapi/).
+
 Kurlo looks for `.proto` imports from the folder of the file upwards, so `import "shop/money.proto"` works from inside `shop/`. An Avro type that the file does not define is taken from the other `.avsc` files in the same folder. Keep the files in the workspace folder to share them through Git.
 
 Plain Protobuf does not say which message it holds. When the file has several types, choose one; fields that the type does not define are reported on the record.

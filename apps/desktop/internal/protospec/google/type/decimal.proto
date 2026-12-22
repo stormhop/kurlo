@@ -1,0 +1,11 @@
+syntax = "proto3";
+package google.type;
+option cc_enable_arenas = true;
+option go_package = "google.golang.org/genproto/googleapis/type/decimal;decimal";
+option java_multiple_files = true;
+option java_outer_classname = "DecimalProto";
+option java_package = "com.google.type";
+option objc_class_prefix = "GTP";
+message Decimal {
+  string value = 1;
+}

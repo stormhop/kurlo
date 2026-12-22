@@ -371,6 +371,18 @@ describe('AsyncAPI import', () => {
     ]);
   });
 
+  it('reads the queue named by the address when a channel has no exchange', () => {
+    const spec = {
+      asyncapi: '3.0.0', info: { title: 'Bare' },
+      servers: { main: { host: 'localhost:5672', protocol: 'amqp' } },
+      channels: { created: { address: 'orders.{region}', parameters: { region: { default: 'eu' } }, messages: { created: { payload: { type: 'object' } } } } },
+      operations: { orderCreated: { action: 'send', channel: { $ref: '#/channels/created' } } },
+    };
+    const { requests: [request], variables } = asyncApiImport(spec, 'col', 'Bare');
+    expect(request.amqp).toMatchObject({ mode: 'consume', source: 'queue', queue: 'orders.{{region}}', exchange: '', read: 'browse' });
+    expect(variables.map(row => [row.key, row.value])).toContainEqual(['region', 'eu']);
+  });
+
   it('chooses RabbitMQ from bindings when the document lists no servers', () => {
     const spec = { asyncapi: '2.6.0', info: { title: 'Bare' }, channels: { orders: { publish: { bindings: { amqp: { cc: ['order.new'] } }, message: { contentType: 'text/plain', payload: { type: 'string' } } } } } };
     const { requests: [request], variables } = asyncApiImport(spec, 'col', 'Bare');

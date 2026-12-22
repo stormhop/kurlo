@@ -267,11 +267,32 @@ func (a *App) DescribeKafkaSchema(req model.HttpRequest, key bool) (kafkaschema.
 }
 
 func (a *App) DescribeKafkaSchemaFile(path, message string) (kafkaschema.Details, error) {
-	ctx, cancel := context.WithTimeout(updateBaseContext(a.ctx), schemaRegistryTimeout)
+	return a.DescribeSpecSchema(path, message, "", nil)
+}
+
+func (a *App) DescribeSpecSchema(path, message, topic string, specs map[string]model.SpecSource) (kafkaschema.Details, error) {
+	base := updateBaseContext(a.ctx)
+	root := fileWorkspaceStorePath()
+	var choices []string
+	if isSpecReference(path) {
+		found, err := resolveSpecFile(base, root, path, specs, specFileWant{topic: topic, message: message})
+		if err != nil && found.choices == nil {
+			return kafkaschema.Details{}, err
+		}
+		if err != nil {
+			return kafkaschema.Details{Type: found.kind, Versions: []int{}, Messages: found.choices}, nil
+		}
+		path, message, choices = found.path, found.message, found.choices
+	}
+	ctx, cancel := context.WithTimeout(base, schemaRegistryTimeout)
 	defer cancel()
-	file, err := kafkaschema.OpenFile(ctx, resolveRequestFilePath(fileWorkspaceStorePath(), path))
+	file, err := kafkaschema.OpenFile(ctx, resolveRequestFilePath(root, path))
 	if err != nil {
 		return kafkaschema.Details{}, err
 	}
-	return file.Describe(message)
+	details, err := file.Describe(message)
+	if len(choices) > 1 {
+		details.Messages = choices
+	}
+	return details, err
 }

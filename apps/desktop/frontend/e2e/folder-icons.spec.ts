@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { installKurloBridge } from './support/bridge';
-import { collectionRow, fillPrompt } from './support/actions';
+import { collectionRow, fillPrompt, openRecentlyDeleted } from './support/actions';
 import { reviewShot } from './support/reviewShot';
 
 async function setup(page: Page) {
@@ -62,7 +62,7 @@ async function remove(page: Page, name: string) {
 }
 
 async function restore(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Recently deleted', exact: true }).click();
+  await openRecentlyDeleted(page);
   await page.getByRole('menuitem', { name: 'Restore folder ' + name, exact: true }).click();
   await expect(folder(page, name)).toBeVisible();
 }

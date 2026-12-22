@@ -151,6 +151,7 @@ describe('Duplicate as dialog and workflow', () => {
       openCapture: () => {},
       openAgent: () => {},
       showSidebarView: () => {},
+      showSpecs: () => {},
       openSettings: () => {},
       createRequest: () => {},
       createCollection: () => {},

@@ -5,6 +5,11 @@ export async function openCollectionImport(page: Page) {
   await page.getByRole('menuitem', { name: 'Import collection…' }).click();
 }
 
+export async function openRecentlyDeleted(page: Page) {
+  await page.getByRole('button', { name: 'Collection tree menu' }).click();
+  await page.getByRole('menuitem', { name: 'Recently deleted…' }).click();
+}
+
 export async function clickTabClose(button: Locator) {
   await button.locator('xpath=..').hover();
   await button.click();

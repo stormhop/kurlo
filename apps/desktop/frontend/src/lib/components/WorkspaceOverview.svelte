@@ -14,7 +14,7 @@
   import RequestTypeBadge from './RequestTypeBadge.svelte';
   import { requestTabLabel, statusClass } from '../utils';
   import { vm } from '../stores/app.svelte';
-  import { apiSpecFollow, apiSpecSourceLabel } from '../apiSpecs';
+  import { apiSpecFollow, apiSpecSourceLabel, apiSpecVersionText } from '../apiSpecs';
   import type { ApiSpec } from '../types/models';
   import type { CollectionGroup, FolderGroup, RequestHistoryEntry, SavedRequest, Workspace } from '../types/models';
   import type { SettingsTab } from '../stores/ui';
@@ -127,13 +127,13 @@
 
   function specVersion(spec: ApiSpec, follow: string) {
     const status = vm.apiSpecStatusOf(spec.id);
-    return follow === 'branch' ? status.version : spec.version || status.version;
+    return apiSpecVersionText(spec, follow === 'branch' ? status.version : spec.version || status.version);
   }
 
   function specAttention(spec: ApiSpec) {
     const status = vm.apiSpecStatusOf(spec.id);
     if (status.state === 'error') return { kind: 'error', text: status.message };
-    if (status.newer) return { kind: 'warning', text: `${status.newer} available` };
+    if (status.newer) return { kind: 'warning', text: `${apiSpecVersionText(spec, status.newer)} available` };
     if (status.silent) return { kind: 'warning', text: `${status.silent} changed without a new version` };
     return null;
   }
@@ -142,7 +142,7 @@
     `${collectionGroups.length} ${collectionGroups.length === 1 ? 'collection' : 'collections'}`,
     `${requestCount} ${requestCount === 1 ? 'request' : 'requests'}`,
     `${environmentCount} ${environmentCount === 1 ? 'environment' : 'environments'}`,
-    ...(specRows.length ? [`${specRows.length} API ${specRows.length === 1 ? 'spec' : 'specs'}`] : []),
+    ...(specRows.length ? [`${specRows.length} ${specRows.length === 1 ? 'spec' : 'specs'}`] : []),
   ].join(' · '));
 
   let isEmpty = $derived(collectionGroups.length === 0 && requestCount === 0);
@@ -387,7 +387,7 @@
       {#if !isEmpty || specRows.length}
         <section class="overview-section" aria-labelledby="overview-specs-title">
           <div class="overview-section-head">
-            <h2 id="overview-specs-title">API specs{#if specRows.length}{' '}<span class="overview-count">{specRows.length}</span>{/if}</h2>
+            <h2 id="overview-specs-title">Specs{#if specRows.length}{' '}<span class="overview-count">{specRows.length}</span>{/if}</h2>
             {#if specRows.length}
               <button class="btn btn-ghost btn-sm" type="button" onclick={() => vm.openAddApiSpecs()} disabled={workspaceBlocked}><AddCloseIcon add /> Add</button>
             {/if}
@@ -413,7 +413,7 @@
           {:else}
             <button class="overview-spec-empty" type="button" onclick={() => vm.openAddApiSpecs()} disabled={workspaceBlocked}>
               <AddCloseIcon add />
-              <span>Add the OpenAPI specs this workspace depends on, from Git, a URL or a file, and read them as an API reference.</span>
+              <span>Add the OpenAPI, .proto and AsyncAPI specs this workspace depends on, from Git, a URL or a file, and read them as an API reference.</span>
             </button>
           {/if}
         </section>

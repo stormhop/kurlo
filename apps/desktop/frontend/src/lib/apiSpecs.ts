@@ -1,5 +1,6 @@
-import type { ApiSpec, ApiSpecFollow, ApiSpecSource, KVRow, WorkspaceApiSpecs } from './types/models';
+import type { ApiSpec, ApiSpecFollow, ApiSpecKind, ApiSpecSource, KVRow, WorkspaceApiSpecs } from './types/models';
 import type { ApiSpecCandidate, ApiSpecLocation } from './backend';
+import type { HttpRequest } from './wire';
 import { cloneRowsForStore } from './utils';
 
 export const API_SPEC_FOLLOWS: ApiSpecFollow[] = ['version', 'tag', 'branch'];
@@ -26,6 +27,7 @@ export function normalizeApiSpecSource(raw: unknown): ApiSpecSource | null {
   if (!git && !url && !file) return null;
   const headers = url && Array.isArray(input.headers) ? cloneRowsForStore(input.headers as KVRow[]) : [];
   const ignore = git ? apiSpecIgnoreList(input.ignore) : [];
+  const protoPaths = url ? [] : apiSpecProtoPaths(input.protoPaths);
   return {
     id,
     name: text(input.name) || apiSpecSourceLabel({ id, name: '', git, url, file }),
@@ -36,7 +38,13 @@ export function normalizeApiSpecSource(raw: unknown): ApiSpecSource | null {
     ...(headers.length ? { headers } : {}),
     ...(url && input.skipTlsVerification === true ? { skipTlsVerification: true } : {}),
     ...(ignore.length ? { ignore } : {}),
+    ...(protoPaths.length ? { protoPaths } : {}),
   };
+}
+
+export function apiSpecProtoPaths(value: unknown): string[] {
+  const paths = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\n,]/) : [];
+  return [...new Set(paths.map(item => text(item).replace(/^\.\//, '').replace(/\/+$/, '')).filter(Boolean))];
 }
 
 export function apiSpecIgnoreList(value: unknown): string[] {
@@ -54,12 +62,12 @@ export function withApiSpecIgnore(source: ApiSpecSource, ignore: Iterable<string
 export type ApiSpecCandidateGroup = 'spec' | 'empty' | 'other';
 
 export function apiSpecCandidateGroup(candidate: ApiSpecCandidate): ApiSpecCandidateGroup {
-  if (candidate.kind !== 'openapi' && candidate.kind !== 'swagger') return 'other';
+  if (candidate.kind === 'shared') return 'other';
   if (candidate.error) return 'spec';
   return candidate.operations > 0 || (candidate.webhooks ?? 0) > 0 ? 'spec' : 'empty';
 }
 
-export const API_SPEC_OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'] as const;
+export const API_SPEC_OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'query'] as const;
 
 function specRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -78,6 +86,8 @@ function localRefTarget(root: unknown, value: unknown): unknown {
 }
 
 export function apiSpecOperationCount(spec: unknown): number {
+  if (specRecord(spec) && spec.protobuf) return protoMethods(spec).length;
+  if (specRecord(spec) && spec.asyncapi) return asyncOperationCount(spec);
   const paths = specRecord(spec) ? spec.paths : undefined;
   if (!specRecord(paths)) return 0;
   let count = 0;
@@ -91,6 +101,97 @@ export function apiSpecOperationCount(spec: unknown): number {
 
 export function apiSpecHasOperations(spec: unknown): boolean {
   return apiSpecOperationCount(spec) > 0;
+}
+
+function protoMethods(spec: Record<string, unknown>): unknown[] {
+  return (Array.isArray(spec.services) ? spec.services : []).flatMap(service => specRecord(service) && Array.isArray(service.methods) ? service.methods : []);
+}
+
+function asyncOperationCount(spec: Record<string, unknown>): number {
+  const operations = specRecord(spec.operations) ? Object.keys(spec.operations).length : 0;
+  if (operations || !specRecord(spec.channels)) return operations;
+  return Object.values(spec.channels).reduce<number>((count, raw) => {
+    const channel = localRefTarget(spec, raw);
+    if (!specRecord(channel)) return count;
+    return count + (String(spec.asyncapi).startsWith('2') ? Number(Boolean(channel.publish)) + Number(Boolean(channel.subscribe)) : 1);
+  }, 0);
+}
+
+export const API_SPEC_KIND_LABELS: Record<ApiSpecKind, string> = { openapi: 'REST', proto: 'gRPC', asyncapi: 'EVENT' };
+const REQUEST_PROTOCOLS = new Set(['kafka', 'kafka-secure', 'mqtt', 'mqtt5', 'secure-mqtt', 'mqtts', 'ws', 'wss', 'nats', 'amqp', 'amqps']);
+const PROTOCOL_LABELS: Record<string, string> = { kafka: 'Kafka', 'kafka-secure': 'Kafka', mqtt: 'MQTT', mqtt5: 'MQTT', 'secure-mqtt': 'MQTT', mqtts: 'MQTT', nats: 'NATS', amqp: 'RabbitMQ', amqps: 'RabbitMQ', ws: 'WebSocket', wss: 'WebSocket' };
+
+export function apiSpecKindOf(kind: string | undefined): ApiSpecKind {
+  return kind === 'proto' || kind === 'asyncapi' ? kind : 'openapi';
+}
+
+const COMMIT_LABEL = 7;
+
+export function apiSpecVersionText(spec: Pick<ApiSpec, 'kind'> | undefined, version: string): string {
+  return spec?.kind === 'proto' && /^[0-9a-f]{12}$/.test(version) ? version.slice(0, COMMIT_LABEL) : version;
+}
+
+export function apiSpecKindField(kind: string | undefined): Pick<ApiSpec, 'kind'> {
+  return kind === 'proto' || kind === 'asyncapi' ? { kind } : {};
+}
+
+export function apiSpecProtocolLabels(protocols: string[] | undefined): string[] {
+  return [...new Set((protocols ?? []).map(protocol => PROTOCOL_LABELS[protocol] ?? protocol))];
+}
+
+export function apiSpecProtocolsCallable(protocols: string[] | undefined): boolean {
+  return !protocols?.length || protocols.some(protocol => REQUEST_PROTOCOLS.has(protocol));
+}
+
+export function apiSpecIsCallable(spec: unknown): boolean {
+  if (!apiSpecHasOperations(spec)) return false;
+  if (!specRecord(spec) || !spec.asyncapi || !specRecord(spec.servers)) return true;
+  return apiSpecProtocolsCallable(Object.values(spec.servers).map(raw => localRefTarget(spec, raw)).filter(specRecord).map(server => String(server.protocol ?? '').toLowerCase()).filter(Boolean));
+}
+
+const SPEC_REFERENCE = 'spec:';
+
+export type SpecWireSource = NonNullable<HttpRequest['specs']>[string];
+
+export function specReference(specId: string): string {
+  return SPEC_REFERENCE + specId;
+}
+
+export function specReferenceId(path: string | undefined): string {
+  const value = path?.trim() ?? '';
+  return value.startsWith(SPEC_REFERENCE) ? value.slice(SPEC_REFERENCE.length).trim() : '';
+}
+
+export function requestSpecPaths(request: { grpcProtoFilePath?: string; requestType?: string; kafka?: { schemaPath?: string; keySchemaPath?: string; topics?: { schemaPath?: string; keySchemaPath?: string }[] }; nats?: { schemaPath?: string } }): string[] {
+  const paths = request.requestType === 'grpc' ? [request.grpcProtoFilePath]
+    : request.requestType === 'kafka' ? [request.kafka?.schemaPath, request.kafka?.keySchemaPath, ...(request.kafka?.topics ?? []).flatMap(topic => [topic.schemaPath, topic.keySchemaPath])]
+      : request.requestType === 'nats' ? [request.nats?.schemaPath] : [];
+  return paths.filter((path): path is string => Boolean(path));
+}
+
+export function requestUsesSpec(request: Parameters<typeof requestSpecPaths>[0], specId: string): boolean {
+  return requestSpecPaths(request).some(path => specReferenceId(path) === specId);
+}
+
+export function specWireSources(apiSpecs: WorkspaceApiSpecs | undefined, paths: string[], resolve: (value: string) => string): Record<string, SpecWireSource> | undefined {
+  const found: Record<string, SpecWireSource> = {};
+  for (const path of paths) {
+    const id = specReferenceId(resolve(path));
+    const spec = id ? apiSpecs?.specs.find(item => item.id === id) : undefined;
+    const source = apiSpecSourceOf(apiSpecs, spec);
+    if (!spec || !source) continue;
+    found[id] = {
+      name: spec.name,
+      ...(spec.kind ? { kind: spec.kind } : {}),
+      ...(source.git ? { git: source.git, follow: apiSpecFollow(source), branch: source.branch ?? '', path: spec.path ?? '', version: spec.version ?? '' } : {}),
+      ...(source.url ? { url: resolve(source.url) } : {}),
+      ...(source.file ? { file: resolve(source.file) } : {}),
+      ...(source.protoPaths?.length ? { protoPaths: source.protoPaths } : {}),
+      ...(source.headers?.length ? { headers: source.headers.filter(row => row.enabled !== false && row.key.trim()).map(row => ({ key: resolve(row.key), value: resolve(row.value), enabled: true, isFile: false, fileName: '', contentType: '' })) } : {}),
+      ...(source.skipTlsVerification ? { skipTlsVerification: true } : {}),
+    } as SpecWireSource;
+  }
+  return Object.keys(found).length ? found : undefined;
 }
 
 export function apiSpecNameHints(specs: ApiSpec[]): Record<string, string> {
@@ -127,9 +228,11 @@ export function normalizeApiSpec(raw: unknown, sources: ApiSpecSource[]): ApiSpe
   const path = owner.git ? text(input.path).replace(/^\.\//, '') : '';
   if (owner.git && !path) return null;
   const version = text(input.version);
+  const kind = input.kind === 'proto' || input.kind === 'asyncapi' ? input.kind : undefined;
   return {
     id,
     name: text(input.name) || (path ? apiSpecNameFromPath(path) : owner.name),
+    ...(kind ? { kind } : {}),
     source,
     ...(path ? { path } : {}),
     ...(version ? { version } : {}),
@@ -165,13 +268,13 @@ export function apiSpecSourceLabel(source: ApiSpecSource) {
   if (source.name) return source.name;
   const address = apiSpecSourceAddress(source).replace(/[\\/]+$/, '');
   const tail = address.split(/[/:\\]/).filter(Boolean).pop() ?? address;
-  return tail.replace(/\.git$/i, '') || 'API specs';
+  return tail.replace(/\.git$/i, '') || 'Specs';
 }
 
 export function apiSpecNameFromPath(path: string) {
   const parts = path.split('/').filter(Boolean);
-  const file = (parts.pop() ?? path).replace(/\.(ya?ml|json)$/i, '');
-  if (/^(openapi|swagger|api|spec|index)$/i.test(file) && parts.length) return parts[parts.length - 1];
+  const file = (parts.pop() ?? path).replace(/\.(ya?ml|json|proto)$/i, '');
+  if (/^(openapi|asyncapi|swagger|api|spec|index)$/i.test(file) && parts.length) return parts[parts.length - 1];
   return file;
 }
 
@@ -188,14 +291,14 @@ export function apiSpecForFile(apiSpecs: WorkspaceApiSpecs | undefined, file: st
   return source ? apiSpecs?.specs.find(spec => spec.source === source.id) : undefined;
 }
 
-export function apiSpecFileEntries(apiSpecs: WorkspaceApiSpecs | undefined, files: { file: string; name: string }[]): { source: ApiSpecSource; specs: ApiSpec[] }[] {
+export function apiSpecFileEntries(apiSpecs: WorkspaceApiSpecs | undefined, files: { file: string; name: string; kind?: string }[]): { source: ApiSpecSource; specs: ApiSpec[] }[] {
   const taken = [...(apiSpecs?.sources ?? []).map(source => source.id), ...(apiSpecs?.specs ?? []).map(spec => spec.id)];
-  return files.map(({ file, name }) => {
+  return files.map(({ file, name, kind }) => {
     const sourceId = apiSpecId(name, taken);
     taken.push(sourceId);
     const specId = apiSpecId(name, taken);
     taken.push(specId);
-    return { source: { id: sourceId, name, file }, specs: [{ id: specId, name, source: sourceId }] };
+    return { source: { id: sourceId, name, file }, specs: [{ id: specId, name, ...apiSpecKindField(kind), source: sourceId }] };
   });
 }
 
@@ -204,7 +307,7 @@ export function apiSpecFollow(source: ApiSpecSource | undefined): ApiSpecFollow 
 }
 
 export function apiSpecLocation(source: ApiSpecSource, spec: ApiSpec, version = spec.version ?? ''): ApiSpecLocation {
-  return { repo: source.git ?? '', follow: apiSpecFollow(source), branch: source.branch ?? '', path: spec.path ?? '', version };
+  return { repo: source.git ?? '', follow: apiSpecFollow(source), branch: source.branch ?? '', path: spec.path ?? '', version, ...(source.protoPaths?.length ? { protoPaths: source.protoPaths } : {}) };
 }
 
 export function apiSpecSourceOf(apiSpecs: WorkspaceApiSpecs | undefined, spec: ApiSpec | undefined) {
@@ -260,7 +363,8 @@ export function compareApiSpecVersions(a: string, b: string): number {
   return Math.sign(fa.length - fb.length);
 }
 
-export function apiSpecNewerVersion(follow: ApiSpecFollow, pinned: string, head: string): string {
+export function apiSpecNewerVersion(follow: ApiSpecFollow, pinned: string, head: string, kind: ApiSpecKind = 'openapi'): string {
+  if (kind === 'proto' && follow === 'version') return pinned && head && head !== pinned ? head : '';
   if (follow === 'branch' || !pinned || !head || head === pinned) return '';
   return compareApiSpecVersions(head, pinned) >= 0 ? head : '';
 }
@@ -327,4 +431,15 @@ export function filterApiSpecs(apiSpecs: WorkspaceApiSpecs | undefined, query: s
   const specs = apiSpecs.specs.filter(spec => sourceHits.has(spec.source) || matches(spec.name, spec.path, spec.version));
   const kept = new Set(specs.map(spec => spec.source));
   return { sources: apiSpecs.sources.filter(source => kept.has(source.id) || sourceHits.has(source.id)), specs };
+}
+
+export type ApiSpecAttention = '' | 'warning' | 'error';
+
+export function apiSpecAttention(status: { state: string; newer: string; silent: string }): ApiSpecAttention {
+  if (status.state === 'error') return 'error';
+  return status.newer || status.silent ? 'warning' : '';
+}
+
+export function apiSpecGroupAttention(kinds: ApiSpecAttention[]): ApiSpecAttention {
+  return kinds.includes('error') ? 'error' : kinds.includes('warning') ? 'warning' : '';
 }

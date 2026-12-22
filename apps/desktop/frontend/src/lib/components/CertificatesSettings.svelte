@@ -100,7 +100,7 @@
         </div>
       </div>
     </div>
-    <p class="settings-group-note">Used for requests, AI connections, secret managers, API specs and update checks. Git uses its own certificate settings.</p>
+    <p class="settings-group-note">Used for requests, AI connections, secret managers, specs and update checks. Git uses its own certificate settings.</p>
   </section>
 </div>
 

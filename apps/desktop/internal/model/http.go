@@ -135,6 +135,8 @@ type HttpRequest struct {
 
 	SchemaRegistry *SchemaRegistry `json:"schemaRegistry,omitempty"`
 
+	Specs map[string]SpecSource `json:"specs,omitempty"`
+
 	RequestID        string          `json:"requestId"`
 	WorkspaceID      string          `json:"workspaceId"`
 	Method           string          `json:"method"`

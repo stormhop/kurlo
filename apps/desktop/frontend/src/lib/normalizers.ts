@@ -271,12 +271,13 @@ export function normalizeWorkspace(raw: Partial<Workspace>): Workspace {
 }
 
 export function normalizeCollection(raw: Partial<Collection>, workspaceId: string): Collection {
-    const input = sanitizeFields(raw, { strings: ENTITY_STRINGS, booleans: ['collapsed'], arrays: ['folderPaths', 'loadTests', 'folderDefaults'], objects: ['defaults', 'openapi'] });
+    const input = sanitizeFields(raw, { strings: ENTITY_STRINGS, booleans: ['collapsed'], arrays: ['folderPaths', 'loadTests', 'folderDefaults', 'specs'], objects: ['defaults', 'openapi'] });
     const id = input.id || newEntityId('collection');
     const name = input.name || DEFAULT_COLLECTION;
     const loadTests = normalizeLoadTests(input.loadTests);
     const folderDefaults = normalizeFolderDefaultsList(input.folderDefaults);
     const openapi = normalizeOpenApiSource(input.openapi);
+    const specs = normalizedStringList(input.specs);
     return {
         id,
         workspaceId: input.workspaceId || workspaceId,
@@ -290,6 +291,7 @@ export function normalizeCollection(raw: Partial<Collection>, workspaceId: strin
         ...normalizeCollectionEnvironmentPins(input),
         ...(loadTests ? { loadTests } : {}),
         ...(openapi ? { openapi } : {}),
+        ...(specs.length ? { specs } : {}),
     };
 }
 

@@ -141,6 +141,7 @@ export type ResponseTab = 'body' | 'preview' | 'headers' | 'cookies' | 'test-res
 export type GrpcResponseTab = 'messages' | 'metadata' | 'trailers' | 'scripts';
 export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'jwt' | 'oauth2' | 'oauth1' | 'aws' | 'digest' | 'ntlm' | 'nkey' | 'natscreds' | 'clientcert';
 export type SidebarView = 'collections' | 'environments' | 'history' | 'agent';
+export type SidebarTab = 'collections' | 'specs';
 export type RequestSortMode = 'manual' | 'name';
 export type ShortcutId =
   | 'close-tab' | 'force-close-tab' | 'next-tab' | 'previous-tab'
@@ -163,14 +164,16 @@ export type ResponseLine = { number: number; html: string; hasCurrentMatch?: boo
 export type WorkspaceDiagnostic = import('../backend').WorkspaceDiagnostic;
 
 export type ApiSpecFollow = 'version' | 'tag' | 'branch';
+export type ApiSpecKind = 'openapi' | 'proto' | 'asyncapi';
 export type ApiSpecSource = {
   id: string; name: string;
   git?: string; url?: string; file?: string;
   follow?: ApiSpecFollow; branch?: string;
   headers?: KVRow[]; skipTlsVerification?: boolean;
   ignore?: string[];
+  protoPaths?: string[];
 };
-export type ApiSpec = { id: string; name: string; source: string; path?: string; version?: string };
+export type ApiSpec = { id: string; name: string; kind?: Exclude<ApiSpecKind, 'openapi'>; source: string; path?: string; version?: string };
 export type WorkspaceApiSpecs = { sources: ApiSpecSource[]; specs: ApiSpec[] };
 export type Workspace = {
   id: string; name: string; filesystemName: string; description: string;
@@ -234,6 +237,7 @@ export type Collection = {
   defaultEnvironmentId?: string;
   loadTests?: LoadTest[];
   openapi?: OpenApiSource;
+  specs?: string[];
   workspaceDiagnostics?: WorkspaceDiagnostic[];
   isInvalid?: boolean;
 };
