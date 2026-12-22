@@ -2,7 +2,6 @@ package kafkaschema
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -49,8 +48,13 @@ type Result struct {
 	Mismatch string
 }
 
+type registryIdentity struct {
+	address, auth, user, password string
+	insecure                      bool
+}
+
 type schemaKey struct {
-	registry [32]byte
+	registry registryIdentity
 	id       int
 	guid     string
 }
@@ -84,7 +88,7 @@ type failure struct {
 
 type Registry struct {
 	client   *sr.Client
-	identity [32]byte
+	identity registryIdentity
 	mu       sync.Mutex
 	failed   map[schemaKey]failure
 	down     failure
@@ -190,7 +194,7 @@ func NewRegistry(cfg Config) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	identity := sha256.Sum256(fmt.Appendf(nil, "%q%q%q%q%t", address, cfg.Auth, cfg.User, cfg.Password, cfg.Insecure))
+	identity := registryIdentity{address: address, auth: cfg.Auth, user: cfg.User, password: cfg.Password, insecure: cfg.Insecure}
 	return &Registry{client: client, identity: identity, failed: map[schemaKey]failure{}}, nil
 }
 

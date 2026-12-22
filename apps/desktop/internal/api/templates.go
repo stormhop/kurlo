@@ -11,6 +11,7 @@ import (
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
 	"github.com/stormhop/kurlo/apps/desktop/internal/script"
+	"github.com/stormhop/kurlo/apps/desktop/internal/util"
 )
 
 var templatePattern = regexp.MustCompile(`\{\{([^{}]*)\}\}`)
@@ -277,10 +278,7 @@ func scriptVariableChanges(scope *scriptStateScope, collectionBefore map[string]
 }
 
 func overlayScriptVariables(values map[string]string, ctx *script.Context, keys []string) map[string]string {
-	next := make(map[string]string, len(values)+len(keys))
-	for key, value := range values {
-		next[key] = value
-	}
+	next := util.CloneMap(values)
 	for _, key := range keys {
 		if value, ok := ctx.ResolveVariable(key); ok {
 			next[key] = value

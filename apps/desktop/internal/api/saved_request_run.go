@@ -113,8 +113,7 @@ func newSavedRequestRunner(parent context.Context, req model.HttpRequest, sc *sc
 		view := &script.Context{Variables: sc.Variables, Environment: sc.Environment, CollectionVariables: child.CollectionVariables, RequestVariables: child.RequestVariables, IterationData: child.IterationData}
 		child.TemplateValues = overlayScriptVariables(child.TemplateValues, view, changedVariableKeys(pairs...))
 		if len(call.Variables) > 0 {
-			own := make(map[string]string, len(child.RequestVariables)+len(call.Variables))
-			maps.Copy(own, child.RequestVariables)
+			own := util.CloneMap(child.RequestVariables)
 			maps.Copy(own, call.Variables)
 			child.RequestVariables = own
 			maps.Copy(child.TemplateValues, call.Variables)

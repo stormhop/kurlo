@@ -14,7 +14,7 @@ import (
 
 var (
 	insomniaV5Type      = regexp.MustCompile(`(?i)^([a-z]+)\.insomnia(?:\.rest)?/5\.\d+$`)
-	insomniaReference   = regexp.MustCompile(`\{\{\s*_\s*((?:\.[^\s{}|\[\]]+|\[\s*(?:'[^']*'|"[^"]*")\s*\])+)\s*\}\}`)
+	insomniaReference   = regexp.MustCompile(`\{\{\s*_\s*((?:\.[^\s{}|\[\].]+|\[\s*(?:'[^']*'|"[^"]*")\s*\])+)\s*\}\}`)
 	insomniaPathPart    = regexp.MustCompile(`\.([^.\[\]]+)|\[\s*(?:'([^']*)'|"([^"]*)")\s*\]`)
 	insomniaTag         = regexp.MustCompile(`\{%-?\s*(\w+)\s*(.*?)\s*-?%\}`)
 	insomniaTagArgument = regexp.MustCompile(`'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"`)

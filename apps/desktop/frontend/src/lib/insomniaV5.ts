@@ -34,11 +34,11 @@ function convertTag(source: string, tag: string, args: string): string {
 
 export function convertInsomniaTemplates(source: string): string {
   return source
-    .replace(/\{\{\s*_\s*((?:\.[^\s{}|[\]]+|\[\s*(?:'[^']*'|"[^"]*")\s*\])+)\s*\}\}/g, (_match, path: string) => {
+    .replace(/\{\{\s*_\s*((?:\.[^\s{}|[\].]+|\[\s*(?:'[^']*'|"[^"]*")\s*\])+)\s*\}\}/g, (_match, path: string) => {
       const key = [...path.matchAll(/\.([^.[\]]+)|\[\s*(?:'([^']*)'|"([^"]*)")\s*\]/g)].map(part => part[1] ?? part[2] ?? part[3]).join('.');
       return `{{${key}}}`;
     })
-    .replace(/\{%-?\s*(\w+)\s*(.*?)\s*-?%\}/g, convertTag);
+    .replace(/\{%-?\s*(\w+)\b(.*?)%\}/g, convertTag);
 }
 
 export function convertInsomniaScript(source: string): string {

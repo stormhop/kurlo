@@ -161,6 +161,13 @@ describe('Insomnia v5 import', () => {
     expect(convertInsomniaTemplates("{% response 'body', 'req_1' %}")).toBe("{% response 'body', 'req_1' %}");
   });
 
+  it('leaves long unfinished templates alone without slowing down', () => {
+    const started = performance.now();
+    for (const text of [`{{_${'.!'.repeat(5000)}`, `{% uuid${' '.repeat(5000)}`]) expect(convertInsomniaTemplates(text)).toBe(text);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(convertInsomniaTemplates('{%- uuid -%}')).toBe('{{$guid}}');
+  });
+
   it('imports requests, folders, defaults and environments, and saves them', async () => {
     const app = newApp();
     const count = await app.importCollectionPayload(COLLECTION, 'shop.yaml', 'insomnia');
