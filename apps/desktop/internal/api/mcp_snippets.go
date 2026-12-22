@@ -32,7 +32,7 @@ func (s *mcpServer) toolCodeSnippet(_ context.Context, arguments json.RawMessage
 	if err != nil {
 		return nil, err
 	}
-	if kind := mcpRequestType(saved); !cliRunnable(saved) || kind == "kafka" || kind == "nats" {
+	if kind := mcpRequestType(saved); !cliRunnable(saved) || kind == "kafka" || kind == "nats" || kind == "amqp" {
 		return nil, fmt.Errorf("code snippets are available for saved HTTP and GraphQL requests")
 	}
 	collections, err := decodeMaps[cliCollection](st.collections)

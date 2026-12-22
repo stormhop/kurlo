@@ -66,6 +66,7 @@ export function kafkaConfig(input?: KafkaInput): KafkaConfig {
     startValue: input?.startValue ?? '',
     stopAfter: input?.stopAfter || 'records',
     stopValue: input?.stopValue ?? '1000',
+    stopField: input?.stopField ?? '',
     savedMessages: kafkaSavedMessages(input?.savedMessages),
   };
 }

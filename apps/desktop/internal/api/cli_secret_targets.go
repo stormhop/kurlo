@@ -80,6 +80,15 @@ func (l *cliLinkedSecrets) onlyFor(req *cliSavedRequest) *cliLinkedSecrets {
 			add(req.BodyContent)
 		}
 	}
+	if req.Amqp != nil {
+		target.scripts += "\n" + req.Amqp.OnMessage
+		for _, slot := range linkedStringSlots(req.Amqp) {
+			add(slot.value)
+		}
+		if req.BodyType == "" || req.BodyType == "none" {
+			add(req.BodyContent)
+		}
+	}
 	for _, slot := range linkedStringSlots(&req.Settings) {
 		add(slot.value)
 	}

@@ -956,8 +956,16 @@ func summarize(results []cliRunResult) cliSummary {
 	return s
 }
 
+func (r cliRunResult) title() string {
+	switch r.Method {
+	case "KAFKA", "NATS", "AMQP":
+		return fmt.Sprintf("%s %s", map[string]string{"KAFKA": "Kafka", "NATS": "NATS", "AMQP": "RabbitMQ"}[r.Method], r.Name)
+	}
+	return fmt.Sprintf("%s %s", r.Method, r.URL)
+}
+
 func printVerbose(w io.Writer, r cliRunResult) {
-	fmt.Fprintf(w, "→ %s %s\n", r.Method, r.URL)
+	fmt.Fprintf(w, "→ %s\n", r.title())
 	if r.Error != "" {
 		fmt.Fprintf(w, "  ✗ %s\n", r.Error)
 	} else {
@@ -982,7 +990,7 @@ func reportPretty(w io.Writer, results []cliRunResult, elapsed time.Duration) {
 		if r.TestsTotal > 0 {
 			suffix = fmt.Sprintf("  [%d/%d tests]", r.TestsPassed, r.TestsTotal)
 		}
-		fmt.Fprintf(w, "%s %s %s → %d  %dms%s\n", mark, r.Method, r.URL, r.StatusCode, r.DurationMs, suffix)
+		fmt.Fprintf(w, "%s %s → %d  %dms%s\n", mark, r.title(), r.StatusCode, r.DurationMs, suffix)
 		if r.Error != "" {
 			fmt.Fprintf(w, "    error: %s\n", r.Error)
 		}
@@ -1019,7 +1027,7 @@ func reportPretty(w io.Writer, results []cliRunResult, elapsed time.Duration) {
 			if r.Iteration > 1 {
 				iter = fmt.Sprintf(" (iteration %d)", r.Iteration)
 			}
-			fmt.Fprintf(w, "  %d. %s %s%s\n     %s\n", index, r.Method, r.URL, iter, reason)
+			fmt.Fprintf(w, "  %d. %s%s\n     %s\n", index, r.title(), iter, reason)
 			index++
 		}
 	}
@@ -1095,7 +1103,7 @@ func reportJUnit(w io.Writer, results []cliRunResult, elapsed time.Duration) {
 		}
 		suite.Tests++
 		tc := junitTestCase{
-			Name:      fmt.Sprintf("%s %s", r.Method, r.URL),
+			Name:      r.title(),
 			ClassName: r.Name,
 			Time:      fmt.Sprintf("%.3f", float64(r.DurationMs)/1000),
 		}

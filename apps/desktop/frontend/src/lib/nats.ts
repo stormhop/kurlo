@@ -67,6 +67,7 @@ export function natsConfig(input?: NatsInput): NatsConfig {
     startValue: input?.startValue ?? '',
     stopAfter: input?.stopAfter || 'records',
     stopValue: input?.stopValue ?? '100',
+    stopField: input?.stopField ?? '',
     inboxPrefix: input?.inboxPrefix ?? '',
     handshakeFirst: input?.handshakeFirst ?? false,
     onMessage: input?.onMessage ?? '',

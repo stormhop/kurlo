@@ -37,6 +37,9 @@
   {:else if kind === 'nats'}
     <path d="M2.2 2.4h11.6v8.8H9.6L7 13.8v-2.6H2.2z" />
     <path d="M5.6 8.8V4.9l4.8 3.9V4.9" />
+  {:else if kind === 'amqp'}
+    <path d="M2.4 13.6V2.4h3v4.2h2.4V2.4h3v4.2h2.8v7z" />
+    <path d="M10.6 10.2h.1" />
   {:else if kind === 'mcp'}
     <path d="M6 1.9v3.3M10 1.9v3.3" />
     <path d="M3.9 5.2h8.2v2.3a4.1 4.1 0 0 1-8.2 0z" />
@@ -63,6 +66,7 @@
   .request-type-icon--kafka { color: var(--proto-kafka); }
   .request-type-icon--mqtt { color: var(--proto-mqtt); }
   .request-type-icon--nats { color: var(--proto-nats); }
+  .request-type-icon--amqp { color: var(--proto-amqp); }
   .request-type-icon--mcp { color: var(--proto-mcp); }
   .request-type-icon--ai { color: var(--proto-ai); }
   .request-type-icon--sse { color: var(--head); }

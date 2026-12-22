@@ -7,6 +7,7 @@ import { DEFAULT_REQUEST_SETTINGS, mkRow } from '../lib/constants';
 import type { AuthType, BodyType, SavedRequest } from '../lib/types/models';
 import { emptyAuthState } from '../lib/utils';
 import { kafkaConfig } from '../lib/kafka';
+import { amqpConfig } from '../lib/amqp';
 import { natsConfig } from '../lib/nats';
 import { mqttConfig } from '../lib/mqtt';
 
@@ -169,6 +170,24 @@ describe('NATS requests survive export and import', () => {
     expect(imported[0].url).toBe('tls://nats.local:4222');
     expect(imported[0].bodyContent).toBe('{"id":1}');
     expect(imported[0].nats).toEqual(nats);
+  };
+
+  it('through Postman', () => {
+    check(postmanCollectionBundle(JSON.parse(JSON.stringify(buildPostmanCollection('API', '', original, strip, true))), 'collection-2', 'API').requests);
+  });
+
+  it('through Insomnia', () => {
+    check(insomniaRequestsFromResources(JSON.parse(JSON.stringify(buildInsomniaExport('API', '', original, strip, true))), 'collection-2', 'API'));
+  });
+});
+
+describe('RabbitMQ requests survive export and import', () => {
+  const amqp = { ...amqpConfig(), mode: 'consume', exchange: 'orders', bindingKeys: ['order.*'], priority: '3', transient: true, stopAfter: 'match', stopField: 'value.id', stopValue: '{{id}}', queuePrefix: 'tmp.', onMessage: 'pm.expect(pm.message.value).to.exist', savedMessages: [{ id: 'a1', name: 'Paid', exchange: 'orders', routingKey: 'order.paid', value: '{"id":1}', format: 'json' }] };
+  const original = [richRequest('a', { requestType: 'amqp', url: 'amqps://rabbit.local/shop', bodyType: 'text', bodyContent: '{"id":1}', params: [], amqp })];
+  const check = (imported: SavedRequest[]) => {
+    expect(imported).toHaveLength(1);
+    expect(imported[0]).toMatchObject({ requestType: 'amqp', url: 'amqps://rabbit.local/shop', bodyContent: '{"id":1}' });
+    expect(imported[0].amqp).toEqual(amqp);
   };
 
   it('through Postman', () => {

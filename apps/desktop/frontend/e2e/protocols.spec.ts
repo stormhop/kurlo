@@ -315,7 +315,7 @@ test.describe("Kurlo desktop browser E2E", () => {
       ['HTTP', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'SSE']],
       ['API', ['GraphQL', 'gRPC']],
       ['Realtime', ['WebSocket', 'Socket.IO']],
-      ['Messaging', ['Kafka', 'MQTT', 'NATS']],
+      ['Messaging', ['Kafka', 'MQTT', 'NATS', 'RabbitMQ']],
       ['AI & tools', ['MCP', 'AI']],
     ] as const) await expect(menu.getByRole('group', { name: group, exact: true }).getByRole('option')).toHaveText([...options]);
     const get = (await menu.getByRole('option', { name: 'GET', exact: true }).boundingBox())!;

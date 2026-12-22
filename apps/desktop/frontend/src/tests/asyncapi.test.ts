@@ -151,8 +151,8 @@ describe('AsyncAPI import', () => {
   });
 
   it('explains documents it cannot turn into Kafka requests', () => {
-    const mqtt = { asyncapi: '3.0.0', info: { title: 'Lights' }, servers: { broker: { host: 'rabbit.example.com', protocol: 'amqp' } }, channels: { on: { address: 'lights/on' } } };
-    expect(() => asyncApiImport(mqtt, 'col', 'Lights')).toThrow(/no Kafka, MQTT or NATS servers.*amqp/);
+    const mqtt = { asyncapi: '3.0.0', info: { title: 'Lights' }, servers: { broker: { host: 'pulsar.example.com', protocol: 'pulsar' } }, channels: { on: { address: 'lights/on' } } };
+    expect(() => asyncApiImport(mqtt, 'col', 'Lights')).toThrow(/no Kafka, MQTT, NATS or RabbitMQ servers.*pulsar/);
     expect(() => asyncApiImport({ asyncapi: '1.2.0' }, 'col', 'Old')).toThrow(/not supported/);
     expect(() => asyncApiImport({ asyncapi: '3.0.0', channels: {} }, 'col', 'Empty')).toThrow(/No channels/);
   });
@@ -332,5 +332,49 @@ describe('AsyncAPI import', () => {
     expect(variables.map(item => [item.key, item.value])).toEqual([
       ['natsServer', 'nats://nats.example.com:4222'], ['natsUsername', ''], ['natsPassword', ''], ['region', 'eu'],
     ]);
+  });
+
+  it('builds RabbitMQ publishers, requests and consumers from AMQP bindings', () => {
+    const { requests, variables } = asyncApiImport({
+      asyncapi: '3.0.0',
+      info: { title: 'Orders' },
+      servers: { main: { host: 'rabbit.example.com', pathname: '/shop', protocol: 'amqp', security: [{ type: 'userPassword' }, { type: 'X509' }] } },
+      channels: {
+        created: {
+          address: 'order.{region}.created', parameters: { region: { default: 'eu' } },
+          bindings: { amqp: { is: 'routingKey', exchange: { name: 'orders', type: 'topic' }, queue: { name: 'billing' } } },
+          messages: { created: { payload: { type: 'object', properties: { id: { type: 'integer', example: 17 } } }, bindings: { amqp: { messageType: 'OrderCreated' } } } },
+        },
+        work: { address: 'work', bindings: { amqp: { is: 'queue', queue: { name: 'work-queue' } } } },
+        news: { address: 'news', bindings: { amqp: { exchange: { name: 'news', type: 'fanout' } } } },
+        reply: { address: null },
+      },
+      operations: {
+        placeOrder: { action: 'receive', channel: { $ref: '#/channels/created' }, bindings: { amqp: { deliveryMode: 1, priority: 3, expiration: 5000 } } },
+        doWork: { action: 'receive', channel: { $ref: '#/channels/work' }, reply: { channel: { $ref: '#/channels/reply' } } },
+        orderCreated: { action: 'send', channel: { $ref: '#/channels/created' } },
+        workAdded: { action: 'send', channel: { $ref: '#/channels/work' } },
+        newsSent: { action: 'send', channel: { $ref: '#/channels/news' } },
+      },
+    }, 'col', 'Orders');
+    expect(requests.map(request => [request.name, request.requestType, request.url])).toEqual(['placeOrder', 'doWork', 'orderCreated', 'workAdded', 'newsSent'].map(name => [name, 'amqp', '{{rabbitmq}}']));
+    expect(requests[0].amqp).toMatchObject({ mode: 'publish', exchange: 'orders', routingKey: 'order.{{region}}.created', transient: true, priority: '3', expiration: '5000', messageType: 'OrderCreated' });
+    expect(JSON.parse(requests[0].bodyContent)).toEqual({ id: 17 });
+    expect(requests[0].requestNotes).toContain('billing');
+    expect(requests[1].amqp).toMatchObject({ mode: 'request', exchange: '', routingKey: 'work-queue' });
+    expect(requests[2].amqp).toMatchObject({ mode: 'consume', source: 'exchange', exchange: 'orders', bindingKeys: ['order.*.created'], stopValue: '10' });
+    expect(requests[3].amqp).toMatchObject({ mode: 'consume', source: 'queue', queue: 'work-queue', read: 'browse' });
+    expect(requests[4].amqp).toMatchObject({ exchange: 'news', bindingKeys: [] });
+    expect(requests[0].auth).toMatchObject({ type: 'basic', basicUser: '{{rabbitmqUsername}}' });
+    expect(variables.map(item => [item.key, item.value])).toEqual([
+      ['rabbitmq', 'amqps://rabbit.example.com/shop'], ['rabbitmqUsername', ''], ['rabbitmqPassword', ''], ['region', 'eu'],
+    ]);
+  });
+
+  it('chooses RabbitMQ from bindings when the document lists no servers', () => {
+    const spec = { asyncapi: '2.6.0', info: { title: 'Bare' }, channels: { orders: { publish: { bindings: { amqp: { cc: ['order.new'] } }, message: { contentType: 'text/plain', payload: { type: 'string' } } } } } };
+    const { requests: [request], variables } = asyncApiImport(spec, 'col', 'Bare');
+    expect(request.amqp).toMatchObject({ mode: 'publish', routingKey: 'order.new', format: 'text' });
+    expect(variables[0].value).toBe('amqp://localhost:5672');
   });
 });

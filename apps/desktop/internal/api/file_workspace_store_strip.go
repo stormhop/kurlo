@@ -87,7 +87,7 @@ var authActiveFields = map[string][]string{
 	"natscreds": {"natsCredentials"},
 }
 
-var authTypesWithoutFields = map[string]bool{"inherit": true, "jwt": true}
+var authTypesWithoutFields = map[string]bool{"inherit": true, "clientcert": true, "jwt": true}
 
 var authFieldDefaults = map[string]any{
 	"jwtAlgorithm":    "HS256",
@@ -272,7 +272,7 @@ func stripBodyFieldsForType(request map[string]any, requestType string) {
 		delete(request, "formRows")
 		return
 	}
-	if requestType == "ws" || requestType == "mqtt" || requestType == "nats" {
+	if requestType == "ws" || requestType == "mqtt" || requestType == "nats" || requestType == "amqp" {
 		delete(request, "bodyFilePath")
 		delete(request, "bodyFileName")
 		delete(request, "formRows")
@@ -306,6 +306,9 @@ func stripRealtimeFieldsForType(request map[string]any, requestType string) {
 	}
 	if requestType != "nats" {
 		delete(request, "nats")
+	}
+	if requestType != "amqp" {
+		delete(request, "amqp")
 	}
 	if requestType != "socketio" {
 		delete(request, "sioEvents")
@@ -349,7 +352,7 @@ var aiRequestFields = []string{
 func stripMethodForType(request map[string]any, requestType string) {
 	method := stringValue(request, "method")
 	switch requestType {
-	case "ws", "socketio", "grpc", "mcp", "ai", "kafka", "mqtt", "nats":
+	case "ws", "socketio", "grpc", "mcp", "ai", "kafka", "mqtt", "nats", "amqp":
 		delete(request, "method")
 	case "graphql":
 		if method == "POST" {
@@ -460,7 +463,7 @@ func requestSettingFieldsForType(requestType string) map[string]bool {
 	switch requestType {
 	case "kafka":
 		return kafkaRequestSettingFieldSet
-	case "nats":
+	case "nats", "amqp":
 		return natsRequestSettingFieldSet
 	case "mqtt":
 		return mqttRequestSettingFieldSet

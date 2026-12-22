@@ -156,6 +156,7 @@ Guides, the scripting reference, and the YAML workspace format live in the **[do
 - MQTT 3.1, 3.1.1 and 5 requests over TCP, TLS and WebSocket, directly or through a proxy: subscriptions with wildcards
   and QoS, publishing with properties, last will and a live message log
 - NATS requests, publishing with JetStream acknowledgements, and live or stored messages, with Protobuf, NKey and `.creds` sign-in, and `nats` CLI contexts
+- RabbitMQ publishing with delivery checks, RPC requests, and messages from exchanges and queues
 - Kafka producer and consumer requests with topic discovery, live records, partition offsets, compression, Avro and
   Protobuf through a Schema Registry or schema files, JSON schema validation, TLS and SASL
 - gRPC with server reflection or `.proto` files, and interactive client-streaming and bidirectional calls: send each

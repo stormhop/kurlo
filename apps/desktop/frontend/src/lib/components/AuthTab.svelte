@@ -2,7 +2,7 @@
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import { editorVm } from '../stores/editorVm';
-  import { AUTH_OPTIONS, NATS_ONLY_AUTH, JWT_ALGORITHM_OPTIONS, OAUTH1_SIGNATURE_OPTIONS } from '../constants';
+  import { AUTH_OPTIONS, BROKER_ONLY_AUTH, JWT_ALGORITHM_OPTIONS, OAUTH1_SIGNATURE_OPTIONS } from '../constants';
   import Select from './Select.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import VariableInput from './VariableInput.svelte';
@@ -40,7 +40,12 @@
     { value: 'basic', label: 'Username and password' }, { value: 'bearer', label: 'Token' },
     { value: 'nkey', label: 'NKey' }, { value: 'natscreds', label: 'Credentials file' },
   ];
-  let authOptions = $derived(vm.requestType === 'nats' ? NATS_AUTH_OPTIONS : vm.requestType === 'mqtt' ? MQTT_AUTH_OPTIONS : vm.requestType === 'kafka' ? KAFKA_AUTH_OPTIONS : vm.requestType === 'grpc' ? GRPC_AUTH_OPTIONS : AUTH_OPTIONS.filter(option => !NATS_ONLY_AUTH.includes(option.value) && (option.value !== 'ntlm' || vm.requestType === 'http' || vm.requestType === 'graphql')));
+  const AMQP_AUTH_OPTIONS = [
+    { value: 'inherit', label: 'Inherit auth' }, { value: 'none', label: 'No auth' },
+    { value: 'basic', label: 'Username and password' }, { value: 'bearer', label: 'Access token' },
+    { value: 'oauth2', label: 'OAuth 2.0' }, { value: 'clientcert', label: 'Client certificate' },
+  ];
+  let authOptions = $derived(vm.requestType === 'amqp' ? AMQP_AUTH_OPTIONS : vm.requestType === 'nats' ? NATS_AUTH_OPTIONS : vm.requestType === 'mqtt' ? MQTT_AUTH_OPTIONS : vm.requestType === 'kafka' ? KAFKA_AUTH_OPTIONS : vm.requestType === 'grpc' ? GRPC_AUTH_OPTIONS : AUTH_OPTIONS.filter(option => !BROKER_ONLY_AUTH.includes(option.value) && (option.value !== 'ntlm' || vm.requestType === 'http' || vm.requestType === 'graphql')));
   const OAUTH2_GRANT_OPTIONS = [
     { value: 'client_credentials', label: 'Client credentials' },
     { value: 'authorization_code', label: 'Authorization code' },
@@ -537,10 +542,12 @@
       <span class="field-label">Credentials file</span>
       <FilePathField variant="cell" bind:value={vm.natsCredentials} ariaLabel="NATS credentials file" dialogTitle="Choose a NATS .creds file" placeholder="path/to/user.creds" suggestions={vm.variableSuggestions} />
       <p class="auth-none-hint">A path to a <code>.creds</code> file, or a secret variable with its contents.</p>
+    {:else if vm.authType === 'clientcert'}
+      <p class="auth-none-hint">Signs in as the user named in the client certificate from <strong>Settings</strong>. Needs an <code>amqps://</code> address and the EXTERNAL mechanism turned on in the broker.</p>
     {:else if vm.authType === 'inherit'}
       <p class="auth-none-hint">Uses the auth of the nearest folder or the collection that sets one. With no parent auth, none is sent.</p>
     {:else}
-      <p class="auth-none-hint">No authentication will be added to this request.</p>
+      <p class="auth-none-hint">{vm.requestType === 'amqp' ? 'Uses the name and password from the address, or guest, which RabbitMQ usually accepts only on its own machine.' : 'No authentication will be added to this request.'}</p>
     {/if}
   </div>
 </div>

@@ -19,6 +19,7 @@ Kurlo shares one workspace format across the desktop editor, the Collection Runn
 | gRPC streaming (server / client / bidi) | Yes (interactive) | Batched, then ends stream | Skipped | No | Live session |
 | Kafka (produce & consume) | Yes | Yes (with stop condition) | Yes (with stop condition) | Yes (with stop condition) | Yes |
 | NATS (request, publish & subscribe) | Yes | Yes (with stop condition) | Yes (with stop condition) | Yes (with stop condition) | Yes |
+| RabbitMQ (publish, request & consume) | Yes | Yes (with stop condition) | Yes (with stop condition) | Yes (with stop condition) | Yes |
 | MQTT | Yes | Skipped | Skipped | No | No |
 | MCP (HTTP) | Yes | Skipped | Skipped | Yes | Yes |
 | MCP (local stdio) | Yes | Skipped | Skipped | Blocked for safety | Blocked for safety |

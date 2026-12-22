@@ -25,7 +25,7 @@ export const managedRequestFields = new Set([
 const authPrefixes: Record<string, string[]> = {
   inherit: [], none: [], bearer: ['bearerToken'], basic: ['basicUser', 'basicPass'],
   digest: ['basicUser', 'basicPass'], ntlm: ['basicUser', 'basicPass'], apikey: ['apiKey'],
-  oauth2: ['oauth2'], aws: ['aws'], oauth1: ['oauth1'], jwt: ['jwt'], nkey: ['natsSeed'], natscreds: ['natsCredentials'],
+  oauth2: ['oauth2'], aws: ['aws'], oauth1: ['oauth1'], jwt: ['jwt'], nkey: ['natsSeed'], natscreds: ['natsCredentials'], clientcert: [],
 };
 const protocolFieldGroups: { fields: string[]; protocols: string[] }[] = [
   { fields: ['postResponseVars', 'assertions', 'openapi'], protocols: ['http', 'graphql'] },
@@ -38,6 +38,7 @@ const protocolPrefixes: { prefix: string; protocols: string[] }[] = [
   { prefix: 'kafka', protocols: ['kafka'] },
   { prefix: 'mqtt', protocols: ['mqtt'] },
   { prefix: 'nats', protocols: ['nats'] },
+  { prefix: 'amqp', protocols: ['amqp'] },
   { prefix: 'grpc', protocols: ['grpc'] },
   { prefix: 'mcp', protocols: ['mcp'] },
   { prefix: 'ai', protocols: ['ai'] },
@@ -88,7 +89,7 @@ function allowedProperty(path: string[], name: string, siblings: ReadonlyMap<str
   }
   if (path.length === 2 && path[0] === 'request' && path[1] === 'settings') {
     if (protocol === 'mqtt') return ['enableSSLVerification', 'clientCertPath', 'clientKeyPath', 'clientKeyPassword', 'proxyMode', 'proxyUrl', 'proxyBypass'].includes(name);
-    if (protocol === 'nats') return ['timeoutMs', 'scriptTimeoutMs', 'allowSendRequest', 'enableSSLVerification', 'clientCertPath', 'clientKeyPath', 'clientKeyPassword', 'proxyMode', 'proxyUrl', 'proxyBypass'].includes(name);
+    if (protocol === 'nats' || protocol === 'amqp') return ['timeoutMs', 'scriptTimeoutMs', 'allowSendRequest', 'enableSSLVerification', 'clientCertPath', 'clientKeyPath', 'clientKeyPassword', 'proxyMode', 'proxyUrl', 'proxyBypass'].includes(name);
     if (protocol === 'kafka') return ['timeoutMs', 'scriptTimeoutMs', 'allowSendRequest', 'enableSSLVerification', 'clientCertPath', 'clientKeyPath', 'clientKeyPassword'].includes(name) || name.startsWith('schemaRegistry');
     if (name.startsWith('schemaRegistry')) return false;
     if (protocol === 'http') return !hasPrefix(name, ['ws', 'sio', 'grpc']) && (method?.toUpperCase() === 'SSE' || !name.startsWith('sse'));

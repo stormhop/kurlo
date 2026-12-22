@@ -154,6 +154,7 @@ export const authFeature = {
       return Boolean(this.oauth2TokenURL && this.oauth2ClientID);
     }
     if (this.authType === 'aws') return Boolean(this.awsAccessKey && this.awsSecretKey && this.awsRegion && this.awsService);
+    if (this.authType === 'clientcert') return true;
     if (this.authType === 'nkey') return Boolean(this.natsSeed);
     if (this.authType === 'natscreds') return Boolean(this.natsCredentials);
     if (this.authType === 'oauth1') return Boolean(this.oauth1.consumerKey);

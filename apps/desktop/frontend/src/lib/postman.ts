@@ -1,4 +1,5 @@
 import { kafkaConfig } from './kafka';
+import { amqpConfig } from './amqp';
 import { natsConfig } from './nats';
 import { mqttConfig } from './mqtt';
 import type { KVRow, SavedRequest, CollectionDefaults, Environment, FolderDefaults, AuthType, BodyType, JwtAlgorithm, OAuth1SignatureMethod, OAuth2ClientAuth, OAuth2GrantType, RawBodyType, Method, RequestExample, RequestSettings, RequestTab, RequestType, SavedRealtimeMessage, SIOArg } from './types/models';
@@ -19,7 +20,7 @@ import { additionalQueryRows, appendQueryString, matchQueryRows, parseQuery, spl
 import type { PostmanDiagnostics } from './postmanDiagnostics';
 
 const KURLO_EXTENSION_KEY = 'x-kurlo';
-const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt', 'nats']);
+const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt', 'nats', 'amqp']);
 const KURLO_REQUEST_TABS = new Set<RequestTab>(['docs', 'params', 'query', 'auth', 'headers', 'metadata', 'body', 'schema', 'service', 'events', 'scripts', 'settings']);
 
 function postmanDescription(value: unknown) {
@@ -513,6 +514,7 @@ export function postmanRequestsFromItems(
       } : {}),
       ...(requestType === 'kafka' ? { kafka: kafkaConfig(isRecord(kurlo.kafka) ? kurlo.kafka : undefined) } : {}),
       ...(requestType === 'nats' ? { nats: natsConfig(isRecord(kurlo.nats) ? kurlo.nats : undefined) } : {}),
+      ...(requestType === 'amqp' ? { amqp: amqpConfig(isRecord(kurlo.amqp) ? kurlo.amqp : undefined) } : {}),
       ...(requestType === 'mqtt' ? { mqtt: mqttConfig(isRecord(kurlo.mqtt) ? kurlo.mqtt : undefined) } : {}),
       ...(requestType === 'grpc' ? {
         grpcMethod,
@@ -845,6 +847,10 @@ function kurloExtensionFromRequest(req: SavedRequest, stripFn: (s: string, t: st
   if (requestType === 'nats') {
     extension.nats = req.nats;
     extension.message = exportBodyLikeValue(req.bodyContent, req.nats?.format || 'json', stripFn, includeSecrets);
+  }
+  if (requestType === 'amqp') {
+    extension.amqp = req.amqp;
+    extension.message = exportBodyLikeValue(req.bodyContent, req.amqp?.format || 'json', stripFn, includeSecrets);
   }
   if (requestType === 'kafka') {
     extension.kafka = req.kafka;

@@ -259,6 +259,8 @@ export function InspectAPISpecFolder(arg1:string):Promise<api.APISpecFolderInfo>
 
 export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.APISpecRepoInfo>;
 
+export function InspectAmqp(arg1:model.HttpRequest):Promise<model.AmqpBroker>;
+
 export function InspectNats(arg1:model.HttpRequest):Promise<model.NatsDiscovery>;
 
 export function InspectRequestFile(arg1:string):Promise<api.RequestFileInfo>;

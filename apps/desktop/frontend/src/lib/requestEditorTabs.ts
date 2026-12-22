@@ -32,6 +32,7 @@ export type RequestTabsInput = {
   consuming: boolean;
   mcpStdio?: boolean;
   environmentCount?: number;
+  propertyCount?: number;
 };
 
 export const PAYLOAD_TAB_IDS: RequestSection[] = ['body', 'query'];
@@ -78,6 +79,7 @@ export function payloadTabLabel(requestType: RequestType, consuming: boolean): s
   if (requestType === 'ai') return 'Prompt';
   if (requestType === 'kafka' && consuming) return 'Topics';
   if (requestType === 'nats' && consuming) return 'Subjects';
+  if (requestType === 'amqp' && consuming) return 'Source';
   if (requestType === 'http') return 'Body';
   return 'Message';
 }
@@ -88,7 +90,7 @@ export function buildRequestTabs(input: RequestTabsInput): RequestTabItem[] {
   const payload: RequestTabItem = {
     id: payloadId,
     label: payloadTabLabel(requestType, input.consuming),
-    ...on(input.payloadHasContent && !((requestType === 'kafka' || requestType === 'nats') && input.consuming), payloadBadgeLabel(input.payloadFormat)),
+    ...on(input.payloadHasContent && !((requestType === 'kafka' || requestType === 'nats' || requestType === 'amqp') && input.consuming), payloadBadgeLabel(input.payloadFormat)),
   };
   const scriptsBadge = input.scriptLineCount > 0
     ? `${input.scriptLineCount} lines`
@@ -108,7 +110,7 @@ export function buildRequestTabs(input: RequestTabsInput): RequestTabItem[] {
     schema: { id: 'schema', label: 'Schema' },
     service: { id: 'service', label: 'Service definition', ...on(input.grpcMethodSelected) },
     tools: { id: 'tools', label: 'Tools', badge: count(input.toolCount) },
-    properties: { id: 'properties', label: 'Properties' },
+    properties: { id: 'properties', label: 'Properties', badge: count(requestType === 'amqp' ? input.propertyCount ?? 0 : 0) },
     will: { id: 'will', label: 'Last Will', ...on(input.willEnabled) },
     file: { id: 'file', label: 'File' },
     settings: { id: 'settings', label: 'Settings' },
@@ -118,11 +120,18 @@ export function buildRequestTabs(input: RequestTabsInput): RequestTabItem[] {
   return order.filter(id => present.includes(id)).map(id => tabs[id]!);
 }
 
+export function requestConsumes(request: { requestType?: string; kafka?: { mode?: string }; nats?: { mode?: string }; amqp?: { mode?: string } }): boolean {
+  if (request.requestType === 'nats') return request.nats?.mode === 'subscribe';
+  if (request.requestType === 'amqp') return request.amqp?.mode === 'consume';
+  return request.requestType === 'kafka' && request.kafka?.mode === 'consume';
+}
+
 export function requestTabIds({ requestType, method, consuming, mcpStdio = false }: Pick<RequestTabsInput, 'requestType' | 'method' | 'consuming' | 'mcpStdio'>): RequestSection[] {
   const common: RequestSection[] = ['docs', 'auth', 'vars', 'file', 'settings'];
   switch (requestType) {
     case 'graphql': return [...common, 'query', 'schema', 'headers', 'scripts', 'examples'];
     case 'mqtt': return [...common, 'body', 'events', 'properties', 'will'];
+    case 'amqp': return [...common, 'body', 'scripts', ...(consuming ? [] : ['headers' as const, 'properties' as const])];
     case 'nats':
     case 'kafka': return [...common, 'body', 'scripts', ...(consuming ? [] : ['headers' as const])];
     case 'mcp': return mcpStdio

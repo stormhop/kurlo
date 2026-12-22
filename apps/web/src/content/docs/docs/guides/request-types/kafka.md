@@ -39,6 +39,15 @@ Click a selected topic to read only some partitions, or to set a starting offset
 
 The header above the records counts them and their size, filters them by topic, searches keys, values and offsets, and clears the list or restores it, as in the WebSocket [message log](/docs/guides/request-types/websocket/#the-message-log).
 
+### Wait for one record
+
+On a shared broker, set **Stop after** to **Matching record** to pick your record out of other traffic:
+
+1. In **Field**, enter where to look: a field of the JSON value such as `value.orderId`, `key`, or a header such as `headers.trace`. Leave it empty to search the whole record.
+2. In **Equals**, enter the value, usually a variable such as `{{orderId}}` that an earlier request saved.
+
+Kurlo skips other records, keeps only the first match and stops. If none arrives within **Request timeout**, the request fails and says how many others it read, so you need no test for that. To find a record sent before this request starts, set **Start from** to **Timestamp** with a time saved earlier, or to **Earliest**.
+
 ## Decode Avro, Protobuf and JSON Schema
 
 Connect a Schema Registry and a consumer shows Avro and Protobuf records as JSON.
@@ -113,5 +122,5 @@ After consuming, `pm.response.messages` contains the received records. Save the 
 - **Timeout.** The request timeout in **Settings** covers connecting to the brokers and looking up partitions. After that the consumer can wait for new records until its stop condition.
 - **Runs without a Stop button.** In the Collection Runner, `kurlo run` and MCP tools, a consumer that stops after a record count also stops when no record arrives within the request timeout, and keeps what arrived.
 - **Early errors.** Kurlo checks the brokers and the sign-in first, so a wrong address, TLS setting or SASL password is reported at once.
-- **Run size.** A run holds up to 10,000 records and 16 MiB of record data, counted after decoding.
+- **Run size.** A run holds up to 10,000 records and 16 MiB of record data, counted after decoding. The details show the first 256 KB of a larger record; **Copy** takes all of it.
 - **Storage.** Saved records are stored in the request's `kafka` block.

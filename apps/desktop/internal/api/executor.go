@@ -112,7 +112,7 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 		}
 		if req.Kafka != nil && len(ctx.BrokerEdits) > 0 {
 			k := *req.Kafka
-			fields := map[string]*string{"topic": &k.Topic, "key": &k.Key, "partition": &k.Partition, "timestamp": &k.Timestamp, "compression": &k.Compression, "acknowledgements": &k.Acks, "startFrom": &k.StartFrom, "stopAfter": &k.StopAfter}
+			fields := map[string]*string{"topic": &k.Topic, "key": &k.Key, "partition": &k.Partition, "timestamp": &k.Timestamp, "compression": &k.Compression, "acknowledgements": &k.Acks, "startFrom": &k.StartFrom, "stopAfter": &k.StopAfter, "stopValue": &k.StopValue, "stopField": &k.StopField}
 			for key, value := range ctx.BrokerEdits {
 				if field := fields[key]; field != nil {
 					*field = value
@@ -122,13 +122,23 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 		}
 		if req.Nats != nil && len(ctx.BrokerEdits) > 0 {
 			n := *req.Nats
-			fields := map[string]*string{"subject": &n.Subject, "messageId": &n.MessageID, "stream": &n.Stream, "queueGroup": &n.QueueGroup, "startFrom": &n.StartFrom, "startValue": &n.StartValue, "stopAfter": &n.StopAfter, "stopValue": &n.StopValue}
+			fields := map[string]*string{"subject": &n.Subject, "messageId": &n.MessageID, "stream": &n.Stream, "queueGroup": &n.QueueGroup, "startFrom": &n.StartFrom, "startValue": &n.StartValue, "stopAfter": &n.StopAfter, "stopValue": &n.StopValue, "stopField": &n.StopField}
 			for key, value := range ctx.BrokerEdits {
 				if field := fields[key]; field != nil {
 					*field = value
 				}
 			}
 			req.Nats = &n
+		}
+		if req.Amqp != nil && len(ctx.BrokerEdits) > 0 {
+			edited := *req.Amqp
+			fields := map[string]*string{"exchange": &edited.Exchange, "routingKey": &edited.RoutingKey, "messageId": &edited.MessageID, "correlationId": &edited.CorrelationID, "messageType": &edited.MessageType, "queue": &edited.Queue, "stopAfter": &edited.StopAfter, "stopValue": &edited.StopValue, "stopField": &edited.StopField}
+			for key, value := range ctx.BrokerEdits {
+				if field := fields[key]; field != nil {
+					*field = value
+				}
+			}
+			req.Amqp = &edited
 		}
 		mergeScriptHeaders(ctx, &req)
 		mergeScriptParams(ctx, &req)
@@ -164,6 +174,8 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 		resp, messageResult = runKafkaRequest(requestCtx, req, sm, preResult, &envDelta)
 	} else if req.Nats != nil {
 		resp, messageResult = runNatsRequest(requestCtx, req, sm, preResult, &envDelta)
+	} else if req.Amqp != nil {
+		resp, messageResult = runAmqpRequest(requestCtx, req, sm, preResult, &envDelta)
 	} else {
 		resp = doRequestWithBodySink(requestCtx, req, jar, cache, sinkFactory)
 	}
@@ -464,7 +476,7 @@ func redactRequestError(text string, secrets []string) string {
 }
 
 func populateScriptRequestContext(ctx *script.Context, req model.HttpRequest) {
-	ctx.Kafka, ctx.Nats = req.Kafka, req.Nats
+	ctx.Kafka, ctx.Nats, ctx.Amqp = req.Kafka, req.Nats, req.Amqp
 	ctx.RequestAuth = req.Auth
 	ctx.RequestURL = req.URL
 	ctx.RequestMethod = req.Method

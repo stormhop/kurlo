@@ -292,6 +292,20 @@ describe('storing a response that is too large for history', () => {
     expect(JSON.parse(payload).body).toBe('{"ok":true}');
   });
 
+  it('keeps whole broker messages that still open after the cut', () => {
+    const body = JSON.stringify(Array.from({ length: 2_000 }, (_, id) => ({ subject: 'load', value: `{"id":${id},"name":"Жук"}` })));
+    for (const kind of [{ natsMessages: true }, { amqpMessages: true }, { connection: { ...emptyHttpResponse().connection, protocol: 'Kafka' } }]) {
+      const { payload, truncated } = historyResponsePayload(response({ body, ...kind }) as HttpResponse, 32_000);
+      expect(truncated).toBe(true);
+      const size = new TextEncoder().encode(payload).length;
+      expect(size).toBeLessThanOrEqual(32_000);
+      expect(size).toBeGreaterThan(31_000);
+      const messages = JSON.parse(JSON.parse(payload).body);
+      expect(messages.length).toBeGreaterThan(100);
+      expect(messages[0]).toEqual({ subject: 'load', value: '{"id":0,"name":"Жук"}' });
+    }
+  });
+
   it('cuts the body so the stored snapshot stays valid JSON under the cap', () => {
     const body = '{"line":"\\n\\"quoted\\""}\n'.repeat(4_000);
     const { payload, truncated } = historyResponsePayload(response({ body }) as HttpResponse, 32_000);

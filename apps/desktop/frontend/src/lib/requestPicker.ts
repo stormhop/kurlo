@@ -3,7 +3,7 @@ import type { RequestType } from './types/models';
 export const PROTOCOL_GROUPS: { label: string; types: RequestType[] }[] = [
   { label: 'API', types: ['graphql', 'grpc'] },
   { label: 'Realtime', types: ['ws', 'socketio'] },
-  { label: 'Messaging', types: ['kafka', 'mqtt', 'nats'] },
+  { label: 'Messaging', types: ['kafka', 'mqtt', 'nats', 'amqp'] },
   { label: 'AI & tools', types: ['mcp', 'ai'] },
 ];
 

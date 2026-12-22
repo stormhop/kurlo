@@ -173,7 +173,7 @@
   let responsePreview = $derived(responsePreviewFor(response));
   let showFormatSelect = $derived(Boolean(responseTab === 'body' && response?.body && !response.bodyIsBinary && !response.error && !responseBodyIsPaged));
   let resolvedFormat = $derived(vm.responseFormat);
-  let statusInfo = $derived(response && vm.requestType !== 'nats' ? httpStatusInfo(response.statusCode) : null);
+  let statusInfo = $derived(response && vm.requestType !== 'nats' && vm.requestType !== 'amqp' ? httpStatusInfo(response.statusCode) : null);
   let statusClassLabel = $derived(response ? `${Math.floor(response.statusCode / 100)}xx` : '');
   let contentEncoding = $derived(response?.headers?.find(header => header.key.toLowerCase() === 'content-encoding')?.value ?? '');
   let sizeRows = $derived.by(() => {

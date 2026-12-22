@@ -186,6 +186,7 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 	limit := kafkaMaxRecords
 	var duration time.Duration
 	var cutoff time.Time
+	var match *brokerMatch
 	switch k.StopAfter {
 	case "", "records":
 		n, err := kafkaNumber(defaultString(k.StopValue, "1000"), "record count")
@@ -199,6 +200,12 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 			return nil, errors.New("duration must be between 1 and 86400000 ms")
 		}
 		duration = time.Duration(n) * time.Millisecond
+	case "match":
+		var err error
+		if match, err = newBrokerMatch(k.StopField, k.StopValue); err != nil {
+			return nil, err
+		}
+		duration = time.Duration(req.TimeoutMs) * time.Millisecond
 	case "timestamp":
 		ms, err := kafkaTimestamp(k.StopValue)
 		if err != nil {
@@ -247,14 +254,19 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 	var records []kafkaRecord
 	size := 0
 	emit, _ := ctx.Value(kafkaStreamKey{}).(func([]kafkaRecord))
+	var batch *eventBatcher[kafkaRecord]
+	if emit != nil {
+		batch = newEventBatcher(brokerFlushMax, brokerFlushEvery, func(record kafkaRecord) { emit([]kafkaRecord{record}) }, emit)
+		defer batch.flush()
+	}
 	idle := k.StopAfter == "idle"
-	unattended := emit == nil && duration == 0 && cutoff.IsZero() && req.TimeoutMs > 0
+	unattended := emit == nil && duration == 0 && cutoff.IsZero() && match == nil && req.TimeoutMs > 0
 	if unattended {
 		duration, idle = time.Duration(req.TimeoutMs)*time.Millisecond, true
 	}
 	deadline := time.Now().Add(duration)
-	timedOut := false
-	for len(ranges) > 0 && len(records) < limit {
+	timedOut, matched := false, false
+	for len(ranges) > 0 && len(records) < limit && !matched {
 		pollCtx := ctx
 		cancel := func() {}
 		if !cutoff.IsZero() && cutoff.After(started) {
@@ -276,6 +288,10 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 		}
 		start := len(records)
 		for _, r := range fetch.Records() {
+			if matched {
+				break
+			}
+			before := size
 			p := kafkaPartition{r.Topic, r.Partition}
 			bounds, ok := ranges[p]
 			if !ok {
@@ -303,27 +319,35 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 				if record.Validation == "" || record.Validation == "Valid" {
 					schemas[r.Topic].validate(&record)
 				}
-				if onMessage != nil {
+				if matched = match != nil && match.matches(record); match != nil && !matched {
+					size = before
+				} else if onMessage != nil {
 					if ctx.Err() != nil {
 						return records, ctx.Err()
 					}
 					onMessage(record)
 				}
-				records = append(records, record)
+				if match == nil || matched {
+					records = append(records, record)
+					if batch != nil {
+						batch.add(record)
+					}
+				}
 			}
 			if pastCutoff || (bounds.end >= 0 && r.Offset >= bounds.end-1) {
 				delete(ranges, p)
 				cl.PauseFetchPartitions(map[string][]int32{p.topic: {p.id}})
 			}
 		}
-		if len(records) > start {
-			if emit != nil {
-				emit(records[start:])
-			}
-			if idle {
-				deadline = time.Now().Add(duration)
-			}
+		if idle && len(records) > start {
+			deadline = time.Now().Add(duration)
 		}
+	}
+	if match != nil && !matched {
+		if len(ranges) == 0 {
+			return records, match.missing(0)
+		}
+		return records, match.missing(req.TimeoutMs)
 	}
 	if len(records) == kafkaMaxRecords && k.StopAfter != "" && k.StopAfter != "records" {
 		return records, errors.New("Kafka stream reached the 10000-record result limit")
@@ -333,7 +357,7 @@ func consumeKafka(ctx context.Context, req model.HttpRequest, onMessage func(kaf
 		if timedOut {
 			*reason = "timeout"
 		}
-		if len(ranges) == 0 && len(records) < limit && cutoff.IsZero() {
+		if len(ranges) == 0 && match == nil && len(records) < limit && cutoff.IsZero() {
 			*reason = "endOffset"
 		}
 	}

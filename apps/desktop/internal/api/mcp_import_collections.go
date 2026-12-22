@@ -358,7 +358,7 @@ func importInsomnia(doc map[string]any, fallback string) (workspaceImport, error
 
 func importProtocolExtension(req, extension map[string]any) {
 	switch kind := stringValue(extension, "requestType"); kind {
-	case "http", "graphql", "ws", "socketio", "grpc", "kafka", "mqtt", "nats", "mcp", "ai":
+	case "http", "graphql", "ws", "socketio", "grpc", "kafka", "mqtt", "nats", "amqp", "mcp", "ai":
 		req["requestType"] = kind
 	}
 	if mqtt := nestedMap(extension, "mqtt"); mqtt != nil && req["requestType"] == "mqtt" {
@@ -371,6 +371,10 @@ func importProtocolExtension(req, extension map[string]any) {
 	}
 	if broker := nestedMap(extension, "nats"); broker != nil && req["requestType"] == "nats" {
 		req["nats"] = broker
+		req["method"], req["requestTab"] = "GET", "body"
+	}
+	if broker := nestedMap(extension, "amqp"); broker != nil && req["requestType"] == "amqp" {
+		req["amqp"] = broker
 		req["method"], req["requestTab"] = "GET", "body"
 	}
 	for _, key := range []string{"url", "requestTab", "grpcMethod", "grpcUseReflection", "sioEventName", "sioArgs", "sioAck", "mcpMethod", "mcpName", "mcpArguments", "aiProvider", "aiModel", "aiPrompt", "aiSystem"} {

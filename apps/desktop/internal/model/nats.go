@@ -19,6 +19,7 @@ type NatsRequest struct {
 	StartValue     string   `json:"startValue,omitempty"`
 	StopAfter      string   `json:"stopAfter,omitempty"`
 	StopValue      string   `json:"stopValue,omitempty"`
+	StopField      string   `json:"stopField,omitempty"`
 	InboxPrefix    string   `json:"inboxPrefix,omitempty"`
 	HandshakeFirst bool     `json:"handshakeFirst,omitempty"`
 	OnMessage      string   `json:"onMessage,omitempty"`

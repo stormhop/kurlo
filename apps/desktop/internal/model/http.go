@@ -130,6 +130,8 @@ type HttpRequest struct {
 	Mqtt          *MqttRequest  `json:"mqtt,omitempty"`
 	NatsStreamID  string        `json:"natsStreamId,omitempty"`
 	Nats          *NatsRequest  `json:"nats,omitempty"`
+	AmqpStreamID  string        `json:"amqpStreamId,omitempty"`
+	Amqp          *AmqpRequest  `json:"amqp,omitempty"`
 
 	SchemaRegistry *SchemaRegistry `json:"schemaRegistry,omitempty"`
 
@@ -237,6 +239,8 @@ type HttpResponse struct {
 	KafkaStopReason  string          `json:"kafkaStopReason,omitempty"`
 	NatsMessages     bool            `json:"natsMessages,omitempty"`
 	NatsStopReason   string          `json:"natsStopReason,omitempty"`
+	AmqpMessages     bool            `json:"amqpMessages,omitempty"`
+	AmqpStopReason   string          `json:"amqpStopReason,omitempty"`
 	StatusCode       int             `json:"statusCode"`
 	Status           string          `json:"status"`
 	Headers          []KeyValue      `json:"headers"`

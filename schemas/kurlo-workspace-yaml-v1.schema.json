@@ -100,7 +100,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["inherit", "none", "bearer", "basic", "apikey", "jwt", "oauth1", "oauth2", "aws", "digest", "ntlm", "nkey", "natscreds"]
+          "enum": ["inherit", "none", "bearer", "basic", "apikey", "jwt", "oauth1", "oauth2", "aws", "digest", "ntlm", "nkey", "natscreds", "clientcert"]
         },
         "bearerToken": { "type": "string" },
         "basicUser": { "type": "string" },
@@ -463,7 +463,7 @@
         "name": { "type": "string" },
         "filesystemName": { "$ref": "#/definitions/filesystemName" },
         "nameAuto": { "type": "boolean" },
-        "requestType": { "type": "string", "enum": ["http", "graphql", "ws", "socketio", "grpc", "kafka", "mqtt", "nats", "mcp", "ai"] },
+        "requestType": { "type": "string", "enum": ["http", "graphql", "ws", "socketio", "grpc", "kafka", "mqtt", "nats", "amqp", "mcp", "ai"] },
         "isDraft": { "type": "boolean" },
         "isPinned": { "type": "boolean" },
         "collectionId": { "$ref": "#/definitions/id" },
@@ -577,7 +577,8 @@
             "compression": { "type": "string", "enum": ["none", "gzip", "snappy", "lz4", "zstd"] },
             "mechanism": { "type": "string", "enum": ["PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512"] },
             "startFrom": { "type": "string", "enum": ["earliest", "latest", "offset", "timestamp"] },
-            "stopAfter": { "type": "string", "enum": ["records", "duration", "idle", "timestamp"] },
+            "stopAfter": { "type": "string", "enum": ["records", "duration", "idle", "match", "timestamp"] },
+            "stopField": { "type": "string", "description": "With stopAfter match: the message field that must equal stopValue, such as value.orderId, key or headers.trace. Empty finds stopValue anywhere in the message." },
             "topic": { "type": "string" },
             "key": { "type": "string" },
             "partition": { "type": "string" },
@@ -650,7 +651,8 @@
             "stream": { "type": "string" },
             "startFrom": { "type": "string", "enum": ["all", "new", "last", "lastPerSubject", "sequence", "time"] },
             "startValue": { "type": "string" },
-            "stopAfter": { "type": "string", "enum": ["records", "duration", "idle", "end"] },
+            "stopAfter": { "type": "string", "enum": ["records", "duration", "idle", "match", "end"] },
+            "stopField": { "type": "string", "description": "With stopAfter match: the message field that must equal stopValue, such as value.orderId, key or headers.trace. Empty finds stopValue anywhere in the message." },
             "stopValue": { "type": "string" },
             "inboxPrefix": { "type": "string" },
             "handshakeFirst": { "type": "boolean" },
@@ -659,6 +661,37 @@
               "id": { "type": "string" }, "name": { "type": "string" }, "subject": { "type": "string" }, "value": { "type": "string" },
               "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "protobuf"] },
               "schemaPath": { "type": "string" }, "schemaMessage": { "type": "string" }, "replyMessage": { "type": "string" }
+            } } }
+          }
+        },
+        "amqp": {
+          "type": "object",
+          "description": "RabbitMQ settings of an AMQP 0-9-1 request.",
+          "properties": {
+            "mode": { "type": "string", "enum": ["publish", "request", "consume"] },
+            "exchange": { "type": "string", "description": "Exchange to publish to or watch. Empty publishes straight to the queue named in routingKey." },
+            "routingKey": { "type": "string" },
+            "format": { "type": "string", "enum": ["json", "text", "hex", "base64"] },
+            "transient": { "type": "boolean", "description": "Do not ask the broker to keep the message on disk." },
+            "contentType": { "type": "string" },
+            "messageId": { "type": "string" },
+            "correlationId": { "type": "string", "description": "Generated for a request when empty." },
+            "messageType": { "type": "string", "description": "Sent as the type property." },
+            "expiration": { "type": "string", "description": "Milliseconds before an unread message expires." },
+            "priority": { "type": "string" },
+            "appId": { "type": "string" },
+            "source": { "type": "string", "enum": ["exchange", "queue"], "description": "Watch copies of new messages in an exchange, or read an existing queue." },
+            "bindingKeys": { "type": "array", "description": "Routing keys to watch. * matches one word and # any number of words.", "items": { "type": "string" } },
+            "queue": { "type": "string" },
+            "read": { "type": "string", "enum": ["browse", "take"], "description": "browse returns messages to the queue, take removes them." },
+            "stopAfter": { "type": "string", "enum": ["records", "duration", "idle", "match", "end"] },
+            "stopField": { "type": "string", "description": "With stopAfter match: the message field that must equal stopValue, such as value.orderId, key or headers.trace. Empty finds stopValue anywhere in the message." },
+            "stopValue": { "type": "string" },
+            "queuePrefix": { "type": "string", "description": "Name prefix of the temporary queue that watches an exchange." },
+            "onMessage": { "type": "string", "description": "JavaScript that runs for each received message." },
+            "savedMessages": { "type": "array", "description": "RabbitMQ messages saved with the request.", "items": { "type": "object", "required": ["name"], "properties": {
+              "id": { "type": "string" }, "name": { "type": "string" }, "exchange": { "type": "string" }, "routingKey": { "type": "string" }, "value": { "type": "string" },
+              "format": { "type": "string", "enum": ["json", "text", "hex", "base64"] }
             } } }
           }
         },

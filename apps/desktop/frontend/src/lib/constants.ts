@@ -1,6 +1,6 @@
 import type { Method, RequestType, RawBodyType, ShortcutDefinition, AuthType, JwtAlgorithm, RequestSettings, KVRow, ProxyConfig } from './types/models';
 
-export const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'grpc', 'kafka', 'mqtt', 'nats', 'mcp', 'ai'];
+export const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'grpc', 'kafka', 'mqtt', 'nats', 'amqp', 'mcp', 'ai'];
 
 export const BROWSER_LIKE_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
 export const METHODS: Method[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'SSE'];
@@ -165,9 +165,10 @@ export const AUTH_OPTIONS: { value: AuthType; label: string }[] = [
   { value: 'aws', label: 'AWS Signature v4' },
   { value: 'nkey', label: 'NATS NKey' },
   { value: 'natscreds', label: 'NATS credentials file' },
+  { value: 'clientcert', label: 'RabbitMQ client certificate' },
 ];
 
-export const NATS_ONLY_AUTH: AuthType[] = ['nkey', 'natscreds'];
+export const BROKER_ONLY_AUTH: AuthType[] = ['nkey', 'natscreds', 'clientcert'];
 
 export const OAUTH1_SIGNATURE_OPTIONS = (['HMAC-SHA1', 'HMAC-SHA256', 'HMAC-SHA512', 'RSA-SHA1', 'RSA-SHA256', 'RSA-SHA512', 'PLAINTEXT'] as const)
   .map(value => ({ value, label: value }));

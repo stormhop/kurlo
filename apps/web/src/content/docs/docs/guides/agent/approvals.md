@@ -20,6 +20,8 @@ Open **Approvals** in the message box to choose when the Kurlo agent asks for co
 | List or read requests, environments or history, or diagnose a failure | Runs at once |
 | Run a request, a collection or a one-off call that only sends `GET`, `HEAD` or `OPTIONS` | Runs at once |
 | Send a one-off call to a host that no saved request or variable of the workspace uses | Asks first, even for `GET`, unless the host is trusted |
+| Run a saved Kafka, NATS or RabbitMQ request that only watches messages | Runs at once |
+| Run a saved request that sends to Kafka, NATS or RabbitMQ, joins a NATS queue group or reads a RabbitMQ queue | Asks first |
 | Send any other method, such as `POST` or `DELETE` | Asks first, showing the call |
 | Run a saved unary gRPC, MCP or AI request, or open a live connection | Asks before contacting the configured server |
 | Send a live message or start or stop the mock server | Asks first |

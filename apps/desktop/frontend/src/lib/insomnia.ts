@@ -1,4 +1,5 @@
 import { kafkaConfig } from './kafka';
+import { amqpConfig } from './amqp';
 import { natsConfig } from './nats';
 import { mqttConfig } from './mqtt';
 import type { AuthType, BodyType, KVRow, Method, OAuth1SignatureMethod, RawBodyType, RequestSettings, RequestTab, RequestType, SavedRequest, SIOArg } from './types/models';
@@ -12,7 +13,7 @@ import { DEFAULT_GRPC_MESSAGE } from './requestBodyDefaults';
 import { safeExportRow, safeExportSettings, safeExportUrl, safeExportValue, sanitizeExportExample } from './secretExport';
 import { pathParamsFromUrl } from './pathParams';
 
-const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt', 'nats']);
+const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt', 'nats', 'amqp']);
 const KURLO_REQUEST_TABS = new Set<RequestTab>(['docs', 'params', 'query', 'auth', 'headers', 'metadata', 'body', 'schema', 'service', 'events', 'scripts', 'settings']);
 
 function resourceType(resource: Record<string, unknown>) {
@@ -313,6 +314,7 @@ export function insomniaRequestsFromResources(payload: unknown, collectionId: st
       ...(typeof kurlo.sioAck === 'boolean' ? { sioAck: kurlo.sioAck } : {}),
       ...(requestType === 'kafka' ? { kafka: kafkaConfig(isRecord(kurlo.kafka) ? kurlo.kafka : undefined) } : {}),
       ...(requestType === 'nats' ? { nats: natsConfig(isRecord(kurlo.nats) ? kurlo.nats : undefined) } : {}),
+      ...(requestType === 'amqp' ? { amqp: amqpConfig(isRecord(kurlo.amqp) ? kurlo.amqp : undefined) } : {}),
       ...(requestType === 'mqtt' ? { mqtt: mqttConfig(isRecord(kurlo.mqtt) ? kurlo.mqtt : undefined) } : {}),
       ...(requestType === 'grpc' ? {
         grpcMethod,
@@ -476,6 +478,10 @@ function kurloExtensionFromRequest(req: SavedRequest, stripFn: (source: string, 
   if (requestType === 'nats') {
     extension.nats = req.nats;
     extension.message = exportBodyLikeValue(req.bodyContent, req.nats?.format || 'json', stripFn, includeSecrets);
+  }
+  if (requestType === 'amqp') {
+    extension.amqp = req.amqp;
+    extension.message = exportBodyLikeValue(req.bodyContent, req.amqp?.format || 'json', stripFn, includeSecrets);
   }
   if (requestType === 'kafka') {
     extension.kafka = req.kafka;

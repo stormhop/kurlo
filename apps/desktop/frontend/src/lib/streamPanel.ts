@@ -10,6 +10,7 @@ export type ResponseIdleKind =
   | 'kafka-consume'
   | 'nats-subscribe'
   | 'nats-replies'
+  | 'amqp-consume'
   | 'mcp'
   | 'ai';
 
@@ -27,6 +28,7 @@ const IDLE_STATES: Record<ResponseIdleKind, ResponseIdleState> = {
   'kafka-consume': { title: 'Consume the selected topics to see their records', hint: 'to consume' },
   'nats-subscribe': { title: 'Subscribe to see messages', hint: 'to subscribe' },
   'nats-replies': { title: 'Send a request to see every reply', hint: 'to send' },
+  'amqp-consume': { title: 'Consume to see messages', hint: 'to consume' },
   mcp: { title: 'Send a call to see what the server answers', hint: 'to send' },
   ai: { title: 'Send the prompt to see the reply', hint: 'to send' },
 };
@@ -69,4 +71,11 @@ export function streamEmptyLabel(noun: string, filter: StreamFilter, query: stri
 
 export function hideCleared<T>(items: T[], cleared: number): T[] {
   return cleared > 0 ? items.slice(Math.min(cleared, items.length)) : items;
+}
+
+export const MESSAGE_SHOWN_CHARS = 256 * 1024;
+const PREVIEW_CHARS = 500;
+
+export function messagePreview(text: string): string {
+  return text.slice(0, PREVIEW_CHARS).replace(/\s+/g, ' ');
 }

@@ -740,6 +740,13 @@ func (a *App) SendRequest(req model.HttpRequest) model.HttpResponse {
 			}
 		})
 	}
+	if req.AmqpStreamID != "" && req.Amqp != nil && a.ctx != nil {
+		ctx = context.WithValue(ctx, amqpStreamKey{}, func(messages []amqpMessage) {
+			if messages = maskedRecords(linked, messages); messages != nil {
+				runtime.EventsEmit(a.ctx, "amqp:messages:"+req.AmqpStreamID, messages)
+			}
+		})
+	}
 	resp := sendRequest(ctx, req, a.state, a.cookieJars, a.preflightCache)
 	linked.finish(&resp)
 	resp = a.keepLargeBodyOutOfTheWindow(req.RequestID, resp)

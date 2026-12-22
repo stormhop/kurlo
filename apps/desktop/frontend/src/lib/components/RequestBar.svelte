@@ -1,6 +1,8 @@
 <script lang="ts">
   import KafkaConnection from './KafkaConnection.svelte';
   import KafkaMode from './KafkaMode.svelte';
+  import AmqpConnection from './AmqpConnection.svelte';
+  import AmqpMode from './AmqpMode.svelte';
   import NatsConnection from './NatsConnection.svelte';
   import NatsMode from './NatsMode.svelte';
   import McpTransport from './McpTransport.svelte';
@@ -227,6 +229,7 @@
     kafka: 'Kafka',
     mqtt: 'MQTT',
     nats: 'NATS',
+    amqp: 'RabbitMQ',
     grpc: 'gRPC',
     mcp: 'MCP',
     ai: 'AI',
@@ -320,7 +323,7 @@
     {/if}
   </div>
 
-  <div class="request-bar" class:request-bar-ws={requestType === 'ws' || requestType === 'socketio' || requestType === 'graphql' || requestType === 'kafka' || requestType === 'mqtt' || requestType === 'nats'} class:request-bar-code={codePanelAvailable} class:request-bar-grpc={requestType === 'grpc'} class:request-bar-ai={requestType === 'ai'}>
+  <div class="request-bar" class:request-bar-ws={requestType === 'ws' || requestType === 'socketio' || requestType === 'graphql' || requestType === 'kafka' || requestType === 'mqtt' || requestType === 'nats' || requestType === 'amqp'} class:request-bar-code={codePanelAvailable} class:request-bar-grpc={requestType === 'grpc'} class:request-bar-ai={requestType === 'ai'}>
     <div class="url-field" inert={!!fileDraft && !fileDraft.ready}>
       <div class="method-wrap" onfocusout={closeMethodMenuOnFocusOut}>
         <button
@@ -392,6 +395,9 @@
       {#if requestType === 'nats' && !fileDraft}
         <NatsMode disabled={loading} />
       {/if}
+      {#if requestType === 'amqp' && !fileDraft}
+        <AmqpMode disabled={loading} />
+      {/if}
       {#if requestType === 'mcp'}
         <McpTransport value={mcpTransport} disabled={loading || (!!fileDraft && !fileDraft.ready)} onChange={setMcpTransport} />
       {/if}
@@ -419,8 +425,8 @@
         wheelScroll
         suggestions={variableSuggestions}
         ghost={urlGhostFor}
-        placeholder={requestType === 'nats' ? 'Server URL, e.g. nats://localhost:4222' : requestType === 'mqtt' ? 'Broker URL, e.g. mqtt://localhost:1883' : requestType === 'kafka' ? 'Bootstrap brokers, e.g. localhost:9092' : requestType === 'graphql' ? 'Enter GraphQL endpoint URL…' : requestType === 'ws' ? 'Enter WebSocket URL…' : requestType === 'socketio' ? 'Enter Socket.IO URL…' : requestType === 'grpc' ? 'Enter gRPC target, e.g. localhost:50051…' : requestType === 'mcp' ? 'Enter the MCP endpoint URL…' : requestType === 'ai' ? 'Base URL' : 'Enter request URL or paste cURL…'}
-        ariaLabel={requestType === 'nats' ? 'NATS server URL' : requestType === 'mqtt' ? 'Broker URL' : requestType === 'kafka' ? 'Bootstrap brokers' : requestType === 'grpc' ? 'gRPC target' : requestType === 'ai' ? 'Provider base URL' : 'Request URL'}
+        placeholder={requestType === 'amqp' ? 'Broker URL, e.g. amqp://localhost:5672' : requestType === 'nats' ? 'Server URL, e.g. nats://localhost:4222' : requestType === 'mqtt' ? 'Broker URL, e.g. mqtt://localhost:1883' : requestType === 'kafka' ? 'Bootstrap brokers, e.g. localhost:9092' : requestType === 'graphql' ? 'Enter GraphQL endpoint URL…' : requestType === 'ws' ? 'Enter WebSocket URL…' : requestType === 'socketio' ? 'Enter Socket.IO URL…' : requestType === 'grpc' ? 'Enter gRPC target, e.g. localhost:50051…' : requestType === 'mcp' ? 'Enter the MCP endpoint URL…' : requestType === 'ai' ? 'Base URL' : 'Enter request URL or paste cURL…'}
+        ariaLabel={requestType === 'amqp' ? 'RabbitMQ URL' : requestType === 'nats' ? 'NATS server URL' : requestType === 'mqtt' ? 'Broker URL' : requestType === 'kafka' ? 'Bootstrap brokers' : requestType === 'grpc' ? 'gRPC target' : requestType === 'ai' ? 'Provider base URL' : 'Request URL'}
         oninput={onUrlInput}
         onpaste={(event) => { onUrlPaste(event); keepHostVisible(); }}
         onenter={sendFromUrl}
@@ -428,6 +434,7 @@
       {/if}
       {#if requestType === 'kafka' && !fileDraft}<KafkaConnection disabled={loading} />{/if}
       {#if requestType === 'nats' && !fileDraft}<NatsConnection disabled={loading} />{/if}
+      {#if requestType === 'amqp' && !fileDraft}<AmqpConnection disabled={loading} />{/if}
     </div>
 
     {#if isAI}
@@ -522,7 +529,7 @@
         {connectionActive ? 'Unsubscribe' : 'Subscribe'}
         <RequestShortcutHint />
       </button>
-    {:else if sendType === 'kafka' || sendType === 'nats' || sendType === 'graphql' || sendType === 'grpc' || sendType === 'ai' || sendType === 'mcp'}
+    {:else if sendType === 'kafka' || sendType === 'nats' || sendType === 'amqp' || sendType === 'graphql' || sendType === 'grpc' || sendType === 'ai' || sendType === 'mcp'}
       <button
         class="btn-send"
         class:btn-graphql-query={sendType === 'graphql' || sendType === 'grpc'}
@@ -531,9 +538,9 @@
         type="button"
       >
         {#if loading}
-          <BirdSpinner tone="current" />{sendType === 'ai' || sendType === 'kafka' || (sendType === 'nats' && vm.nats.mode === 'subscribe') ? 'Stop' : 'Cancel'}
+          <BirdSpinner tone="current" />{sendType === 'ai' || sendType === 'kafka' || (sendType === 'nats' && vm.nats.mode === 'subscribe') || (sendType === 'amqp' && vm.amqp.mode === 'consume') ? 'Stop' : 'Cancel'}
         {:else}
-          {sendType === 'nats' ? (vm.nats.mode === 'subscribe' ? 'Subscribe' : vm.nats.mode === 'publish' ? 'Publish' : 'Send') : sendType === 'kafka' ? (vm.kafka.mode === 'consume' ? 'Consume' : 'Produce') : sendType === 'graphql' ? 'Query' : sendType === 'grpc' ? 'Invoke' : 'Send'}
+          {sendType === 'amqp' ? (vm.amqp.mode === 'consume' ? 'Consume' : vm.amqp.mode === 'request' ? 'Send' : 'Publish') : sendType === 'nats' ? (vm.nats.mode === 'subscribe' ? 'Subscribe' : vm.nats.mode === 'publish' ? 'Publish' : 'Send') : sendType === 'kafka' ? (vm.kafka.mode === 'consume' ? 'Consume' : 'Produce') : sendType === 'graphql' ? 'Query' : sendType === 'grpc' ? 'Invoke' : 'Send'}
         {/if}
         <RequestShortcutHint cancel={loading} />
       </button>

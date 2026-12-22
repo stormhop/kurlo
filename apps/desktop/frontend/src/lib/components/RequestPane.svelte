@@ -27,6 +27,7 @@
   let codePanelAvailable = $derived(vm.codePanelAvailable);
   let sseSessionVisible = $derived(vm.sseSessionIsVisible());
   let graphqlSubscriptionView = $derived(vm.requestType === 'graphql' && (vm.graphqlIsSubscription() || vm.webSocketConnected || vm.webSocketConnecting));
+  let amqpMessagesView = $derived(vm.response ? Boolean(vm.response.amqpMessages) : vm.amqp.mode === 'consume');
   let natsMessagesView = $derived(vm.response ? Boolean(vm.response.natsMessages) : natsReturnsMessages(vm.nats));
   let requestSplitWidth = $state(0);
   let requestSplitHeight = $state(0);
@@ -184,7 +185,7 @@
       exampleCount={vm.requestExamplesLoaded ? vm.requestExamples.length : (vm.requestsById.get(vm.activeRequestId)?.exampleCount ?? 0)}
     />
 
-    {#if requestSection === 'body' && vm.requestType !== 'ws' && vm.requestType !== 'socketio' && vm.requestType !== 'graphql' && vm.requestType !== 'grpc' && vm.requestType !== 'mcp' && vm.requestType !== 'ai' && vm.requestType !== 'kafka' && vm.requestType !== 'mqtt' && vm.requestType !== 'nats'}
+    {#if requestSection === 'body' && vm.requestType !== 'ws' && vm.requestType !== 'socketio' && vm.requestType !== 'graphql' && vm.requestType !== 'grpc' && vm.requestType !== 'mcp' && vm.requestType !== 'ai' && vm.requestType !== 'kafka' && vm.requestType !== 'mqtt' && vm.requestType !== 'nats' && vm.requestType !== 'amqp'}
       <BodyModeSelector
         showVariants={vm.method !== 'SSE'}
         rawBodyType={vm.rawBodyType}
@@ -216,6 +217,8 @@
         {#if lazy.KafkaEditorComponent}<lazy.KafkaEditorComponent />{/if}
       {:else if vm.requestType === 'nats' && (vm.requestTab === 'body' || vm.requestTab === 'settings')}
         {#if lazy.NatsEditorComponent}<lazy.NatsEditorComponent />{/if}
+      {:else if vm.requestType === 'amqp' && ['body', 'properties', 'settings'].includes(vm.requestTab)}
+        {#if lazy.AmqpEditorComponent}<lazy.AmqpEditorComponent />{/if}
       {:else if vm.requestTab === 'docs'}
         {#if lazy.DocsTabComponent}<lazy.DocsTabComponent />{/if}
       {:else if vm.requestTab === 'query'}
@@ -224,7 +227,7 @@
         {#if lazy.ParamsTabComponent}<lazy.ParamsTabComponent />{/if}
       {:else if vm.requestTab === 'auth'}
         {#if lazy.AuthTabComponent}<lazy.AuthTabComponent />{/if}
-      {:else if vm.requestTab === 'headers' && (vm.requestType === 'kafka' || vm.requestType === 'nats')}
+      {:else if vm.requestTab === 'headers' && (vm.requestType === 'kafka' || vm.requestType === 'nats' || vm.requestType === 'amqp')}
         {#if lazy.GrpcMetadataTabComponent}<lazy.GrpcMetadataTabComponent kafka />{/if}
       {:else if vm.requestTab === 'headers'}
         {#if lazy.HeadersTabComponent}<lazy.HeadersTabComponent />{/if}
@@ -300,6 +303,8 @@
     {#if lazy.KafkaResponsePanelComponent}{#key vm.activeRequestId}<lazy.KafkaResponsePanelComponent />{/key}{/if}
   {:else if vm.requestType === 'nats' && natsMessagesView}
     {#if lazy.NatsResponsePanelComponent}{#key vm.activeRequestId}<lazy.NatsResponsePanelComponent />{/key}{/if}
+  {:else if vm.requestType === 'amqp' && amqpMessagesView}
+    {#if lazy.AmqpResponsePanelComponent}{#key vm.activeRequestId}<lazy.AmqpResponsePanelComponent />{/key}{/if}
   {:else if vm.requestType === 'ws' || graphqlSubscriptionView}
     {#if lazy.WebSocketPanelComponent}
     <lazy.WebSocketPanelComponent

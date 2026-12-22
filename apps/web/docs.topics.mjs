@@ -34,6 +34,7 @@ export const DOCS_TOPICS = {
     ['kafka', 'Kafka requests'],
     ['mqtt', 'MQTT requests'],
     ['nats', 'NATS requests'],
+    ['rabbitmq', 'RabbitMQ requests'],
     ['mcp', 'MCP requests'],
     ['ai', 'AI requests'],
     ['portability', 'Import and export by protocol'],
@@ -140,7 +141,7 @@ export const DOCS_TOPICS = {
   '/docs/guides/import-export/': [
     ['postman', 'Postman collections'],
     ['openapi', 'Import OpenAPI or Swagger'],
-    ['asyncapi', 'Import AsyncAPI for Kafka, MQTT and NATS'],
+    ['asyncapi', 'Import AsyncAPI for Kafka, MQTT, NATS and RabbitMQ'],
     ['wsdl', 'Import WSDL for SOAP'],
     ['http-files', 'Import .http or .rest files'],
     ['curl', 'Import a cURL command'],

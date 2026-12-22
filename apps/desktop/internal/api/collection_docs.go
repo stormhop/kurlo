@@ -253,6 +253,8 @@ func docsAuth(auth cliAuth) (string, [][2]string) {
 		return "NKey", nil
 	case "natscreds":
 		return "NATS credentials file", nil
+	case "clientcert":
+		return "Client certificate", nil
 	case "oauth1":
 		return "OAuth 1.0", nil
 	case "aws", "awsv4":
@@ -718,6 +720,8 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 		method = "Kafka"
 	case kind == "nats":
 		method = "NATS"
+	case kind == "amqp":
+		method = "RabbitMQ"
 	case kind == "mqtt":
 		method = "MQTT"
 	case kind != "http":
@@ -760,7 +764,7 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 				message.addRows("Topics", rows)
 				message.addRows("Consumer", []cliKV{
 					{Key: "Start from", Value: strings.TrimSpace(defaultString(k.StartFrom, "latest") + " " + k.StartValue), Enabled: true},
-					{Key: "Stop after", Value: strings.TrimSpace(defaultString(k.StopAfter, "records") + " " + k.StopValue), Enabled: true},
+					{Key: "Stop after", Value: docsStopRule(k.StopAfter, k.StopField, k.StopValue), Enabled: true},
 				})
 			} else {
 				message.addRows("Record", []cliKV{
@@ -785,7 +789,7 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 					{Key: "Stream", Value: n.Stream, Enabled: n.Source == "stream"},
 					{Key: "Start from", Value: strings.TrimSpace(defaultString(n.StartFrom, "all") + " " + n.StartValue), Enabled: n.Source == "stream"},
 					{Key: "Queue group", Value: n.QueueGroup, Enabled: n.Source != "stream" && n.QueueGroup != ""},
-					{Key: "Stop after", Value: strings.TrimSpace(defaultString(n.StopAfter, "records") + " " + n.StopValue), Enabled: true},
+					{Key: "Stop after", Value: docsStopRule(n.StopAfter, n.StopField, n.StopValue), Enabled: true},
 				})
 			default:
 				message.addRows("Message", []cliKV{
@@ -796,6 +800,40 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 					{Key: "Reply type", Value: n.ReplyMessage, Enabled: n.Mode != "publish" && n.Format == "protobuf" && n.ReplyMessage != ""},
 					{Key: "JetStream ack", Value: "true", Enabled: n.Mode == "publish" && n.JetStream},
 					{Key: "Message ID", Value: n.MessageID, Enabled: n.Mode == "publish" && n.MessageID != ""},
+				})
+			}
+		}
+	case "amqp":
+		if a := req.Amqp; a != nil {
+			fromQueue := a.Source == "queue"
+			if a.Mode == "consume" {
+				rows := []cliKV{}
+				for _, key := range a.BindingKeys {
+					rows = append(rows, cliKV{Key: key, Enabled: !fromQueue})
+				}
+				message.addRows("Binding keys", rows)
+				message.addRows("Consumer", []cliKV{
+					{Key: "Exchange", Value: a.Exchange, Enabled: !fromQueue},
+					{Key: "Queue", Value: a.Queue, Enabled: fromQueue},
+					{Key: "Read", Value: defaultString(a.Read, "browse"), Enabled: fromQueue},
+					{Key: "Stop after", Value: docsStopRule(a.StopAfter, a.StopField, a.StopValue), Enabled: true},
+				})
+			} else {
+				message.addRows("Message", []cliKV{
+					{Key: "Mode", Value: defaultString(a.Mode, "publish"), Enabled: true},
+					{Key: "Exchange", Value: defaultString(a.Exchange, "default exchange"), Enabled: true},
+					{Key: "Routing key", Value: a.RoutingKey, Enabled: a.RoutingKey != ""},
+					{Key: "Format", Value: defaultString(a.Format, "json"), Enabled: true},
+				})
+				message.addRows("Properties", []cliKV{
+					{Key: "Content type", Value: a.ContentType, Enabled: a.ContentType != ""},
+					{Key: "Message ID", Value: a.MessageID, Enabled: a.MessageID != ""},
+					{Key: "Correlation ID", Value: a.CorrelationID, Enabled: a.CorrelationID != ""},
+					{Key: "Type", Value: a.MessageType, Enabled: a.MessageType != ""},
+					{Key: "App ID", Value: a.AppID, Enabled: a.AppID != ""},
+					{Key: "Expiration", Value: a.Expiration, Enabled: a.Expiration != ""},
+					{Key: "Priority", Value: a.Priority, Enabled: a.Priority != ""},
+					{Key: "Persistent", Value: "false", Enabled: a.Transient},
 				})
 			}
 		}
@@ -1091,4 +1129,11 @@ func exportCollectionDocs(payload string, choosePath func(runtime.SaveDialogOpti
 		}
 		return openCollectionDocs(saved)
 	}
+}
+
+func docsStopRule(after, field, value string) string {
+	if after == "match" {
+		return "message with " + defaultString(field, "any field") + " = " + value
+	}
+	return strings.TrimSpace(defaultString(after, "records") + " " + value)
 }

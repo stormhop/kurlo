@@ -520,6 +520,7 @@
 .method-kafka { color: var(--proto-kafka); }
 .method-mqtt { color: var(--proto-mqtt); }
 .method-nats { color: var(--proto-nats); }
+.method-amqp { color: var(--proto-amqp); }
 .method-mcp { color: var(--proto-mcp); }
 .method-ai { color: var(--proto-ai); }
 

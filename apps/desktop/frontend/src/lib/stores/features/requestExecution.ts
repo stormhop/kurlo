@@ -1,4 +1,5 @@
 import { kafkaStreams, openKafkaStream } from '../kafka.svelte';
+import { amqpStreams, openAmqpStream } from '../amqp.svelte';
 import { natsStreams, openNatsStream } from '../nats.svelte';
 import { natsReturnsMessages } from '../../nats';
 import { mqttActive } from '../mqtt.svelte';
@@ -37,6 +38,7 @@ function downloadFilenameFromUrl(url: string): string {
 type RequestExecutionHost = {
   response: HttpResponse | null;
   nats: import('../../nats').NatsConfig;
+  amqp: import('../../amqp').AmqpConfig;
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   collectionImportToast: string;
   activeRequestId: string;
@@ -202,6 +204,7 @@ export const requestExecutionFeature = {
     if (!this.url.trim()) {
       if (this.requestType === 'kafka') this.requestError = 'Enter at least one bootstrap broker.';
       if (this.requestType === 'nats') this.requestError = 'Enter the NATS server address.';
+      if (this.requestType === 'amqp') this.requestError = 'Enter the RabbitMQ address.';
       return;
     }
     if (this.authType === 'bearer' && !this.bearerToken.trim()) {
@@ -220,9 +223,9 @@ export const requestExecutionFeature = {
     const generation = nextSendGeneration(requestId);
     const isCurrent = () => sendGenerations.get(requestId) === generation;
     const workspaceId = this.activeWorkspaceId;
-    const useCookieJar = this.requestType !== 'kafka' && this.requestType !== 'nats' && !this.disableCookieJar;
+    const useCookieJar = this.requestType !== 'kafka' && this.requestType !== 'nats' && this.requestType !== 'amqp' && !this.disableCookieJar;
     let closeStream: (() => void) | undefined;
-    if (this.requestType === 'kafka' || (this.requestType === 'nats' && (this.response?.natsMessages || natsReturnsMessages(this.nats)))) this.setActiveResponse(null, requestId);
+    if (this.requestType === 'kafka' || (this.requestType === 'amqp' && (this.response?.amqpMessages || this.amqp.mode === 'consume')) || (this.requestType === 'nats' && (this.response?.natsMessages || natsReturnsMessages(this.nats)))) this.setActiveResponse(null, requestId);
     this.markRequestLoading(requestId, true);
     this.requestError = '';
     let completedResponse: HttpResponse | undefined;
@@ -268,6 +271,10 @@ export const requestExecutionFeature = {
         if (natsReturnsMessages(serialized.nats) && serialized.nats) {
           serialized.natsStreamId = newRequestId();
           closeStream = openNatsStream(requestId, serialized.natsStreamId);
+        }
+        if (serialized.amqp?.mode === 'consume') {
+          serialized.amqpStreamId = newRequestId();
+          closeStream = openAmqpStream(requestId, serialized.amqpStreamId);
         }
         resp = await sendHttpRequest(serialized);
       }
@@ -328,8 +335,9 @@ export const requestExecutionFeature = {
   async cancelActiveRequest(this: RequestExecutionHost) {
     const requestId = this.activeRequestId;
     if (!requestId || !this.inFlightRequestIds.has(requestId)) return;
-    const partial = kafkaStreams.get(requestId) ?? natsStreams.get(requestId);
+    const partial = kafkaStreams.get(requestId) ?? natsStreams.get(requestId) ?? amqpStreams.get(requestId);
     const natsMessages = natsStreams.has(requestId);
+    const amqpMessages = amqpStreams.has(requestId);
     nextSendGeneration(requestId);
     try {
       await cancelHttpRequest(requestId);
@@ -348,9 +356,9 @@ export const requestExecutionFeature = {
         this.requestError = '';
         return;
       }
-      const stream = kafkaStreams.get(requestId) ?? natsStreams.get(requestId) ?? partial;
+      const stream = kafkaStreams.get(requestId) ?? natsStreams.get(requestId) ?? amqpStreams.get(requestId) ?? partial;
       this.requestError = stream ? '' : REQUEST_CANCELED_ERROR;
-      this.setActiveResponse(stream ? { ...emptyHttpResponse(), body: JSON.stringify(stream), status: 'Stopped', ...(natsMessages ? { natsMessages } : {}) } : null, requestId);
+      this.setActiveResponse(stream ? { ...emptyHttpResponse(), body: JSON.stringify(stream), status: 'Stopped', ...(natsMessages ? { natsMessages } : {}), ...(amqpMessages ? { amqpMessages } : {}) } : null, requestId);
       this.setActiveGrpcResponse(null, requestId);
     }
   },

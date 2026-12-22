@@ -5,6 +5,7 @@
   import CodeEditor from '../CodeEditor.svelte';
   import { editorVm } from '../stores/editorVm';
   import { kafkaDiscovery } from '../stores/kafka.svelte';
+  import StopMatchFields from './StopMatchFields.svelte';
   import Select from './Select.svelte';
   import VariableInput from './VariableInput.svelte';
   import FilePathField from './FilePathField.svelte';
@@ -103,7 +104,7 @@
     newTopic = '';
   }
   function changeStop(value: string) {
-    vm.kafka.stopValue = value === 'records' ? '1000' : value === 'timestamp' ? '' : '5000';
+    vm.kafka.stopValue = value === 'records' ? '1000' : value === 'timestamp' || value === 'match' ? '' : '5000';
   }
 </script>
 
@@ -207,11 +208,12 @@
         </div>
         <span class="option-label">Stop after</span>
         <div class="option-controls">
-          <Select ariaLabel="Stop after" size="md" floating bind:value={vm.kafka.stopAfter} onChange={changeStop} options={[{ value: 'records', label: 'Record count' }, { value: 'duration', label: 'Duration' }, { value: 'idle', label: 'Idle time' }, { value: 'timestamp', label: 'Timestamp' }]} />
-          <input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md stop-value" aria-label="Stop value" placeholder={vm.kafka.stopAfter === 'timestamp' ? 'RFC 3339 or Unix ms' : ''} bind:value={vm.kafka.stopValue} />
-          {#if vm.kafka.stopAfter !== 'timestamp'}<span class="option-unit">{vm.kafka.stopAfter === 'records' ? 'records' : 'ms'}</span>{/if}
+          <Select ariaLabel="Stop after" size="md" floating bind:value={vm.kafka.stopAfter} onChange={changeStop} options={[{ value: 'records', label: 'Record count' }, { value: 'duration', label: 'Duration' }, { value: 'idle', label: 'Idle time' }, { value: 'match', label: 'Matching record' }, { value: 'timestamp', label: 'Timestamp' }]} />
+          {#if vm.kafka.stopAfter !== 'match'}<input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" class="field field-md stop-value" aria-label="Stop value" placeholder={vm.kafka.stopAfter === 'timestamp' ? 'RFC 3339 or Unix ms' : ''} bind:value={vm.kafka.stopValue} />{/if}
+          {#if vm.kafka.stopAfter !== 'timestamp' && vm.kafka.stopAfter !== 'match'}<span class="option-unit">{vm.kafka.stopAfter === 'records' ? 'records' : 'ms'}</span>{/if}
         </div>
       </div>
+      {#if vm.kafka.stopAfter === 'match'}<StopMatchFields example="key" bind:stopField={vm.kafka.stopField} bind:stopValue={vm.kafka.stopValue} />{/if}
     </section>
   </div>
 {:else}

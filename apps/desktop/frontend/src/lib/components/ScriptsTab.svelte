@@ -4,6 +4,7 @@
   import { editorVm } from '../stores/editorVm';
   import { scriptLineCount } from '../utils';
   import { applySnippet, preRequestSnippets, testSnippets } from '../scriptSnippets';
+  import { requestConsumes } from '../requestEditorTabs';
   import ScriptEditor from './ScriptEditor.svelte';
   import AssertionsEditor from './AssertionsEditor.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
@@ -25,8 +26,9 @@
   onDestroy(formatFlash.dispose);
   const kafka = $derived(vm.requestType === 'kafka');
   const nats = $derived(vm.requestType === 'nats');
-  const consuming = $derived((kafka && vm.kafka.mode === 'consume') || (nats && vm.nats.mode === 'subscribe'));
-  const action = $derived(kafka ? (consuming ? 'consume' : 'produce') : nats ? (consuming ? 'subscribe' : vm.nats.mode === 'publish' ? 'publish' : '') : '');
+  const amqp = $derived(vm.requestType === 'amqp');
+  const consuming = $derived(requestConsumes(vm));
+  const action = $derived(amqp ? (consuming ? 'consume' : vm.amqp.mode === 'publish' ? 'publish' : '') : kafka ? (consuming ? 'consume' : 'produce') : nats ? (consuming ? 'subscribe' : vm.nats.mode === 'publish' ? 'publish' : '') : '');
   const activeTab = $derived(consuming && messageTab ? 'message' : vm.scriptTab === 'assertions' && !assertionsAvailable ? 'tests' : vm.scriptTab);
 
   const hint = $derived(activeTab === 'message' ? 'JavaScript · runs for each received message' : activeTab === 'pre-request' ? 'JavaScript · runs before the request is sent' : activeTab === 'tests' ? 'JavaScript · runs after the response is received' : 'checked after the tests, no code needed');
@@ -81,7 +83,7 @@
       ariaLabel="Pre-request script editor"
     />
   {:else if activeTab === 'message'}
-    <ScriptEditor bind:this={scriptEditor} onformat={formatFlash.show} bind:value={() => nats ? vm.nats.onMessage : vm.kafka.onMessage, value => { if (nats) vm.nats.onMessage = value; else vm.kafka.onMessage = value; }} tests collection={vm.activeRequestCollection()} requestVariables={vm.requestVars} placeholder={nats ? 'pm.test("Has an id", () => pm.expect(pm.message.value.id).to.exist)' : 'pm.test("Has a key", () => pm.expect(pm.message.key).to.exist)'} testId="message-script" ariaLabel="On message script" viewStateKey={`request:${vm.activeRequestId}:message`} />
+    <ScriptEditor bind:this={scriptEditor} onformat={formatFlash.show} bind:value={() => amqp ? vm.amqp.onMessage : nats ? vm.nats.onMessage : vm.kafka.onMessage, value => { if (amqp) vm.amqp.onMessage = value; else if (nats) vm.nats.onMessage = value; else vm.kafka.onMessage = value; }} tests collection={vm.activeRequestCollection()} requestVariables={vm.requestVars} placeholder={nats || amqp ? 'pm.test("Has an id", () => pm.expect(pm.message.value.id).to.exist)' : 'pm.test("Has a key", () => pm.expect(pm.message.key).to.exist)'} testId="message-script" ariaLabel="On message script" viewStateKey={`request:${vm.activeRequestId}:message`} />
   {:else if activeTab === 'assertions'}
     <AssertionsEditor />
   {:else}

@@ -150,12 +150,14 @@ func newMqttManager() *mqttManager {
 const (
 	mqttFeedInterval   = 100 * time.Millisecond
 	mqttFeedMaxPending = 5000
+	mqttFeedMaxBytes   = 16 << 20
 	mqttMaxShownBytes  = 256 << 10
 )
 
 type mqttFeed struct {
 	mu      sync.Mutex
 	pending []model.MqttMessage
+	bytes   int
 	dropped int
 	emit    func([]model.MqttMessage)
 	stop    chan struct{}
@@ -183,9 +185,12 @@ func newMqttFeed(emit func([]model.MqttMessage)) *mqttFeed {
 func (f *mqttFeed) add(msg model.MqttMessage) {
 	f.mu.Lock()
 	f.pending = append(f.pending, msg)
-	if extra := len(f.pending) - mqttFeedMaxPending; extra > 0 {
-		f.pending = append(f.pending[:0:0], f.pending[extra:]...)
-		f.dropped += extra
+	f.bytes += len(msg.Payload)
+	for len(f.pending) > 1 && (len(f.pending) > mqttFeedMaxPending || f.bytes > mqttFeedMaxBytes) {
+		f.bytes -= len(f.pending[0].Payload)
+		f.pending[0] = model.MqttMessage{}
+		f.pending = f.pending[1:]
+		f.dropped++
 	}
 	f.mu.Unlock()
 }
@@ -193,7 +198,7 @@ func (f *mqttFeed) add(msg model.MqttMessage) {
 func (f *mqttFeed) flush() {
 	f.mu.Lock()
 	batch, dropped := f.pending, f.dropped
-	f.pending, f.dropped = nil, 0
+	f.pending, f.dropped, f.bytes = nil, 0, 0
 	f.mu.Unlock()
 	if dropped > 0 {
 		batch = append([]model.MqttMessage{mqttSystemMessage(fmt.Sprintf("%d messages arrived faster than the log can show them and were left out", dropped), false)}, batch...)

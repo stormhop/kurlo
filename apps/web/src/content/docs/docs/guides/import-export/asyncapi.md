@@ -1,13 +1,13 @@
 ---
-title: "Import AsyncAPI for Kafka, MQTT and NATS"
-description: Build Kafka and NATS requests, or an MQTT session with subscriptions and saved messages, from an AsyncAPI 2.x or 3.x document.
+title: "Import AsyncAPI for Kafka, MQTT, NATS and RabbitMQ"
+description: Build Kafka, NATS and RabbitMQ requests, or an MQTT session with subscriptions and saved messages, from an AsyncAPI 2.x or 3.x document.
 ---
 
-An AsyncAPI document describes the topics and messages of an event-driven API. Import it to get ready-made Kafka producers and consumers, NATS requests, or an MQTT session, with example messages filled in.
+An AsyncAPI document describes the topics and messages of an event-driven API. Import it to get ready-made Kafka producers and consumers, NATS and RabbitMQ requests, or an MQTT session, with example messages filled in.
 
-Select **AsyncAPI** in **Import collection**, click **Import**, and choose a JSON or YAML AsyncAPI 2.x or 3.x document. You can also drop the file onto the window. Kurlo builds a collection named after `info.title` with [Kafka requests](/docs/guides/request-types/kafka/) for Kafka servers, an [MQTT request](/docs/guides/request-types/mqtt/) for MQTT servers and [NATS requests](/docs/guides/request-types/nats/) for NATS servers.
+Select **AsyncAPI** in **Import collection**, click **Import**, and choose a JSON or YAML AsyncAPI 2.x or 3.x document. You can also drop the file onto the window. Kurlo builds a collection named after `info.title` with [Kafka requests](/docs/guides/request-types/kafka/) for Kafka servers, an [MQTT request](/docs/guides/request-types/mqtt/) for MQTT servers, [NATS requests](/docs/guides/request-types/nats/) for NATS servers and [RabbitMQ requests](/docs/guides/request-types/rabbitmq/) for AMQP servers.
 
-Servers with the `kafka` or `kafka-secure` protocol make Kafka requests; `mqtt`, `mqtt5`, `secure-mqtt`, `ws` and `wss` make MQTT; `nats` makes NATS. When a document has several, each channel goes to the protocols of the servers it lists, or to all of them when it lists none. A document without servers follows its MQTT or NATS bindings, and uses Kafka otherwise.
+Servers with the `kafka` or `kafka-secure` protocol make Kafka requests; `mqtt`, `mqtt5`, `secure-mqtt`, `ws` and `wss` make MQTT; `nats` makes NATS; `amqp` and `amqps` make RabbitMQ. When a document has several, each channel goes to the protocols of the servers it lists, or to all of them when it lists none. A document without servers follows its MQTT, NATS or AMQP bindings, and uses Kafka otherwise.
 
 ![Kafka collection imported from AsyncAPI, with a producer filled with the example message](../../../../../assets/screenshots/import-asyncapi.png)
 
@@ -44,7 +44,7 @@ When a document has several Kafka servers and a channel lists the servers it liv
 
 `kafka-secure` and X.509 security turn on TLS. SASL schemes become auth on each request: `plain` and `userPassword` use PLAIN, `scramSha256` and `scramSha512` use SCRAM, both reading `{{kafkaUsername}}` and `{{kafkaPassword}}`; `oauth2` sends `{{kafkaToken}}` as an OAUTHBEARER token. Fill these collection variables in before sending.
 
-A document whose servers all use another protocol, such as AMQP, is not imported.
+A document whose servers all use another protocol, such as Pulsar, is not imported.
 
 ## Kafka schema validation
 
@@ -72,3 +72,11 @@ Each operation becomes a request that connects to `{{natsServer}}`, a collection
 - An operation the service receives becomes **Publish**, or **Request** when it declares a `reply` in AsyncAPI 3. It has the example message and headers, and parameters in the subject become `{{variables}}`.
 - An operation the service sends becomes **Subscribe**, with `*` in place of each parameter. A queue group from the NATS binding is listed in **Docs** but not used, so watching does not take messages from the service.
 - X.509 security uses `tls://`, and a `userPassword` scheme sends `{{natsUsername}}` and `{{natsPassword}}`.
+
+## RabbitMQ requests
+
+Each operation becomes a request that connects to `{{rabbitmq}}`, a collection variable with the server address and virtual host:
+
+- An operation the service receives becomes **Publish**, or **Request** when it declares a `reply` in AsyncAPI 3. The exchange, queue, priority, expiration and message type come from the AMQP bindings, and the routing key from `cc` or the channel address. Parameters in the key become `{{variables}}`.
+- An operation the service sends becomes **Consume**. It watches the exchange with `*` in place of each parameter. A channel that is a queue is browsed, so its messages stay there. A queue bound to an exchange is listed in **Docs**.
+- X.509 security uses `amqps://`, and a `userPassword` scheme sends `{{rabbitmqUsername}}` and `{{rabbitmqPassword}}`.

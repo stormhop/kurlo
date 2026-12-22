@@ -2836,6 +2836,8 @@ export namespace model {
 	    kafkaStopReason?: string;
 	    natsMessages?: boolean;
 	    natsStopReason?: string;
+	    amqpMessages?: boolean;
+	    amqpStopReason?: string;
 	    statusCode: number;
 	    status: string;
 	    headers: KeyValue[];
@@ -2880,6 +2882,8 @@ export namespace model {
 	        this.kafkaStopReason = source["kafkaStopReason"];
 	        this.natsMessages = source["natsMessages"];
 	        this.natsStopReason = source["natsStopReason"];
+	        this.amqpMessages = source["amqpMessages"];
+	        this.amqpStopReason = source["amqpStopReason"];
 	        this.statusCode = source["statusCode"];
 	        this.status = source["status"];
 	        this.headers = this.convertValues(source["headers"], KeyValue);
@@ -3517,6 +3521,58 @@ export namespace model {
 	        this.password = source["password"];
 	    }
 	}
+	export class AmqpRequest {
+	    mode?: string;
+	    exchange?: string;
+	    routingKey?: string;
+	    format?: string;
+	    transient?: boolean;
+	    contentType?: string;
+	    messageId?: string;
+	    correlationId?: string;
+	    messageType?: string;
+	    expiration?: string;
+	    priority?: string;
+	    appId?: string;
+	    source?: string;
+	    bindingKeys?: string[];
+	    queue?: string;
+	    read?: string;
+	    stopAfter?: string;
+	    stopValue?: string;
+	    stopField?: string;
+	    queuePrefix?: string;
+	    onMessage?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AmqpRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.exchange = source["exchange"];
+	        this.routingKey = source["routingKey"];
+	        this.format = source["format"];
+	        this.transient = source["transient"];
+	        this.contentType = source["contentType"];
+	        this.messageId = source["messageId"];
+	        this.correlationId = source["correlationId"];
+	        this.messageType = source["messageType"];
+	        this.expiration = source["expiration"];
+	        this.priority = source["priority"];
+	        this.appId = source["appId"];
+	        this.source = source["source"];
+	        this.bindingKeys = source["bindingKeys"];
+	        this.queue = source["queue"];
+	        this.read = source["read"];
+	        this.stopAfter = source["stopAfter"];
+	        this.stopValue = source["stopValue"];
+	        this.stopField = source["stopField"];
+	        this.queuePrefix = source["queuePrefix"];
+	        this.onMessage = source["onMessage"];
+	    }
+	}
 	export class NatsRequest {
 	    mode?: string;
 	    subject?: string;
@@ -3536,6 +3592,7 @@ export namespace model {
 	    startValue?: string;
 	    stopAfter?: string;
 	    stopValue?: string;
+	    stopField?: string;
 	    inboxPrefix?: string;
 	    handshakeFirst?: boolean;
 	    onMessage?: string;
@@ -3564,6 +3621,7 @@ export namespace model {
 	        this.startValue = source["startValue"];
 	        this.stopAfter = source["stopAfter"];
 	        this.stopValue = source["stopValue"];
+	        this.stopField = source["stopField"];
 	        this.inboxPrefix = source["inboxPrefix"];
 	        this.handshakeFirst = source["handshakeFirst"];
 	        this.onMessage = source["onMessage"];
@@ -3820,6 +3878,7 @@ export namespace model {
 	    startValue?: string;
 	    stopAfter?: string;
 	    stopValue?: string;
+	    stopField?: string;
 	    schemaSource?: string;
 	    schemaSubject?: string;
 	    schemaVersion?: string;
@@ -3854,6 +3913,7 @@ export namespace model {
 	        this.startValue = source["startValue"];
 	        this.stopAfter = source["stopAfter"];
 	        this.stopValue = source["stopValue"];
+	        this.stopField = source["stopField"];
 	        this.schemaSource = source["schemaSource"];
 	        this.schemaSubject = source["schemaSubject"];
 	        this.schemaVersion = source["schemaVersion"];
@@ -3889,6 +3949,8 @@ export namespace model {
 	    mqtt?: MqttRequest;
 	    natsStreamId?: string;
 	    nats?: NatsRequest;
+	    amqpStreamId?: string;
+	    amqp?: AmqpRequest;
 	    schemaRegistry?: SchemaRegistry;
 	    requestId: string;
 	    workspaceId: string;
@@ -3981,6 +4043,8 @@ export namespace model {
 	        this.mqtt = this.convertValues(source["mqtt"], MqttRequest);
 	        this.natsStreamId = source["natsStreamId"];
 	        this.nats = this.convertValues(source["nats"], NatsRequest);
+	        this.amqpStreamId = source["amqpStreamId"];
+	        this.amqp = this.convertValues(source["amqp"], AmqpRequest);
 	        this.schemaRegistry = this.convertValues(source["schemaRegistry"], SchemaRegistry);
 	        this.requestId = source["requestId"];
 	        this.workspaceId = source["workspaceId"];
@@ -4207,6 +4271,23 @@ export namespace model {
 	
 	
 	
+	
+	export class AmqpBroker {
+	    product: string;
+	    version: string;
+	    cluster?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AmqpBroker(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.product = source["product"];
+	        this.version = source["version"];
+	        this.cluster = source["cluster"];
+	    }
+	}
 	
 	export class AppInfo {
 	    name: string;

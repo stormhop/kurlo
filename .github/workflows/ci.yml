@@ -75,6 +75,19 @@ jobs:
     needs: ci-changes
     if: ${{ !cancelled() && needs.ci-changes.outputs.site-only != 'true' }}
 
+    services:
+      rabbitmq:
+        image: rabbitmq:4-management-alpine
+        ports:
+          - 5672:5672
+          - 15672:15672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-start-period 20s
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 20
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -141,6 +154,9 @@ jobs:
         run: go vet ./apps/desktop/...
 
       - name: Test Go (race detector)
+        env:
+          KURLO_TEST_AMQP_URL: amqp://guest:guest@localhost:5672/
+          KURLO_TEST_AMQP_API: http://localhost:15672
         run: go test -race ./apps/desktop/...
 
       - name: Dead code check

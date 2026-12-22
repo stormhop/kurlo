@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { inspectNats } from '../backend';
+  import { clearDiscoveryError, showDiscoveryError } from '../brokerDiscovery';
   import { editorVm } from '../stores/editorVm';
   import { emptyNatsDiscovery, natsDiscovery } from '../stores/nats.svelte';
   import BrokerConnection from './BrokerConnection.svelte';
@@ -21,12 +23,14 @@
     vm.natsSeed;
     vm.natsCredentials;
     generation++;
+    untrack(() => clearDiscoveryError(vm, natsDiscovery));
     Object.assign(natsDiscovery, { found: emptyNatsDiscovery(), busy: false, tested: false, error: '' });
     return () => { generation++; };
   });
 
   async function inspect() {
     const token = ++generation;
+    clearDiscoveryError(vm, natsDiscovery);
     natsDiscovery.busy = true;
     natsDiscovery.error = '';
     try {
@@ -37,7 +41,10 @@
       const found = await inspectNats(wire);
       if (generation === token) Object.assign(natsDiscovery, { found, tested: true });
     } catch (error) {
-      if (generation === token) Object.assign(natsDiscovery, { found: emptyNatsDiscovery(), tested: false, error: String(error) });
+      if (generation === token) {
+        Object.assign(natsDiscovery, { found: emptyNatsDiscovery(), tested: false });
+        showDiscoveryError(vm, natsDiscovery, error);
+      }
     } finally {
       if (generation === token) natsDiscovery.busy = false;
     }

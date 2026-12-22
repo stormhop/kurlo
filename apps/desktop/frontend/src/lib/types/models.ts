@@ -3,7 +3,7 @@ import type { LoadTest } from '../wire';
 
 export type { CookieJarEntry, KeyValue, ResponseTimings, ScriptResult };
 
-export type RequestType = 'kafka' | 'mqtt' | 'nats' | 'http' | 'graphql' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
+export type RequestType = 'kafka' | 'mqtt' | 'nats' | 'amqp' | 'http' | 'graphql' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'SSE';
 
 export type SSEStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'error';
@@ -139,7 +139,7 @@ export type RequestTab = 'docs' | 'params' | 'query' | 'auth' | 'headers' | 'var
 export type ScriptTab = 'pre-request' | 'tests' | 'assertions';
 export type ResponseTab = 'body' | 'preview' | 'headers' | 'cookies' | 'test-results' | 'timeline' | 'diff';
 export type GrpcResponseTab = 'messages' | 'metadata' | 'trailers' | 'scripts';
-export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'jwt' | 'oauth2' | 'oauth1' | 'aws' | 'digest' | 'ntlm' | 'nkey' | 'natscreds';
+export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'jwt' | 'oauth2' | 'oauth1' | 'aws' | 'digest' | 'ntlm' | 'nkey' | 'natscreds' | 'clientcert';
 export type SidebarView = 'collections' | 'environments' | 'history' | 'agent';
 export type RequestSortMode = 'manual' | 'name';
 export type ShortcutId =
@@ -331,6 +331,7 @@ export type SavedRequest = {
   assertions?: import('../assertions').AssertionRow[];
   kafka?: NonNullable<import('../wire').HttpRequest['kafka']>;
   nats?: NonNullable<import('../wire').HttpRequest['nats']>;
+  amqp?: NonNullable<import('../wire').HttpRequest['amqp']>;
   mqtt?: import('../mqtt').MqttConfig;
   grpcMethod?: string;
   grpcMetadata?: KVRow[];

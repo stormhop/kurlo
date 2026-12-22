@@ -37,6 +37,7 @@ export type GrpcServiceDefinition = Wire<model.GrpcServiceDefinition>;
 export type HttpRequest = Wire<model.HttpRequest>;
 export type HttpResponse = Wire<model.HttpResponse>;
 export type KeyValue = Wire<model.KeyValue>;
+export type AmqpBroker = Wire<model.AmqpBroker>;
 export type NatsDiscovery = Wire<model.NatsDiscovery>;
 export type NatsContext = Wire<model.NatsContext>;
 export type NatsContextSettings = Wire<model.NatsContextSettings>;

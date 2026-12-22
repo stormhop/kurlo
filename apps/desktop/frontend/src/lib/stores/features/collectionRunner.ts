@@ -362,7 +362,8 @@ export const collectionRunnerFeature = {
     const testsTotal = tests.length;
     const scriptError = resp.preRequestResult?.error || resp.testResult?.error || '';
     const testFailed = testsTotal > 0 && testsPassed !== testsTotal;
-    const error = resp.error || scriptError || (resp.statusCode >= 400 ? resp.status : '');
+    const statusExpected = Boolean(resp.testResult?.tests?.length) && !testFailed;
+    const error = resp.error || scriptError || (resp.statusCode >= 400 && !statusExpected ? resp.status : '');
     if (resp.skipped) {
       return {
         ...this.runnerResultShell(req, 'skipped', runId, iteration),

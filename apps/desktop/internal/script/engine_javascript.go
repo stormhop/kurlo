@@ -540,19 +540,26 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 
 	if k := ctx.Kafka; k != nil {
 		host["brokerKind"], host["brokerMessages"] = "kafka", k.Mode == "consume"
-		host["brokerRequest"] = map[string]string{"topic": k.Topic, "key": k.Key, "partition": k.Partition, "timestamp": k.Timestamp, "compression": k.Compression, "acknowledgements": k.Acks, "startFrom": k.StartFrom, "stopAfter": k.StopAfter}
+		host["brokerRequest"] = map[string]string{"topic": k.Topic, "key": k.Key, "partition": k.Partition, "timestamp": k.Timestamp, "compression": k.Compression, "acknowledgements": k.Acks, "startFrom": k.StartFrom, "stopAfter": k.StopAfter, "stopValue": k.StopValue, "stopField": k.StopField}
 		if ctx.Response != nil {
 			host["brokerStopReason"] = ctx.Response.KafkaStopReason
 		}
 	}
 	if n := ctx.Nats; n != nil {
 		host["brokerKind"], host["brokerMessages"] = "nats", n.Mode == "subscribe" || (n.Mode != "publish" && n.Replies == "all")
-		host["brokerRequest"] = map[string]string{"subject": n.Subject, "messageId": n.MessageID, "stream": n.Stream, "queueGroup": n.QueueGroup, "startFrom": n.StartFrom, "startValue": n.StartValue, "stopAfter": n.StopAfter, "stopValue": n.StopValue}
+		host["brokerRequest"] = map[string]string{"subject": n.Subject, "messageId": n.MessageID, "stream": n.Stream, "queueGroup": n.QueueGroup, "startFrom": n.StartFrom, "startValue": n.StartValue, "stopAfter": n.StopAfter, "stopValue": n.StopValue, "stopField": n.StopField}
 		if ctx.Response != nil {
 			host["brokerStopReason"] = ctx.Response.NatsStopReason
 		}
 	}
-	if ctx.Kafka != nil || ctx.Nats != nil {
+	if a := ctx.Amqp; a != nil {
+		host["brokerKind"], host["brokerMessages"] = "amqp", a.Mode == "consume"
+		host["brokerRequest"] = map[string]string{"exchange": a.Exchange, "routingKey": a.RoutingKey, "messageId": a.MessageID, "correlationId": a.CorrelationID, "messageType": a.MessageType, "queue": a.Queue, "stopAfter": a.StopAfter, "stopValue": a.StopValue, "stopField": a.StopField}
+		if ctx.Response != nil {
+			host["brokerStopReason"] = ctx.Response.AmqpStopReason
+		}
+	}
+	if ctx.Kafka != nil || ctx.Nats != nil || ctx.Amqp != nil {
 		host["brokerMessage"] = ctx.BrokerMessage
 		host["brokerEdit"] = func(key, value string) {
 			if ctx.BrokerEdits == nil {

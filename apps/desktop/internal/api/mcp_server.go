@@ -502,7 +502,7 @@ func mcpServerTools(readOnly bool) []map[string]any {
 		{
 			"name":        "run_request",
 			"title":       "Run a saved request",
-			"description": "Send one saved HTTP, GraphQL, unary gRPC, MCP or AI request. Use open_session in Agent Mode for live connections.",
+			"description": "Send one saved HTTP, GraphQL, unary gRPC, Kafka, NATS, RabbitMQ, MCP or AI request. A RabbitMQ request with read: take removes the messages it shows from the queue. Use open_session in Agent Mode for live connections.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -1081,6 +1081,9 @@ func (s *mcpServer) toolGetRequest(_ context.Context, arguments json.RawMessage)
 	}
 	if req.Nats != nil && mcpRequestType(req) == "nats" {
 		detail["nats"] = req.Nats
+	}
+	if req.Amqp != nil && mcpRequestType(req) == "amqp" {
+		detail["amqp"] = req.Amqp
 	}
 	if len(req.Assertions) > 0 {
 		detail["assertions"] = req.Assertions

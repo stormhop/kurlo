@@ -21,7 +21,7 @@ Kurlo keeps the path to the file, not a copy, so replace the file in place when 
 
 Added certificates are trusted in addition to the system store for:
 
-- HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MQTT, NATS and Kafka requests, `pm.sendRequest` and OAuth 2.0 token requests;
+- HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MQTT, NATS, RabbitMQ and Kafka requests, `pm.sendRequest` and OAuth 2.0 token requests;
 - AI connections and the Kurlo agent;
 - secret managers such as Vault and Passwork (a Vault **CA certificate** set on the provider still takes precedence);
 - API specs fetched from a URL, and MCP sign-in;

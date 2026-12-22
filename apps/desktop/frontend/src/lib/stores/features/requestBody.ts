@@ -351,12 +351,12 @@ export const requestBodyFeature = {
   },
 
   syncUrlFromParams(this: RequestBodyHost) {
-    if (this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats') return;
+    if (this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats' || this.requestType === 'amqp') return;
     this.url = urlWithParams(this.url, this.params);
   },
 
   syncParamsFromUrl(this: RequestBodyHost) {
-    if (this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats') return;
+    if (this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats' || this.requestType === 'amqp') return;
     this.params = paramsFromUrl(this.url, this.params);
     this.pathParams = pathParamsFromUrl(this.url, this.pathParams);
   },

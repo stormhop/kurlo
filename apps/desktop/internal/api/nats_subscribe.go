@@ -17,110 +17,28 @@ import (
 )
 
 const (
-	natsMaxRecords    = 10000
-	natsMaxBytes      = 16 << 20
 	natsPendingBuffer = 1 << 16
-	natsFlushEvery    = 40 * time.Millisecond
 	natsPollEvery     = 500 * time.Millisecond
 	natsConsumerIdle  = 30 * time.Second
 	natsCleanupWait   = 2 * time.Second
 )
 
-type natsItem struct {
-	message natsMessage
-	last    bool
-	empty   bool
-	err     error
-}
+type natsItem = brokerItem[natsMessage]
 
-type natsCollector struct {
-	ctx       context.Context
-	onMessage func(natsMessage)
-	emit      func([]natsMessage)
-	records   []natsMessage
-	emitted   int
-	size      int
-	decoder   *natsDecoder
-}
-
-func newNatsCollector(ctx context.Context, onMessage func(natsMessage)) *natsCollector {
+func newNatsCollector(ctx context.Context, onMessage func(natsMessage), decoder *natsDecoder) *brokerCollector[natsMessage] {
 	emit, _ := ctx.Value(natsStreamKey{}).(func([]natsMessage))
-	return &natsCollector{ctx: ctx, onMessage: onMessage, emit: emit, records: []natsMessage{}}
-}
-
-func (c *natsCollector) add(message natsMessage) error {
-	c.decoder.apply(&message)
-	message.raw = nil
-	size := len(message.Subject) + message.Size + 64
-	if message.Value != nil {
-		size += max(0, len(*message.Value)-message.Size)
-	}
-	for _, h := range message.Headers {
-		size += len(h.Key) + len(h.Value) + 16
-	}
-	if c.size+size > natsMaxBytes {
-		return errors.New("the messages reached the 16 MiB result limit")
-	}
-	c.size += size
-	if c.onMessage != nil {
-		if c.ctx.Err() != nil {
-			return c.ctx.Err()
+	return &brokerCollector[natsMessage]{ctx: ctx, onMessage: onMessage, emit: emit, records: []natsMessage{}, prepare: func(message *natsMessage) int {
+		decoder.apply(message)
+		message.raw = nil
+		size := len(message.Subject) + message.Size + 64
+		if message.Value != nil {
+			size += max(0, len(*message.Value)-message.Size)
 		}
-		c.onMessage(message)
-	}
-	c.records = append(c.records, message)
-	return nil
-}
-
-func (c *natsCollector) flush() {
-	if c.emit != nil && len(c.records) > c.emitted {
-		c.emit(c.records[c.emitted:])
-	}
-	c.emitted = len(c.records)
-}
-
-func (c *natsCollector) body() (string, int64) {
-	body, _ := json.Marshal(c.records)
-	return string(body), int64(len(body))
-}
-
-type natsStop struct {
-	limit    int
-	duration time.Duration
-	idle     bool
-	end      bool
-	reason   string
-	timeout  bool
-}
-
-func natsStopRule(req model.HttpRequest, attended bool) (natsStop, error) {
-	n := req.Nats
-	stop := natsStop{limit: natsMaxRecords, reason: defaultString(n.StopAfter, "records")}
-	switch stop.reason {
-	case "records":
-		count, err := kafkaNumber(defaultString(n.StopValue, "100"), "message count")
-		if err != nil || count < 1 || count > natsMaxRecords {
-			return stop, fmt.Errorf("message count must be between 1 and %d", natsMaxRecords)
+		for _, h := range message.Headers {
+			size += len(h.Key) + len(h.Value) + 16
 		}
-		stop.limit = int(count)
-	case "duration", "idle":
-		ms, err := kafkaNumber(n.StopValue, "duration")
-		if err != nil || ms < 1 {
-			return stop, errors.New("the stop time must be a number of milliseconds above 0")
-		}
-		stop.duration, stop.idle = time.Duration(ms)*time.Millisecond, stop.reason == "idle"
-	case "end":
-		if n.Source != "stream" {
-			return stop, errors.New("live subjects have no end; stop after a message count, a duration or idle time")
-		}
-		stop.end = true
-	default:
-		return stop, errors.New("unknown stop condition")
-	}
-	if !attended && stop.duration == 0 && req.TimeoutMs > 0 {
-		stop.duration, stop.idle, stop.timeout = time.Duration(req.TimeoutMs)*time.Millisecond, true, true
-	}
-	return stop, nil
+		return size
+	}}
 }
 
 func natsSubjects(values []string, required bool) ([]string, error) {
@@ -152,12 +70,17 @@ func natsSubscribe(ctx context.Context, req model.HttpRequest, onMessage func(na
 	if err != nil {
 		return err
 	}
-	collector := newNatsCollector(ctx, onMessage)
-	stop, err := natsStopRule(req, collector.emit != nil)
+	decoder, err := natsMessageDecoder(ctx, req)
 	if err != nil {
 		return err
 	}
-	if collector.decoder, err = natsMessageDecoder(ctx, req); err != nil {
+	collector := newNatsCollector(ctx, onMessage, decoder)
+	noEnd := ""
+	if !stream {
+		noEnd = "live subjects have no end; stop after a message count, a duration or idle time"
+	}
+	stop, err := brokerStopRule(req.Nats.StopAfter, req.Nats.StopValue, req.Nats.StopField, req.TimeoutMs, collector.emit != nil, noEnd)
+	if err != nil {
 		return err
 	}
 	session, err := openNats(ctx, req, false)
@@ -178,7 +101,7 @@ func natsSubscribe(ctx context.Context, req model.HttpRequest, onMessage func(na
 	if err != nil {
 		return session.explain(ctx, err)
 	}
-	reason, err := natsCollect(session, items, stop, collector)
+	reason, err := collectMessages(session.ctx, items, stop, collector)
 	collector.flush()
 	resp.Body, resp.Size = collector.body()
 	if err != nil {
@@ -186,52 +109,6 @@ func natsSubscribe(ctx context.Context, req model.HttpRequest, onMessage func(na
 	}
 	resp.StatusCode, resp.Status, resp.NatsStopReason = http.StatusOK, "Received", reason
 	return nil
-}
-
-func natsCollect(session *natsSession, items <-chan natsItem, stop natsStop, collector *natsCollector) (string, error) {
-	var deadline <-chan time.Time
-	var timer *time.Timer
-	if stop.duration > 0 {
-		timer = time.NewTimer(stop.duration)
-		defer timer.Stop()
-		deadline = timer.C
-	}
-	ticker := time.NewTicker(natsFlushEvery)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-session.ctx.Done():
-			return "", session.ctx.Err()
-		case <-deadline:
-			if stop.timeout {
-				return "timeout", nil
-			}
-			return stop.reason, nil
-		case <-ticker.C:
-			collector.flush()
-		case item := <-items:
-			if item.err != nil {
-				return "", item.err
-			}
-			if !item.empty {
-				if err := collector.add(item.message); err != nil {
-					return "", err
-				}
-				if stop.idle {
-					timer.Reset(stop.duration)
-				}
-			}
-			if stop.end && item.last {
-				return "end", nil
-			}
-			if len(collector.records) >= stop.limit {
-				if stop.reason != "records" {
-					return "", fmt.Errorf("the messages reached the %d-message result limit", natsMaxRecords)
-				}
-				return "records", nil
-			}
-		}
-	}
 }
 
 func natsListen(session *natsSession, req model.HttpRequest, subjects []string) (<-chan natsItem, error) {
@@ -251,7 +128,7 @@ func natsListen(session *natsSession, req model.HttpRequest, subjects []string) 
 			return nil, err
 		}
 	}
-	ready, cancel := natsReplyDeadline(session.ctx, req)
+	ready, cancel := brokerDeadline(session.ctx, req)
 	defer cancel()
 	if err := session.FlushWithContext(ready); err != nil {
 		return nil, err
@@ -260,28 +137,10 @@ func natsListen(session *natsSession, req model.HttpRequest, subjects []string) 
 		return nil, err
 	}
 	items := make(chan natsItem)
-	go func() {
-		for {
-			select {
-			case <-session.ctx.Done():
-				return
-			case msg := <-incoming:
-				if !natsSend(session.ctx, items, natsItem{message: natsMessageView(msg.Subject, msg.Reply, msg.Header, msg.Data)}) {
-					return
-				}
-			}
-		}
-	}()
+	go bufferItems(session.ctx, incoming, items, func(msg *nats.Msg) (natsItem, int) {
+		return natsItem{message: natsMessageView(msg.Subject, msg.Reply, msg.Header, msg.Data)}, len(msg.Data)
+	}, nats.ErrSlowConsumer, nats.ErrConnectionClosed)
 	return items, nil
-}
-
-func natsSend(ctx context.Context, items chan<- natsItem, item natsItem) bool {
-	select {
-	case <-ctx.Done():
-		return false
-	case items <- item:
-		return true
-	}
 }
 
 func natsReadStream(session *natsSession, req model.HttpRequest, subjects []string) (<-chan natsItem, func(), error) {
@@ -294,7 +153,7 @@ func natsReadStream(session *natsSession, req model.HttpRequest, subjects []stri
 	if err != nil {
 		return nil, nil, err
 	}
-	ready, cancel := natsReplyDeadline(session.ctx, req)
+	ready, cancel := brokerDeadline(session.ctx, req)
 	defer cancel()
 	stream, err := js.Stream(ready, name)
 	switch {
@@ -371,7 +230,7 @@ func natsReadStream(session *natsSession, req model.HttpRequest, subjects []stri
 		_ = stream.DeleteConsumer(cleanup, consumerName)
 	}
 	if consumer.CachedInfo().NumPending == 0 {
-		go natsSend(session.ctx, items, natsItem{empty: true, last: true})
+		go sendItem(session.ctx, items, natsItem{empty: true, last: true})
 	}
 	consuming, err := consumer.Consume(func(msg jetstream.Msg) {
 		view := natsMessageView(msg.Subject(), "", msg.Headers(), msg.Data())
@@ -381,10 +240,10 @@ func natsReadStream(session *natsSession, req model.HttpRequest, subjects []stri
 			view.Sequence, view.Timestamp = strconv.FormatUint(meta.Sequence.Stream, 10), meta.Timestamp.UTC()
 			last = meta.NumPending == 0
 		}
-		natsSend(session.ctx, items, natsItem{message: view, last: last})
+		sendItem(session.ctx, items, natsItem{message: view, last: last})
 	}, jetstream.ConsumeErrHandler(func(_ jetstream.ConsumeContext, err error) {
 		if errors.Is(err, jetstream.ErrConsumerDeleted) || errors.Is(err, jetstream.ErrConsumerNotFound) {
-			natsSend(session.ctx, items, natsItem{err: errors.New("the server removed the reader of this stream; read it again")})
+			sendItem(session.ctx, items, natsItem{err: errors.New("the server removed the reader of this stream; read it again")})
 		}
 	}))
 	if err != nil {
@@ -403,7 +262,7 @@ func natsWalkStream(ctx context.Context, stream jetstream.Stream, name string, s
 		filters = []string{">"}
 	}
 	heads := map[string]*jetstream.RawStreamMsg{}
-	fail := func(err error) { natsSend(ctx, items, natsItem{err: err}) }
+	fail := func(err error) { sendItem(ctx, items, natsItem{err: err}) }
 	for {
 		for _, filter := range filters {
 			if head := heads[filter]; head != nil && head.Sequence >= next {
@@ -421,7 +280,7 @@ func natsWalkStream(ctx context.Context, stream jetstream.Stream, name string, s
 			heads[filter] = head
 		}
 		if len(heads) == 0 {
-			if !natsSend(ctx, items, natsItem{empty: true, last: true}) {
+			if !sendItem(ctx, items, natsItem{empty: true, last: true}) {
 				return
 			}
 			select {
@@ -443,7 +302,7 @@ func natsWalkStream(ctx context.Context, stream jetstream.Stream, name string, s
 		}
 		view := natsMessageView(found.Subject, "", found.Header, found.Data)
 		view.Stream, view.Sequence, view.Timestamp = name, strconv.FormatUint(found.Sequence, 10), found.Time.UTC()
-		if !natsSend(ctx, items, natsItem{message: view}) {
+		if !sendItem(ctx, items, natsItem{message: view}) {
 			return
 		}
 	}

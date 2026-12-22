@@ -212,7 +212,7 @@ func (a *App) keepLargeBodyOutOfTheWindow(requestID string, resp model.HttpRespo
 	if a.pagedTextBodies == nil {
 		return resp
 	}
-	if resp.BodyIsBinary || requestID == "" || len(resp.Body) <= pagedResponseThreshold {
+	if resp.BodyIsBinary || requestID == "" || len(resp.Body) <= pagedResponseThreshold || holdsBrokerMessages(resp) {
 		a.pagedTextBodies.drop(requestID)
 		return resp
 	}

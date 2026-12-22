@@ -1,6 +1,8 @@
 import { kafkaConfig, type KafkaConfig } from '../../kafka';
+import { amqpConfig, type AmqpConfig } from '../../amqp';
 import { natsConfig, type NatsConfig } from '../../nats';
 import { mqttConfig, mqttConfigIsDefault, newMqttConfig, type MqttConfig } from '../../mqtt';
+import { requestConsumes } from '../../requestEditorTabs';
 import { requestSectionPreference, resolveFormRequestTab } from '../../requestTabPreferences';
 import { sseDisconnect, socketIODisconnect, webSocketDisconnect } from '../../backend';
 import type { HttpResponse, McpResponse } from '../../backend';
@@ -116,6 +118,7 @@ type RequestStateHost = {
   graphqlVariables: string;
   kafka: KafkaConfig;
   nats: NatsConfig;
+  amqp: AmqpConfig;
   natsSeed: string;
   natsCredentials: string;
   mqtt: MqttConfig;
@@ -276,6 +279,7 @@ export const requestStateFeature = {
       kafka: this.requestType === 'kafka' ? this.kafka : undefined,
       mqtt: this.requestType === 'mqtt' ? this.mqtt : undefined,
       nats: this.requestType === 'nats' ? this.nats : undefined,
+      amqp: this.requestType === 'amqp' ? this.amqp : undefined,
       grpcMethod: this.grpcMethod, grpcMetadata: this.grpcMetadata,
       grpcUseReflection: this.grpcUseReflection, grpcProtoFilePath: this.grpcProtoFilePath,
       grpcProtoFileName: this.grpcProtoFileName, grpcProtoImportPaths: this.grpcProtoImportPaths,
@@ -317,7 +321,7 @@ export const requestStateFeature = {
     const settings = this.currentRequestSettings();
     const id = newRequestId();
     const aiAuth = aiDefaultAuthFor();
-    return { id, name: 'New Request', filesystemName: filesystemNameFromName('New Request', id), nameAuto: true, requestType: normalizedType, collectionId: resolved, collection: this.collectionNameById(resolved), folderPath: [], method: isGraphQL || isGrpc || isMcp || isAi ? 'POST' : 'GET', url: isAi ? AI_DEFAULT_PRESET.url : '', requestTab: normalizedType === 'kafka' || normalizedType === 'mqtt' || normalizedType === 'nats' || isMcp || isGrpc || isAi ? 'body' : isRealtime ? 'body' : isGraphQL ? 'query' : 'params', params: [], pathParams: [], headers: [], auth: isAi ? { ...emptyAuthState(), ...aiAuth } : resolved ? inheritAuthState() : emptyAuthState(), bodyType: bodyDefaults.bodyType, rawBodyType: bodyDefaults.rawBodyType, bodyContent: bodyDefaults.bodyContent, bodyFilePath: bodyDefaults.bodyFilePath, bodyFileName: bodyDefaults.bodyFileName, formRows: bodyDefaults.formRows, graphqlSchema: '', preRequestScriptJs: '', testScriptJs: '', requestNotes: '', settings, settingsOverrides: {}, sioEvents: [], sioEventName: '', sioArgs: defaultSocketIOArgs(), sioAck: false, savedMessages: [], grpcMethod: '', mcpMethod: isMcp ? 'tools/list' : '', mcpName: '', mcpArguments: '', mcpProtocolVersion: '', aiProvider: isAi ? AI_DEFAULT_PRESET.provider : '', aiModel: '', aiSystem: '', aiPrompt: '', aiTemperature: '', aiTopP: '', aiMaxTokens: '', aiMaxSteps: '', aiIdleTimeoutSec: '', aiThinking: '', aiStream: true, aiToolRequestIds: [], aiKurloTools: false, aiConnectionId: '', grpcMetadata: [], grpcUseReflection: settings.grpcUseReflection, grpcProtoFilePath: '', grpcProtoFileName: '', grpcProtoImportPaths: [], ...(normalizedType === 'mqtt' ? { mqtt: newMqttConfig() } : {}) };
+    return { id, name: 'New Request', filesystemName: filesystemNameFromName('New Request', id), nameAuto: true, requestType: normalizedType, collectionId: resolved, collection: this.collectionNameById(resolved), folderPath: [], method: isGraphQL || isGrpc || isMcp || isAi ? 'POST' : 'GET', url: isAi ? AI_DEFAULT_PRESET.url : '', requestTab: normalizedType === 'kafka' || normalizedType === 'mqtt' || normalizedType === 'nats' || normalizedType === 'amqp' || isMcp || isGrpc || isAi ? 'body' : isRealtime ? 'body' : isGraphQL ? 'query' : 'params', params: [], pathParams: [], headers: [], auth: isAi ? { ...emptyAuthState(), ...aiAuth } : resolved ? inheritAuthState() : emptyAuthState(), bodyType: bodyDefaults.bodyType, rawBodyType: bodyDefaults.rawBodyType, bodyContent: bodyDefaults.bodyContent, bodyFilePath: bodyDefaults.bodyFilePath, bodyFileName: bodyDefaults.bodyFileName, formRows: bodyDefaults.formRows, graphqlSchema: '', preRequestScriptJs: '', testScriptJs: '', requestNotes: '', settings, settingsOverrides: {}, sioEvents: [], sioEventName: '', sioArgs: defaultSocketIOArgs(), sioAck: false, savedMessages: [], grpcMethod: '', mcpMethod: isMcp ? 'tools/list' : '', mcpName: '', mcpArguments: '', mcpProtocolVersion: '', aiProvider: isAi ? AI_DEFAULT_PRESET.provider : '', aiModel: '', aiSystem: '', aiPrompt: '', aiTemperature: '', aiTopP: '', aiMaxTokens: '', aiMaxSteps: '', aiIdleTimeoutSec: '', aiThinking: '', aiStream: true, aiToolRequestIds: [], aiKurloTools: false, aiConnectionId: '', grpcMetadata: [], grpcUseReflection: settings.grpcUseReflection, grpcProtoFilePath: '', grpcProtoFileName: '', grpcProtoImportPaths: [], ...(normalizedType === 'mqtt' ? { mqtt: newMqttConfig() } : {}) };
   },
 
   activeRequestDraftTarget(this: RequestStateHost, forPersistence = false) {
@@ -376,6 +380,7 @@ export const requestStateFeature = {
       ...(normalizedType === 'kafka' ? { kafka: kafkaConfig(this.kafka) } : {}),
       ...(normalizedType === 'mqtt' ? { mqtt: mqttConfig(this.mqtt) } : {}),
       ...(normalizedType === 'nats' ? { nats: natsConfig(this.nats) } : {}),
+      ...(normalizedType === 'amqp' ? { amqp: amqpConfig(this.amqp) } : {}),
       grpcMethod: this.grpcMethod,
       mcpMethod: this.mcpMethod,
       mcpName: this.mcpName,
@@ -430,6 +435,7 @@ export const requestStateFeature = {
     if (requestType === 'mqtt') return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || !mqttConfigIsDefault(mqttConfig(req.mqtt)));
     if (requestType === 'kafka') return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || JSON.stringify(kafkaConfig(req.kafka)) !== JSON.stringify(kafkaConfig()));
     if (requestType === 'nats') return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || JSON.stringify(natsConfig(req.nats)) !== JSON.stringify(natsConfig()));
+    if (requestType === 'amqp') return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || JSON.stringify(amqpConfig(req.amqp)) !== JSON.stringify(amqpConfig()));
     if (requestType === 'ws') {
       return Boolean(hasName || hasUrl || hasBodyContent || hasSharedContent || hasSavedMessages);
     }
@@ -501,13 +507,13 @@ export const requestStateFeature = {
     this.requestNameAuto = req.nameAuto ?? (!req.name || req.name === 'New Request');
     this.requestName = this.requestNameAuto ? '' : req.name;
     this.method = this.requestType === 'graphql' || this.requestType === 'grpc' ? 'POST' : req.method;
-    const editorQuery = this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats'
+    const editorQuery = this.requestType === 'grpc' || this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats' || this.requestType === 'amqp'
       ? { url: req.url, params: req.params ?? [] }
       : queryForEditor(req.url, req.params ?? []);
     this.url = editorQuery.url;
     const workspaceId = this.collections.find(collection => collection.id === req.collectionId)?.workspaceId ?? this.activeWorkspaceId;
     const section = requestSectionPreference(this.requestFiles?.root ?? '', workspaceId, req.id);
-    this.requestTab = resolveFormRequestTab(this.requestType, this.method, section, req.requestTab, normalizeMcpTransport(req.mcpTransport) === 'stdio');
+    this.requestTab = resolveFormRequestTab(this.requestType, this.method, section, req.requestTab, normalizeMcpTransport(req.mcpTransport) === 'stdio', requestConsumes(req));
     this.sioEvents = this.restoreSioEventRows(req.sioEvents ?? []);
     this.sioEventName = req.sioEventName ?? '';
     this.sioArgs = normalizeSioArgs(req.sioArgs);
@@ -518,6 +524,7 @@ export const requestStateFeature = {
     this.kafka = kafkaConfig(req.kafka);
     this.mqtt = mqttConfig(req.mqtt);
     this.nats = natsConfig(req.nats);
+    this.amqp = amqpConfig(req.amqp);
     this.grpcMethod = req.grpcMethod ?? '';
     this.mcpMethod = req.mcpMethod || (this.requestType === 'mcp' ? 'tools/list' : '');
     this.mcpName = req.mcpName ?? '';

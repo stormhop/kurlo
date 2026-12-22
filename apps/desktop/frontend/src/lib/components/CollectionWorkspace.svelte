@@ -928,6 +928,8 @@
               {:else if auth.type === 'natscreds'}
                 <span class="field-label">Credentials file</span>
                 <FilePathField variant="cell" bind:value={() => auth.natsCredentials ?? '', value => (auth.natsCredentials = value)} ariaLabel="NATS credentials file" dialogTitle="Choose a NATS .creds file" placeholder="path/to/user.creds" suggestions={variableSuggestions} />
+              {:else if auth.type === 'clientcert'}
+                <p class="auth-none-hint">RabbitMQ requests sign in with the client certificate from their settings.</p>
               {:else if auth.type === 'inherit'}
                 <p class="auth-none-hint">Requests in this folder that inherit auth take it from {parentAuthSource}.</p>
               {:else if isFolder}

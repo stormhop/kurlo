@@ -53,6 +53,7 @@ type SendFunc func(SendRequest) SendResponse
 type Context struct {
 	Kafka               *model.KafkaRequest
 	Nats                *model.NatsRequest
+	Amqp                *model.AmqpRequest
 	BrokerMessage       string
 	BrokerEdits         map[string]string
 	Variables           map[string]string

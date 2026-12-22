@@ -16,6 +16,7 @@
   import SavedPayloadMenu from './SavedPayloadMenu.svelte';
   import Select from './Select.svelte';
   import SettingRow from './SettingRow.svelte';
+  import StopMatchFields from './StopMatchFields.svelte';
   import Switch from './Switch.svelte';
   import VariableInput from './VariableInput.svelte';
 
@@ -48,19 +49,20 @@
   let sendSubjects = $derived([...new Set([...natsDiscovery.found.endpoints.map(endpoint => endpoint.subject), ...streamSubjects])].filter(subject => !/(^|\.)[*>]($|\.)/.test(subject)));
   let stopOptions = $derived([
     ...(live ? [] : [{ value: 'end', label: 'End of stream' }]),
-    { value: 'records', label: 'Message count' }, { value: 'duration', label: 'Duration' }, { value: 'idle', label: 'Idle time' },
+    { value: 'records', label: 'Message count' }, { value: 'duration', label: 'Duration' }, { value: 'idle', label: 'Idle time' }, { value: 'match', label: 'Matching message' },
   ]);
   let startValue = $derived(START_VALUES[vm.nats.startFrom]);
 
   function setSource(source: string) {
     if (vm.nats.source === source) return;
     vm.nats.source = source;
+    if (vm.nats.stopAfter === 'match') return;
     vm.nats.stopAfter = source === 'stream' ? 'end' : 'records';
     vm.nats.stopValue = source === 'stream' ? '' : '100';
   }
 
   function changeStop(value: string) {
-    vm.nats.stopValue = value === 'records' ? '100' : value === 'end' ? '' : '5000';
+    vm.nats.stopValue = value === 'records' ? '100' : value === 'end' || value === 'match' ? '' : '5000';
   }
 
   function addSubject() {
@@ -191,13 +193,14 @@
     </section>
     <div class="nats-fields">
       <div class="field-group"><span>Stop after</span><Select ariaLabel="Stop after" floating bind:value={vm.nats.stopAfter} onChange={changeStop} options={stopOptions} /></div>
-      {#if vm.nats.stopAfter !== 'end'}
+      {#if vm.nats.stopAfter !== 'end' && vm.nats.stopAfter !== 'match'}
         <label><span>{vm.nats.stopAfter === 'records' ? 'Messages' : 'Milliseconds'}</span><VariableInput ariaLabel="Stop value" className="field field-input" bind:value={vm.nats.stopValue} suggestions={vm.variableSuggestions} /></label>
       {/if}
       {#if live}
         <label class="wide-field"><span>Queue group</span><VariableInput ariaLabel="Queue group" className="field field-input" bind:value={vm.nats.queueGroup} suggestions={vm.variableSuggestions} placeholder="None" /></label>
       {/if}
     </div>
+    {#if vm.nats.stopAfter === 'match'}<StopMatchFields example="subject" bind:stopField={vm.nats.stopField} bind:stopValue={vm.nats.stopValue} />{/if}
     <NatsSchemaFields />
     {#if live && vm.nats.queueGroup.trim()}
       <p class="nats-hint nats-warning">Kurlo joins this group and takes some of its messages away from your services.</p>

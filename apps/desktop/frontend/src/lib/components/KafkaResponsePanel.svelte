@@ -9,7 +9,7 @@
   import ResponseIdleState from './ResponseIdleState.svelte';
   import StreamHeader from './StreamHeader.svelte';
   import { byteLength, clipboardCopy, prettyJson } from '../utils';
-  import { hideCleared } from '../streamPanel';
+  import { hideCleared, messagePreview, MESSAGE_SHOWN_CHARS } from '../streamPanel';
   import VirtualList from './VirtualList.svelte';
 
   const vm = editorVm();
@@ -106,7 +106,7 @@
   }
 
   function preview(value: string | null) {
-    return value === null ? 'null' : value.replace(/\s+/g, ' ');
+    return value === null ? 'null' : messagePreview(value);
   }
 </script>
 
@@ -155,6 +155,7 @@
     />
 
     {#if error}<div class="stream-error" role="status">{error}</div>{/if}
+    {#if !vm.loading}{#each vm.response?.warnings ?? [] as warning (warning)}<p class="message-cut" role="status">{warning}</p>{/each}{/if}
 
     {#if tab === 'scripts'}
       <div class="response-tab-panel test-results-panel" role="tabpanel" bind:this={testResultsPanel}><ScriptResults preRequestResult={vm.response?.preRequestResult} testResult={vm.response?.testResult} stateKey={vm.activeRequestId} scrollEl={testResultsPanel} /></div>
@@ -178,7 +179,7 @@
                   <time>{time(r.timestamp)}</time>
                   <span class="record-topic">{r.topic}</span>
                   <span class="record-pos">{r.partition}{r.offset ? ' / ' + r.offset : ''}</span>
-                  <span class="record-key" class:muted={r.key === null}>{r.key ?? '—'}</span>
+                  <span class="record-key" class:muted={r.key === null}>{r.key == null ? '—' : messagePreview(r.key)}</span>
                   <span class="record-preview" class:muted={r.value === null}>{preview(r.value)}</span>
                   <span class="validation" class:bad={!!r.schemaIssue}>{kafkaSchemaLabel(r)}</span>
                 </button>
@@ -203,7 +204,8 @@
           </div>
           {#if detail === 'key' && current?.keyIssue}<div class="stream-error">{current.keyIssue}</div>
           {:else if detail !== 'key' && current?.schemaIssue}<div class="stream-error">{current.schemaIssue}</div>{/if}
-          <pre>{detailText}</pre>
+          {#if detailText.length > MESSAGE_SHOWN_CHARS}<p class="message-cut" role="status">The first 256 KB are shown. Copy takes the whole text.</p>{/if}
+          <pre>{detailText.slice(0, MESSAGE_SHOWN_CHARS)}</pre>
         </section>
       </div>
     {/if}
@@ -234,6 +236,7 @@
   .muted { color: var(--text-3); }
   .validation { color: var(--success); font-size: var(--text-micro); text-align: end; }
   .validation.bad { color: var(--danger); }
+  .message-cut { margin: 0; padding: var(--space-2) var(--space-3); border-bottom: 0.0625rem solid var(--border-subtle); color: var(--text-3); font-size: var(--text-caption); }
   .detail-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-3); border-bottom: 0.0625rem solid var(--border-subtle); }
   .detail-tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: none; }
   .detail-meta { color: var(--text-3); font-size: var(--text-caption); }

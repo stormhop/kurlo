@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { amqpPropertyCount } from '../amqp';
   import { editorVm } from '../stores/editorVm';
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
@@ -6,7 +7,7 @@
   import { tabListKeyboard } from '../a11y';
   import { activeCount } from '../utils';
   import { appLazyComponents } from '../stores/lazyComponents.svelte';
-  import { buildRequestTabs, payloadFormatLabel, type RequestTabItem as TabItem } from '../requestEditorTabs';
+  import { buildRequestTabs, requestConsumes, payloadFormatLabel, type RequestTabItem as TabItem } from '../requestEditorTabs';
   import type { RequestSection as RequestTab } from '../stores/requestFiles.svelte';
   import type { RequestType } from '../types/models';
 
@@ -50,6 +51,7 @@
       case 'mqtt': return payloadFormatLabel(vm.mqtt.format);
       case 'kafka': return payloadFormatLabel(vm.kafka.format);
       case 'nats': return payloadFormatLabel(vm.nats.format);
+      case 'amqp': return payloadFormatLabel(vm.amqp.format);
       case 'http': {
         const mode = vm.bodyMode();
         return payloadFormatLabel(mode === 'raw' ? vm.rawBodyType : mode);
@@ -64,7 +66,8 @@
       case 'ai': return Boolean(vm.aiPrompt.trim());
       case 'kafka': return vm.kafka.format === 'tombstone' || Boolean(vm.bodyContent.trim());
       case 'mqtt':
-      case 'nats': return Boolean(vm.bodyContent.trim());
+      case 'nats':
+      case 'amqp': return Boolean(vm.bodyContent.trim());
       default: return vm.bodyHasContent();
     }
   }
@@ -76,7 +79,7 @@
     payloadFormat: payloadFormat(),
     paramsCount,
     authConfigured: requestType === 'mqtt' ? vm.authType === 'basic' : authConfigured,
-    headerCount: requestType === 'kafka' || requestType === 'nats' ? activeCount(vm.reqHeaders) : headerCount,
+    headerCount: requestType === 'kafka' || requestType === 'nats' || requestType === 'amqp' ? activeCount(vm.reqHeaders) : headerCount,
     metadataCount: activeCount(vm.grpcMetadata),
     varCount,
     scriptLineCount,
@@ -87,7 +90,8 @@
     toolCount: vm.aiToolRequestIds.length + (vm.aiKurloTools ? 1 : 0),
     grpcMethodSelected: Boolean(vm.grpcMethod),
     willEnabled: vm.mqtt.will.enabled,
-    consuming: requestType === 'nats' ? vm.nats.mode === 'subscribe' : vm.kafka.mode === 'consume',
+    propertyCount: amqpPropertyCount(vm.amqp),
+    consuming: requestConsumes(vm),
     mcpStdio: requestType === 'mcp' && vm.mcpTransport === 'stdio',
     environmentCount: activeCount(vm.mcpEnv),
   }));

@@ -38,6 +38,7 @@ type KafkaRequest struct {
 	StartValue  string       `json:"startValue,omitempty"`
 	StopAfter   string       `json:"stopAfter,omitempty"`
 	StopValue   string       `json:"stopValue,omitempty"`
+	StopField   string       `json:"stopField,omitempty"`
 
 	SchemaSource     string `json:"schemaSource,omitempty"`
 	SchemaSubject    string `json:"schemaSubject,omitempty"`

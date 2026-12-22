@@ -54,9 +54,9 @@ export type KafkaPanelViewState = {
   detailScrollTop: number;
 };
 
-export type NatsPanelViewState = {
+export type BrokerPanelViewState = {
   query: string;
-  subject: string;
+  address: string;
   detail: 'value' | 'headers' | 'metadata';
   tab: 'messages' | 'scripts';
   searchOpen: boolean;

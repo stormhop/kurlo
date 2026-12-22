@@ -125,7 +125,7 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 		k.KeySchemaPath = resolve(k.KeySchemaPath)
 		k.SchemaSubject, k.SchemaVersion, k.SchemaMessage = resolve(k.SchemaSubject), resolve(k.SchemaVersion), resolve(k.SchemaMessage)
 		k.KeySchemaSubject, k.KeySchemaVersion, k.KeySchemaMessage = resolve(k.KeySchemaSubject), resolve(k.KeySchemaVersion), resolve(k.KeySchemaMessage)
-		k.StartValue, k.StopValue = resolve(k.StartValue), resolve(k.StopValue)
+		k.StartValue, k.StopValue, k.StopField = resolve(k.StartValue), resolve(k.StopValue), resolve(k.StopField)
 		k.Topics = append([]model.KafkaTopic(nil), k.Topics...)
 		for i, t := range k.Topics {
 			k.Topics[i] = model.KafkaTopic{SchemaPath: resolve(t.SchemaPath), Name: resolve(t.Name), Partitions: resolve(t.Partitions), StartOffset: resolve(t.StartOffset), EndOffset: resolve(t.EndOffset), SchemaMessage: resolve(t.SchemaMessage), KeySchemaPath: resolve(t.KeySchemaPath), KeySchemaMessage: resolve(t.KeySchemaMessage)}
@@ -134,7 +134,7 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 	}
 	if req.Nats != nil {
 		n := *req.Nats
-		for _, field := range []*string{&n.Subject, &n.ReplyWaitMs, &n.MessageID, &n.QueueGroup, &n.Stream, &n.StartValue, &n.StopValue, &n.InboxPrefix, &n.SchemaPath, &n.SchemaMessage, &n.ReplyMessage} {
+		for _, field := range []*string{&n.Subject, &n.ReplyWaitMs, &n.MessageID, &n.QueueGroup, &n.Stream, &n.StartValue, &n.StopValue, &n.StopField, &n.InboxPrefix, &n.SchemaPath, &n.SchemaMessage, &n.ReplyMessage} {
 			*field = resolve(*field)
 		}
 		n.Subjects = make([]string, len(req.Nats.Subjects))
@@ -142,6 +142,17 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 			n.Subjects[i] = resolve(subject)
 		}
 		out.Nats = &n
+	}
+	if req.Amqp != nil {
+		a := *req.Amqp
+		for _, field := range []*string{&a.Exchange, &a.RoutingKey, &a.ContentType, &a.MessageID, &a.CorrelationID, &a.MessageType, &a.Expiration, &a.Priority, &a.AppID, &a.Queue, &a.StopValue, &a.StopField, &a.QueuePrefix} {
+			*field = resolve(*field)
+		}
+		a.BindingKeys = make([]string, len(req.Amqp.BindingKeys))
+		for i, key := range req.Amqp.BindingKeys {
+			a.BindingKeys[i] = resolve(key)
+		}
+		out.Amqp = &a
 	}
 	if req.SchemaRegistry != nil {
 		r := *req.SchemaRegistry
@@ -179,7 +190,7 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 		out.BodyType = "graphql"
 	} else {
 		out.Body = resolve(req.Body)
-		if _, raw := rawBodyContentTypes[out.BodyType]; req.Kafka == nil && req.Nats == nil && raw && strings.TrimSpace(out.Body) == "" {
+		if _, raw := rawBodyContentTypes[out.BodyType]; req.Kafka == nil && req.Nats == nil && req.Amqp == nil && raw && strings.TrimSpace(out.Body) == "" {
 			out.BodyType = "none"
 			out.Body = ""
 		}

@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	natsNoTimeout       = 24 * time.Hour
+	brokerNoTimeout     = 24 * time.Hour
 	natsCredentialsMax  = 64 << 10
 	natsServiceError    = "Nats-Service-Error"
 	natsServiceCode     = "Nats-Service-Error-Code"
@@ -34,23 +34,23 @@ const (
 
 type natsStreamKey struct{}
 
-type natsHeader struct {
+type brokerHeader struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
 }
 
 type natsMessage struct {
-	Subject   string       `json:"subject"`
-	Value     *string      `json:"value"`
-	Encoding  string       `json:"encoding,omitempty"`
-	Headers   []natsHeader `json:"headers"`
-	Reply     string       `json:"reply,omitempty"`
-	Stream    string       `json:"stream,omitempty"`
-	Sequence  string       `json:"sequence,omitempty"`
-	Timestamp time.Time    `json:"timestamp"`
-	Size      int          `json:"size"`
-	Schema    string       `json:"schema,omitempty"`
-	Issue     string       `json:"issue,omitempty"`
+	Subject   string         `json:"subject"`
+	Value     *string        `json:"value"`
+	Encoding  string         `json:"encoding,omitempty"`
+	Headers   []brokerHeader `json:"headers"`
+	Reply     string         `json:"reply,omitempty"`
+	Stream    string         `json:"stream,omitempty"`
+	Sequence  string         `json:"sequence,omitempty"`
+	Timestamp time.Time      `json:"timestamp"`
+	Size      int            `json:"size"`
+	Schema    string         `json:"schema,omitempty"`
+	Issue     string         `json:"issue,omitempty"`
 	raw       []byte
 }
 
@@ -258,7 +258,7 @@ func natsSignInRefused(err error) bool {
 }
 
 func connectNats(ctx context.Context, req model.HttpRequest, target natsTarget) (*natsSession, error) {
-	timeout := natsNoTimeout
+	timeout := brokerNoTimeout
 	if req.TimeoutMs > 0 {
 		timeout = time.Duration(req.TimeoutMs) * time.Millisecond
 	}
@@ -411,8 +411,8 @@ func natsOutgoing(ctx context.Context, req model.HttpRequest) (*nats.Msg, *natsD
 	return msg, replies, nil
 }
 
-func natsHeaderRows(headers nats.Header) []natsHeader {
-	rows := []natsHeader{}
+func natsHeaderRows(headers nats.Header) []brokerHeader {
+	rows := []brokerHeader{}
 	keys := make([]string, 0, len(headers))
 	for key := range headers {
 		keys = append(keys, key)
@@ -420,7 +420,7 @@ func natsHeaderRows(headers nats.Header) []natsHeader {
 	sort.Strings(keys)
 	for _, key := range keys {
 		for _, value := range headers[key] {
-			rows = append(rows, natsHeader{key, value})
+			rows = append(rows, brokerHeader{key, value})
 		}
 	}
 	return rows
@@ -459,11 +459,11 @@ func executeNats(ctx context.Context, req model.HttpRequest, onMessage func(nats
 	return resp
 }
 
-func natsReplyDeadline(ctx context.Context, req model.HttpRequest) (context.Context, context.CancelFunc) {
+func brokerDeadline(ctx context.Context, req model.HttpRequest) (context.Context, context.CancelFunc) {
 	if req.TimeoutMs > 0 {
 		return context.WithTimeout(ctx, time.Duration(req.TimeoutMs)*time.Millisecond)
 	}
-	return context.WithTimeout(ctx, natsNoTimeout)
+	return context.WithTimeout(ctx, brokerNoTimeout)
 }
 
 func natsNoListener(subject string) error {
@@ -480,7 +480,7 @@ func natsRequest(ctx context.Context, req model.HttpRequest, resp *model.HttpRes
 		return err
 	}
 	defer session.close()
-	waitCtx, cancel := natsReplyDeadline(session.ctx, req)
+	waitCtx, cancel := brokerDeadline(session.ctx, req)
 	defer cancel()
 	sent := time.Now()
 	reply, err := session.RequestMsgWithContext(waitCtx, msg)
@@ -549,8 +549,7 @@ func natsRequestAll(ctx context.Context, req model.HttpRequest, resp *model.Http
 	if _, err := session.ChanSubscribe(msg.Reply, incoming); err != nil {
 		return session.explain(ctx, err)
 	}
-	collector := newNatsCollector(ctx, nil)
-	collector.decoder = replies
+	collector := newNatsCollector(ctx, nil, replies)
 	if err := session.PublishMsg(msg); err != nil {
 		return session.explain(ctx, err)
 	}
@@ -569,7 +568,7 @@ func natsRequestAll(ctx context.Context, req model.HttpRequest, resp *model.Http
 			if len(reply.Data) == 0 && reply.Header.Get("Status") == "503" {
 				return natsNoListener(msg.Subject)
 			}
-			if err := collector.add(natsMessageView(reply.Subject, reply.Reply, reply.Header, reply.Data)); err != nil {
+			if _, err := collector.add(natsMessageView(reply.Subject, reply.Reply, reply.Header, reply.Data)); err != nil {
 				resp.Body, resp.Size = collector.body()
 				return err
 			}
@@ -588,7 +587,7 @@ func natsPublish(ctx context.Context, req model.HttpRequest, resp *model.HttpRes
 		return err
 	}
 	defer session.close()
-	waitCtx, cancel := natsReplyDeadline(session.ctx, req)
+	waitCtx, cancel := brokerDeadline(session.ctx, req)
 	defer cancel()
 	receipt := natsReceipt{Subject: msg.Subject, Size: len(msg.Data)}
 	resp.StatusCode, resp.Status = http.StatusOK, "Sent"

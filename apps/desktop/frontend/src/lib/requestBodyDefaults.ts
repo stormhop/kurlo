@@ -31,6 +31,7 @@ export const REQUEST_BODY_DEFAULTS: Record<RequestType, BodyDefaults> = {
   kafka: { bodyType: 'text', rawBodyType: 'text', bodyContent: '' },
   mqtt: { bodyType: 'text', rawBodyType: 'text', bodyContent: '' },
   nats: { bodyType: 'text', rawBodyType: 'text', bodyContent: '' },
+  amqp: { bodyType: 'text', rawBodyType: 'text', bodyContent: '' },
   grpc: { bodyType: 'json', rawBodyType: 'json', bodyContent: '' },
   mcp: { bodyType: 'none', rawBodyType: 'json', bodyContent: '' },
   ai: { bodyType: 'none', rawBodyType: 'json', bodyContent: '' },
@@ -49,7 +50,7 @@ export function requestBodyDefaultsFor(type: RequestType): BodyDefaults & {
   };
 }
 
-const NEW_MESSAGE_TYPES: RequestType[] = ['ws', 'socketio', 'mqtt', 'kafka', 'nats'];
+const NEW_MESSAGE_TYPES: RequestType[] = ['ws', 'socketio', 'mqtt', 'kafka', 'nats', 'amqp'];
 
 export function newRequestBodyDefaultsFor(type: RequestType): ReturnType<typeof requestBodyDefaultsFor> {
   const defaults = requestBodyDefaultsFor(type);

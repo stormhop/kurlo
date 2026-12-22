@@ -68,6 +68,15 @@ Reading a stream does not acknowledge or remove messages, and other consumers ke
 
 A **Queue group** makes Kurlo a member of that group, so it takes some of the messages away from your services. Leave it empty to only watch.
 
+### Wait for one message
+
+On a shared broker, set **Stop after** to **Matching message** to pick your message out of other traffic:
+
+1. In **Field**, enter where to look: a field of the JSON value such as `value.orderId`, `subject`, or a header such as `headers.trace`. Leave it empty to search the whole message.
+2. In **Equals**, enter the value, usually a variable such as `{{orderId}}` that an earlier request saved.
+
+Kurlo skips other messages, keeps only the first match and stops. If none arrives within **Request timeout**, the request fails and says how many others it read, so you need no test for that. Live subjects show only messages published after the request starts. To find an earlier one, read a JetStream stream and set **Start from**.
+
 ## Sign in
 
 In **Auth**, choose a username and password, a token, an **NKey** or a **Credentials file**. An NKey seed signs the server's challenge and is never sent. For a credentials file, choose the `.creds` file, or enter a secret variable that holds its contents, which suits CI.
@@ -99,7 +108,7 @@ Save the request to run it in the Collection Runner or with [`kurlo run`](/docs/
 - **64-bit integers** in Protobuf messages are shown as strings, as in the standard Protobuf JSON format.
 - **Contexts** are read from `~/.config/nats/context`, or from `$XDG_CONFIG_HOME/nats/context`. Credentials kept in `nsc` or 1Password are not read.
 - **Proxy.** NATS uses a proxy set in Kurlo, not the system proxy.
-- **Run size.** A run holds up to 10,000 messages and 16 MiB.
+- **Run size.** A run holds up to 10,000 messages and 16 MiB. The details show the first 256 KB of a larger message; **Copy** takes all of it.
 - **Not supported:** key-value and object stores, managing streams and consumers, and acknowledging messages.
 
 ## See also

@@ -2,10 +2,10 @@ import type { RequestTab, RequestType, SavedRequest } from './types/models';
 import type { RequestSection } from './stores/requestFiles.svelte';
 import { requestTabIds } from './requestEditorTabs';
 
-const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'kafka', 'mqtt', 'nats', 'grpc', 'mcp', 'ai'];
+const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'kafka', 'mqtt', 'nats', 'amqp', 'grpc', 'mcp', 'ai'];
 
-function formTabs(protocol: RequestType, method = 'GET', mcpStdio = false): RequestTab[] {
-  return requestTabIds({ requestType: protocol, method, consuming: false, mcpStdio }).filter((tab): tab is RequestTab => tab !== 'file');
+function formTabs(protocol: RequestType, method = 'GET', mcpStdio = false, consuming = false): RequestTab[] {
+  return requestTabIds({ requestType: protocol, method, consuming, mcpStdio }).filter((tab): tab is RequestTab => tab !== 'file');
 }
 
 const sections = new Set<string>(['file', ...REQUEST_TYPES.flatMap(type => formTabs(type)), ...formTabs('mcp', 'POST', true)]);
@@ -64,8 +64,9 @@ export function resolveFormRequestTab(
   preferred?: RequestSection,
   legacy?: RequestTab,
   mcpStdio = false,
+  consuming = false,
 ): RequestTab {
-  const tabs = formTabs(protocol, method?.toUpperCase() === 'SSE' ? 'SSE' : 'GET', mcpStdio);
+  const tabs = formTabs(protocol, method?.toUpperCase() === 'SSE' ? 'SSE' : 'GET', mcpStdio, consuming);
   if (preferred && preferred !== 'file' && tabs.includes(preferred)) return preferred;
   if (legacy && tabs.includes(legacy)) return legacy;
   return protocol === 'graphql' ? 'query' : protocol === 'http' ? 'params' : 'body';

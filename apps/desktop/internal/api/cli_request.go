@@ -162,6 +162,7 @@ type cliExample struct {
 type cliSavedRequest struct {
 	Kafka                  *model.KafkaRequest `json:"kafka,omitempty"`
 	Nats                   *model.NatsRequest  `json:"nats,omitempty"`
+	Amqp                   *model.AmqpRequest  `json:"amqp,omitempty"`
 	Mqtt                   *model.MqttRequest  `json:"mqtt,omitempty"`
 	CollectionVariables    map[string]string   `json:"-"`
 	CollectionSecretValues []string            `json:"-"`
@@ -304,7 +305,7 @@ func enabledRowValues(rows []cliKV) map[string]string {
 
 func cliRunnable(req cliSavedRequest) bool {
 	switch strings.ToLower(strings.TrimSpace(req.RequestType)) {
-	case "", "http", "graphql", "kafka", "nats":
+	case "", "http", "graphql", "kafka", "nats", "amqp":
 		if isGraphQLRequest(req) && graphqlOperationKind(req.BodyContent) == "subscription" {
 			return false
 		}
@@ -396,6 +397,14 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		}
 		method = "NATS"
 	}
+	var rabbit *model.AmqpRequest
+	if req.RequestType == "amqp" {
+		rabbit = req.Amqp
+		if rabbit == nil {
+			rabbit = &model.AmqpRequest{}
+		}
+		method = "AMQP"
+	}
 	var registry *model.SchemaRegistry
 	if s := req.Settings; kafka != nil && strings.TrimSpace(s.SchemaRegistryURL) != "" {
 		registry = &model.SchemaRegistry{URL: s.SchemaRegistryURL, Auth: s.SchemaRegistryAuth, User: s.SchemaRegistryUser, Password: s.SchemaRegistryPassword}
@@ -403,6 +412,7 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 	return model.HttpRequest{
 		Kafka: kafka,
 		Nats:  broker,
+		Amqp:  rabbit,
 
 		SchemaRegistry: registry,
 

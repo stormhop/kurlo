@@ -510,6 +510,10 @@ export function InspectAPISpecRepo(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3, arg4);
 }
 
+export function InspectAmqp(arg1) {
+  return window['go']['api']['App']['InspectAmqp'](arg1);
+}
+
 export function InspectNats(arg1) {
   return window['go']['api']['App']['InspectNats'](arg1);
 }

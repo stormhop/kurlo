@@ -43,7 +43,7 @@ export const requestHeadersFeature = {
   },
 
   headerValidationErrorForRequest(this: RequestHeadersHost, req: SavedRequest, envValues = this.activeEnvironmentValues(), iterationData?: Record<string, string>) {
-    if (req.requestType === 'kafka' || req.requestType === 'mqtt' || req.requestType === 'nats') return '';
+    if (req.requestType === 'kafka' || req.requestType === 'mqtt' || req.requestType === 'nats' || req.requestType === 'amqp') return '';
     const request = this.requestWithCollectionDefaults(req);
     const values = this.environmentValuesForRequest(request, envValues, undefined, iterationData);
     const rows = this.resolveRows(request.headers, values);
@@ -59,7 +59,7 @@ export const requestHeadersFeature = {
   },
 
   buildAutoRequestHeaders(this: RequestHeadersHost): PreviewHeader[] {
-    if (this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats') return [];
+    if (this.requestType === 'kafka' || this.requestType === 'mqtt' || this.requestType === 'nats' || this.requestType === 'amqp') return [];
     const request = this.requestWithCollectionDefaults(this.snapshotActiveRequest());
     const requestType = this.normalizeRequestTypeValue(request.requestType, request.url);
     const auth = request.auth;

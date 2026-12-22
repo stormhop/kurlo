@@ -74,11 +74,34 @@ function utf8Length(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
+function brokerMessages(response: HttpResponse): unknown[] | null {
+  if (!response.natsMessages && !response.amqpMessages && response.connection?.protocol !== 'Kafka') return null;
+  try {
+    const parsed = JSON.parse(response.body);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function wholeMessagesPayload(snapshot: HttpResponse, messages: unknown[], maxBytes: number): string {
+  let size = utf8Length(JSON.stringify({ ...snapshot, body: '[]' }));
+  let count = 0;
+  while (count < messages.length) {
+    size += utf8Length(JSON.stringify(JSON.stringify(messages[count]))) - 1;
+    if (size > maxBytes) break;
+    count += 1;
+  }
+  return JSON.stringify({ ...snapshot, body: JSON.stringify(messages.slice(0, count)) });
+}
+
 export function historyResponsePayload(response: HttpResponse, maxBytes = HISTORY_RESPONSE_MAX_BYTES): { payload: string; truncated: boolean } {
   const snapshot = historyResponseSnapshot(response);
   let payload = JSON.stringify(snapshot);
   let size = utf8Length(payload);
   if (size <= maxBytes) return { payload, truncated: Boolean(response.bodyPaged) };
+  const messages = brokerMessages(snapshot);
+  if (messages) return { payload: wholeMessagesPayload(snapshot, messages, maxBytes), truncated: true };
   let body = snapshot.body ?? '';
   for (let attempt = 0; attempt < 8 && size > maxBytes && body; attempt += 1) {
     body = body.slice(0, Math.floor(body.length * (maxBytes / size) * 0.97));

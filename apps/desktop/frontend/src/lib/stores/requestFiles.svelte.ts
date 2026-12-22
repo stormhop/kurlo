@@ -1,5 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { getRequestFileYAML, saveRequestFileYAML } from '../backend';
+import { requestConsumes } from '../requestEditorTabs';
 import { resolveFormRequestTab, saveRequestSectionPreference } from '../requestTabPreferences';
 import { readRequestFileBar } from '../requestFileBar';
 import { normalizeRequestType } from '../normalizers';
@@ -51,7 +52,7 @@ export class RequestFiles {
       if (this.active && !await this.review([id])) return;
       if (selection !== this.selection || host.activeRequestId !== id || this.root !== root) return;
       this.entries.delete(id);
-      host.requestTab = resolveFormRequestTab(host.requestType, host.method, section, undefined, host.requestType === 'mcp' && host.mcpTransport === 'stdio');
+      host.requestTab = resolveFormRequestTab(host.requestType, host.method, section, undefined, host.requestType === 'mcp' && host.mcpTransport === 'stdio', requestConsumes(host));
       this.rememberSection(id, host.requestTab);
       return;
     }

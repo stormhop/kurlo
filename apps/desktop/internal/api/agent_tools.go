@@ -79,6 +79,20 @@ func agentRequestMethod(req cliSavedRequest) string {
 	if mcpRequestType(req) == "grpc" {
 		return "GRPC"
 	}
+	switch mcpRequestType(req) {
+	case "kafka":
+		if req.Kafka == nil || req.Kafka.Mode != "consume" {
+			return "KAFKA"
+		}
+	case "nats":
+		if n := req.Nats; n == nil || n.Mode != "subscribe" || (n.Source != "stream" && strings.TrimSpace(n.QueueGroup) != "") {
+			return "NATS"
+		}
+	case "amqp":
+		if a := req.Amqp; a == nil || a.Mode != "consume" || a.Source == "queue" {
+			return "RABBITMQ"
+		}
+	}
 	method := strings.ToUpper(strings.TrimSpace(req.Method))
 	if method == "" {
 		return http.MethodGet
