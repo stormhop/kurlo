@@ -135,29 +135,31 @@ type HttpRequest struct {
 
 	SchemaRegistry *SchemaRegistry `json:"schemaRegistry,omitempty"`
 
-	RequestID        string      `json:"requestId"`
-	WorkspaceID      string      `json:"workspaceId"`
-	Method           string      `json:"method"`
-	URL              string      `json:"url"`
-	Params           []KeyValue  `json:"params"`
-	PathParams       []KeyValue  `json:"pathParams"`
-	Headers          []KeyValue  `json:"headers"`
-	Auth             AuthConfig  `json:"auth"`
-	BodyType         string      `json:"bodyType"`
-	Body             string      `json:"body"`
-	BodyFilePath     string      `json:"bodyFilePath"`
-	FileRoot         string      `json:"-"`
-	FormData         []KeyValue  `json:"formData"`
-	PreRequestScript string      `json:"preRequestScript"`
-	TestScript       string      `json:"testScript"`
-	Assertions       []Assertion `json:"assertions,omitempty"`
-	FollowRedirects  bool        `json:"followRedirects"`
-	TimeoutMs        int         `json:"timeoutMs"`
-	Name             string      `json:"name"`
-	ScriptTimeoutMs  int         `json:"scriptTimeoutMs"`
-	AllowSendRequest bool        `json:"allowSendRequest"`
-	Iteration        int         `json:"iteration,omitempty"`
-	IterationCount   int         `json:"iterationCount,omitempty"`
+	RequestID        string          `json:"requestId"`
+	WorkspaceID      string          `json:"workspaceId"`
+	Method           string          `json:"method"`
+	URL              string          `json:"url"`
+	Params           []KeyValue      `json:"params"`
+	PathParams       []KeyValue      `json:"pathParams"`
+	Headers          []KeyValue      `json:"headers"`
+	Auth             AuthConfig      `json:"auth"`
+	BodyType         string          `json:"bodyType"`
+	Body             string          `json:"body"`
+	BodyFilePath     string          `json:"bodyFilePath"`
+	FileRoot         string          `json:"-"`
+	FormData         []KeyValue      `json:"formData"`
+	PreRequestScript string          `json:"preRequestScript"`
+	TestScript       string          `json:"testScript"`
+	Assertions       []Assertion     `json:"assertions,omitempty"`
+	FollowRedirects  bool            `json:"followRedirects"`
+	TimeoutMs        int             `json:"timeoutMs"`
+	Name             string          `json:"name"`
+	ScriptTimeoutMs  int             `json:"scriptTimeoutMs"`
+	AllowSendRequest bool            `json:"allowSendRequest"`
+	CollectionID     string          `json:"collectionId,omitempty"`
+	LinkedRequests   []LinkedRequest `json:"linkedRequests,omitempty"`
+	Iteration        int             `json:"iteration,omitempty"`
+	IterationCount   int             `json:"iterationCount,omitempty"`
 
 	HTTPVersion                  string            `json:"httpVersion"`
 	EnableSSLVerification        bool              `json:"enableSSLVerification"`
@@ -167,6 +169,8 @@ type HttpRequest struct {
 	EncodeURLAutomatically       bool              `json:"encodeUrlAutomatically"`
 	DisableCookieJar             bool              `json:"disableCookieJar"`
 	MaxRedirects                 int               `json:"maxRedirects"`
+	CompressRequestBody          bool              `json:"compressRequestBody,omitempty"`
+	HostOverrides                string            `json:"hostOverrides,omitempty"`
 	SecretEnvironmentKeys        []string          `json:"secretEnvironmentKeys"`
 	SecretEnvironmentValues      []string          `json:"secretEnvironmentValues"`
 	CollectionVariables          map[string]string `json:"collectionVariables"`
@@ -218,6 +222,13 @@ type HttpRequest struct {
 	McpRequestID string     `json:"mcpRequestId,omitempty"`
 	McpCommand   string     `json:"mcpCommand,omitempty"`
 	McpEnv       []KeyValue `json:"mcpEnv,omitempty"`
+}
+
+type LinkedRequest struct {
+	ID         string      `json:"id"`
+	Collection string      `json:"collection"`
+	Path       string      `json:"path"`
+	Request    HttpRequest `json:"request"`
 }
 
 type GraphQLPayload struct {

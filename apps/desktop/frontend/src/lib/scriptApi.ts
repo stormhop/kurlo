@@ -54,6 +54,7 @@ cookies.method('names', '', 'string[]', '');
 const execution = group('pm.execution');
 execution.method('skipRequest', '', 'void', '');
 execution.method('setNextRequest', 'nameOrId', 'void', '"Login"');
+execution.method('runRequest', 'nameOrId, options?', 'Response | null', '"Login", { variables: { user: "demo" } }', 'sentResponse');
 const info = group('pm.info');
 info.property('requestName', 'string', 'if (pm.info.requestName === "Login") pm.log("Signing in")');
 info.property('eventName', '"prerequest" | "test"');

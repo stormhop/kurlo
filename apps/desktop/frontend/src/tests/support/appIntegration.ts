@@ -268,6 +268,7 @@ class TestApp {
   workspaceDiagnostics = [];
   requestSettings: RequestSettings = { ...DEFAULT_REQUEST_SETTINGS };
   requestSettingsOverrides: RequestSettingsOverrides = {};
+  promptAnswers: Record<string, string> = {};
   requestType: RequestType = 'http';
   requestName = '';
   requestNameAuto = true;

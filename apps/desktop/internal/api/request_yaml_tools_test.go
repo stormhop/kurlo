@@ -19,7 +19,8 @@ func TestRequestDraftSchemaIssues(t *testing.T) {
 		{"settingsOverrides", "    followRedirects: 1", "true or false", 5},
 		{"settings", "    timeoutMs: -1", "timeoutMs", 5},
 		{"assertions", "    - enabled: 'true'", "assertions.0.enabled", 5},
-		{"method", "    NONE", "request.method", 5},
+		{"method", "    NOT A METHOD", "request.method", 5},
+		{"method", "    PURGE", "", 0},
 		{"settings", "    allowSendRequest: false", "", 0},
 		{"x-extra", "    enabled: anything", "", 0},
 	} {

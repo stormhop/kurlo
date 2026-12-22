@@ -41,6 +41,8 @@ type PreferencesHost = {
   timeoutMs: number;
   scriptTimeoutMs: number;
   allowSendRequest: boolean;
+  compressRequestBody: boolean;
+  hostOverrides: string;
   proxyUrl: string;
   clientCertPath: string;
   clientKeyPath: string;
@@ -251,6 +253,8 @@ export const preferencesFeature = {
       timeoutMs: this.timeoutMs,
       scriptTimeoutMs: this.scriptTimeoutMs,
       allowSendRequest: this.allowSendRequest,
+      compressRequestBody: this.compressRequestBody,
+      hostOverrides: this.hostOverrides,
       proxyUrl: this.proxyUrl,
       clientCertPath: this.clientCertPath,
       clientKeyPath: this.clientKeyPath,
@@ -295,6 +299,8 @@ export const preferencesFeature = {
     this.timeoutMs = settings.timeoutMs ?? DEFAULT_REQUEST_SETTINGS.timeoutMs;
     this.scriptTimeoutMs = settings.scriptTimeoutMs ?? DEFAULT_REQUEST_SETTINGS.scriptTimeoutMs;
     this.allowSendRequest = settings.allowSendRequest ?? DEFAULT_REQUEST_SETTINGS.allowSendRequest;
+    this.compressRequestBody = settings.compressRequestBody ?? DEFAULT_REQUEST_SETTINGS.compressRequestBody;
+    this.hostOverrides = settings.hostOverrides ?? DEFAULT_REQUEST_SETTINGS.hostOverrides;
     this.proxyUrl = settings.proxyUrl ?? DEFAULT_REQUEST_SETTINGS.proxyUrl;
     this.clientCertPath = settings.clientCertPath ?? DEFAULT_REQUEST_SETTINGS.clientCertPath;
     this.clientKeyPath = settings.clientKeyPath ?? DEFAULT_REQUEST_SETTINGS.clientKeyPath;

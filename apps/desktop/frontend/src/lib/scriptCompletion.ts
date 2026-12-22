@@ -88,16 +88,18 @@ function escaped(value: string, quote: string) {
   return text.replaceAll('`', '\\`').replaceAll('${', '\\${');
 }
 
-function isNextRequestArgument(state: EditorState, literal: SyntaxNode) {
+function requestArgumentCall(state: EditorState, literal: SyntaxNode): '' | 'setNextRequest' | 'runRequest' {
   const parent = literal.parent;
-  if (parent?.name !== 'ArgList' || literal.prevSibling?.name !== '(') return false;
+  if (parent?.name !== 'ArgList' || literal.prevSibling?.name !== '(') return '';
   const callee = parent.parent?.firstChild ?? null;
-  if (!callee) return false;
-  if (expressionPath(state, callee) === 'pm.execution.setNextRequest') return true;
-  return /^postman\s*\.\s*setNextRequest$/.test(state.sliceDoc(callee.from, callee.to));
+  if (!callee) return '';
+  const path = expressionPath(state, callee);
+  if (path === 'pm.execution.runRequest') return 'runRequest';
+  if (path === 'pm.execution.setNextRequest') return 'setNextRequest';
+  return /^postman\s*\.\s*setNextRequest$/.test(state.sliceDoc(callee.from, callee.to)) ? 'setNextRequest' : '';
 }
 
-function nextRequestOptions(literal: SyntaxNode, from: number, to: number, needle: string, quote: string, closed: boolean, data: ScriptContext): CompletionResult | null {
+function requestOptions(call: 'setNextRequest' | 'runRequest', literal: SyntaxNode, from: number, to: number, needle: string, quote: string, closed: boolean, data: ScriptContext): CompletionResult | null {
   if (literal.name === 'TemplateString' && literal.getChild('Interpolation')) return null;
   const targets = data.requestTargets?.() ?? [];
   const counts = new Map<string, number>();
@@ -112,7 +114,7 @@ function nextRequestOptions(literal: SyntaxNode, from: number, to: number, needl
       label: target.name,
       type: 'text',
       detail: duplicate ? `${folder || 'collection root'} · ID` : folder || 'request',
-      info: () => hint('pm.execution.setNextRequest(nameOrId): void', `pm.execution.setNextRequest(${JSON.stringify(inserted)})`),
+      info: () => hint(call === 'runRequest' ? 'pm.execution.runRequest(nameOrId, options?): Response' : 'pm.execution.setNextRequest(nameOrId): void', `pm.execution.${call}(${JSON.stringify(inserted)})`),
       apply: escaped(inserted, quote) + (closed ? '' : quote),
     });
   }
@@ -128,7 +130,8 @@ function literalOptions(context: CompletionContext, literal: SyntaxNode, data: S
   if (pos > end) return null;
   const before = state.sliceDoc(literal.from + 1, pos);
   const template = /\{\{\s*([$\p{L}\p{N}_.:-]*)$/u.exec(before);
-  if (!template && isNextRequestArgument(state, literal)) return nextRequestOptions(literal, literal.from + 1, end, before.toLowerCase(), quote, closed, data);
+  const call = template ? '' : requestArgumentCall(state, literal);
+  if (call) return requestOptions(call, literal, literal.from + 1, end, before.toLowerCase(), quote, closed, data);
   const scope = template ? 'variables' : keyScope(state, literal);
   if (!scope || (literal.name === 'TemplateString' && literal.getChild('Interpolation') && !template)) return null;
   const from = template ? pos - template[1].length : literal.from + 1;

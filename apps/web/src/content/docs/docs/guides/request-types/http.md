@@ -14,7 +14,7 @@ HTTP is the default request type and the one to use for REST APIs. It sends a re
 5. For `POST`, `PUT` and `PATCH`, open **Body** and choose the body type.
 6. Press **Send**, or `Cmd/Ctrl Enter`.
 
-The method menu lists `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` and `SSE` at the top and the other protocols below. Use `SSE` only for an endpoint that keeps an [event stream](/docs/guides/request-types/sse/) open.
+The method menu lists `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, `QUERY` and `SSE` at the top and the other protocols below. For any other method, such as `PURGE` or `PROPFIND`, type it in the field under the list and press `Enter`. Use `SSE` only for an endpoint that keeps an [event stream](/docs/guides/request-types/sse/) open.
 
 Body types are JSON, text, XML, HTML, form data, URL-encoded, a GraphQL-shaped body and a binary file. Every request also has scripts, notes and [per-request settings](/docs/guides/request-settings/). To copy the request as cURL or client code, open [Code snippets](/docs/guides/code-generation/).
 

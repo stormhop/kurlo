@@ -266,7 +266,12 @@ func TestSchemaEnumsMatchTheAppTypes(t *testing.T) {
 	enum := func(definition, property string) []string {
 		node := nestedMap(nestedMap(nestedMap(schema, "definitions"), definition), "properties")
 		var values []string
-		for _, value := range nestedMap(node, property)["enum"].([]any) {
+		choices, _ := nestedMap(node, property)["enum"].([]any)
+		for _, option := range mapSlice(nestedMap(node, property)["anyOf"]) {
+			listed, _ := option["enum"].([]any)
+			choices = append(choices, listed...)
+		}
+		for _, value := range choices {
 			values = append(values, value.(string))
 		}
 		sort.Strings(values)

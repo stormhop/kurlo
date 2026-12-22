@@ -4,7 +4,7 @@ import type { LoadTest } from '../wire';
 export type { CookieJarEntry, KeyValue, ResponseTimings, ScriptResult };
 
 export type RequestType = 'kafka' | 'mqtt' | 'nats' | 'amqp' | 'http' | 'graphql' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
-export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'SSE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'QUERY' | 'SSE' | (string & {});
 
 export type SSEStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'error';
 export type WebSocketStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'error';
@@ -262,6 +262,7 @@ export type RequestSettings = {
   followOriginalMethod: boolean; followAuthorizationHeader: boolean; removeRefererHeader: boolean;
   encodeUrlAutomatically: boolean; disableCookieJar: boolean; maxRedirects: number; timeoutMs: number;
   scriptTimeoutMs: number; allowSendRequest: boolean;
+  compressRequestBody: boolean; hostOverrides: string;
   proxyUrl: string; clientCertPath: string; clientKeyPath: string; clientKeyPassword: string;
   browserEmulation: boolean; browserOrigin: string; browserWithCredentials: boolean;
   browserEnforceCORS: boolean; browserEnforceCSP: boolean; browserCSP: string;

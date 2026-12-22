@@ -778,6 +778,10 @@ export function ReadResponseBodyPage(arg1, arg2, arg3) {
   return window['go']['api']['App']['ReadResponseBodyPage'](arg1, arg2, arg3);
 }
 
+export function ReadResponseBytes(arg1, arg2, arg3) {
+  return window['go']['api']['App']['ReadResponseBytes'](arg1, arg2, arg3);
+}
+
 export function ReadTextFile(arg1) {
   return window['go']['api']['App']['ReadTextFile'](arg1);
 }

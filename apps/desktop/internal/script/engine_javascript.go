@@ -594,6 +594,23 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 		}
 	}
 
+	if ctx.RunSaved != nil {
+		host["runRequest"] = func(name string, variables map[string]string) goja.Value {
+			resp := ctx.RunSaved(SavedRun{Name: name, Variables: variables, Deadline: deadline, ScriptTimeout: timeout})
+			return vm.ToValue(map[string]any{
+				"code":         resp.StatusCode,
+				"status":       resp.Status,
+				"body":         resp.Body,
+				"responseTime": resp.DurationMs,
+				"size":         resp.Size,
+				"headers":      resp.Headers,
+				"error":        resp.Error,
+				"skipped":      resp.Skipped,
+				"notes":        resp.Notes,
+			})
+		}
+	}
+
 	if hasResponse && ctx.Response != nil {
 		resp := ctx.Response
 		host["resCode"] = func() int { return resp.StatusCode }
@@ -845,6 +862,28 @@ var __kurloAPI = (function (host) {
     uuid: function () { return host.cryptoUUID(); }
   };
 
+  function runRequest(name, options) {
+    if (!host.canSend) throw new Error('pm.execution.runRequest is disabled — turn on "Allow pm.sendRequest" in the Settings tab of this request, or pass --allow-send-request to kurlo run');
+    if (!host.runRequest) throw new Error('pm.execution.runRequest is not available in this script');
+    if (name === null || name === undefined || String(name).trim() === '') throw new Error('pm.execution.runRequest requires the name or id of a saved request');
+    var variables = {}, given = options && options.variables ? options.variables : {};
+    for (var key in given) variables[key] = valStr(given[key]);
+    var label = 'pm.execution.runRequest "' + name + '"';
+    var raw = host.runRequest(String(name), variables);
+    if (raw.error) {
+      host.log('[error] ' + label + ' failed: ' + raw.error);
+      throw new Error(raw.error);
+    }
+    var notes = raw.notes || [];
+    for (var i = 0; i < notes.length; i++) host.log('[warn] ' + label + ': ' + notes[i]);
+    if (raw.skipped) {
+      host.log('[request] ' + label + ' skipped by its own script');
+      return null;
+    }
+    host.log((raw.code >= 400 ? '[warn] ' : '[request] ') + label + ' → ' + (raw.status || String(raw.code)) + ' · ' + raw.responseTime + ' ms');
+    return wrapSentResponse(raw);
+  }
+
   function setNextRequest(next) { host.setNextRequest(next === null || next === undefined ? '' : String(next)); }
 
   var pm = {
@@ -873,7 +912,8 @@ var __kurloAPI = (function (host) {
     },
     execution: {
       skipRequest: function () { host.skipRequest(); },
-      setNextRequest: setNextRequest
+      setNextRequest: setNextRequest,
+      runRequest: runRequest
     },
     iterationData: { get: function (k) { return host.iterGet(String(k)); } },
     request: {

@@ -56,6 +56,11 @@
   overflow-wrap: anywhere;
 }
 
+.dialog-fields {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
 .dialog-toggle {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -133,6 +138,10 @@
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   padding: 0 var(--space-2);
+}
+
+.dialog-method-item.custom {
+  flex: 0 0 auto;
 }
 
 .dialog-method-picker .dialog-method-item:not([aria-checked="true"]):not(:hover) {

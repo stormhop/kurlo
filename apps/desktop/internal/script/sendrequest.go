@@ -19,4 +19,15 @@ type SendResponse struct {
 	DurationMs int64
 	Size       int64
 	Error      string
+	Skipped    bool
+	Notes      []string
 }
+
+type SavedRun struct {
+	Name          string
+	Variables     map[string]string
+	Deadline      time.Time
+	ScriptTimeout time.Duration
+}
+
+type RunSavedFunc func(SavedRun) SendResponse

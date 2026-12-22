@@ -16,6 +16,7 @@ Paste a curl command directly into the URL bar of a new request. Kurlo parses:
 - Query parameters (`--url-query`)
 - Auth: Basic (`-u`), Digest (`--digest -u`), NTLM (`--ntlm -u`), Bearer (`--oauth2-bearer`) and AWS Signature v4 (`--aws-sigv4`)
 - Multipart fields (`-F`)
+- Another address for a host (`--resolve`, `--connect-to`), saved as [host overrides](/docs/guides/request-settings/http-transport/#connect-to-another-address)
 
 Combined short flags such as `-sSL` or `-sSLo out.json` are read the way curl reads them. URL-only curl commands work too — `curl https://api.example.com/users` becomes a GET request.
 

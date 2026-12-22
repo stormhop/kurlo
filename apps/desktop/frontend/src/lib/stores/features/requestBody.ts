@@ -58,6 +58,7 @@ type RequestBodyHost = {
   enableSSLVerification: boolean;
   timeoutMs: number;
   proxyUrl: string;
+  hostOverrides: string;
   openFormTypeMenuId: number | null;
   rawBodyType: RawBodyType;
   reqHeaders: KVRow[];
@@ -348,6 +349,7 @@ export const requestBodyFeature = {
     if (parsed.insecure) { this.enableSSLVerification = false; this.markRequestSettingOverride('enableSSLVerification'); }
     if (parsed.timeoutMs !== undefined) { this.timeoutMs = parsed.timeoutMs; this.markRequestSettingOverride('timeoutMs'); }
     if (parsed.proxyUrl) { this.proxyUrl = parsed.proxyUrl; this.markRequestSettingOverride('proxyUrl'); }
+    if (parsed.hostOverrides) { this.hostOverrides = parsed.hostOverrides; this.markRequestSettingOverride('hostOverrides'); }
     this.requestTab = parsed.bodyType || parsed.formData?.length ? 'body' : parsed.headers?.length ? 'headers' : 'params';
   },
 

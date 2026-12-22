@@ -1017,6 +1017,24 @@ export namespace api {
 	        this.error = source["error"];
 	    }
 	}
+	export class ResponseBytesResult {
+	    data: string;
+	    offset: number;
+	    totalBytes: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ResponseBytesResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.data = source["data"];
+	        this.offset = source["offset"];
+	        this.totalBytes = source["totalBytes"];
+	        this.error = source["error"];
+	    }
+	}
 	export class RunnerSecretCheck {
 	    requestId: string;
 	    http?: model.HttpRequest;
@@ -3359,6 +3377,42 @@ export namespace model {
 	        this.operationName = source["operationName"];
 	    }
 	}
+	export class LinkedRequest {
+	    id: string;
+	    collection: string;
+	    path: string;
+	    request: HttpRequest;
+	
+	    static createFrom(source: any = {}) {
+	        return new LinkedRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.collection = source["collection"];
+	        this.path = source["path"];
+	        this.request = this.convertValues(source["request"], HttpRequest);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Assertion {
 	    enabled: boolean;
 	    target: string;
@@ -3972,6 +4026,8 @@ export namespace model {
 	    name: string;
 	    scriptTimeoutMs: number;
 	    allowSendRequest: boolean;
+	    collectionId?: string;
+	    linkedRequests?: LinkedRequest[];
 	    iteration?: number;
 	    iterationCount?: number;
 	    httpVersion: string;
@@ -3982,6 +4038,8 @@ export namespace model {
 	    encodeUrlAutomatically: boolean;
 	    disableCookieJar: boolean;
 	    maxRedirects: number;
+	    compressRequestBody?: boolean;
+	    hostOverrides?: string;
 	    secretEnvironmentKeys: string[];
 	    secretEnvironmentValues: string[];
 	    collectionVariables: Record<string, string>;
@@ -4066,6 +4124,8 @@ export namespace model {
 	        this.name = source["name"];
 	        this.scriptTimeoutMs = source["scriptTimeoutMs"];
 	        this.allowSendRequest = source["allowSendRequest"];
+	        this.collectionId = source["collectionId"];
+	        this.linkedRequests = this.convertValues(source["linkedRequests"], LinkedRequest);
 	        this.iteration = source["iteration"];
 	        this.iterationCount = source["iterationCount"];
 	        this.httpVersion = source["httpVersion"];
@@ -4076,6 +4136,8 @@ export namespace model {
 	        this.encodeUrlAutomatically = source["encodeUrlAutomatically"];
 	        this.disableCookieJar = source["disableCookieJar"];
 	        this.maxRedirects = source["maxRedirects"];
+	        this.compressRequestBody = source["compressRequestBody"];
+	        this.hostOverrides = source["hostOverrides"];
 	        this.secretEnvironmentKeys = source["secretEnvironmentKeys"];
 	        this.secretEnvironmentValues = source["secretEnvironmentValues"];
 	        this.collectionVariables = source["collectionVariables"];

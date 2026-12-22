@@ -1252,8 +1252,12 @@ func (s *mcpServer) prepareRun(ws mcpWorkspace, envName string, overrides map[st
 	globals, globalSecrets := mcpGlobalValues(s.opts.workspace, s.opts.loadAppSecrets)
 	linked := s.linkedSecrets(workspaceID)
 	linked.globals = globals
+	options := s.runOptions()
 	for _, target := range targets {
 		linked.onlyFor(&target)
+		for _, called := range linkedCLIRequests(target, options) {
+			linked.onlyFor(&called)
+		}
 	}
 	linked.filtered = true
 	envOverrides := map[string]string{}
@@ -1325,6 +1329,13 @@ func (s *mcpServer) runOptions() cliOptions {
 		insecure:         s.opts.insecure,
 		allowSendRequest: s.opts.allowSendRequest,
 		iterationCount:   1,
+		saved: sync.OnceValue(func() savedRequestSource {
+			ws, err := s.loadWorkspace()
+			if err != nil {
+				return savedRequestSource{}
+			}
+			return savedRequestSource{requests: ws.requests, withDefaults: ws.withDefaults}
+		}),
 	}
 }
 

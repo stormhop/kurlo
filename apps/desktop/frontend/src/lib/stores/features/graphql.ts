@@ -155,6 +155,7 @@ export const graphqlFeature = {
       encodeUrlAutomatically: effectiveSettings.encodeUrlAutomatically,
       disableCookieJar: effectiveSettings.disableCookieJar,
       maxRedirects: effectiveSettings.maxRedirects,
+      hostOverrides: this.resolveTemplate(effectiveSettings.hostOverrides ?? '', this.environmentValuesForRequest(this.snapshotActiveRequest())),
       ...this.resolveProxyFields(effectiveSettings.proxyUrl ?? ''),
       browserEmulation: effectiveSettings.browserEmulation,
       browserOrigin: effectiveSettings.browserOrigin,

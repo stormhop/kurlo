@@ -2,6 +2,7 @@
   import type { VariableSuggestion } from '../variables';
   import { VAULT_TEMPLATE_PREFIX, matchVariableSuggestions, templateVariableKey, variableDisplayValue } from '../variables';
   import { isDynamicVariableName } from '../dynamicVariables';
+  import { parsePromptVariable } from '../promptVariables';
   import VariableHoverCard from './VariableHoverCard.svelte';
   import { escapeHtml } from '../utils';
   import type { InputGhost } from '../ghostText';
@@ -85,7 +86,7 @@
     while ((m = VAR_RE.exec(value)) !== null) {
       result += escapeHtml(value.slice(last, m.index));
       const key = templateVariableKey(m[1]);
-      const known = knownKeySet.has(key) || isDynamicVariableName(key);
+      const known = knownKeySet.has(key) || isDynamicVariableName(key) || parsePromptVariable(key) !== null;
       result += `<mark class="${known ? 'var-token' : 'var-token var-token-err'}" data-var-key="${escapeHtml(key)}" data-var-index="${index}">${escapeHtml(m[0])}</mark>`;
       index += 1;
       last = m.index + m[0].length;

@@ -11,6 +11,7 @@ type SchemaNode = {
   $ref?: string;
   type?: string;
   enum?: (string | number | boolean)[];
+  anyOf?: SchemaNode[];
   description?: string;
   properties?: Record<string, SchemaNode>;
   additionalProperties?: SchemaNode | boolean;
@@ -44,7 +45,7 @@ const protocolPrefixes: { prefix: string; protocols: string[] }[] = [
   { prefix: 'ai', protocols: ['ai'] },
   { prefix: 'sio', protocols: ['socketio'] },
 ];
-const httpOnlySettings = ['httpVersion', 'followRedirects', 'followOriginalMethod', 'followAuthorizationHeader', 'removeRefererHeader', 'maxRedirects', 'sseDisableReconnect', 'sseReconnectIntervalMs'];
+const httpOnlySettings = ['httpVersion', 'followRedirects', 'followOriginalMethod', 'followAuthorizationHeader', 'removeRefererHeader', 'maxRedirects', 'compressRequestBody', 'sseDisableReconnect', 'sseReconnectIntervalMs'];
 const browserSettings = ['browserEmulation', 'browserOrigin', 'browserWithCredentials', 'browserEnforceCORS', 'browserEnforceCSP', 'browserCSP'];
 const requestSecretFields = new Set([
   'bearerToken', 'basicPass', 'apiKeyValue', 'oauth2Secret', 'oauth2Token', 'oauth2RefreshToken',
@@ -96,7 +97,7 @@ function allowedProperty(path: string[], name: string, siblings: ReadonlyMap<str
     if (protocol === 'graphql' || protocol === 'mcp' || protocol === 'ai') return !hasPrefix(name, ['ws', 'sio', 'grpc']) && !name.startsWith('sse');
     if (protocol === 'ws') return !hasPrefix(name, ['sio', 'grpc']) && !httpOnlySettings.includes(name);
     if (protocol === 'socketio') return !hasPrefix(name, ['grpc']) && !httpOnlySettings.includes(name);
-    if (protocol === 'grpc') return !hasPrefix(name, ['ws', 'sio']) && !httpOnlySettings.includes(name) && !browserSettings.includes(name) && !['encodeUrlAutomatically', 'disableCookieJar'].includes(name);
+    if (protocol === 'grpc') return !hasPrefix(name, ['ws', 'sio']) && !httpOnlySettings.includes(name) && !browserSettings.includes(name) && !['encodeUrlAutomatically', 'disableCookieJar', 'hostOverrides'].includes(name);
     return true;
   }
   if (path.length === 2 && path[0] === 'request' && path[1] === 'auth') {
@@ -148,8 +149,9 @@ export function requestYamlOptions(
         valueKind: overrides ? 'scalar' : valueKind(item),
       }));
   }
-  if (property.enum) {
-    let values = property.enum;
+  const choices = property.enum ?? property.anyOf?.find(option => option.enum)?.enum;
+  if (choices) {
+    let values = choices;
     if (path[0] === 'request' && path[1] === 'method') {
       const protocol = requestType ?? 'http';
       values = protocol === 'graphql' || protocol === 'grpc' || protocol === 'mcp' || protocol === 'ai'

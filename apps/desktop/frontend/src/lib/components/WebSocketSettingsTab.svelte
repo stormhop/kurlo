@@ -1,6 +1,7 @@
 <script lang="ts">
   import SettingRow from './SettingRow.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
+  import HostOverridesSetting from './HostOverridesSetting.svelte';
   import Switch from './Switch.svelte';
   import { editorVm } from '../stores/editorVm';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
@@ -48,6 +49,8 @@
     <SettingRow title="Keep-alive interval" description="How often to ping the server to hold the connection open. Leave at 0 for the default; set -1 to stop pinging entirely.">
       <input class="field setting-number" type="number" bind:value={vm.wsKeepAliveIntervalMs} min="-1" max="300000" step="1000" oninput={() => vm.markRequestSettingOverride('wsKeepAliveIntervalMs')} />
     </SettingRow>
+
+    <HostOverridesSetting />
 
     <BrowserSecuritySettings includeEnforceCORS={false} />
   </div>

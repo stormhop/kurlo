@@ -357,7 +357,7 @@ func mockOriginAllowed(origin string) bool {
 func mockApplyCORS(header http.Header, r *http.Request, origin string) {
 	header.Set("Access-Control-Allow-Origin", origin)
 	header.Set("Access-Control-Allow-Credentials", "true")
-	header.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS")
+	header.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, QUERY")
 	if requested := r.Header.Get("Access-Control-Request-Headers"); requested != "" {
 		header.Set("Access-Control-Allow-Headers", requested)
 		header.Add("Vary", "Access-Control-Request-Headers")

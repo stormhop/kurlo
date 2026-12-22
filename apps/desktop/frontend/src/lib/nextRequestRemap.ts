@@ -2,12 +2,20 @@ import type { Collection, FolderDefaults, SavedRequest } from './types/models';
 
 const NEXT_REQUEST_CALL = /((?:pm\.execution|postman)\s*\.\s*setNextRequest\s*\(\s*)(['"`])((?:(?!\2)[^\\\n])*)\2/g;
 
+const RUN_REQUEST_CALL = /(pm\.execution\s*\.\s*runRequest\s*\(\s*)(['"`])((?:(?!\2)[^\\\n])*)\2/g;
+
 export type NextRequestAmbiguity = { owner: string; target: string };
 
 export type NextRequestRemapResult = { script: string; ambiguous: string[] };
 
 export function remapNextRequestScript(script: string, ids: Map<string, string>, ambiguousNames: Set<string>): NextRequestRemapResult {
   const ambiguous: string[] = [];
+  if (script?.includes('runRequest')) {
+    script = script.replace(RUN_REQUEST_CALL, (whole, head: string, quote: string, value: string) => {
+      const mapped = ids.get(value);
+      return mapped ? `${head}${quote}${mapped}${quote}` : whole;
+    });
+  }
   if (!script || !script.includes('setNextRequest')) return { script, ambiguous };
   const next = script.replace(NEXT_REQUEST_CALL, (whole, head: string, quote: string, value: string) => {
     if (quote === '`' && value.includes('${')) return whole;

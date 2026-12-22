@@ -6,6 +6,7 @@ import { clampConcurrency, DEFAULT_RUNNER_CONCURRENCY, forEachWithConcurrency } 
 import type { GrpcRequest, HttpRequest, HttpResponse, LinkedSecretFailure, RunnerSecretCheck } from '../../backend';
 import type { Collection, CollectionRunnerResult, GrpcResponse, RequestType, SavedRequest } from '../../types/models';
 import type { RunnerDataRow } from '../../runnerData';
+import { refreshLinkedRequestTokens } from './requestExecution';
 import { downloadTextFile, requestTabLabel, requestTransportLabel } from '../../utils';
 import type { TopView } from '../ui';
 import { collectionRunRecord, collectionRunVerdict, summarizeResults, type CollectionRunRecord, type CollectionRunSettings } from '../../collectionRuns';
@@ -87,6 +88,8 @@ type CollectionRunnerHost = {
     removed: string[] | undefined,
   ) => Promise<boolean>;
   refreshCookieJar: (silent?: boolean, persistAfterRefresh?: boolean, workspaceId?: string) => Promise<void>;
+  requestsById: Map<string, SavedRequest>;
+  askPromptValues: (requests: SavedRequest[]) => Promise<boolean>;
   ensureValidOAuth2TokenForRequest: (req: SavedRequest, values?: Record<string, string>, iterationData?: Record<string, string>) => Promise<SavedRequest>;
   requestForEditing: (id: string) => SavedRequest | undefined;
   saveTextFile: (name: string, content: string) => Promise<boolean>;
@@ -540,12 +543,14 @@ export const collectionRunnerFeature = {
           this.updateCollectionRunnerResult(runId, { status: 'error', error: headerError });
           return;
         }
-        const resp = await sendHttpRequest(this.savedRequestToRunnableHttpRequest(req, envValues, secretValues, secretKeys, runnerRequestId, {
+        const serialized = this.savedRequestToRunnableHttpRequest(req, envValues, secretValues, secretKeys, runnerRequestId, {
           deferTemplates: true,
           globals: context.globals,
           workspaceId: context.workspaceId,
           ...iterationRun,
-        }));
+        });
+        await refreshLinkedRequestTokens(this, serialized);
+        const resp = await sendHttpRequest(serialized);
         if (this.collectionRunnerCancelRequested && resp.error === REQUEST_CANCELED_ERROR) {
           this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '', stopped: true });
         } else {
@@ -577,6 +582,7 @@ export const collectionRunnerFeature = {
       setTimeout(() => (this.collectionImportToast = ''), 3200);
       return;
     }
+    if (!await this.askPromptValues(runnableRequests)) return;
     const dataRows = options.dataRows ?? [];
     const iterations = Math.max(1, dataRows.length || Math.floor(Number(options.iterations) || 1));
     const delayMs = Math.max(0, Math.floor(Number(options.delayMs) || 0));

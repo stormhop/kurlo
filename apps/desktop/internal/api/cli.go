@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -39,6 +40,7 @@ type cliOptions struct {
 	timeoutMs           int
 	scriptTimeoutMs     int
 	allowSendRequest    bool
+	saved               func() savedRequestSource
 	delayMs             int
 	iterations          int
 	iterationCount      int
@@ -302,8 +304,15 @@ func runCLI(opts cliOptions) int {
 	for i := range collections {
 		collectionsByID[collections[i].ID] = &collections[i]
 	}
+	withDefaults := func(req cliSavedRequest) cliSavedRequest {
+		return withVariableOverrides(applyCollectionDefaults(req, collectionsByID[req.CollectionID]), opts.vars)
+	}
+	saved := slices.Clone(requests)
+	opts.saved = func() savedRequestSource {
+		return savedRequestSource{requests: saved, withDefaults: withDefaults}
+	}
 	for i := range selected {
-		selected[i] = withVariableOverrides(applyCollectionDefaults(selected[i], collectionsByID[selected[i].CollectionID]), opts.vars)
+		selected[i] = withDefaults(selected[i])
 	}
 
 	byWorkspace := map[string][]cliSavedRequest{}
@@ -321,6 +330,9 @@ func runCLI(opts cliOptions) int {
 		opts.linked.dataRows = dataRows
 		for _, target := range byWorkspace[req.WorkspaceID] {
 			opts.linked.onlyFor(&target)
+			for _, called := range linkedCLIRequests(target, opts) {
+				opts.linked.onlyFor(&called)
+			}
 		}
 		values, secretValues, err := resolveCLIValuesForWorkspace(opts, environments, req.WorkspaceID)
 		if err != nil {
@@ -408,24 +420,34 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	req = cliRequestCollectionScope(req, sm)
 	values := cliRequestValues(req, sm, dataRow)
 
-	httpReq := buildHTTPRequest(req, values, secretValues, opts.timeoutMs)
-	if root, err := filepath.Abs(opts.workspace); err == nil && opts.workspace != "" {
-		httpReq.FileRoot = root
+	httpReq := cliHTTPRequest(req, values, secretValues, iteration, dataRow, opts)
+	if httpReq.AllowSendRequest {
+		for _, called := range linkedCLIRequests(req, opts) {
+			called = cliRequestCollectionScope(called, sm)
+			child := cliHTTPRequest(called, cliRequestValues(called, sm, dataRow), secretValues, iteration, dataRow, opts)
+			httpReq.LinkedRequests = append(httpReq.LinkedRequests, model.LinkedRequest{ID: called.ID, Collection: called.Collection, Path: savedRequestPath(called), Request: child})
+		}
 	}
-	httpReq.IterationData = dataRow
-	httpReq.Name = req.Name
-	httpReq.Iteration = iteration
-	httpReq.IterationCount = opts.iterationCount
-	httpReq.ScriptTimeoutMs = req.Settings.ScriptTimeoutMs
-	if opts.scriptTimeoutMs > 0 {
-		httpReq.ScriptTimeoutMs = opts.scriptTimeoutMs
-	}
-	httpReq.AllowSendRequest = opts.allowSendRequest || req.Settings.AllowSendRequest
-	if opts.insecure {
-		httpReq.EnableSSLVerification = false
+	if len(httpReq.LinkedRequests) > 0 {
+		ctx = context.WithValue(ctx, savedRunPrepareKey{}, savedRunPrepare(func(child *model.HttpRequest) error {
+			resolved := resolveAuthTemplates(child.Auth, child.TemplateValues)
+			if err := tokens.resolveOAuth2Token(&resolved); err != nil {
+				return err
+			}
+			if err := auth.PrepareJWTBearer(&resolved); err != nil {
+				return err
+			}
+			child.Auth.Token = resolved.Token
+			child.SecretEnvironmentValues = append(child.SecretEnvironmentValues, requestAuthSecrets(resolved)...)
+			return nil
+		}))
 	}
 	base.Method = httpReq.Method
 	base.URL = resolveTemplateValue(httpReq.URL, values)
+	if message := unansweredPromptsError(unansweredPrompts(httpReq, values)); message != "" {
+		base.Error = message
+		return base, model.HttpResponse{}
+	}
 
 	resolvedAuth := resolveAuthTemplates(httpReq.Auth, values)
 	base.secrets = append([]string(nil), httpReq.SecretEnvironmentValues...)
@@ -493,6 +515,27 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	}
 	redactCLIResult(&base)
 	return base, resp
+}
+
+func cliHTTPRequest(req cliSavedRequest, values map[string]string, secretValues []string, iteration int, dataRow map[string]string, opts cliOptions) model.HttpRequest {
+	httpReq := buildHTTPRequest(req, values, secretValues, opts.timeoutMs)
+	if root, err := filepath.Abs(opts.workspace); err == nil && opts.workspace != "" {
+		httpReq.FileRoot = root
+	}
+	httpReq.IterationData = dataRow
+	httpReq.Name = req.Name
+	httpReq.CollectionID = req.CollectionID
+	httpReq.Iteration = iteration
+	httpReq.IterationCount = opts.iterationCount
+	httpReq.ScriptTimeoutMs = req.Settings.ScriptTimeoutMs
+	if opts.scriptTimeoutMs > 0 {
+		httpReq.ScriptTimeoutMs = opts.scriptTimeoutMs
+	}
+	httpReq.AllowSendRequest = opts.allowSendRequest || req.Settings.AllowSendRequest
+	if opts.insecure {
+		httpReq.EnableSSLVerification = false
+	}
+	return httpReq
 }
 
 func redactCLIResult(result *cliRunResult) {

@@ -312,7 +312,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByLabel('Method and protocol').click();
     const menu = page.getByRole('listbox', { name: 'Method and protocol' });
     for (const [group, options] of [
-      ['HTTP', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'SSE']],
+      ['HTTP', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'QUERY', 'SSE']],
       ['API', ['GraphQL', 'gRPC']],
       ['Realtime', ['WebSocket', 'Socket.IO']],
       ['Messaging', ['Kafka', 'MQTT', 'NATS', 'RabbitMQ']],

@@ -393,6 +393,8 @@ export function ReadProxyResponseFile(arg1:string):Promise<string>;
 
 export function ReadResponseBodyPage(arg1:string,arg2:number,arg3:number):Promise<api.ResponseBodyPageResult>;
 
+export function ReadResponseBytes(arg1:string,arg2:number,arg3:number):Promise<api.ResponseBytesResult>;
+
 export function ReadTextFile(arg1:string):Promise<string>;
 
 export function ReadWorkspaceYAMLFile(arg1:string):Promise<api.WorkspaceYAMLFileResult>;

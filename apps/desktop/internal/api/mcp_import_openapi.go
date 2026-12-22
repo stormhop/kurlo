@@ -12,7 +12,7 @@ import (
 
 var openAPIPathParam = regexp.MustCompile(`\{([A-Za-z0-9_.-]+)\}`)
 
-var importMethods = []string{"get", "post", "put", "patch", "delete", "head", "options"}
+var importMethods = []string{"get", "post", "put", "patch", "delete", "head", "options", "query"}
 
 func importOpenAPI(doc map[string]any, name string, sourceURL ...string) (workspaceImport, error) {
 	paths := nestedMap(doc, "paths")

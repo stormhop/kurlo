@@ -477,6 +477,12 @@ export async function readResponseBodyPage(requestId: string, page: number, page
   return app.ReadResponseBodyPage(requestId, page, pageSize);
 }
 
+export async function readResponseBytes(requestId: string, offset: number, length: number): Promise<{ data: string; offset: number; totalBytes: number; error?: string }> {
+  const app = window.go?.api?.App;
+  if (!app?.ReadResponseBytes) return { data: '', offset: 0, totalBytes: 0, error: 'Viewing bytes is only available in the desktop app.' };
+  return app.ReadResponseBytes(requestId, offset, length);
+}
+
 export async function copyPagedResponseBody(requestId: string): Promise<{ savedPath: string; error?: string }> {
   const app = window.go?.api?.App;
   if (!app?.CopyPagedResponseBody) return { savedPath: '', error: 'Copying paged responses is only available in the desktop app.' };

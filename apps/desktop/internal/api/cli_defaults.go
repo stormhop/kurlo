@@ -173,6 +173,12 @@ func mergeCollectionSettings(defaults, req cliSettings) cliSettings {
 	if !req.AllowSendRequest {
 		req.AllowSendRequest = defaults.AllowSendRequest
 	}
+	if !req.CompressRequestBody {
+		req.CompressRequestBody = defaults.CompressRequestBody
+	}
+	if req.HostOverrides == "" {
+		req.HostOverrides = defaults.HostOverrides
+	}
 	if req.ProxyURL == "" {
 		req.ProxyURL = defaults.ProxyURL
 	}

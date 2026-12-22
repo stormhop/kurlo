@@ -33,6 +33,8 @@ Kurlo shares one workspace format across the desktop editor, the Collection Runn
 | Code-free assertions | Yes | Yes | Yes | Yes |
 | Request Vars (`Pre Request` & `Post Response`) | Yes | Yes | Yes | Yes |
 | `pm.sendRequest()` | Opt-in per request | Opt-in per request | Requires `--allow-send-request` | Requires `--allow-send-request` |
+| `pm.execution.runRequest()` | Opt-in per request | Opt-in per request | Requires `--allow-send-request` | Requires `--allow-send-request` |
+| Values asked on send (`{{?Name}}`) | Yes | Asked once per run | `--var` | `variables` |
 | `pm.execution.skipRequest()` | Yes | Yes (reported skipped) | Yes (reported skipped) | Yes (reported skipped) |
 | `pm.execution.setNextRequest()` | Ignored | Sequential runs only | Yes | `run_collection` |
 | CSV / JSON data files | — | Yes | Yes (`--data`) | Yes (relative workspace path) |

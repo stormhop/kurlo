@@ -1009,7 +1009,7 @@ var (
 	mcpNumericSegment  = regexp.MustCompile(`^\d+$`)
 	mcpUUIDSegment     = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	mcpQueryOrFragment = regexp.MustCompile(`[?#]`)
-	mcpMethodRe        = regexp.MustCompile(`^[A-Z]+$`)
+	mcpMethodRe        = regexp.MustCompile(`^[A-Z0-9!#$%&'*+.^_|~-]{1,32}$`)
 )
 
 func mcpPathTemplate(url string) string {

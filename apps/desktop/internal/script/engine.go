@@ -96,6 +96,8 @@ type Context struct {
 
 	Send SendFunc
 
+	RunSaved RunSavedFunc
+
 	DynamicVariable func(name string) (string, bool)
 
 	SkipRequest bool

@@ -100,6 +100,8 @@ request:
     disableCookieJar: false
     maxRedirects: 10
     timeoutMs: 30000
+    compressRequestBody: false
+    hostOverrides: ""
     proxyUrl: ""
     browserEmulation: false
     browserOrigin: ""

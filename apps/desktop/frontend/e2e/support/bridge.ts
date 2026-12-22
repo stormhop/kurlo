@@ -540,6 +540,12 @@ export async function installKurloBridge(page: Page, largeResponseBody = '', run
         state.calls.push(`ReadResponseBodyPage:${requestId}:${page}:${pageSize}`);
         return { body: '', page, pageCount: 1, totalBytes: 0 };
       },
+      ReadResponseBytes: async (requestId, offset, length) => {
+        state.calls.push(`ReadResponseBytes:${requestId}:${offset}:${length}`);
+        const total = 9000;
+        const bytes = Array.from({ length: Math.max(0, Math.min(length, total - offset)) }, (_, index) => (offset + index < 4 ? [0x50, 0x4b, 0x03, 0x04][offset + index] : (offset + index) % 256));
+        return { data: btoa(String.fromCharCode(...bytes)), offset, totalBytes: total };
+      },
       CopyPagedResponseBody: async (requestId) => {
         state.calls.push(`CopyPagedResponseBody:${requestId}`);
         return { savedPath: '' };

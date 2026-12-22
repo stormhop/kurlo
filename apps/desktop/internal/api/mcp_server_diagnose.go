@@ -395,7 +395,7 @@ func mcpDiagnosisHints(d mcpDiagnosis, req cliSavedRequest, resp *model.HttpResp
 
 var (
 	mcpPreRequestScriptPrefix = regexp.MustCompile(`(?i)^pre-request script failed:\s*`)
-	mcpMethodInURL            = regexp.MustCompile(`(?i)^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S`)
+	mcpMethodInURL            = regexp.MustCompile(`(?i)^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|QUERY)\s+\S`)
 	mcpHasScheme              = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*://`)
 )
 

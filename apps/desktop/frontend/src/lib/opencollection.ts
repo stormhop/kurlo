@@ -1,9 +1,9 @@
-import { DEFAULT_REQUEST_SETTINGS, mkRow } from './constants';
+import { normalizeHttpMethod, DEFAULT_REQUEST_SETTINGS, mkRow } from './constants';
 import { emptyFolderDefaults, folderDefaultsHaveContent, normalizeCollectionDefaults, requestSettingsOverridesFromPatch, REQUEST_SETTING_KEYS } from './collectionDefaults';
 import { folderPathKey } from './collections';
 import { normalizeRequestExample } from './examples';
 import { safeExportRow, safeExportSettings, safeExportUrl, safeExportValue, sanitizeExportExample } from './secretExport';
-import type { AuthState, AuthType, BodyType, CollectionDefaults, Environment, FolderDefaults, KVRow, Method, RawBodyType, RequestExample, RequestSettings, RequestSettingsOverrides, RequestTab, RequestType, SavedRequest, SIOArg } from './types/models';
+import type { AuthState, AuthType, BodyType, CollectionDefaults, Environment, FolderDefaults, KVRow, RawBodyType, RequestExample, RequestSettings, RequestSettingsOverrides, RequestTab, RequestType, SavedRequest, SIOArg } from './types/models';
 import { asArray, asText, authStateHasData, emptyAuthState, inheritAuthState, isRecord, newEntityId, newRequestId, safeFileName } from './utils';
 import { filesystemNameFromName } from './normalizers';
 import { DEFAULT_GRPC_MESSAGE } from './requestBodyDefaults';
@@ -39,7 +39,6 @@ type CollectionDefaultsInput = {
   settings?: Partial<RequestSettings>;
 };
 
-const HTTP_METHODS = new Set<Method>(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 const AUTH_TYPES = new Set<AuthType>(['inherit', 'none', 'bearer', 'basic', 'apikey', 'oauth2', 'aws', 'digest']);
 const BRU_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace', 'connect']);
 const BRU_REQUEST_BLOCKS = new Set(['graphql', 'grpc', 'websocket', 'ws', 'socketio', 'socket_io', 'sio']);
@@ -752,7 +751,7 @@ function requestFromOpenCollectionFile(file: CollectionTextFile, collectionId: s
     collectionId,
     collection: collectionName,
     folderPath,
-    method: requestType === 'grpc' ? 'POST' : HTTP_METHODS.has(method as Method) ? method as Method : 'GET',
+    method: requestType === 'grpc' ? 'POST' : normalizeHttpMethod(method) || 'GET',
     url: asText(section.url ?? section.target),
     requestTab,
     params: requestType === 'grpc' ? [] : sectionParams.query,
@@ -978,14 +977,15 @@ function requestFromBruFile(file: CollectionTextFile, collectionId: string, coll
   const byName = new Map(blocks.map(block => [block.name, block.body]));
   const meta = parseBruKeyValues(byName.get('meta'));
   const methodBlock = blocks.find(block => BRU_METHODS.has(block.name.toLowerCase()));
+  const customMethod = methodBlock ? '' : normalizeHttpMethod(parseBruKeyValues(byName.get('http')).method ?? '');
   const typedBlock = blocks.find(block => BRU_REQUEST_BLOCKS.has(block.name.toLowerCase()));
-  if (!methodBlock && !typedBlock) return null;
+  if (!methodBlock && !typedBlock && !customMethod) return null;
   const requestType = requestTypeFromOpenCollection(meta.type)
     || requestTypeFromOpenCollection(typedBlock?.name)
     || (byName.has('body:graphql') ? 'graphql' : 'http');
   const requestBlock = typedBlock ?? methodBlock;
-  const methodConfig = parseBruKeyValues(requestBlock?.body);
-  const method = methodBlock?.name.toUpperCase() ?? (requestType === 'grpc' || requestType === 'graphql' ? 'POST' : 'GET');
+  const methodConfig = parseBruKeyValues(requestBlock?.body ?? byName.get('http'));
+  const method = methodBlock?.name.toUpperCase() ?? (customMethod || undefined) ?? (requestType === 'grpc' || requestType === 'graphql' ? 'POST' : 'GET');
   const bodyMode = (methodConfig.body
     || (byName.has('body:graphql') ? 'graphql' : '')
     || (byName.has('body:json') ? 'json' : '')
@@ -1030,7 +1030,7 @@ function requestFromBruFile(file: CollectionTextFile, collectionId: string, coll
     collectionId,
     collection: collectionName,
     folderPath,
-    method: requestType === 'grpc' ? 'POST' : HTTP_METHODS.has(method as Method) ? method as Method : 'GET',
+    method: requestType === 'grpc' ? 'POST' : normalizeHttpMethod(method) || 'GET',
     url: methodConfig.url || methodConfig.target || '',
     requestTab: requestType === 'grpc' ? 'body' : requestType === 'socketio' ? 'events' : requestType === 'ws' ? 'body' : requestType === 'graphql' ? 'query' : 'params',
     params: requestType === 'grpc' ? [] : rowsFromBruBlock(byName.get('params:query') || byName.get('query') || byName.get('params')),

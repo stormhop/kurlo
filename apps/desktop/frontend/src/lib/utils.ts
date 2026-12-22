@@ -219,7 +219,7 @@ export function methodColor(m: string) {
   const map: Record<string, string> = {
     GET: 'method-get', POST: 'method-post', PUT: 'method-put',
     PATCH: 'method-patch', DELETE: 'method-delete',
-    HEAD: 'method-head', OPTIONS: 'method-options',
+    HEAD: 'method-head', OPTIONS: 'method-options', QUERY: 'method-query',
     SSE: 'method-sse', GRAPHQL: 'method-graphql', GQL: 'method-graphql',
     WS: 'method-ws', WEBSOCKET: 'method-ws', SIO: 'method-sio', 'SOCKET.IO': 'method-sio', GRPC: 'method-grpc', MCP: 'method-mcp', AI: 'method-ai', KAFKA: 'method-kafka', MQTT: 'method-mqtt', NATS: 'method-nats', RABBITMQ: 'method-amqp', AMQP: 'method-amqp',
   };

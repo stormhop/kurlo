@@ -16,6 +16,11 @@ shorter.
 
 ### Added
 
+- [Ask for a value on send](/docs/guides/environments/ask-on-send/): write `{{?One-time code}}` in a request and Kurlo asks for it when you press **Send**, or once per collection run.
+- [Run a saved request from a script](/docs/reference/scripting-api/context/#pmexecutionrunrequestnameorid-options) with `pm.execution.runRequest("Auth/Login")` in the app, the Collection Runner, `kurlo run` and the MCP server.
+- [Compress request bodies](/docs/guides/request-settings/http-transport/#compress-the-request-body) with gzip, and [connect a host to another address](/docs/guides/request-settings/http-transport/#connect-to-another-address) without changing DNS. Pasted cURL commands keep `--resolve` and `--connect-to`.
+- Send `QUERY` and [any method you type](/docs/guides/request-types/http/), such as `PURGE`.
+- [View a binary response as hex](/docs/guides/response-viewer/preview/#binary-responses), page by page.
 - [NATS requests](/docs/guides/request-types/nats/): call services, publish to a subject or JetStream, and read live subjects or stored streams, with JSON or Protobuf messages. Import the connection from a `nats` CLI context. They work with scripts, the Collection Runner, `kurlo run` and [AsyncAPI import](/docs/guides/import-export/asyncapi/#nats-requests).
 - [RabbitMQ requests](/docs/guides/request-types/rabbitmq/): publish and see whether a queue got the message, call RPC services, watch an exchange, and browse or take messages from a queue. They work with scripts, the Collection Runner, `kurlo run` and [AsyncAPI import](/docs/guides/import-export/asyncapi/#rabbitmq-requests).
 - Wait for one message in [Kafka](/docs/guides/request-types/kafka/#wait-for-one-record), [NATS](/docs/guides/request-types/nats/#wait-for-one-message) and [RabbitMQ](/docs/guides/request-types/rabbitmq/#wait-for-one-message): stop at the one with a given field value and skip other traffic.

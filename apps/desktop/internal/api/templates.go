@@ -45,6 +45,9 @@ func substituteTemplates(value string, values map[string]string) string {
 		if replacement, ok := values[key]; ok {
 			return replacement
 		}
+		if replacement, ok := promptVariableValue(key, values); ok {
+			return replacement
+		}
 		if replacement, ok := resolveDynamicCLIVariable(key); ok {
 			return replacement
 		}
@@ -174,6 +177,7 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 	out.Auth = resolveAuthTemplates(req.Auth, values)
 	out.BodyFilePath = resolve(req.BodyFilePath)
 	out.ProxyURL = resolve(req.ProxyURL)
+	out.HostOverrides = resolve(req.HostOverrides)
 	out.ClientCertPath = resolve(req.ClientCertPath)
 	out.ClientKeyPath = resolve(req.ClientKeyPath)
 	out.ClientKeyPassword = resolve(req.ClientKeyPassword)

@@ -20,6 +20,8 @@ export const REQUEST_SETTING_KEYS: RequestSettingKey[] = [
   'timeoutMs',
   'scriptTimeoutMs',
   'allowSendRequest',
+  'compressRequestBody',
+  'hostOverrides',
   'proxyUrl',
   'clientCertPath',
   'clientKeyPath',

@@ -233,7 +233,7 @@
   top: calc(100% + 0.4375rem);
   left: -1px;
   z-index: 120;
-  width: min(26rem, 100cqi);
+  width: min(28rem, 100cqi);
   padding-bottom: var(--space-3);
   overflow-y: auto;
 }
@@ -253,8 +253,19 @@
 
 .method-menu-methods {
   display: grid;
-  grid-template-columns: repeat(8, auto);
+  grid-template-columns: repeat(9, auto);
   gap: var(--space-1);
+}
+
+.method-menu-custom {
+  display: flex;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-1) 0;
+}
+
+.method-menu-custom input {
+  flex: 1;
+  min-width: 0;
 }
 
 .method-menu-protocols {
@@ -524,7 +535,7 @@
 .method-patch   { color: var(--patch); }
 .method-delete  { color: var(--delete); }
 .method-head    { color: var(--head); }
-.method-options { color: var(--options); }
+.method-options, .method-query { color: var(--options); }
 .method-ws { color: var(--proto-ws); }
 .method-sio { color: var(--proto-sio); }
 .method-graphql { color: var(--proto-graphql); }

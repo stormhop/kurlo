@@ -9,6 +9,8 @@ Images, PDFs, archives and other binary responses are not shown as text. Kurlo t
 
 A body that is not text — an image, a PDF, an archive, a font — is not rendered as text. Kurlo inspects the actual bytes rather than trusting `Content-Type`, so a payload mislabelled as `text/html` is still recognised, and shows what it found (the sniffed type and the size) with buttons to open the [preview](/docs/guides/response-viewer/preview/#preview) or save the body to a file.
 
+**View hex** shows the bytes themselves: the offset, the values and the readable characters, 4,096 bytes at a time. Use it to check a file signature or a binary protocol. **Copy** copies the page you see.
+
 ## Preview
 
 A **Preview** tab appears next to Body when the response is something worth rendering:

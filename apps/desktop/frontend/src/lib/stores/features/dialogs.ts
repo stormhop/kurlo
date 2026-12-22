@@ -1,5 +1,5 @@
 import { NAME_MAX_LENGTH, clampName } from '../../constants';
-import type { AppDialogState, DialogHeading, DialogOption, DialogToggle } from '../../types/dialog';
+import type { AppDialogState, DialogField, DialogHeading, DialogOption, DialogToggle } from '../../types/dialog';
 import type { Method } from '../../types/models';
 
 type DialogToggleInput = Omit<DialogToggle, 'checked'> & { checked?: boolean };
@@ -50,6 +50,19 @@ export const dialogFeature = {
           const checks = live?.mode === 'prompt' ? (live.toggles ?? []).map(item => item.checked === true) : [];
           resolve({ value, checked: checks[0] ?? false, checks });
         },
+      };
+      live = this.appDialog;
+    });
+  },
+  openFieldsDialog(this: DialogHost, title: string, message: string, fields: DialogField[], confirmLabel: string) {
+    this.closeFloatingMenus();
+    this.dialogSelectOpen = false;
+    this.dialogInputValue = '';
+    return new Promise<string[] | null>((resolve) => {
+      let live: AppDialogState | null = null;
+      this.appDialog = {
+        mode: 'fields', title, message, confirmLabel, cancelLabel: 'Cancel', danger: false, fields: fields.map(field => ({ ...field })),
+        resolve: value => resolve(value === true && live?.mode === 'fields' ? live.fields.map(field => field.value) : null),
       };
       live = this.appDialog;
     });
@@ -185,7 +198,7 @@ export const dialogFeature = {
     }
     this.appDialog = null;
     this.dialogSelectOpen = false;
-    dialog.resolve(dialog.mode === 'confirm' ? true : undefined);
+    dialog.resolve(dialog.mode === 'confirm' || dialog.mode === 'fields' ? true : undefined);
   },
   dialogSelectLabel(this: DialogHost) {
     return this.appDialog?.options?.find(option => option.value === this.dialogInputValue)?.label ?? 'Select collection';

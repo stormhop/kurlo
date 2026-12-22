@@ -31,7 +31,7 @@
     onLoadFile: () => Promise<string | null>;
   } = $props();
 
-  const METHODS = ['', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+  const METHODS = ['', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'QUERY'];
   const start = untrack(() => structuredClone($state.snapshot(initial)) as ProxyRule);
   start.rewrite ??= { target: '', pathFrom: '', pathTo: '', setRequestHeaders: [], removeRequestHeaders: [], setResponseHeaders: [], removeResponseHeaders: [] };
   start.rewrite.setRequestHeaders ??= [];

@@ -17,8 +17,8 @@ describe('creating a request', () => {
       await app.createCollection();
       app.autosave = false;
       await app.createDraftRequest();
-      app.applyRequestSettings({ ...app.currentRequestSettings(), enableSSLVerification: false, proxyUrl: 'http://127.0.0.1:9999' });
-      const clean = { enableSSLVerification: true, proxyUrl: '', timeoutMs: 30000 };
+      app.applyRequestSettings({ ...app.currentRequestSettings(), enableSSLVerification: false, proxyUrl: 'http://127.0.0.1:9999', hostOverrides: 'a.test=10.0.0.5', compressRequestBody: true });
+      const clean = { enableSSLVerification: true, proxyUrl: '', hostOverrides: '', compressRequestBody: false, timeoutMs: 30000 };
 
       await app.createDraftRequest();
       expect(app.requestsById.get(app.activeRequestId)?.settings).toMatchObject(clean);

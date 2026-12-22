@@ -8,7 +8,7 @@ import { filesystemNameFromName } from './normalizers';
 import { normalizeRequestExample } from './examples';
 import { applyPathParams, pathParamsFromUrl } from './pathParams';
 
-const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'] as const;
+const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'query'] as const;
 const JSON_TYPES = ['application/json', 'application/*+json'];
 const BODY_TYPE_PRIORITY = [
   ...JSON_TYPES,

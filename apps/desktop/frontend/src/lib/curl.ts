@@ -44,7 +44,32 @@ type CurlRequest = {
   body: string;
   bodyFilePath?: string;
   formData: CurlRow[];
+  hostOverrides?: string;
 };
+
+function splitOverrideAddress(value: string): [string, string] {
+  const match = /^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(value.trim());
+  if (match) return [match[1], match[2] ?? ''];
+  return [`[${value.trim()}]`, ''];
+}
+
+function curlConnectTo(overrides: string): string[] {
+  return overrides.split(/[,;\n]/).map(entry => entry.trim()).filter(entry => entry.includes('=')).map(entry => {
+    const at = entry.indexOf('=');
+    const [host, port] = splitOverrideAddress(entry.slice(0, at));
+    const [target, targetPort] = splitOverrideAddress(entry.slice(at + 1));
+    return `${host}:${port}:${target}:${targetPort}`;
+  });
+}
+
+function hostOverrideFromCurl(value: string, connectTo: boolean): string {
+  const match = /^\+?(\[[^\]]+\]|[^:]*):(\d*):(.+)$/.exec(value.trim());
+  if (!match || !match[1] || match[1] === '*') return '';
+  const [, host, port, rest] = match;
+  const target = connectTo ? rest.replace(/:$/, '') : rest.split(',')[0];
+  if (!target || target.startsWith(':')) return '';
+  return `${host}${port ? `:${port}` : ''}=${target}`;
+}
 
 export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
@@ -70,6 +95,7 @@ export function toCurl(req: CurlRequest): string {
     urlStr = appendQueryString(urlStr, `${encodeURIComponent((req.auth.jwtQueryParam ?? '').trim() || 'token')}=${JWT_TOKEN_PLACEHOLDER}`);
   }
   parts.push(shellQuote(urlStr));
+  for (const target of curlConnectTo(req.hostOverrides ?? '')) parts.push(`--connect-to ${shellQuote(target)}`);
 
   switch (req.auth.type) {
     case 'bearer':
@@ -166,6 +192,7 @@ export type ParsedCurl = Partial<{
   insecure: boolean;
   timeoutMs: number;
   proxyUrl: string;
+  hostOverrides: string;
   authType: 'basic' | 'digest' | 'ntlm' | 'bearer' | 'aws';
   bearerToken: string;
   awsRegion: string;
@@ -214,6 +241,8 @@ export function parseCurl(input: string): ParsedCurl {
     const urlQuery = readOptionValue(tokens, i, ['--url-query']);
     const bearer = readOptionValue(tokens, i, ['--oauth2-bearer']);
     const awsSigv4 = readOptionValue(tokens, i, ['--aws-sigv4']);
+    const resolve = readOptionValue(tokens, i, ['--resolve']);
+    const connectTo = readOptionValue(tokens, i, ['--connect-to']);
     const ignored = readOptionValue(tokens, i, IGNORED_VALUE_FLAGS);
 
     if (request) {
@@ -315,6 +344,10 @@ export function parseCurl(input: string): ParsedCurl {
     } else if (proxy) {
       if (proxy.value) result.proxyUrl = proxy.value;
       i = proxy.index;
+    } else if (resolve || connectTo) {
+      const override = hostOverrideFromCurl((resolve ?? connectTo)!.value, Boolean(connectTo));
+      if (override) result.hostOverrides = [result.hostOverrides, override].filter(Boolean).join(', ');
+      i = (resolve ?? connectTo)!.index;
     } else if (upload) {
       if (!upload.value || upload.value === '-' || upload.value === '.') return fail('uploading from standard input (-T -) is not supported');
       uploadFile = upload.value;
@@ -540,7 +573,6 @@ const IGNORED_VALUE_FLAGS = [
   '--connect-timeout',
   '--ciphers',
   '--config',
-  '--connect-to',
   '--continue-at',
   '--cookie-jar',
   '--crlfile',
@@ -578,7 +610,6 @@ const IGNORED_VALUE_FLAGS = [
   '--random-file',
   '--range',
   '--request-target',
-  '--resolve',
   '--retry',
   '--retry-delay',
   '--retry-max-time',

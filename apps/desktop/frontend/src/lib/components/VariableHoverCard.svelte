@@ -2,6 +2,7 @@
   import type { VariableSuggestion } from '../variables';
   import { dynamicVariableDescription, variableDisplayValue, variableSourceLabel } from '../variables';
   import { isDynamicVariableName, resolveDynamicVariable } from '../dynamicVariables';
+  import { parsePromptVariable } from '../promptVariables';
   import { variableEditor } from '../variableEditor';
   import { tick } from 'svelte';
   import { clipboardCopy } from '../utils';
@@ -35,9 +36,10 @@
   });
 
   const isDynamic = $derived(!suggestion && isDynamicVariableName(variableKey));
+  const prompt = $derived(suggestion ? null : parsePromptVariable(variableKey));
   const editor = variableEditor();
   const editable = $derived(Boolean(editor && suggestion?.source && !suggestion.source.readonly && !suggestion.linked));
-  const addTarget = $derived(editor && !suggestion && !isDynamic && NEW_VARIABLE_KEY.test(variableKey) ? editor.addTarget() : null);
+  const addTarget = $derived(editor && !suggestion && !isDynamic && !prompt && NEW_VARIABLE_KEY.test(variableKey) ? editor.addTarget() : null);
   const isDirty = $derived(editable ? draft !== (suggestion?.value ?? '') : draft !== '');
   const removes = $derived(editable && draft === '');
 
@@ -143,12 +145,14 @@
   {#if suggestion?.source && editor?.open}
     <button class="btn-link var-popover-source" type="button" aria-label={`Open ${variableSourceLabel(suggestion.source)}`} onclick={openSource}>{variableSourceLabel(suggestion.source)}</button>
   {:else}
-    <span class="var-popover-source" class:missing={!suggestion && !isDynamic}>
-      {#if suggestion?.source}{variableSourceLabel(suggestion.source)}{:else if suggestion}{suggestion.description || 'Defined'}{:else if isDynamic}Dynamic{:else}Not defined{/if}
+    <span class="var-popover-source" class:missing={!suggestion && !isDynamic && !prompt}>
+      {#if suggestion?.source}{variableSourceLabel(suggestion.source)}{:else if suggestion}{suggestion.description || 'Defined'}{:else if isDynamic}Dynamic{:else if prompt}Asked on send{:else}Not defined{/if}
     </span>
   {/if}
 </div>
-{#if isDynamic}
+{#if prompt}
+  <p class="var-popover-note">Kurlo asks for <strong>{prompt.label}</strong> each time you send the request{#if prompt.fallback}, starting with <code>{prompt.fallback}</code>{/if}. Answers stay in memory until you close the app.</p>
+{:else if isDynamic}
   <p class="var-popover-note">{dynamicVariableDescription(variableKey)}</p>
   <p class="var-popover-note">A new value is generated on every send, for example <code>{resolveDynamicVariable(variableKey)}</code>.</p>
 {:else if suggestion && editable}

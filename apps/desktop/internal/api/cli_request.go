@@ -114,6 +114,8 @@ type cliSettings struct {
 	TimeoutMs              *int   `json:"timeoutMs"`
 	ScriptTimeoutMs        int    `json:"scriptTimeoutMs"`
 	AllowSendRequest       bool   `json:"allowSendRequest"`
+	CompressRequestBody    bool   `json:"compressRequestBody"`
+	HostOverrides          string `json:"hostOverrides"`
 	ProxyURL               string `json:"proxyUrl"`
 	ClientCertPath         string `json:"clientCertPath"`
 	ClientKeyPath          string `json:"clientKeyPath"`
@@ -497,6 +499,8 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		EncodeURLAutomatically:  boolOr(req.Settings.EncodeURLAutomatically, true),
 		DisableCookieJar:        req.Settings.DisableCookieJar,
 		MaxRedirects:            req.Settings.MaxRedirects,
+		CompressRequestBody:     req.Settings.CompressRequestBody,
+		HostOverrides:           req.Settings.HostOverrides,
 		ProxyURL:                req.Settings.ProxyURL,
 		ClientCertPath:          req.Settings.ClientCertPath,
 		ClientKeyPath:           req.Settings.ClientKeyPath,

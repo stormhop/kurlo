@@ -2,6 +2,7 @@
   import SettingRow from './SettingRow.svelte';
   import Switch from './Switch.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
+  import HostOverridesSetting from './HostOverridesSetting.svelte';
   import { editorVm } from '../stores/editorVm';
   import Select from './Select.svelte';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
@@ -95,6 +96,12 @@
       <Switch bind:checked={vm.disableCookieJar} onchange={() => vm.markRequestSettingOverride('disableCookieJar')} />
     </SettingRow>
 
+    {#if redirects && !sse}
+    <SettingRow title="Compress request body" description="Send the body gzipped with a Content-Encoding: gzip header. The server has to support it." note={vm.collectionSettingDefaultNote('compressRequestBody')} noteMuted={!vm.collectionSettingIsInherited('compressRequestBody')}>
+      <Switch bind:checked={vm.compressRequestBody} onchange={() => vm.markRequestSettingOverride('compressRequestBody')} />
+    </SettingRow>
+    {/if}
+
     {#if redirects}
     <SettingRow title="Maximum number of redirects" description="Stop following redirects after this many hops." note={vm.collectionSettingDefaultNote('maxRedirects')} noteMuted={!vm.collectionSettingIsInherited('maxRedirects')}>
       <input class="field setting-number" type="number" bind:value={vm.maxRedirects} min="0" max="50" step="1" disabled={!vm.followRedirects} oninput={() => vm.markRequestSettingOverride('maxRedirects')} />
@@ -128,6 +135,8 @@
     <SettingRow title="HTTP proxy" description="Route this request through a proxy. Leave empty to use the system proxy (HTTP_PROXY env var)." note={vm.collectionSettingDefaultNote('proxyUrl')} noteMuted={!vm.collectionSettingIsInherited('proxyUrl')}>
       <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:8080" bind:value={vm.proxyUrl} spellcheck="false" autocomplete="off" oninput={() => vm.markRequestSettingOverride('proxyUrl')} autocorrect="off" autocapitalize="none" />
     </SettingRow>
+
+    <HostOverridesSetting />
 
     {#if vm.method === 'SSE'}
       <SettingRow title="Reconnect automatically" description="Reconnect the way a browser EventSource does, resuming from the last event id. Turn this off to see a failing stream stop instead of retrying.">

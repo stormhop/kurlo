@@ -16,6 +16,7 @@ import {
 } from '../../collectionDefaults';
 import { serializeGraphQLPayload, type GraphQLPayload } from '../../graphql';
 import { stripJsonComments } from '../../jsonEditing';
+import { linkedRequestsFor, scriptsRunSavedRequests, type LinkedRequestCandidate } from '../../linkedRequests';
 import { resolveProxy, type ResolvedProxy } from '../../proxy';
 import { additionalQueryRows, resolveQueryUrl } from '../../queryParams';
 import { DEFAULT_GRPC_MESSAGE } from '../../requestBodyDefaults';
@@ -84,6 +85,7 @@ export type RunnableHttpOptions = RunnableIteration & {
   deferTemplates?: boolean;
   workspaceId?: string;
   globals?: Record<string, string>;
+  linked?: boolean;
 };
 
 function iterationFieldsForSend(run: RunnableIteration): RunnableIteration {
@@ -93,7 +95,20 @@ function iterationFieldsForSend(run: RunnableIteration): RunnableIteration {
   };
 }
 
-type RequestSerializationHost = {
+export function callableFromScripts(host: Pick<RequestSerializationHost, 'collectionForRequest' | 'normalizeRequestTypeValue' | 'requestsById'>, workspaceId: string): LinkedRequestCandidate[] {
+  const out: LinkedRequestCandidate[] = [];
+  for (const saved of host.requestsById.values()) {
+    const type = host.normalizeRequestTypeValue(saved.requestType, saved.url);
+    if (saved.isDraft || saved.isInvalid || saved.method === 'SSE' || (type !== 'http' && type !== 'graphql')) continue;
+    const collection = host.collectionForRequest(saved);
+    if (collection?.workspaceId !== workspaceId) continue;
+    out.push({ id: saved.id, path: [...saved.folderPath, saved.name].join('/'), collection: collection.name, request: saved });
+  }
+  return out;
+}
+
+export type RequestSerializationHost = {
+  promptAnswers?: Record<string, string>;
   proxyConfig: ProxyConfig;
   activeWorkspaceId: string;
   activeEnvironmentValues: () => Record<string, string>;
@@ -141,7 +156,8 @@ export const requestSerializationFeature = {
     globals = this.globalVariableValues?.() ?? {},
     iterationData: Record<string, string> = {},
   ) {
-    return valuesWithBrunoPriority(this.collectionForRequest(req), envValues, globals, req.vars, iterationData);
+    const values = valuesWithBrunoPriority(this.collectionForRequest(req), envValues, globals, req.vars, iterationData);
+    return this.promptAnswers ? { ...values, ...this.promptAnswers } : values;
   },
 
   secretEnvironmentKeysForRequest(
@@ -188,7 +204,13 @@ export const requestSerializationFeature = {
   ): HttpRequest {
     const scriptEnvironment = { ...envValues };
     const scriptVariables = { ...(options.globals ?? this.globalVariableValues?.() ?? {}) };
+    const callEnvironment = envValues;
+    const callSecrets = secretEnvironmentValues;
+    const callSecretKeys = secretEnvironmentKeys;
     req = this.requestWithCollectionDefaults(req);
+    const linked = options.deferTemplates && !options.linked && req.settings.allowSendRequest
+      ? linkedRequestsFor(req, () => callableFromScripts(this, options.workspaceId ?? this.activeWorkspaceId), saved => this.requestWithCollectionDefaults(saved))
+      : [];
     envValues = this.environmentValuesForRequest(req, envValues, options.globals, options.iterationData);
     secretEnvironmentValues = this.secretEnvironmentValuesForRequest(req, secretEnvironmentValues);
     secretEnvironmentKeys = this.secretEnvironmentKeysForRequest(req, secretEnvironmentKeys);
@@ -274,6 +296,8 @@ export const requestSerializationFeature = {
       encodeUrlAutomatically: req.settings.encodeUrlAutomatically,
       disableCookieJar: req.settings.disableCookieJar,
       maxRedirects: req.settings.maxRedirects,
+      compressRequestBody: req.settings.compressRequestBody,
+      hostOverrides: resolveValue(req.settings.hostOverrides ?? ''),
       ...this.resolveProxyFields(req.settings.proxyUrl ?? ''),
       clientCertPath: resolveValue(req.settings.clientCertPath ?? ''),
       clientKeyPath: resolveValue(req.settings.clientKeyPath ?? ''),
@@ -307,6 +331,15 @@ export const requestSerializationFeature = {
       ...(deferredGraphQL ? { graphql: deferredGraphQL } : {}),
       ...(graphQLPayload?.connectionPayload?.trim() ? { graphqlConnectionPayload: resolveValue(stripJsonComments(graphQLPayload.connectionPayload)) } : {}),
       ...iterationFieldsForSend(options),
+      ...(options.linked || scriptsRunSavedRequests(req) ? { collectionId: req.collectionId } : {}),
+      ...(linked.length ? {
+        linkedRequests: linked.map(({ id, path, collection, request }) => ({
+          id,
+          path,
+          collection,
+          request: this.savedRequestToRunnableHttpRequest(request, callEnvironment, callSecrets, callSecretKeys, id, { ...options, linked: true }),
+        })),
+      } : {}),
     };
   },
 

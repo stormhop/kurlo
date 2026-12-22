@@ -978,6 +978,12 @@
               <SettingRow title="HTTP proxy" description="Route requests through a proxy. Leave empty to use system proxy settings.">
                 <input class="field field-mono kv-input setting-proxy" type="text" placeholder="http://localhost:8080" bind:value={settings.proxyUrl} spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
               </SettingRow>
+              <SettingRow title="Host overrides" description="Connect to another address without changing DNS or the URLs. Separate several with commas.">
+                <input class="field field-mono kv-input setting-proxy" type="text" aria-label="Host overrides" placeholder="api.example.com=10.0.0.5" bind:value={settings.hostOverrides} spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" />
+              </SettingRow>
+              <SettingRow title="Compress request body" description="Send bodies gzipped with a Content-Encoding: gzip header.">
+                <Switch bind:checked={settings.compressRequestBody} />
+              </SettingRow>
               <SettingRow title="Client certificate (mTLS)" description="Presented by every request in this collection that does not set its own." element="div" className="client-cert-setting">
                 <div class="client-cert-fields">
                   <div class="client-cert-row">

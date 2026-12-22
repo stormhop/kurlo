@@ -30,10 +30,13 @@ type AppDialogBase = {
   resolve: (value?: DialogResult) => void;
 };
 
+export type DialogField = { label: string; value: string };
+
 export type DialogMethodChoices = { methods: Method[]; value: Method };
 
 export type AppDialogState =
   | (AppDialogBase & { mode: 'prompt'; options?: never; toggles?: DialogToggle[]; selectAll?: boolean; methodChoices?: DialogMethodChoices })
+  | (AppDialogBase & { mode: 'fields'; options?: never; fields: DialogField[] })
   | (AppDialogBase & { mode: 'confirm'; options?: never })
   | (AppDialogBase & { mode: 'select'; options: DialogOption[] })
   | (AppDialogBase & { mode: 'alert'; options?: never })

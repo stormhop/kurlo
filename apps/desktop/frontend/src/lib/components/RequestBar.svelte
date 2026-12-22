@@ -12,7 +12,7 @@
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
-  import { NAME_MAX_LENGTH } from '../constants';
+  import { normalizeHttpMethod, NAME_MAX_LENGTH } from '../constants';
   import { onMount } from 'svelte';
   import RequestShortcutHint from './RequestShortcutHint.svelte';
   import RequestRunsMenu from './RequestRunsMenu.svelte';
@@ -145,6 +145,8 @@
   }
 
   let methodMenuOpen = $state(false);
+  let methodDraft = $state('');
+  const customMethod = $derived(normalizeHttpMethod(methodDraft));
   let grpcMethodMenuOpen = $state(false);
   let sendMenuOpen = $state(false);
   let methodButton: HTMLButtonElement | undefined;
@@ -239,6 +241,10 @@
   let aiEndpoint = $derived(aiEndpointParts(url, aiProvider));
   let pickerLabel = $derived(isHTTP ? method : requestTypeLabel(requestType));
 
+  function resetMethodDraft() {
+    methodDraft = isHTTP && !methods.includes(method) ? method : '';
+  }
+
   function closeMethodMenu() {
     methodMenuOpen = false;
     methodButton?.focus();
@@ -248,6 +254,7 @@
     if (event.key !== 'ArrowDown' || methodMenuOpen) return;
     event.preventDefault();
     event.stopPropagation();
+    resetMethodDraft();
     methodMenuOpen = true;
   }
 
@@ -334,7 +341,7 @@
           aria-label="Method and protocol"
           aria-haspopup="listbox"
           aria-expanded={methodMenuOpen}
-          onclick={() => { methodMenuOpen = !methodMenuOpen; }}
+          onclick={() => { resetMethodDraft(); methodMenuOpen = !methodMenuOpen; }}
           onkeydown={openMethodMenuOnArrow}
         >
           {#if !isHTTP}<RequestTypeIcon kind={requestKindFor({ requestType })} />{/if}
@@ -358,6 +365,24 @@
                   >{option}</button>
                 {/each}
               </div>
+              {#if isHTTP || requestTypeEditable}
+                <form class="method-menu-custom" role="presentation" onsubmit={(event) => { event.preventDefault(); if (customMethod) selectMethod(customMethod); }}>
+                  <input
+                    class="field field-input field-mono"
+                    bind:value={methodDraft}
+                    onkeydown={(event) => { if (event.key !== 'Escape') event.stopPropagation(); }}
+                    placeholder="Other method, such as PURGE"
+                    aria-label="Other method"
+                    aria-invalid={methodDraft.trim() !== '' && !customMethod}
+                    maxlength="32"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="none"
+                  />
+                  <button class="btn btn-secondary" type="submit" disabled={!customMethod}>Use</button>
+                </form>
+              {/if}
             </div>
             <div class="method-menu-protocols" role="presentation">
               {#if requestTypeEditable}

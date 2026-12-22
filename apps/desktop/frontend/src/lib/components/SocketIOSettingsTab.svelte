@@ -1,6 +1,7 @@
 <script lang="ts">
   import SettingRow from './SettingRow.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
+  import HostOverridesSetting from './HostOverridesSetting.svelte';
   import Switch from './Switch.svelte';
   import Select from './Select.svelte';
   import { editorVm } from '../stores/editorVm';
@@ -58,6 +59,8 @@
     <SettingRow title="Reconnection interval" description="Interval between each reconnection attempt in milliseconds.">
       <input class="field setting-number" type="number" bind:value={vm.wsReconnectIntervalMs} min="0" max="60000" step="500" oninput={() => vm.markRequestSettingOverride('wsReconnectIntervalMs')} />
     </SettingRow>
+
+    <HostOverridesSetting />
 
     <BrowserSecuritySettings includeEnforceCORS={false} />
   </div>

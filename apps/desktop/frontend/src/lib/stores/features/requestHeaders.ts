@@ -112,7 +112,9 @@ export const requestHeadersFeature = {
       add('Sec-WebSocket-Version', '13', 'added automatically for Socket.IO');
     } else {
       const ct = this.bodyContentType(); if (ct) add('Content-Type', ct, 'from body type');
-      const cl = this.bodyLengthLabel(); if (cl) add('Content-Length', cl, 'calculated by runtime');
+      const compressed = Boolean(ct && request.settings.compressRequestBody && request.method !== 'SSE');
+      if (compressed) add('Content-Encoding', 'gzip', 'from request settings');
+      const cl = compressed ? '' : this.bodyLengthLabel(); if (cl) add('Content-Length', cl, 'calculated by runtime');
     }
     if (auth.type === 'bearer' && auth.bearerToken) add('Authorization', `Bearer ${auth.bearerToken}`, 'from auth settings', false);
     if (auth.type === 'basic' && (auth.basicUser || auth.basicPass)) {

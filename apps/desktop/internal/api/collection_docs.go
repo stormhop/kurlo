@@ -278,7 +278,7 @@ func (message docsMessage) call(bodyType string, auth [][2]string) (docsCall, bo
 	}
 	call := docsCall{Method: message.Method, Body: message.Body}
 	switch message.Method {
-	case "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE":
+	case "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "QUERY":
 	case "HEAD":
 		call.Head = message.Body == ""
 	default:

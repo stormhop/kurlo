@@ -119,6 +119,7 @@ export const DOCS_TOPICS = {
     ['scopes', 'Variable scopes'],
     ['request-variables', 'Request variables'],
     ['dynamic-variables', 'Dynamic variables'],
+    ['ask-on-send', 'Ask for a value on send'],
     ['manage', 'Manage and switch environments'],
     ['pin', 'Pin an environment to a collection'],
     ['scripts', 'Variables from scripts'],

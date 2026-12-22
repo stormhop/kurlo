@@ -23,6 +23,7 @@ type transportKey struct {
 	proxyBypass   string
 	clientCert    string
 	roots         uint64
+	hostOverrides string
 }
 
 func newTransportKey(req model.HttpRequest) transportKey {
@@ -32,6 +33,7 @@ func newTransportKey(req model.HttpRequest) transportKey {
 		proxyMode:     strings.ToLower(strings.TrimSpace(req.ProxyMode)),
 		clientCert:    clientCertConfigFor(req).cacheKey(),
 		roots:         netcfg.Generation(),
+		hostOverrides: strings.TrimSpace(req.HostOverrides),
 	}
 	if key.proxyMode != "off" {
 		key.proxyURL = strings.TrimSpace(req.ProxyURL)
@@ -142,6 +144,9 @@ func newBaseHTTPTransport(req model.HttpRequest) *http.Transport {
 		}
 	}
 	transport.Proxy = proxyForRequest(req)
+	if dial := hostOverrideDialer(req, transport.DialContext); dial != nil {
+		transport.DialContext = dial
+	}
 	return transport
 }
 

@@ -6,7 +6,7 @@ import { serializeGraphQLPayload } from './graphql';
 import { isWebSocketUrl, socketIOImportDetails } from './importDetection';
 import { filesystemNameFromName } from './normalizers';
 
-const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT']);
+const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'QUERY', 'TRACE', 'CONNECT']);
 const REALTIME_METHODS = new Set(['WEBSOCKET', 'WS', 'GRPC', 'GRAPHQL']);
 
 export type HttpFileVariable = { key: string; value: string };

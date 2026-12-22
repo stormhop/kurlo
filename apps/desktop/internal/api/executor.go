@@ -64,6 +64,9 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 		response.GlobalVariableUpdates = delta.updates
 		response.GlobalVariablesRemoved = delta.removedKeys()
 	}()
+	if len(req.LinkedRequests) > 0 {
+		requestCtx = withSavedRunState(requestCtx, sm)
+	}
 	var jar http.CookieJar
 	if jars != nil {
 		jar = jars.jar(req.WorkspaceID)
@@ -83,6 +86,7 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 	populateScriptRequestContext(ctx, req)
 	populateScriptCookies(ctx, req, jars)
 	ctx.Send = newScriptSender(requestCtx, req.AllowSendRequest, req)
+	ctx.RunSaved = newSavedRequestRunner(requestCtx, req, ctx, jars, cache)
 
 	var preResult model.ScriptResult
 	if req.PreRequestScript != "" {
@@ -200,6 +204,7 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 		populateScriptRequestContext(testCtx, req)
 		populateScriptCookies(testCtx, req, jars)
 		testCtx.Send = newScriptSender(requestCtx, req.AllowSendRequest, req)
+		testCtx.RunSaved = newSavedRequestRunner(requestCtx, req, testCtx, jars, cache)
 		resp.TestResult = script.RunTests(req.TestScript, testCtx)
 		resp.TestResult = redactRequestScriptResult(resp.TestResult, req.Auth, req.SecretEnvironmentValues)
 		envDelta.merge(testScope.commit(sm))
@@ -579,10 +584,17 @@ func doRequestWithBodySink(ctx context.Context, req model.HttpRequest, jar http.
 	if msg := validateClientCertificate(req); msg != "" {
 		return earlyError(msg)
 	}
+	hostOverrides, err := parseHostOverrides(req.HostOverrides)
+	if err != nil {
+		return earlyError(err.Error())
+	}
 
 	applyQueryParams(u, req)
 
 	body, bodyErr := buildRequestBody(req)
+	if bodyErr == nil && compressesRequestBody(req) {
+		body, bodyErr = gzipRequestBody(body)
+	}
 	if bodyErr != nil {
 		return earlyError(bodyErr.Error())
 	}
@@ -603,6 +615,9 @@ func doRequestWithBodySink(ctx context.Context, req model.HttpRequest, jar http.
 
 	if body.contentType != "" {
 		httpReq.Header.Set("Content-Type", body.contentType)
+	}
+	if body.encoding != "" {
+		httpReq.Header.Set("Content-Encoding", body.encoding)
 	}
 	if browserSecurityActive(req) {
 		httpReq.Header.Set("User-Agent", browserLikeUserAgent)
@@ -658,6 +673,9 @@ func doRequestWithBodySink(ctx context.Context, req model.HttpRequest, jar http.
 		}
 		if multipartNotice != "" {
 			resp.Warnings = append(resp.Warnings, multipartNotice)
+		}
+		if notice := hostOverrideProxyNotice(hostOverrides, req, httpReq); notice != "" {
+			resp.Warnings = append(resp.Warnings, notice)
 		}
 		resp.Warnings = append(resp.Warnings, browserCtx.cookieWarningList()...)
 		resp.Warnings = append(resp.Warnings, browserWarnings...)
@@ -906,6 +924,7 @@ var rawBodyContentTypes = map[string]string{
 type preparedBody struct {
 	reader      io.Reader
 	contentType string
+	encoding    string
 	length      int64
 	getBody     func() (io.ReadCloser, error)
 	cleanup     func()

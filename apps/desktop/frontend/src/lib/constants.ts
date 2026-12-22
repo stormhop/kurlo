@@ -3,8 +3,14 @@ import type { Method, RequestType, RawBodyType, ShortcutDefinition, AuthType, Jw
 export const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'grpc', 'kafka', 'mqtt', 'nats', 'amqp', 'mcp', 'ai'];
 
 export const BROWSER_LIKE_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
-export const METHODS: Method[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'SSE'];
-export const HTTP_METHODS: Method[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+export const METHODS: Method[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'QUERY', 'SSE'];
+export const HTTP_METHODS: Method[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'QUERY'];
+const RESERVED_METHODS = new Set(['SSE', 'CONNECT', 'KAFKA', 'NATS', 'AMQP', 'MQTT']);
+
+export function normalizeHttpMethod(value: string): Method | '' {
+  const method = value.trim().toUpperCase();
+  return /^[A-Z0-9!#$%&'*+.^_`|~-]{1,32}$/.test(method) && !RESERVED_METHODS.has(method) ? method : '';
+}
 export const RAW_BODY_TYPES: RawBodyType[] = ['text', 'json', 'html', 'xml'];
 
 export const RAW_BODY_CONTENT_TYPES: Record<string, string> = {
@@ -52,6 +58,8 @@ export const DEFAULT_REQUEST_SETTINGS: RequestSettings = {
   timeoutMs: 30000,
   scriptTimeoutMs: 0,
   allowSendRequest: false,
+  compressRequestBody: false,
+  hostOverrides: '',
   proxyUrl: '',
   clientCertPath: '',
   clientKeyPath: '',

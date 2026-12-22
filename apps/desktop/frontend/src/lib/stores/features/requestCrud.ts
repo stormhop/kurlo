@@ -1065,7 +1065,7 @@ export const requestCrudFeature = {
     const result = await this.openDuplicateAsDialog(
       'Duplicate request as',
       `${requestTabLabel(source)} Copy`,
-      HTTP_METHODS,
+      HTTP_METHODS.includes(source.method) || source.method === 'SSE' ? HTTP_METHODS : [...HTTP_METHODS, source.method],
       source.method,
     );
     if (!result) return;

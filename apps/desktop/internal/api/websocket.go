@@ -373,6 +373,7 @@ func (m *websocketManager) runConnectionOnceWithCallbacks(ctx context.Context, s
 	dialer := websocket.Dialer{
 		Proxy:            proxyForRequest(req),
 		HandshakeTimeout: websocketHandshakeTimeout(req),
+		NetDialContext:   hostOverrideDialer(req, nil),
 	}
 	if req.GraphQLSubscription {
 		dialer.Subprotocols = graphqlSubprotocols(headers)

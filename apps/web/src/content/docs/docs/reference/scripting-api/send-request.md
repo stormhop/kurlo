@@ -83,3 +83,7 @@ pm.test("greets the row's user", () => {
   pm.expect(body.name).to.equal(pm.iterationData.get("name"))
 })
 ```
+
+## Run a saved request
+
+To reuse a request that is already saved, with its own auth and scripts, call [`pm.execution.runRequest`](/docs/reference/scripting-api/context/#pmexecutionrunrequestnameorid-options) instead. The same setting allows it.

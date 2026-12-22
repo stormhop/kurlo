@@ -16,7 +16,9 @@ import type {
   SavedRequest,
 } from '../../types/models';
 import { newRequestId } from '../../utils';
-import type { RunnableHttpOptions } from './requestSerialization';
+import { callableFromScripts, type RequestSerializationHost, type RunnableHttpOptions } from './requestSerialization';
+import { linkedRequestsFor } from '../../linkedRequests';
+import { collectPromptVariables, requestPromptTexts, type PromptVariable } from '../../promptVariables';
 import type { GlobalVariableChanges } from './globals';
 import type { SSEConnectOptions } from './sse';
 
@@ -29,13 +31,25 @@ function nextSendGeneration(requestId: string) {
   return generation;
 }
 
+export async function refreshLinkedRequestTokens(host: Pick<RequestExecutionHost, 'requestsById' | 'ensureValidOAuth2TokenForRequest'>, serialized: HttpRequest) {
+  for (const linked of serialized.linkedRequests ?? []) {
+    const saved = host.requestsById.get(linked.id);
+    if (!saved) continue;
+    const next = await host.ensureValidOAuth2TokenForRequest(saved, linked.request.templateValues);
+    if (next !== saved) linked.request.auth.token = next.auth.oauth2Token;
+  }
+}
+
 function downloadFilenameFromUrl(url: string): string {
   const path = url.split('#')[0].split('?')[0].replace(/\/+$/, '');
   const segment = (path.split('/').pop() ?? '').trim();
   return segment.includes('{{') ? '' : segment;
 }
 
-type RequestExecutionHost = {
+type RequestExecutionHost = Pick<RequestSerializationHost, 'collectionForRequest' | 'environmentValuesForRequest' | 'normalizeRequestTypeValue' | 'requestWithCollectionDefaults'> & {
+  promptAnswers: Record<string, string>;
+  askPromptValues: (requests: SavedRequest[]) => Promise<boolean>;
+  openFieldsDialog: (title: string, message: string, fields: Array<{ label: string; value: string }>, confirmLabel: string) => Promise<string[] | null>;
   response: HttpResponse | null;
   nats: import('../../nats').NatsConfig;
   amqp: import('../../amqp').AmqpConfig;
@@ -96,6 +110,7 @@ type RequestExecutionHost = {
   recordRequestHistory: (httpResponse: HttpResponse, requestSnapshot?: SavedRequest) => Promise<void>;
   refreshCookieJar: (silent?: boolean, persistAfterRefresh?: boolean, workspaceId?: string) => Promise<void>;
   requestIsActive: (requestId: string) => boolean;
+  requestsById: Map<string, SavedRequest>;
   requestForEditing: (requestId: string) => SavedRequest | undefined;
   savedRequestToRunnableHttpRequest: (
     req: SavedRequest,
@@ -137,10 +152,12 @@ export const requestExecutionFeature = {
 
   async runActiveRequest(this: RequestExecutionHost) {
     if (!this.guardWorkspaceWritable('Sending requests')) return;
-    if (this.requestFiles?.active?.dirty && !this.loading && !mqttActive(this.activeRequestId) && !this.sseSessionIsActive() && !this.webSocketConnected && !this.webSocketConnecting && !this.socketIOConnected && !this.socketIOConnecting) {
+    const starting = !this.loading && !mqttActive(this.activeRequestId) && !this.sseSessionIsActive() && !this.webSocketConnected && !this.webSocketConnecting && !this.socketIOConnected && !this.socketIOConnecting;
+    if (this.requestFiles?.active?.dirty && starting) {
       this.collectionImportToast = 'Save or revert your YAML edits before running this request.';
       return;
     }
+    if (starting && !await this.askPromptValues([this.snapshotActiveRequest()])) return;
     if (this.requestType === 'ws') {
       if (this.webSocketConnected || this.webSocketConnecting) await this.webSocketDisconnect();
       else await this.webSocketConnect();
@@ -180,6 +197,30 @@ export const requestExecutionFeature = {
     await this.send();
   },
 
+  async askPromptValues(this: RequestExecutionHost, requests: SavedRequest[]): Promise<boolean> {
+    const prompts: PromptVariable[] = [];
+    const collect = (req: SavedRequest) => collectPromptVariables(requestPromptTexts(req), this.environmentValuesForRequest(req), prompts);
+    for (const request of requests) {
+      const effective = this.requestWithCollectionDefaults(request);
+      collect(effective);
+      if (!effective.settings.allowSendRequest) continue;
+      for (const linked of linkedRequestsFor(effective, () => callableFromScripts(this, this.activeWorkspaceId), saved => this.requestWithCollectionDefaults(saved))) {
+        collect(this.requestWithCollectionDefaults(linked.request));
+      }
+    }
+    if (!prompts.length) return true;
+    const requestId = this.activeRequestId;
+    const answers = await this.openFieldsDialog(
+      prompts.length === 1 ? 'Enter a value' : 'Enter values',
+      requests.length === 1 ? `This request asks for ${prompts.length === 1 ? 'a value' : 'values'} each time you send it.` : 'These requests ask for values. They are used for the whole run.',
+      prompts.map(prompt => ({ label: prompt.label, value: prompt.keys.map(key => this.promptAnswers[key]).find(value => value !== undefined) ?? prompt.fallback })),
+      requests.length === 1 ? 'Send' : 'Run',
+    );
+    if (!answers || this.activeRequestId !== requestId) return false;
+    this.promptAnswers = { ...this.promptAnswers, ...Object.fromEntries(prompts.flatMap((prompt, index) => prompt.keys.map(key => [key, answers[index]]))) };
+    return true;
+  },
+
   async openAndRunRequest(this: RequestExecutionHost, id: string) {
     await this.switchRequest(id);
     if (this.activeRequestId !== id || this.topView !== 'request') return;
@@ -192,6 +233,7 @@ export const requestExecutionFeature = {
       this.collectionImportToast = 'Save or revert your YAML edits before running this request.';
       return;
     }
+    if (!this.loading && !await this.askPromptValues([this.snapshotActiveRequest()])) return;
     await this.send({ downloadName: downloadFilenameFromUrl(this.url) });
   },
 
@@ -253,6 +295,7 @@ export const requestExecutionFeature = {
         serialized.auth.token = refreshed.auth.oauth2Token;
         serialized.auth.oauth2RefreshToken = refreshed.auth.oauth2RefreshToken ?? '';
       }
+      await refreshLinkedRequestTokens(this, serialized);
       if (!isCurrent()) return;
       try { await setEnvironment(envValues); } catch {}
       try { await setGlobalVariables(globals); } catch {}

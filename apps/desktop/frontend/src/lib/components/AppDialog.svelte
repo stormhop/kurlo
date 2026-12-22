@@ -4,6 +4,7 @@
   import CheckIcon from './CheckIcon.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { trapFocus } from '../a11y';
+  import { HTTP_METHODS } from '../constants';
   import { methodColor } from '../utils';
   import type { AppDialogState } from '../types/dialog';
 
@@ -113,7 +114,7 @@
           <div class="segmented dialog-method-picker" role="radiogroup" aria-labelledby="app-dialog-method-label">
             {#each dialog.methodChoices.methods as method (method)}
               <button
-                class={`segmented-item dialog-method-item ${methodColor(method)}`}
+                class={`segmented-item dialog-method-item ${methodColor(method)} ${HTTP_METHODS.includes(method) ? '' : 'custom'}`}
                 type="button"
                 role="radio"
                 aria-checked={dialog.methodChoices.value === method}
@@ -132,6 +133,24 @@
           {#if toggle.hint}<small class:warn={toggle.checked && toggle.warn !== false}>{toggle.hint}</small>{/if}
         </label>
       {/each}
+    {/if}
+    {#if dialog.mode === 'fields'}
+      <div class="dialog-fields">
+        {#each dialog.fields as field, index (index)}
+          <label class="dialog-field-label" for={`app-dialog-field-${index}`}>{field.label}</label>
+          <input
+            id={`app-dialog-field-${index}`}
+            bind:value={field.value}
+            onkeydown={onInputKeydown}
+            use:selectOnMount={index === 0}
+            data-autofocus={index === 0 ? '' : undefined}
+            spellcheck="false"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
+          />
+        {/each}
+      </div>
     {/if}
     {#if dialog.mode === 'select' && dialog.options}
       {#if richSelect}

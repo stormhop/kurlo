@@ -139,6 +139,8 @@ export const collectionDefaultsFeature = {
       timeoutMs: 'Timeout',
       scriptTimeoutMs: 'Script timeout',
       allowSendRequest: 'Allow pm.sendRequest',
+      compressRequestBody: 'Compress request body',
+      hostOverrides: 'Host overrides',
       proxyUrl: 'HTTP proxy',
       clientCertPath: 'Client certificate',
       clientKeyPath: 'Client key',

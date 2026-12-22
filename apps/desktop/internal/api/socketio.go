@@ -500,6 +500,7 @@ func (m *socketIOManager) runConnectionOnce(ctx context.Context, sessionID strin
 	dialer := websocket.Dialer{
 		Proxy:            proxyForRequest(req),
 		HandshakeTimeout: websocketHandshakeTimeout(req),
+		NetDialContext:   hostOverrideDialer(req, nil),
 	}
 	var sioJar http.CookieJar
 	if !skipCookieJar {

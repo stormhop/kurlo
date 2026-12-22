@@ -9,6 +9,7 @@
   import { responseSearchError, type ResponseRenderMode, type ResponseSearchOptions } from '../response-render';
   import type { HttpResponse } from '../backend';
   import ResponseBodyViewer from './ResponseBodyViewer.svelte';
+  import ResponseHexView from './ResponseHexView.svelte';
   import KurloBird from './KurloBird.svelte';
   import ResponseTimeTooltip from './ResponseTimeTooltip.svelte';
   import ResponseTimelinePanel from './ResponseTimelinePanel.svelte';
@@ -112,6 +113,7 @@
     clearResponseDiffBaseline?: () => void;
   } = $props();
 
+  let hexResponse = $state.raw<HttpResponse | null>(null);
   let responseSearchInput = $state<HTMLInputElement | undefined>();
   const searchToggles: Array<{ key: keyof ResponseSearchOptions; label: string; text: string }> = [
     { key: 'caseSensitive', label: 'Match case', text: 'Aa' },
@@ -582,6 +584,8 @@
         <div class="response-placeholder response-empty-state" role="status">
           <span class="response-placeholder-text">Response body is empty</span>
         </div>
+      {:else if response.bodyIsBinary && hexResponse === response}
+        {#key response}<ResponseHexView requestId={vm.activeRequestId} {response} onclose={() => (hexResponse = null)} />{/key}
       {:else if response.bodyIsBinary}
         <div class="response-binary-body" role="status">
           <svg width="1.625rem" height="1.625rem" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -597,6 +601,7 @@
             {#if responsePreview.kind !== 'none'}
               <button class="btn btn-primary" type="button" onclick={() => setResponseTab('preview')}>Open preview</button>
             {/if}
+            <button class="btn btn-secondary" type="button" onclick={() => (hexResponse = response)}>View hex</button>
             <button class="btn btn-secondary" type="button" onclick={saveResponseFile}>Save to file</button>
           </div>
         </div>

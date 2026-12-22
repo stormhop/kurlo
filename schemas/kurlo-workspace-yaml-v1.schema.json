@@ -180,6 +180,8 @@
         "wsKeepAliveIntervalMs": { "type": "integer", "minimum": 0 },
         "sseDisableReconnect": { "type": "boolean" },
         "sseReconnectIntervalMs": { "type": "integer", "minimum": 0 },
+        "compressRequestBody": { "type": "boolean", "description": "Send the body compressed with gzip." },
+        "hostOverrides": { "type": "string", "description": "Addresses to connect to instead of DNS, such as api.example.com=10.0.0.5, separated by commas." },
         "proxyUrl": { "type": "string" },
         "clientCertPath": { "type": "string" },
         "clientKeyPath": { "type": "string" },
@@ -471,7 +473,7 @@
           "type": "array",
           "items": { "type": "string" }
         },
-        "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "SSE"] },
+        "method": { "type": "string", "anyOf": [{ "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY", "SSE"] }, { "pattern": "^[A-Z0-9!#$%&'*+.^_`|~-]{1,32}$" }] },
         "url": { "type": "string" },
         "requestTab": { "type": "string", "description": "Legacy editor section. Kurlo remembers the selection locally for each request.", "enum": ["docs", "params", "query", "auth", "headers", "vars", "metadata", "environment", "body", "schema", "service", "events", "scripts", "settings", "examples", "tools", "properties", "will"] },
         "params": {

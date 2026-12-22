@@ -749,6 +749,7 @@ class AppVM {
 
   declare buildRequest: typeof requestExecutionFeature.buildRequest;
   declare runActiveRequest: typeof requestExecutionFeature.runActiveRequest;
+  declare askPromptValues: typeof requestExecutionFeature.askPromptValues;
   declare runActiveRequestAndDownload: typeof requestExecutionFeature.runActiveRequestAndDownload;
   declare openAndRunRequest: typeof requestExecutionFeature.openAndRunRequest;
   declare send: typeof requestExecutionFeature.send;
@@ -990,6 +991,7 @@ class AppVM {
   declare openPromptDialog: typeof dialogFeature.openPromptDialog;
   declare openPromptWithToggleDialog: typeof dialogFeature.openPromptWithToggleDialog;
   declare openNameDialog: typeof dialogFeature.openNameDialog;
+  declare openFieldsDialog: typeof dialogFeature.openFieldsDialog;
   declare openDuplicateAsDialog: typeof dialogFeature.openDuplicateAsDialog;
   declare openConfirmDialog: typeof dialogFeature.openConfirmDialog;
   declare openAlertDialog: typeof dialogFeature.openAlertDialog;
@@ -1240,6 +1242,8 @@ class AppVM {
   timeoutMs = $state(30000);
   scriptTimeoutMs = $state(0);
   allowSendRequest = $state(false);
+  compressRequestBody = $state(false);
+  hostOverrides = $state('');
   httpVersion = $state<HttpVersion>('auto');
   enableSSLVerification = $state(true);
   followOriginalMethod = $state(false);
@@ -1271,6 +1275,7 @@ class AppVM {
   sseDisableReconnect = $state(false);
   sseReconnectIntervalMs = $state(0);
   requestSettingsOverrides = $state<RequestSettingsOverrides>({});
+  promptAnswers = $state.raw<Record<string, string>>({});
 
   params = $state<KVRow[]>([mkRow()]);
   pathParams = $state<KVRow[]>([]);
