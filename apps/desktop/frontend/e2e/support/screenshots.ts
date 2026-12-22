@@ -1,4 +1,4 @@
-import { DOCS_CROP_PADDING, DOCS_DARK_VARIANTS, DOCS_VIEWPORT, docsScreenshotDir, responseScreenshotPath, stepPauseMs } from './config';
+import { DOCS_CROP_PADDING, DOCS_VIEWPORT, docsScreenshotDir, responseScreenshotPath, stepPauseMs } from './config';
 import { type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 
@@ -55,15 +55,6 @@ export async function captureDocsScreenshot(page: Page, name: string, cropTo?: L
     animations: 'disabled',
     ...(clip ? { clip } : {}),
   });
-  if (!DOCS_DARK_VARIANTS.has(name)) return;
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await page.screenshot({
-    path: join(docsScreenshotDir, `${name}-dark.png`),
-    animations: 'disabled',
-    ...(clip ? { clip } : {}),
-  });
-  await page.emulateMedia({ colorScheme: 'light' });
 }
 
 export async function tourPause(page: Page, label: string) {

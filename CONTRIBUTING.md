@@ -41,6 +41,33 @@ On macOS, `make dev` keeps your custom app icon across rebuilds. Wails temporari
 moves the Finder icon out of the app bundle for signing and restores it before
 launch. Release builds use the icon from `apps/desktop/build/appicon.png`.
 
+## Project layout
+
+```
+apps/desktop/               Wails v2 desktop application
+apps/desktop/main.go        Entry point, window config, native menus
+apps/desktop/cmd/kurlo/     Headless CLI (run, load, proxy, docs, openapi, mcp) published to npm as @kurlo/cli
+apps/desktop/internal/
+  api/                      HTTP executor, auth, request store, state
+  api/auth/                 Bearer, Basic, Digest, NTLM, API Key, JWT, OAuth1/2, AWS SigV4
+  loadtest/                 k6 load-test generator and runner
+  proxycapture/             Intercepting capture proxy, rules, and HAR recording
+  secrets/                  Secret-manager providers (Vault, 1Password, AWS, GCP, Azure, KeePassXC, etc.)
+  model/                    Shared Go types (request, response, auth config)
+  script/                   JavaScript sandbox and pm.* API
+apps/desktop/frontend/src/
+  App.svelte                Root shell and layout
+  lib/stores/app.svelte.ts  Composed app view-model
+  lib/stores/features/      Feature slices for requests, collections, Git, import/export, etc.
+  lib/components/           UI components
+  lib/backend.ts            Wails bridge type definitions
+apps/desktop/extension/     Cookie Sync browser extension (MV3 + Firefox event page)
+apps/web/                   Astro Starlight documentation site
+npm/cli/                    The @kurlo/cli npm launcher; scripts/build-npm-packages.mjs adds the binaries
+schemas/                    Public Git/YAML workspace JSON Schema
+perf/                       Generated performance fixtures (ignored by Git)
+```
+
 ## What CI enforces
 
 After a change and before pushing, run the checks that the change can affect:
@@ -104,6 +131,29 @@ format paths run in Go: `make test GO_TEST_FLAGS="-run 'TestRequestFileYAML|Test
 Use `npm run test:e2e:check` to check only the browser tests and their configuration.
 The test bridge uses generated Wails argument types and permits partial mock
 responses, since the frontend normalizes incomplete wire data.
+
+| During development                        | Command                                        |
+|-------------------------------------------|------------------------------------------------|
+| One unit-test file                        | `npm run test:unit -- src/tests/agent.test.ts` |
+| Watch unit tests                          | `npm run test:watch -- agent`                  |
+| Unit tests related to uncommitted changes | `npm run test:changed`                         |
+| Matching Go tests                         | `make test GO_TEST_FLAGS='-run TestCodex'`     |
+| Go tests without the heavy scale cases    | `make test GO_TEST_FLAGS=-short`               |
+| Matching browser tests                    | `npm run test:e2e -- --grep 'Codex'`           |
+| Both browsers                             | `npm run test:e2e:all`                         |
+| Interactive browser test runner           | `npm run test:e2e:ui`                          |
+| Retry only failed browser tests           | `npm run test:e2e:failed`                      |
+
+Browser tests run against a production build of the frontend that Playwright builds and serves on each run, so they do
+not keep a dev server compiling modules for every page. Locally they record no video or trace; set `KURLO_E2E_TRACE=1`
+to keep them for failures (`npm run test:e2e:failed` does), and `KURLO_E2E_SERVER=dev` to test against the Vite dev
+server, which the `--ui` and `--debug` modes use. Browser tests use up to four workers locally and two in CI. Override
+this with `--workers=2`; use `--workers=1` for isolated performance comparisons. Screenshot-generation and profiling
+modes default to one worker. On a memory-constrained machine, `make check CHECK_JOBS=1` runs the independent checks
+sequentially. Go tests already run packages in parallel; tests sharing process-wide environment variables stay
+sequential within a package. Go caches successful runs; add `GO_TEST_FLAGS='-count=1'` only when a fresh run is needed.
+
+See `make help` for every available target.
 
 The full pipeline in [`ci.yml`](.github/workflows/ci.yml) runs:
 

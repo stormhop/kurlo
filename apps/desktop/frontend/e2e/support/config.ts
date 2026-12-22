@@ -11,5 +11,3 @@ export const aboutScreenshotDir = process.env.KURLO_ABOUT_SCREENSHOT_DIR ?? '';
 export const DOCS_VIEWPORT = { width: 1200, height: 780 };
 
 export const DOCS_CROP_PADDING = 26;
-
-export const DOCS_DARK_VARIANTS = new Set(['request-kafka', 'secret-managers-environment']);
