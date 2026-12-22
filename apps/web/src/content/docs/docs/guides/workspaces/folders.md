@@ -34,4 +34,4 @@ The `⋯` next to a folder offers:
 ## Limits and details
 
 - **Depth.** Folders nest up to 4 levels deep.
-- **Size.** Once a folder holds 50 requests, **Add request** is turned off in its menu, and moving, duplicating or pasting more requests into it is refused. Each folder has its own limit: requests in subfolders and at the collection root do not count toward it.
+- **Size.** Once a folder holds 100 requests, **Add request** is turned off in its menu, and moving, duplicating or pasting more requests into it is refused. Each folder has its own limit: requests in subfolders and at the collection root do not count toward it.

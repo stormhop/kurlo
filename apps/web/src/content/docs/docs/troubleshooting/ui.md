@@ -17,7 +17,7 @@ Drag-and-drop is disabled while the sidebar search has text in it (because the s
 
 ### A folder won't accept any more requests
 
-Folders cap at 50 requests for performance. Either move some requests up to the parent collection, or split the folder into subfolders.
+Folders cap at 100 requests for performance. Either move some requests up to the parent collection, or split the folder into subfolders.
 
 ## See also
 

@@ -31,7 +31,7 @@ export const DEFAULT_WORKSPACE = 'My Workspace';
 export const DEFAULT_COLLECTION = 'Requests';
 export const MAX_WORKSPACES = 15;
 export const MAX_FOLDER_DEPTH = 4;
-export const MAX_FOLDER_REQUESTS = 50;
+export const MAX_FOLDER_REQUESTS = 100;
 export const NAME_MAX_LENGTH = 100;
 
 export function clampName(value: string): string {

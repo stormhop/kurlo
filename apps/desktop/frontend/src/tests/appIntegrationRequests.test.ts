@@ -520,7 +520,7 @@ describe('folder move safeguards', () => {
     await app.createNewRequest(collection.id);
     const id = app.activeRequestId;
     const original = app.requestsById.get(id);
-    app.requests = [...app.requests, ...Array.from({ length: 50 }, (_, index) => ({ ...original, id: `full-${index}`, folderPath: ['Full'] }))];
+    app.requests = [...app.requests, ...Array.from({ length: 100 }, (_, index) => ({ ...original, id: `full-${index}`, folderPath: ['Full'] }))];
     const alert = vi.spyOn(app, 'openAlertDialog').mockResolvedValue(undefined);
     const persist = vi.spyOn(app, 'persistRequestStore');
     await app.moveRequestToFolder(id, collection.id, ['Full']);
