@@ -101,7 +101,7 @@ test('watches an exchange, filters messages and restores the saved request', asy
   await expect(panel).toContainText('Received');
   await expect.poll(() => lastSent(page)).toMatchObject({ amqp: { mode: 'consume', source: 'exchange', exchange: 'orders', bindingKeys: ['order.*'], stopAfter: 'records', stopValue: '100' } });
   await panel.getByRole('button', { name: 'Filter by routing key: All routing keys' }).click();
-  await page.getByRole('option', { name: 'order.paid' }).click();
+  await panel.getByTestId('stream-header').getByRole('option', { name: 'order.paid' }).click();
   await expect(panel.locator('.broker-message')).toHaveCount(1);
   await panel.getByRole('tab', { name: 'Metadata' }).click();
   await expect(page.getByLabel('Selected RabbitMQ message')).toContainText('"type": "OrderEvent"');

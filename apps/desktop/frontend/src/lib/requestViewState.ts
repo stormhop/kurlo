@@ -52,6 +52,7 @@ export type KafkaPanelViewState = {
   clearedCount: number;
   listScrollTop: number;
   detailScrollTop: number;
+  ranMode?: string;
 };
 
 export type BrokerPanelViewState = {
@@ -62,6 +63,7 @@ export type BrokerPanelViewState = {
   searchOpen: boolean;
   clearedCount: number;
   selectedIndex: number;
+  ranListening?: boolean;
 };
 
 export type McpPanelViewState = {

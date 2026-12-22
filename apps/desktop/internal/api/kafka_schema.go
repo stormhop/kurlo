@@ -173,7 +173,7 @@ func (s kafkaSchema) validate(record *kafkaRecord) {
 	}
 	if err != nil {
 		record.Validation = "Invalid"
-		record.SchemaIssue = err.Error()
+		record.SchemaIssue = kafkaschema.DescribeMismatch(err)
 		return
 	}
 	record.Validation = "Valid"

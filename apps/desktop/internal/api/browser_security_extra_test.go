@@ -303,7 +303,7 @@ func TestSecFetchSiteUpdatedOnCrossOriginRedirect(t *testing.T) {
 		if r.Header.Get("Sec-Fetch-Site") == "same-origin" {
 			sawSameOrigin.Store(true)
 		}
-		http.Redirect(w, r, inner.URL, http.StatusFound)
+		http.Redirect(w, r, strings.Replace(inner.URL, "127.0.0.1", "localhost", 1), http.StatusFound)
 	}))
 	defer outer.Close()
 

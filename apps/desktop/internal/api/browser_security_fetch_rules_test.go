@@ -237,8 +237,8 @@ func TestSameOriginRedirectToCrossOriginRequiresCORS(t *testing.T) {
 		t.Fatalf("redirect target allowing the origin should pass, got error %q body %q", resp.Error, resp.Body)
 	}
 	hops := target.snapshot()
-	if got := hops[len(hops)-1]; got.origin != a.URL || got.secFetchSite != "cross-site" {
-		t.Fatalf("redirected hop must keep the page origin and become cross-site, got %+v", got)
+	if got := hops[len(hops)-1]; got.origin != a.URL || got.secFetchSite != "same-site" {
+		t.Fatalf("redirected hop must keep the page origin and become same-site, got %+v", got)
 	}
 }
 
@@ -500,7 +500,7 @@ func TestSecFetchSiteStaysCrossSiteAfterReturningToOrigin(t *testing.T) {
 		t.Fatalf("unexpected error %q", resp.Error)
 	}
 	hops := origin.snapshot()
-	if len(hops) != 2 || hops[0].secFetchSite != "same-origin" || hops[1].secFetchSite != "cross-site" {
+	if len(hops) != 2 || hops[0].secFetchSite != "same-origin" || hops[1].secFetchSite != "same-site" {
 		t.Fatalf("Sec-Fetch-Site reflects every URL in the redirect chain, got %+v", hops)
 	}
 }

@@ -1503,8 +1503,24 @@ func formatRequestError(err error, target *url.URL, timeout time.Duration) strin
 		return fmt.Sprintf("Error: request timed out after %d ms", timeout.Milliseconds())
 	}
 
+	var proxyErr *net.OpError
+	if errors.As(err, &proxyErr) && proxyErr.Op == "proxyconnect" {
+		return formatProxyError(proxyErr.Err)
+	}
+	return formatConnectionError(err, requestErrorAddress(target), target.Hostname())
+}
+
+func formatProxyError(err error) string {
+	address := "the proxy"
+	var dial *net.OpError
+	if errors.As(err, &dial) && dial.Addr != nil {
+		address = dial.Addr.String()
+	}
+	return "Error: could not connect to the proxy: " + strings.TrimPrefix(formatConnectionError(err, address, address), "Error: ")
+}
+
+func formatConnectionError(err error, targetAddr, hostname string) string {
 	lower := strings.ToLower(err.Error())
-	targetAddr := requestErrorAddress(target)
 	switch {
 	case strings.Contains(lower, "connection refused"):
 		return "Error: connect ECONNREFUSED " + targetAddr
@@ -1521,7 +1537,7 @@ func formatRequestError(err error, target *url.URL, timeout time.Duration) strin
 		if errors.As(err, &dnsErr) && dnsErr.Name != "" {
 			return "Error: getaddrinfo ENOTFOUND " + dnsErr.Name
 		}
-		return "Error: getaddrinfo ENOTFOUND " + target.Hostname()
+		return "Error: getaddrinfo ENOTFOUND " + hostname
 	}
 
 	message := strings.TrimSpace(err.Error())

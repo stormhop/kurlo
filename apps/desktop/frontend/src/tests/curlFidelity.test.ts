@@ -29,6 +29,8 @@ function makeHost() {
     enableSSLVerification: DEFAULT_REQUEST_SETTINGS.enableSSLVerification,
     timeoutMs: DEFAULT_REQUEST_SETTINGS.timeoutMs,
     proxyUrl: DEFAULT_REQUEST_SETTINGS.proxyUrl,
+    overrides: [] as string[],
+    markRequestSettingOverride(key: string) { this.overrides.push(key); },
     resetBodyState() {
       this.bodyContent = '';
       this.bodyFilePath = '';

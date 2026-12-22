@@ -31,6 +31,16 @@ shorter.
 
 ### Fixed
 
+- A new request starts with your [saved default settings](/docs/guides/request-settings/) instead of copying the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate no longer carries over. **Export all data** saves the defaults too.
+- A gRPC server that refuses the connection or has an unknown host is reported at once instead of after the request timeout.
+- When a [proxy](/docs/guides/proxy/) is down, the error names the proxy instead of the API address.
+- [Browser emulation](/docs/guides/browser-security/configure/) sends `Sec-Fetch-Site: same-site` to another port or subdomain of the same site.
+- A Kafka message that breaks its JSON Schema gets a short reason without internal schema addresses.
+- **Retry** in an agent chat replaces a message that got no answer instead of adding another copy.
+- A failed Kafka produce keeps its title after you switch to **Consume**, gRPC errors show the right time, and the MQTT log lists connecting and subscribing in order.
+- The last button of the response toolbar shows its whole focus ring in narrow panes.
+- The arrow keys, `Page Up`, `Page Down`, `Home` and `End` move through Kafka records instead of switching to another request, and `Backspace` there no longer offers to delete the request.
+- `-k`, `-L`, `-m` and `-x` in a pasted cURL command apply even when the collection has its own settings.
 - Sending again after a failed send no longer flashes an empty response with status `0`.
 - Large integers in Kafka records keep all their digits in the record view.
 - Kafka messages no longer disappear when a finished run returns more than 4 MB, and history keeps as many whole messages of such a run as fit.

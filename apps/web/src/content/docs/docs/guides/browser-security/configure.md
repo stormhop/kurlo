@@ -24,7 +24,7 @@ For CSP checks, use an HTTP or HTTPS origin; `null` cannot act as the protected 
 
 - HTTP and SSE requests receive `Sec-Fetch-Dest`, `Sec-Fetch-Mode`, and `Sec-Fetch-Site`.
 - WebSocket and Socket.IO handshakes send `Origin` but do not add fetch metadata headers.
-- Same-origin and cross-origin status is calculated from scheme, hostname, and effective port.
+- Same-origin and cross-origin status is calculated from scheme, hostname, and effective port. `Sec-Fetch-Site` also tells `same-site`, another port or subdomain of the same site, from `cross-site`.
 
 Enabling CORS or CSP checks also activates the browser-like user agent and origin handling.
 

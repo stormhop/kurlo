@@ -1,4 +1,5 @@
 import { openFileDialog, readTextFile, replaceRequestStore } from '../../backend';
+import { defaultRequestSettings } from './preferences';
 import type { ProxyConfig, RequestSettings, RequestStore, SavedRequest } from '../../types/models';
 import { normalizeThemeSettings, type AppTheme, type AppThemeMode } from '../../theme';
 import { normalizeProxyConfig, proxyConfigForPersistence } from '../../proxy';
@@ -101,7 +102,7 @@ export const dataBackupFeature = {
         previewTabs: this.previewTabs,
         appTheme: this.appTheme,
         shortcuts: { ...this.shortcutOverrides },
-        requestSettings: this.currentRequestSettings(),
+        requestSettings: defaultRequestSettings(),
         proxyConfig: proxyConfigForPersistence(this.proxyConfig),
       },
     };

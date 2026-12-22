@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { editorVm } from '../stores/editorVm';
   import { kafkaDiscovery, kafkaStreams } from '../stores/kafka.svelte';
   import { kafkaSchemaLabel, type KafkaRecord } from '../kafka';
@@ -24,6 +25,7 @@
   let tab = $state<'messages' | 'scripts'>(initialKafkaState?.tab ?? 'messages');
   let searchOpen = $state(initialKafkaState?.searchOpen ?? false);
   let clearedCount = $state(initialKafkaState?.clearedCount ?? 0);
+  let ranMode = $state(initialKafkaState?.ranMode);
   let testResultsPanel = $state<HTMLDivElement | null>(null);
   let initialSelectedKey = initialKafkaState?.selectedKey ?? '';
   let recordKey = (r: KafkaRecord) => `${r.topic}:${r.partition}:${r.offset}:${r.timestamp}`;
@@ -49,6 +51,7 @@
       clearedCount,
       listScrollTop: vm.kafkaPanelStates.get(id)?.listScrollTop ?? 0,
       detailScrollTop: vm.kafkaPanelStates.get(id)?.detailScrollTop ?? 0,
+      ranMode,
     });
   });
   let allRecords = $derived.by((): KafkaRecord[] => {
@@ -82,6 +85,10 @@
   let testCount = $derived((vm.response?.testResult?.tests?.length ?? 0) + (vm.response?.preRequestResult?.tests?.length ?? 0));
   let started = $derived(vm.loading || !!vm.response);
   let error = $derived(vm.requestError || vm.response?.error || kafkaDiscovery.error);
+  $effect(() => {
+    if (vm.loading || (error && !ranMode)) ranMode = untrack(() => vm.kafka.mode);
+  });
+
   let status = $derived(vm.loading ? (vm.kafka.mode === 'consume' ? 'Streaming' : 'Producing') : vm.response?.status ?? '');
 
   function pretty(text: string | null | undefined) {
@@ -124,7 +131,7 @@
   {:else if error && !records.length && !vm.loading}
     <div class="response-placeholder error" role="textbox" aria-readonly="true" tabindex="0">
       <div class="request-error-shell">
-        <div class="request-error-title">{kafkaDiscovery.error && !vm.response ? 'Could not reach the brokers' : vm.kafka.mode === 'consume' ? 'Could not consume' : 'Could not produce'}</div>
+        <div class="request-error-title">{kafkaDiscovery.error && !vm.response ? 'Could not reach the brokers' : (ranMode ?? vm.kafka.mode) === 'consume' ? 'Could not consume' : 'Could not produce'}</div>
         <div class="request-error-card">
           <svg width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
@@ -173,9 +180,9 @@
         <section class="record-list" aria-label="Kafka records">
           <div class="record-head" aria-hidden="true"><span>Time</span><span>Topic</span><span>Partition / offset</span><span>Key</span><span>Value</span><span>Schema</span></div>
           {#if rows.length}
-            <VirtualList {rows} rowHeight={30} className="record-rows" ariaLabel="Records">
+            <VirtualList {rows} rowHeight={30} className="record-rows" role="listbox" ariaLabel="Records" selectedKey={rows.find(item => item.record === current)?.key} onSelectKey={key => selected = rows.find(item => item.key === key)?.record}>
               {#snippet row({ record: r })}
-                <button type="button" class="kafka-record" class:chosen={r === current} aria-pressed={r === current} onclick={() => selected = r}>
+                <button type="button" class="kafka-record" class:chosen={r === current} role="option" aria-selected={r === current} onclick={() => selected = r}>
                   <time>{time(r.timestamp)}</time>
                   <span class="record-topic">{r.topic}</span>
                   <span class="record-pos">{r.partition}{r.offset ? ' / ' + r.offset : ''}</span>

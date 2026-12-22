@@ -46,7 +46,7 @@ Kurlo follows redirects the way a browser does in `cors` mode, checking every ho
 - `Authorization` is removed whenever the origin changes, whatever the redirect settings say.
 - Without **Include browser credentials**, cookies stop being sent and stored once the chain has left the page's origin.
 - A `Location` with a username or password in it is refused.
-- `Sec-Fetch-Site` stays `cross-site` once any URL in the chain was cross-origin.
+- `Sec-Fetch-Site` stays `cross-site` once any URL in the chain was on another site, and `same-site` once one was on another origin of the same site.
 - A `301` or `302` turns only `POST` into `GET`; a `303` turns everything but `GET` and `HEAD` into `GET` and drops `Content-Type` with the body.
 
 ## Headers hidden from page code

@@ -79,6 +79,7 @@
   }
 
   .request-kind-text {
+    min-width: 0;
     overflow: clip;
     text-overflow: ellipsis;
     white-space: nowrap;

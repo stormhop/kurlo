@@ -106,7 +106,7 @@ test('reads a stream, filters it and restores the saved request', async ({ page 
   await expect(panel).toContainText('end of stream');
   await expect.poll(() => lastSent(page)).toMatchObject({ nats: { mode: 'subscribe', source: 'stream', stream: 'ORDERS', subjects: ['orders.>'], startFrom: 'last', startValue: '100', stopAfter: 'end' } });
   await panel.getByRole('button', { name: 'Filter by subject: All subjects' }).click();
-  await page.getByRole('option', { name: 'orders.paid' }).click();
+  await panel.getByTestId('stream-header').getByRole('option', { name: 'orders.paid' }).click();
   await expect(panel.locator('.broker-message')).toHaveCount(1);
   await panel.getByRole('tab', { name: 'Metadata' }).click();
   await expect(page.getByLabel('Selected NATS message')).toContainText('"sequence": "2"');
@@ -229,7 +229,9 @@ test('decodes a subscription and marks messages that do not fit', async ({ page 
   const detail = page.getByLabel('Selected NATS message');
   await expect(detail).toContainText('shop.Order');
   await expect(detail).toContainText('"id": "17"');
-  await page.locator('.broker-message').nth(1).click();
+  await page.locator('.broker-message').first().click();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.broker-message').nth(1)).toBeFocused();
   await expect(detail).toContainText('the message does not match shop.Order');
   await expect(detail).toContainText('base64');
   await expect.poll(() => lastSent(page)).toMatchObject({ nats: { mode: 'subscribe', schemaPath: 'schemas/order.proto', schemaMessage: 'shop.Order' } });

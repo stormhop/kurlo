@@ -110,8 +110,8 @@ func prepareBrowserSecurity(req model.HttpRequest, headers http.Header, target *
 		ctx.originURL = originURL
 		ctx.crossOrigin = originURL == nil || !browserOriginMatchesTarget(originURL, target, kind)
 		ctx.corsTainted = ctx.crossOrigin
-		ctx.crossSiteSeen = ctx.crossOrigin
 		ctx.crossSiteCookie = originURL == nil || !browserSameSite(originURL, target)
+		ctx.crossSiteSeen = ctx.crossSiteCookie
 		headers.Set("Origin", normalizedOrigin)
 	}
 
@@ -121,19 +121,25 @@ func prepareBrowserSecurity(req model.HttpRequest, headers http.Header, target *
 		}
 		headers.Set("Sec-Fetch-Dest", "empty")
 		headers.Set("Sec-Fetch-Mode", "cors")
-		if ctx.origin == "" {
-			headers.Set("Sec-Fetch-Site", "none")
-		} else if ctx.crossOrigin {
-			headers.Set("Sec-Fetch-Site", "cross-site")
-		} else {
-			headers.Set("Sec-Fetch-Site", "same-origin")
-		}
+		headers.Set("Sec-Fetch-Site", ctx.fetchSite())
 	}
 
 	if !ctx.crossOrigin {
 		ctx.enforceCORS = false
 	}
 	return ctx, nil
+}
+
+func (b *browserSecurityContext) fetchSite() string {
+	switch {
+	case b.origin == "":
+		return "none"
+	case b.crossSiteSeen:
+		return "cross-site"
+	case b.corsTainted:
+		return "same-site"
+	}
+	return "same-origin"
 }
 
 func normalizeBrowserOrigin(raw string) (string, *url.URL, error) {

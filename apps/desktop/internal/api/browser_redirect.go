@@ -38,19 +38,17 @@ func (b *browserSecurityContext) followRedirect(req model.HttpRequest, next *htt
 		}
 		if b.originURL == nil || !browserOriginMatchesTarget(b.originURL, next.URL, b.kind) {
 			b.corsTainted = true
+		}
+		if b.originURL == nil || !browserSameSite(b.originURL, next.URL) {
 			b.crossSiteSeen = true
 		}
-		if b.origin == "null" || b.originURL == nil || !browserSameSite(b.originURL, next.URL) {
+		if b.origin == "null" || b.crossSiteSeen {
 			b.crossSiteCookie = true
 		}
 		b.enforceCORS = b.corsRequested && b.corsTainted
 		next.Header.Set("Origin", b.origin)
 		if b.kind == browserKindFetch {
-			if b.crossSiteSeen {
-				next.Header.Set("Sec-Fetch-Site", "cross-site")
-			} else {
-				next.Header.Set("Sec-Fetch-Site", "same-origin")
-			}
+			next.Header.Set("Sec-Fetch-Site", b.fetchSite())
 		}
 		if b.corsTainted && !b.withCredentials {
 			next.Header.Del("Cookie")

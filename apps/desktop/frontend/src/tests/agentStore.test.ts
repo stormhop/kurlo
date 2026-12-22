@@ -75,6 +75,22 @@ describe('agent store', () => {
     expect(store.notes?.error).toBe('bridge down');
   });
 
+  it('replaces an unanswered message on retry and keeps one that got an answer', async () => {
+    const store = storeWithChat();
+    store.activeChat = chat(['first', 'answer', 'second']);
+    store.draft = '';
+    vi.mocked(backend.sendAgentMessage).mockResolvedValueOnce({ chat: chat(['first', 'answer', 'second']), error: 'Choose a model', warnings: [] } as never);
+    await store.retry();
+    expect(vi.mocked(backend.sendAgentMessage).mock.calls[0][0]).toMatchObject({ text: 'second', editFrom: 2 });
+    expect(store.activeChat?.messages).toHaveLength(3);
+    expect(store.draft).toBe('');
+
+    const answered = storeWithChat();
+    vi.mocked(backend.sendAgentMessage).mockResolvedValueOnce({ chat: answered.activeChat, error: '', warnings: [] } as never);
+    await answered.retry();
+    expect(vi.mocked(backend.sendAgentMessage).mock.calls[1][0]).not.toHaveProperty('editFrom');
+  });
+
   it('tracks running and waiting chats', async () => {
     let finish: (value: never) => void = () => {};
     vi.mocked(backend.sendAgentMessage).mockReturnValueOnce(new Promise(resolve => { finish = resolve as never; }));

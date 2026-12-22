@@ -95,7 +95,7 @@ func TestProxyDNSErrorNamesFailingProxy(t *testing.T) {
 	target, _ := url.Parse("https://api.example.test/private")
 	err := &url.Error{Op: "Get", URL: target.String(), Err: &net.OpError{Op: "proxyconnect", Net: "tcp", Err: &net.DNSError{Err: "no such host", Name: "proxy.example.test", IsNotFound: true}}}
 	got := formatRequestError(err, target, time.Second)
-	if got != "Error: getaddrinfo ENOTFOUND proxy.example.test" {
+	if got != "Error: could not connect to the proxy: getaddrinfo ENOTFOUND proxy.example.test" {
 		t.Fatal(got)
 	}
 	if got := formatRequestError(errors.New("unrelated"), target, time.Second); got != "Error: unrelated" {

@@ -355,7 +355,7 @@ func TestKafkaProducerRefusesAMessageThatBreaksItsSchema(t *testing.T) {
 	}
 	req := model.HttpRequest{URL: broker, TimeoutMs: 5000, Body: `{}`, Kafka: &model.KafkaRequest{Topic: topic, Partition: "0", Format: "json", SchemaPath: filepath.Join(root, "order.json")}}
 	refused := NewApp().SendRequest(req)
-	if !strings.Contains(refused.Error, "does not match the schema") || refused.Body != "[]" {
+	if !strings.HasSuffix(refused.Error, "so it was not sent: missing property 'id'") || refused.Body != "[]" {
 		t.Fatalf("invalid message: %+v", refused)
 	}
 	req.Body = `{"id":7}`

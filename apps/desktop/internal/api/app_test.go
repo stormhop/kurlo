@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -1109,6 +1110,21 @@ func TestFormatRequestErrorNetworkReachability(t *testing.T) {
 				t.Fatalf("expected %q, got %q", tt.want, got)
 			}
 		})
+	}
+}
+
+func TestSendRequestNamesTheProxyThatRefusesConnections(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := listener.Addr().String()
+	_ = listener.Close()
+	for _, scheme := range []string{"http", "socks5"} {
+		resp := NewApp().SendRequest(model.HttpRequest{Method: http.MethodGet, URL: "http://api.example.test/x", ProxyURL: scheme + "://" + proxy, TimeoutMs: 5000, HTTPVersion: "auto"})
+		if want := "Error: could not connect to the proxy: connect ECONNREFUSED " + proxy; resp.Error != want {
+			t.Errorf("%s: error = %q, want %q", scheme, resp.Error, want)
+		}
 	}
 }
 

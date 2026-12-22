@@ -10,7 +10,7 @@ import { stripJsonComments } from '../../jsonEditing';
 import { paramsFromUrl, urlWithParams } from '../../queryParams';
 import { pathParamsFromUrl } from '../../pathParams';
 import { DEFAULT_GRPC_MESSAGE, requestBodyDefaultsFor } from '../../requestBodyDefaults';
-import type { BodyMode, BodyType, KVRow, Method, RawBodyType, RequestTab, RequestType, SavedRequest } from '../../types/models';
+import type { BodyMode, BodyType, KVRow, Method, RawBodyType, RequestSettings, RequestTab, RequestType, SavedRequest } from '../../types/models';
 import {
   activeCount,
   byteLength,
@@ -65,6 +65,7 @@ type RequestBodyHost = {
   requestType: RequestType;
   url: string;
   applyParsedCurl: (parsed: ParsedCurl) => void;
+  markRequestSettingOverride: (key: keyof RequestSettings) => void;
   showCurlPasteToast: (message: string) => void;
   bodyMode: () => BodyMode;
   graphQLBodyContentForStore: () => string;
@@ -291,7 +292,7 @@ export const requestBodyFeature = {
     this.params = paramsFromUrl(this.url, this.params);
     this.pathParams = pathParamsFromUrl(this.url, this.pathParams);
     if (parsed.method) this.method = parsed.method as Method;
-    if (parsed.followRedirects !== undefined) this.followRedirects = parsed.followRedirects;
+    if (parsed.followRedirects !== undefined) { this.followRedirects = parsed.followRedirects; this.markRequestSettingOverride('followRedirects'); }
     this.reqHeaders = parsed.headers?.length ? [...parsed.headers.map(h => ({ ...mkRow(), enabled: true, key: h.key, value: h.value })), mkRow()] : [mkRow()];
     this.authType = 'none';
     this.bearerToken = '';
@@ -344,9 +345,9 @@ export const requestBodyFeature = {
         mkRow(),
       ];
     }
-    if (parsed.insecure) this.enableSSLVerification = false;
-    if (parsed.timeoutMs !== undefined) this.timeoutMs = parsed.timeoutMs;
-    if (parsed.proxyUrl) this.proxyUrl = parsed.proxyUrl;
+    if (parsed.insecure) { this.enableSSLVerification = false; this.markRequestSettingOverride('enableSSLVerification'); }
+    if (parsed.timeoutMs !== undefined) { this.timeoutMs = parsed.timeoutMs; this.markRequestSettingOverride('timeoutMs'); }
+    if (parsed.proxyUrl) { this.proxyUrl = parsed.proxyUrl; this.markRequestSettingOverride('proxyUrl'); }
     this.requestTab = parsed.bodyType || parsed.formData?.length ? 'body' : parsed.headers?.length ? 'headers' : 'params';
   },
 

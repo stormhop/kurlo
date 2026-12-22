@@ -21,6 +21,7 @@ describe('MQTT session status', () => {
     });
     await mqttConnect('device', { ...emptyHttpRequest(), url: 'mqtt://broker.test' });
     emit('mqtt:open', { sessionId: 'device', url: 'mqtt://broker.test:1883', clientId: 'kurlo-1', version: '5', sessionPresent: false, timestamp: 1 });
+    expect(mqttSession('device').messages.find(message => message.message?.startsWith('Connected to'))?.timestamp).toBe(1);
     emit('mqtt:reconnecting', { sessionId: 'device', attempt: 1 });
     emit('mqtt:error', { sessionId: 'device', message: 'could not connect to broker.test:1883' });
     emit('mqtt:reconnecting', { sessionId: 'device', attempt: 2 });

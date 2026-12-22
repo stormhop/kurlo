@@ -201,7 +201,7 @@ export function buildBrowserSecurityPreview(input: {
   }
 
   if (result.fetchHeadersApplied) {
-    const site = !origin ? 'none' : result.crossOrigin ? 'cross-site' : 'same-origin';
+    const site = !origin ? 'none' : result.crossSite ? 'cross-site' : result.crossOrigin ? 'same-site' : 'same-origin';
     result.headers.push(
       { key: 'Sec-Fetch-Dest', value: 'empty', note },
       { key: 'Sec-Fetch-Mode', value: 'cors', note },

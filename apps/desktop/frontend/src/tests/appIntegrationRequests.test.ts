@@ -7,6 +7,32 @@ import { kafkaConfig } from '../lib/kafka';
 import { mqttConfig } from '../lib/mqtt';
 
 describe('creating a request', () => {
+  it('starts from the saved default settings instead of the open tab', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) });
+    try {
+      backend.state.savedStores = [];
+      const app = new TestApp() as TestApp & Record<string, any>;
+      app.prompts.push('Orders');
+      await app.createCollection();
+      app.autosave = false;
+      await app.createDraftRequest();
+      app.applyRequestSettings({ ...app.currentRequestSettings(), enableSSLVerification: false, proxyUrl: 'http://127.0.0.1:9999' });
+      const clean = { enableSSLVerification: true, proxyUrl: '', timeoutMs: 30000 };
+
+      await app.createDraftRequest();
+      expect(app.requestsById.get(app.activeRequestId)?.settings).toMatchObject(clean);
+      expect(app.currentRequestSettings()).toMatchObject(clean);
+
+      store.set('kurlo.request.settings.v1', JSON.stringify({ timeoutMs: 1234 }));
+      app.applyRequestSettings({ ...app.currentRequestSettings(), enableSSLVerification: false });
+      await app.createNewRequest(app.collections[0].id);
+      expect(app.requestsById.get(app.activeRequestId)?.settings).toMatchObject({ ...clean, timeoutMs: 1234 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps a request added to a collection as a draft until Save in manual mode', async () => {
     backend.state.savedStores = [];
     const app = new TestApp() as TestApp & Record<string, any>;

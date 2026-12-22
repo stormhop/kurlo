@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends VirtualRow">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { anchorOffset, canGrowWindow, createRowMeasurer, rowAnchor, virtualOverscan, virtualizeRows, windowScrollTop, type RowAnchor, type VirtualRow } from '../sidebarVirtual';
   import { WindowGrowth } from '../windowGrowth.svelte';
@@ -21,6 +21,8 @@
     onEndReached = undefined,
     footer = undefined,
     loadingLabel = 'Loading more',
+    selectedKey = '',
+    onSelectKey = undefined,
   }: {
     rows: T[];
     row: Snippet<[T]>;
@@ -35,6 +37,8 @@
     onEndReached?: () => void;
     footer?: Snippet;
     loadingLabel?: string;
+    selectedKey?: string;
+    onSelectKey?: (key: string) => void;
   } = $props();
 
   let listEl = $state<HTMLElement | undefined>();
@@ -133,6 +137,38 @@
     sync(false);
   }
 
+  function onListKeydown(event: KeyboardEvent) {
+    if (!onSelectKey || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const at = rows.findIndex(item => item.key === selectedKey);
+    const page = Math.max(1, Math.floor(viewportHeight / (rowHeight * $uiScale)) - 1);
+    const target = { ArrowDown: at + 1, ArrowUp: at - 1, PageDown: at + page, PageUp: at - page, Home: 0, End: rows.length - 1 }[event.key];
+    if (target === undefined || !rows.length) return;
+    event.preventDefault();
+    const { key } = rows[Math.max(0, Math.min(rows.length - 1, target))];
+    if (key !== selectedKey) onSelectKey(key);
+    void revealRow(key);
+  }
+
+  async function revealRow(key: string) {
+    const el = scrollEl;
+    const offset = anchorOffset(rows, { key, delta: 0 }, heights, $uiScale);
+    if (!el || offset === null) return;
+    const top = listOffset() + offset;
+    const height = heights.get(key) ?? rowHeight * $uiScale;
+    if (top < el.scrollTop) el.scrollTop = top;
+    else if (top + height > el.scrollTop + el.clientHeight) el.scrollTop = top + height - el.clientHeight;
+    sync();
+    await tick();
+    listEl?.querySelector<HTMLElement>(`[data-virtual-key="${CSS.escape(key)}"] [role="option"]`)?.focus({ preventScroll: true });
+  }
+
+  $effect(() => {
+    const el = listEl;
+    if (!el || !onSelectKey) return;
+    el.addEventListener('keydown', onListKeydown);
+    return () => el.removeEventListener('keydown', onListKeydown);
+  });
+
   $effect(() => {
     const el = scrollEl;
     if (!el) return;
@@ -164,7 +200,7 @@
 <div class="virtual-list {className}" class:own-scroll={!scroller} bind:this={listEl} {role} aria-label={ariaLabel}>
   <div class="virtual-list-spacer" style={`height: ${visible.before}px`}></div>
   {#each visible.rows as item (item.key)}
-    <div class="virtual-list-row" data-virtual-key={item.key} use:measure={item.key}>{@render row(item)}</div>
+    <div class="virtual-list-row" role={role === 'listbox' ? 'presentation' : undefined} data-virtual-key={item.key} use:measure={item.key}>{@render row(item)}</div>
   {/each}
   <div class="virtual-list-spacer" style={`height: ${visible.after}px`}></div>
   {#if footer}{@render footer()}{/if}

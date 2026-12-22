@@ -6,9 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+	"golang.org/x/text/language"
+	printer "golang.org/x/text/message"
 )
 
 const jsonSchemaBase = "https://schema-registry.invalid/root.json"
@@ -60,7 +64,7 @@ func jsonSchemaCodec(schema string, refs []reference) (codec, error) {
 		}
 		result := Result{JSON: compact.Bytes()}
 		if err := compiled.Validate(value); err != nil {
-			result.Mismatch = strings.ReplaceAll(err.Error(), jsonSchemaBase, "the registry schema")
+			result.Mismatch = strings.ReplaceAll(DescribeMismatch(err), jsonSchemaBase, "the registry schema")
 		}
 		return result, nil
 	}
@@ -72,4 +76,34 @@ func jsonSchemaCodec(schema string, refs []reference) (codec, error) {
 		return encoded{payload: []byte(text)}, err
 	}
 	return codec{decode: decode, encode: encode}, nil
+}
+
+func DescribeMismatch(err error) string {
+	var mismatch *jsonschema.ValidationError
+	if !errors.As(err, &mismatch) {
+		return err.Error()
+	}
+	return describeMismatch(mismatch, printer.NewPrinter(language.English))
+}
+
+func describeMismatch(mismatch *jsonschema.ValidationError, p *printer.Printer) string {
+	if len(mismatch.Causes) == 0 {
+		text := mismatch.ErrorKind.LocalizedString(p)
+		if len(mismatch.InstanceLocation) > 0 {
+			text = strings.Join(mismatch.InstanceLocation, ".") + ": " + text
+		}
+		return text
+	}
+	separator := "; "
+	switch mismatch.ErrorKind.(type) {
+	case *kind.AnyOf, *kind.OneOf:
+		separator = " or "
+	}
+	var parts []string
+	for _, cause := range mismatch.Causes {
+		if text := describeMismatch(cause, p); !slices.Contains(parts, text) {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, separator)
 }

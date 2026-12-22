@@ -33,6 +33,16 @@ The first argument is the workspace directory (the folder that contains `kurlo.y
 
 `kurlo run` skips SSE, WebSocket, Socket.IO, gRPC, MCP, and AI requests. Use the [desktop Collection Runner](/docs/guides/collection-runner/) for gRPC. A request whose pre-request script calls `pm.execution.skipRequest()` is reported as skipped and does not fail the run.
 
+### Error statuses
+
+A 4xx or 5xx status does not fail a request by itself: only transport errors, script errors, and failed tests or assertions do. The [desktop Collection Runner](/docs/guides/collection-runner/reports/#pass-and-fail-rules) is stricter and also fails such a response when the request has no tests.
+
+To catch error statuses in CI, add this to the **Tests** of the collection. It runs for every request in it. For a request that expects an error, check `pm.info.requestName` first, as in `if (pm.info.requestName !== "Missing order")`:
+
+```js
+pm.test("no error status", () => pm.expect(pm.response.code).to.be.below(400))
+```
+
 Scripts get the same sandbox as the app, including [`pm.crypto` and `CryptoJS`](/docs/reference/scripting-api/crypto/) for request signing. Two capabilities are opt-in because they change what a run can do:
 
 - `pm.sendRequest` needs `--allow-send-request`. Without it, a script that calls it fails, which keeps a CI run from making unannounced HTTP calls.

@@ -24,15 +24,24 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Settings of new requests.** A new request starts with your saved defaults. It used to copy the settings of the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate carried over to the next requests. **Export all data** also saves the defaults instead of the open tab's settings.
+- **gRPC servers that are down.** A refused connection or an unknown host is reported at once with the reason instead of after the request timeout.
+- **Proxy errors.** When the proxy itself is down, the error names the proxy instead of the API address.
+- **`Sec-Fetch-Site` in browser emulation.** Requests to another port or subdomain of the same site send `same-site`, as a browser does. Only a different site gets `cross-site`.
+- **Kafka schema errors.** A message that breaks its JSON Schema gets a short reason, such as `missing property 'currency'`, without internal schema addresses.
+- **Retry in agent chats.** Retrying a message the agent never answered replaces it instead of adding another copy.
+- **Arrow keys in Kafka records.** The arrow keys, `Page Up`, `Page Down`, `Home` and `End` move through the records. They used to switch to another request in the sidebar, and `Backspace` offered to delete the current one.
+- **Flags in pasted cURL commands.** `-k`, `-L`, `-m` and `-x` apply to the request even when its collection has its own settings.
 - **Resending after a failed send.** The error stays on screen, dimmed, until the new response arrives instead of briefly turning into an empty response with status `0`.
 - **Large numbers in Kafka records.** Integers above 2^53 keep all their digits in the record view.
 - **Large Kafka results.** Messages no longer disappear when a finished run returns more than 4 MB, and a run too large for history keeps as many whole messages as fit.
 - **Kafka and MQTT under load.** A fast Kafka topic reaches the window in batches, and an overloaded MQTT log stays quick and limits its memory. A very large Kafka message no longer freezes the list: the details show its first 256 KB and **Copy** takes all of it.
 - **Agent and Kafka.** The agent asks before it runs a saved request that produces Kafka records, also as part of a collection.
 - **Kafka in `kurlo run` reports.** The terminal and JUnit reports show the name of a Kafka request instead of only the broker address, so you can tell which one failed.
-- **Expected errors in the Collection Runner.** A request that gets a 4xx or 5xx status passes when it has tests or assertions and all of them pass, as in `kurlo run`. Without tests, such a status still fails the request.
+- **Expected errors in the Collection Runner.** A request that gets a 4xx or 5xx status passes when it has tests or assertions and all of them pass, as in `kurlo run`. Without tests, such a status still fails the request here, while `kurlo run` fails it only when a test checks the status.
 - **Small windows and large zoom.** **Tools** of an AI request no longer draws a line through its text, and **Save to file** of a binary response can be scrolled to. **Browser sync**, the variable matrix toolbar, API reference and the response format menu stay inside the window. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
 - **Script editor.** Code completion no longer adds hidden space below the window that the whole app could scroll into.
+- **Small display fixes.** A failed Kafka produce keeps its title after you switch to **Consume**, gRPC errors show the right time, the MQTT log lists connecting and subscribing in order, and the last button of the response toolbar shows its whole focus ring.
 - **Focus ring in the request bar.** Picking a protocol, a Kafka, NATS or RabbitMQ operation, an MQTT version or an MCP transport with the mouse no longer leaves the control and the whole bar outlined. Keyboard focus stays visible.
 
 ## [3.3.4] - 2026-12-20

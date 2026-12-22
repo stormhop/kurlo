@@ -14,7 +14,7 @@ A request passes when:
 - gRPC returns `OK`.
 - All test-script assertions pass.
 
-A request fails when the transport errors, headers are invalid, a script errors, or any test or assertion fails. A 4xx or 5xx status fails a request that has no tests or assertions; when it has them and all pass, the status counts as expected.
+A request fails when the transport errors, headers are invalid, a script errors, or any test or assertion fails. A 4xx or 5xx status fails a request that has no tests or assertions; when it has them and all pass, the status counts as expected. [`kurlo run`](/docs/guides/cli-runner/run/#error-statuses) and `run_collection` of the MCP server differ: there, only a test or assertion makes a status fail.
 
 ## Reports
 

@@ -481,7 +481,7 @@ export class AgentStore {
     }
   }
 
-  async send(text = this.draft): Promise<boolean> {
+  async send(text = this.draft, resend = false): Promise<boolean> {
     const prompt = text.trim();
     if (!prompt || this.running || this.activeChat?.archivedAt || this.chats.some(chat => chat.id === this.activeChatId && chat.archivedAt)) return false;
     if (text === this.draft) this.draft = '';
@@ -533,7 +533,7 @@ export class AgentStore {
           if (!result.error) view.attachmentPaths = [];
         }
         if (originalChat) view.notes = { chatId: resultChatId, error: stopped ? '' : (result.error ?? ''), warnings: result.warnings ?? [] };
-        if (originalChat && result.error && !stopped && !this.draftFor(workspaceId, view.activeChatId) && chatMessageCount(result.chat) <= messageCount) this.setDraftFor(workspaceId, view.activeChatId, text);
+        if (!resend && originalChat && result.error && !stopped && !this.draftFor(workspaceId, view.activeChatId) && chatMessageCount(result.chat) <= messageCount) this.setDraftFor(workspaceId, view.activeChatId, text);
       });
     } catch (error) {
       const failedChatId = this.turns.get(turn.id)?.chatId || chatId;
@@ -542,7 +542,7 @@ export class AgentStore {
         if (!originalChat) return;
         if (editing && history && view.activeChat?.id === history.id) view.activeChat = history;
         view.notes = { chatId: failedChatId, error: error instanceof Error ? error.message : String(error), warnings: [] };
-        if (!this.draftFor(workspaceId, view.activeChatId)) this.setDraftFor(workspaceId, view.activeChatId, text);
+        if (!resend && !this.draftFor(workspaceId, view.activeChatId)) this.setDraftFor(workspaceId, view.activeChatId, text);
       });
     } finally {
       this.turns.delete(turn.id);
@@ -632,7 +632,10 @@ export class AgentStore {
     const turns = this.activeChat?.messages ?? [];
     const last = [...turns].reverse().find(message => message.role === 'user');
     const text = (last?.blocks ?? []).filter(block => block.type === 'text').map(block => block.text ?? '').join('\n');
-    return text ? this.send(text) : this.send();
+    if (!text) return this.send();
+    const unanswered = !this.driver && last === turns.at(-1) && (!last?.attachments?.length || this.attachmentPaths.length > 0);
+    if (unanswered) this.editing = { index: chatMessageCount(this.activeChat) - 1, text };
+    return this.send(text, unanswered);
   }
 
   async setArchived(id: string, archived: boolean) {

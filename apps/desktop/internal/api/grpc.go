@@ -8,11 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
+	"net/http"
 	"net/url"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fullstorydev/grpcurl"
@@ -508,6 +511,7 @@ func doGrpcRequestWithMode(ctx context.Context, req model.GrpcRequest, emit grpc
 
 func applyGrpcCallError(ctx context.Context, resp *model.GrpcResponse, err error) {
 	resp.Error = err.Error()
+	var refused grpcConnectError
 	canceled := func() {
 		resp.GrpcCode = codes.Canceled.String()
 		resp.Status = codes.Canceled.String()
@@ -520,6 +524,9 @@ func applyGrpcCallError(ctx context.Context, resp *model.GrpcResponse, err error
 		resp.Error = "gRPC " + codes.DeadlineExceeded.String() + ": deadline exceeded"
 	} else if ctx.Err() == context.Canceled {
 		canceled()
+	} else if errors.As(err, &refused) {
+		resp.GrpcCode = codes.Unavailable.String()
+		resp.Status = codes.Unavailable.String()
 	} else if stat, ok := status.FromError(err); ok && stat.Code() == codes.Canceled {
 		canceled()
 	} else if strings.Contains(strings.ToLower(err.Error()), "context canceled") {
@@ -641,11 +648,40 @@ func grpcDial(ctx context.Context, req model.GrpcRequest) (*grpc.ClientConn, err
 		return nil, err
 	}
 	opts := grpcDialOptions(req)
-	cc, err := grpcurl.BlockingDial(ctx, "tcp", target, creds, opts...)
+	dialCtx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	var abandoned atomic.Bool
+	if !grpcUsesProxy(target) {
+		opts = append(opts, grpc.WithContextDialer(func(ctx context.Context, address string) (net.Conn, error) {
+			if abandoned.Load() {
+				return nil, net.ErrClosed
+			}
+			conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
+			if err != nil {
+				stop(grpcConnectError{err})
+			}
+			return conn, err
+		}))
+	}
+	cc, err := grpcurl.BlockingDial(dialCtx, "tcp", target, creds, opts...)
 	if err != nil {
+		abandoned.Store(true)
+		var refused grpcConnectError
+		if ctx.Err() == nil && errors.As(context.Cause(dialCtx), &refused) {
+			err = refused
+		}
 		return nil, fmt.Errorf("failed to connect to %s: %w", target, err)
 	}
 	return cc, nil
+}
+
+type grpcConnectError struct{ error }
+
+func (e grpcConnectError) Unwrap() error { return e.error }
+
+func grpcUsesProxy(target string) bool {
+	proxy, err := http.ProxyFromEnvironment(&http.Request{URL: &url.URL{Scheme: "https", Host: target}})
+	return err != nil || proxy != nil
 }
 
 func grpcCredentials(req model.GrpcRequest, useTLS bool) (credentials.TransportCredentials, error) {

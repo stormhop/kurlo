@@ -99,7 +99,19 @@ test('keeps thousands of topics and records responsive and selectable', async ({
   expect(await page.locator('.kafka-record').count()).toBeLessThan(400);
   await page.locator('.record-rows').evaluate(node => { node.scrollTop = node.scrollHeight; });
   await page.locator('.kafka-record').filter({ hasText: 'key-9998' }).click();
-  await expect(page.locator('.kafka-record[aria-pressed="true"]')).toContainText('key-9998');
+  const chosen = page.locator('.kafka-record[aria-selected="true"]');
+  await expect(chosen).toContainText('key-9998');
+  await page.keyboard.press('ArrowDown');
+  await expect(chosen).toContainText('key-9999');
+  await page.keyboard.press('Home');
+  await expect(chosen).toContainText('key-0');
+  await expect(chosen).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('End');
+  await expect(chosen).toContainText('key-9999');
+  await expect(chosen).toBeInViewport();
+  await page.keyboard.press('ArrowUp');
   await page.getByRole('tab', { name: 'Metadata', exact: true }).click();
   await expect(page.getByLabel('Selected Kafka record')).toContainText('"offset": "1009998"');
   await page.getByRole('button', { name: 'Search response' }).click();
@@ -140,6 +152,11 @@ test('names the failed Kafka operation like other request errors', async ({ page
   await page.getByLabel('Producer topic').fill('orders.created');
   await page.locator('.btn-send').click();
   await expect(page.locator('.kafka-response .request-error-title')).toHaveText('Could not produce');
+  await page.getByRole('button', { name: 'Kafka operation: Produce' }).click();
+  await page.getByRole('option', { name: 'Consume', exact: true }).click();
+  await expect(page.locator('.kafka-response .request-error-title')).toHaveText('Could not produce');
+  await page.getByRole('button', { name: 'Kafka operation: Consume' }).click();
+  await page.getByRole('option', { name: 'Produce', exact: true }).click();
   await expect(page.locator('.kafka-response .request-error-card')).toContainText('did not answer within 200 ms');
 });
 

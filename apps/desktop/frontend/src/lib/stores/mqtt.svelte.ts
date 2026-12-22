@@ -34,8 +34,8 @@ function patch(id: string, next: Partial<MqttSession>) {
   mqttSessions.set(id, { ...mqttSession(id), ...next });
 }
 
-function system(text: string, isError = false): MqttMessage {
-  return { id: `mqtt-local-${++counter}`, direction: 'system', size: 0, qos: 0, timestamp: Date.now(), isSystem: true, isError, message: text };
+function system(text: string, isError = false, timestamp = Date.now()): MqttMessage {
+  return { id: `mqtt-local-${++counter}`, direction: 'system', size: 0, qos: 0, timestamp, isSystem: true, isError, message: text };
 }
 
 export function mqttAddMessages(id: string, incoming: MqttMessage[]) {
@@ -66,7 +66,7 @@ export function initMqttListeners() {
     const session = mqttSessions.get(ev.sessionId);
     if (!session) return;
     patch(ev.sessionId, { status: 'connected', url: ev.url, clientId: ev.clientId, version: ev.version, connectedAt: ev.timestamp, error: '', subscribed: [] });
-    mqttAddMessages(ev.sessionId, [system(`Connected to ${ev.url} as ${ev.clientId} (MQTT ${ev.version}${ev.sessionPresent ? ', session resumed' : ''})`)]);
+    mqttAddMessages(ev.sessionId, [system(`Connected to ${ev.url} as ${ev.clientId} (MQTT ${ev.version}${ev.sessionPresent ? ', session resumed' : ''})`, false, ev.timestamp)]);
     openHandlers[ev.sessionId]?.();
     delete openHandlers[ev.sessionId];
   });

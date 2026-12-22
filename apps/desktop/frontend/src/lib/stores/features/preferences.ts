@@ -112,6 +112,14 @@ export function storableRequestSettings<T extends Partial<RequestSettings>>(sett
   delete copy.schemaRegistryPassword;
   return copy;
 }
+export function defaultRequestSettings(): RequestSettings {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}') as Partial<RequestSettings> | null;
+    return { ...DEFAULT_REQUEST_SETTINGS, ...storableRequestSettings(stored ?? {}) };
+  } catch {
+    return { ...DEFAULT_REQUEST_SETTINGS };
+  }
+}
 const SHORTCUT_STORAGE_KEY = 'kurlo.shortcuts.v1';
 const AUTOSAVE_STORAGE_KEY = 'kurlo.autosave.v1';
 const PROXY_STORAGE_KEY = 'kurlo.proxy.v1';

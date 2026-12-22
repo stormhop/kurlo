@@ -55,8 +55,15 @@ describe('browser security header preview', () => {
       expect.objectContaining({ key: 'Origin', value: 'https://app.example.test' }),
       expect.objectContaining({ key: 'Sec-Fetch-Dest', value: 'empty' }),
       expect.objectContaining({ key: 'Sec-Fetch-Mode', value: 'cors' }),
-      expect.objectContaining({ key: 'Sec-Fetch-Site', value: 'cross-site' }),
+      expect.objectContaining({ key: 'Sec-Fetch-Site', value: 'same-site' }),
     ]));
+  });
+
+  it('tells same-site from cross-site requests', () => {
+    const site = (browserOrigin: string, requestUrl: string) => buildBrowserSecurityPreview({ settings: settings({ browserEmulation: true, browserOrigin }), requestUrl, headers: [], kind: 'fetch' }).headers.find(row => row.key === 'Sec-Fetch-Site')?.value;
+    expect(site('http://127.0.0.1:5173', 'http://127.0.0.1:8080/')).toBe('same-site');
+    expect(site('http://localhost:5173', 'http://127.0.0.1:8080/')).toBe('cross-site');
+    expect(site('http://app.example.test', 'https://api.example.test/')).toBe('cross-site');
   });
 
   it('shows Sec-Fetch-Site none when emulation has no Origin', () => {
@@ -85,7 +92,7 @@ describe('browser security header preview', () => {
       value: 'https://app.example.test',
       note: expect.stringContaining('normalized by browser emulation'),
     }));
-    expect(preview.headers).toContainEqual(expect.objectContaining({ key: 'Sec-Fetch-Site', value: 'cross-site' }));
+    expect(preview.headers).toContainEqual(expect.objectContaining({ key: 'Sec-Fetch-Site', value: 'same-site' }));
   });
 
   it('does not show Sec-Fetch headers for realtime handshakes', () => {

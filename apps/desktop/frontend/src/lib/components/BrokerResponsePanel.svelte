@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts" generics="Message extends BrokerMessage">
+  import { untrack } from 'svelte';
   import { tabListKeyboard } from '../a11y';
   import type { ResponseIdleKind } from '../streamPanel';
   import { editorVm } from '../stores/editorVm';
@@ -44,11 +45,12 @@
   let searchOpen = $state(initial?.searchOpen ?? false);
   let clearedCount = $state(initial?.clearedCount ?? 0);
   let selectedIndex = $state(initial?.selectedIndex ?? -1);
+  let ranListening = $state(initial?.ranListening);
   let testResultsPanel = $state<HTMLDivElement | null>(null);
 
   $effect(() => {
     const id = vm.activeRequestId;
-    if (id) vm.brokerPanelStates.set(id, { query, address: chosenAddress, detail, tab, searchOpen, clearedCount, selectedIndex });
+    if (id) vm.brokerPanelStates.set(id, { query, address: chosenAddress, detail, tab, searchOpen, clearedCount, selectedIndex, ranListening });
   });
 
   let all = $derived.by((): Message[] => {
@@ -68,10 +70,16 @@
     return shown.filter(({ message }) => (!chosenAddress || addressOf(message) === chosenAddress) && (!needle || [addressOf(message), message.value, message.sequence].some(value => value?.toLowerCase().includes(needle))));
   });
   let rows = $derived(filtered.map(item => ({ key: String(item.index), height: 30, item })));
-  let current = $derived((filtered.find(item => item.index === selectedIndex) ?? filtered[0])?.message);
+  let currentItem = $derived(filtered.find(item => item.index === selectedIndex) ?? filtered[0]);
+  let current = $derived(currentItem?.message);
+  let currentIndex = $derived(currentItem?.index ?? -1);
   let stored = $derived(all.some(message => message.sequence));
   let testCount = $derived((vm.response?.testResult?.tests?.length ?? 0) + (vm.response?.preRequestResult?.tests?.length ?? 0));
   let error = $derived(vm.requestError || vm.response?.error);
+  $effect(() => {
+    if (vm.loading || (error && ranListening === undefined)) ranListening = untrack(() => listening);
+  });
+
   let status = $derived(vm.loading ? waitingLabel : vm.response?.status ?? '');
   let reason = $derived(vm.loading ? '' : { ...REASONS, end: endLabel }[stopReason ?? ''] ?? '');
 
@@ -119,7 +127,7 @@
   {:else if error && !all.length && !vm.loading}
     <div class="response-placeholder error" role="textbox" aria-readonly="true" tabindex="0">
       <div class="request-error-shell">
-        <div class="request-error-title">{listening ? 'Could not read messages' : 'Could not send request'}</div>
+        <div class="request-error-title">{ranListening ?? listening ? 'Could not read messages' : 'Could not send request'}</div>
         <div class="request-error-card">
           <svg width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
@@ -168,9 +176,9 @@
         <section class="message-list" class:stored aria-label={`${broker} messages`}>
           <div class="message-head" aria-hidden="true"><span>Time</span>{#if stored}<span>Sequence</span>{/if}<span>{address[0].toUpperCase() + address.slice(1)}</span><span>Data</span></div>
           {#if rows.length}
-            <VirtualList {rows} rowHeight={30} className="message-rows" ariaLabel="Messages">
+            <VirtualList {rows} rowHeight={30} className="message-rows" role="listbox" ariaLabel="Messages" selectedKey={String(currentIndex)} onSelectKey={key => selectedIndex = Number(key)}>
               {#snippet row({ item })}
-                <button type="button" class="broker-message" class:chosen={item.message === current} aria-pressed={item.message === current} onclick={() => selectedIndex = item.index}>
+                <button type="button" class="broker-message" class:chosen={item.message === current} role="option" aria-selected={item.message === current} onclick={() => selectedIndex = item.index}>
                   <time>{time(item.message.timestamp)}</time>
                   {#if stored}<span class="message-sequence">{item.message.sequence}</span>{/if}
                   <span class="message-address">{addressOf(item.message)}</span>

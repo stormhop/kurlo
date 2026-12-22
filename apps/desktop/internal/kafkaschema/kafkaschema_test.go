@@ -140,7 +140,7 @@ func TestJSONSchemaReportsMismatchAndKeepsTheMessage(t *testing.T) {
 		t.Fatalf("%s %q %v", good.JSON, good.Mismatch, err)
 	}
 	bad, _, err := registry.Decode(t.Context(), frame(t, id, nil, []byte(`{"item":{}}`)), nil, "")
-	if err != nil || !strings.Contains(bad.Mismatch, "sku") || string(bad.JSON) != `{"item":{}}` {
+	if err != nil || bad.Mismatch != "item: missing property 'sku'" || string(bad.JSON) != `{"item":{}}` {
 		t.Fatalf("%s %q %v", bad.JSON, bad.Mismatch, err)
 	}
 }

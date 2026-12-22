@@ -508,7 +508,7 @@ export const grpcFeature = {
       try { await this.applyGlobalVariableChangesFromResponse(resp); } catch {}
       try { await this.applyCollectionVariableUpdates(requestSnapshot, resp.collectionVariableUpdates, resp.collectionVariablesRemoved); } catch {}
       if (resp.error && !resp.grpcCode && !(resp.messages ?? []).length) {
-        if (this.requestForEditing(requestId)) this.setActiveGrpcResponse(resp, requestId);
+        if (this.requestForEditing(requestId)) this.setActiveGrpcResponse({ ...resp, timestamp: resp.timestamp || Date.now() }, requestId);
         if (this.requestIsActive(requestId)) this.requestError = resp.error;
         if (resp.error !== REQUEST_CANCELED_ERROR) {
           await this.recordRequestHistory({
