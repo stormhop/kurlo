@@ -116,7 +116,7 @@
     </SettingRow>
 
     {#if scripts}
-    <SettingRow title="Script timeout" description="How long a pre-request or test script may run. Leave at 0 for the 2000 ms default; raise it for heavy assertion suites or request signing." note={vm.collectionSettingDefaultNote('scriptTimeoutMs')} noteMuted={!vm.collectionSettingIsInherited('scriptTimeoutMs')}>
+    <SettingRow title="Script timeout" description="How long a pre-request or test script may run. Leave at 0 for the 2000 ms default; raise it for heavy assertion suites or request signing. Waiting for setTimeout does not count." note={vm.collectionSettingDefaultNote('scriptTimeoutMs')} noteMuted={!vm.collectionSettingIsInherited('scriptTimeoutMs')}>
       <span class="setting-inline-number">
         <input class="field setting-number" type="number" bind:value={vm.scriptTimeoutMs} min="0" max="60000" step="500" oninput={() => vm.markRequestSettingOverride('scriptTimeoutMs')} />
         <span>ms</span>

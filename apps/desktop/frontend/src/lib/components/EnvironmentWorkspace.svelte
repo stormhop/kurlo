@@ -15,7 +15,7 @@
   import EnvironmentTableHeader from './EnvironmentTableHeader.svelte';
   import { environmentColumnTemplate, readEnvironmentWidths, writeEnvironmentWidths } from '../environmentColumnWidths';
   import Select from './Select.svelte';
-  import { effectiveEnvironmentRows, environmentParentCandidates, parentEnvironment, protectingAncestor } from '../environmentInheritance';
+  import { effectiveEnvironmentRows, environmentChain, environmentParentCandidates, parentEnvironment, protectingAncestor } from '../environmentInheritance';
   import { rowHasContent } from '../utils';
   import type { Environment, EnvironmentColor, KVRow } from '../types/models';
   import { ENVIRONMENT_COLORS, environmentColorVar } from '../environmentColors';
@@ -36,6 +36,7 @@
     createEnvironment,
     renameEnvironment,
     setEnvironmentProtected = () => {},
+    setEnvironmentConfirmSend = () => {},
     setEnvironmentSandbox = () => {},
     setEnvironmentSecretSources = () => {},
     setEnvironmentColor = () => {},
@@ -66,6 +67,7 @@
     environmentSaveState: 'idle' | 'dirty' | 'saving' | 'saved';
     createEnvironment: () => void;
     renameEnvironment: (environmentId: string, name: string) => void | Promise<void>;
+    setEnvironmentConfirmSend?: (environmentId: string, confirmSend: boolean) => void;
     setEnvironmentProtected?: (environmentId: string, isProtected: boolean) => void;
     setEnvironmentSandbox?: (environmentId: string, sandbox: boolean) => void;
     setEnvironmentSecretSources?: (environmentId: string, sources: SecretSource[]) => void | Promise<unknown>;
@@ -149,6 +151,7 @@
   let moreMenuButton = $state<HTMLButtonElement>();
   let variableCount = $derived((activeEnvironment?.values ?? []).filter(row => row.key.trim()).length);
   let parent = $derived(activeEnvironment ? parentEnvironment(environments, activeEnvironment) : undefined);
+  let confirmingParent = $derived(activeEnvironment ? environmentChain(environments, activeEnvironment.id).slice(1).find(environment => environment.confirmSend) : undefined);
   let protectedBy = $derived(activeEnvironment ? protectingAncestor(environments, activeEnvironment.id) : undefined);
   let parentOptions = $derived(activeEnvironment
     ? [{ value: '', label: 'Nothing' }, ...environmentParentCandidates(environments, activeEnvironment).map(environment => ({ value: environment.id, label: environment.name, color: environmentColorVar(environment) }))]
@@ -369,6 +372,9 @@
         {:else if activeEnvironment.sandbox}
           <span class="env-protected env-sandbox"><MenuIcon name="play" />Sandbox</span>
         {/if}
+        {#if activeEnvironment.confirmSend || confirmingParent}
+          <span class="env-protected env-confirms"><MenuIcon name="shield" />Asks before sending</span>
+        {/if}
       {/snippet}
       {#snippet subtitle()}
         {variableCount} {variableCount === 1 ? 'variable' : 'variables'}{#if parent}{` · ${inheritedRows.length} inherited from ${shortName(parent.name)}`}{/if} · use them in requests as {'{{variableName}}'}
@@ -388,6 +394,7 @@
               <button class="menu-item" type="button" role="menuitem" onclick={() => runMenuAction(focusName)}><MenuIcon name="rename" />Rename</button>
               <button class="menu-item" type="button" role="menuitemcheckbox" aria-checked={Boolean(activeEnvironment.protected || protectedBy)} disabled={Boolean(protectedBy && !activeEnvironment.protected)} onclick={() => runMenuAction(() => setEnvironmentProtected(activeEnvironment.id, !activeEnvironment.protected))}><MenuIcon name="lock" />{activeEnvironment.protected ? 'Unprotect from AI agents' : 'Protect from AI agents'}</button>
               <button class="menu-item" type="button" role="menuitemcheckbox" aria-checked={Boolean(activeEnvironment.sandbox)} disabled={Boolean(activeEnvironment.protected || protectedBy)} onclick={() => runMenuAction(() => setEnvironmentSandbox(activeEnvironment.id, !activeEnvironment.sandbox))}><MenuIcon name="play" />{activeEnvironment.sandbox ? 'Stop treating as a sandbox' : 'Sandbox for the agent'}</button>
+              <button class="menu-item" type="button" role="menuitemcheckbox" aria-checked={Boolean(activeEnvironment.confirmSend || confirmingParent)} disabled={Boolean(confirmingParent && !activeEnvironment.confirmSend)} onclick={() => runMenuAction(() => setEnvironmentConfirmSend(activeEnvironment.id, !activeEnvironment.confirmSend))}><MenuIcon name="shield" />{activeEnvironment.confirmSend ? 'Stop asking before sending' : 'Ask before sending changes'}</button>
               <div class="menu-separator" role="separator"></div>
               <div class="menu-label">Color</div>
               <div class="env-color-swatches" role="group" aria-label="Environment color">

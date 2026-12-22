@@ -189,17 +189,49 @@
 }
 
 .runner-folder {
-  padding: var(--space-3) var(--space-4) var(--space-1);
-  overflow: clip;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  height: 2rem;
+  padding: 0 var(--space-1-5);
   color: var(--text-3);
   font-size: var(--text-micro);
   font-weight: var(--weight-semibold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.runner-folder.skipped {
+  cursor: default;
+}
+
+.runner-folder span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-folder small {
+  flex: none;
+  font-size: inherit;
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.runner-folder .check:indeterminate {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.runner-folder .check:indeterminate::before {
+  height: 0.125rem;
+  clip-path: none;
+  transform: scale(1);
 }
 
 .runner-request-tags .runner-not-runnable {

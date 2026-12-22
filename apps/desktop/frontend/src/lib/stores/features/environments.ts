@@ -286,6 +286,15 @@ export const environmentFeature = {
     });
     await this.persistRequestStore();
   },
+  async setEnvironmentConfirmSend(this: EnvironmentHost, environmentId: string, confirmSend: boolean) {
+    if (!this.guardWorkspaceWritable('Environment changes')) return;
+    this.changeEnvironmentsEverywhere(candidate => {
+      if (candidate.id !== environmentId) return candidate;
+      const { confirmSend: _previous, ...rest } = candidate;
+      return confirmSend ? { ...rest, confirmSend: true } : rest;
+    });
+    await this.persistRequestStore();
+  },
   async setEnvironmentSandbox(this: EnvironmentHost, environmentId: string, sandbox: boolean) {
     if (!this.guardWorkspaceWritable('Environment changes')) return;
     this.changeEnvironmentsEverywhere(candidate => {

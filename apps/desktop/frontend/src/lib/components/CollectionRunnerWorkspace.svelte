@@ -53,6 +53,8 @@
     onSetParallel,
     onSetConcurrency,
     onToggleRequest,
+    onSetRequestsSelected,
+    onSelectFailed,
     onSelectAll,
     onDeselectAll,
     onReset,
@@ -98,6 +100,8 @@
     onSetParallel: (value: boolean) => void;
     onSetConcurrency: (value: string | number) => void;
     onToggleRequest: (requestId: string) => void;
+    onSetRequestsSelected: (requestIds: string[], selected: boolean) => void;
+    onSelectFailed: () => void;
     onSelectAll: () => void;
     onDeselectAll: () => void;
     onReset: () => void;
@@ -153,14 +157,19 @@
   let shownResults = $derived(failedOnly && failedCount ? results.filter(isFailure) : results);
   let resultRows = $derived(shownResults.map(result => ({ key: `result:${result.runId}`, height: RUNNER_ROW_HEIGHT, result })));
   type RequestListRow =
-    | { key: string; height: number; kind: 'folder'; folder: string }
+    | { key: string; height: number; kind: 'folder'; path: string[] }
     | { key: string; height: number; kind: 'request'; request: SavedRequest };
   let requestRows = $derived.by(() => {
     const rows: RequestListRow[] = [];
-    let previous = '';
+    let previous: string[] = [];
     for (const request of filteredRequests) {
-      const folder = folderOf(request);
-      if (folder && folder !== previous) rows.push({ key: `folder:${request.id}`, height: 29, kind: 'folder', folder });
+      const folder = request.folderPath;
+      let shared = 0;
+      while (shared < folder.length && folder[shared] === previous[shared]) shared += 1;
+      if (folder.length && shared === folder.length && previous.length > shared) shared -= 1;
+      for (let depth = shared; depth < folder.length; depth += 1) {
+        rows.push({ key: `folder:${request.id}:${depth}`, height: 32, kind: 'folder', path: folder.slice(0, depth + 1) });
+      }
       previous = folder;
       rows.push({ key: `request:${request.id}`, height: 52, kind: 'request', request });
     }
@@ -171,8 +180,32 @@
     return result.status === 'failed' || result.status === 'error';
   }
 
-  function folderOf(request: SavedRequest) {
-    return request.folderPath.join(' / ');
+  let folderSelections = $derived.by(() => {
+    const folders: Record<string, { ids: string[]; selected: number }> = {};
+    for (const request of filteredRequests) {
+      if (isRequestSkipped(request)) continue;
+      const selected = selectedSet.has(request.id) ? 1 : 0;
+      for (let depth = 1; depth <= request.folderPath.length; depth += 1) {
+        const key = folderKey(request.folderPath.slice(0, depth));
+        const entry = (folders[key] ??= { ids: [], selected: 0 });
+        entry.ids.push(request.id);
+        entry.selected += selected;
+      }
+    }
+    return folders;
+  });
+  let selectableFailed = $derived.by(() => {
+    const failed = new Set(results.filter(isFailure).map(result => result.requestId));
+    return filteredRequests.filter(request => failed.has(request.id) && !isRequestSkipped(request)).length;
+  });
+
+  function folderKey(path: string[]) {
+    return JSON.stringify(path);
+  }
+
+  function partial(node: HTMLInputElement, value: boolean) {
+    node.indeterminate = value;
+    return { update(next: boolean) { node.indeterminate = next; } };
   }
 
   function inputValue(event: Event): string {
@@ -367,6 +400,9 @@
             <button class="segmented-item" type="button" role="radio" aria-checked={!failedOnly || !failedCount} onclick={() => (failedOnly = false)}>All {results.length}</button>
             <button class="segmented-item" type="button" role="radio" aria-checked={failedOnly && failedCount > 0} disabled={!failedCount} onclick={() => (failedOnly = true)}>Failed {failedCount}</button>
           </div>
+          {#if selectableFailed && !locked}
+            <button class="btn btn-ghost btn-sm" type="button" onclick={onSelectFailed}>Select failed</button>
+          {/if}
           {#if lastRunAt && !running}
             <p class="runner-last-run">Last run {relativeTime(lastRunAt, now())}{#if results.length < summary.total} · {results.length} of {summary.total} results kept{/if}</p>
           {/if}
@@ -423,7 +459,21 @@
           <VirtualList rows={requestRows} rowHeight={52} scroller={pageBody}>
             {#snippet row(item)}
             {#if item.kind === 'folder'}
-              <div class="runner-folder">{item.folder}</div>
+              {@const folder = folderSelections[folderKey(item.path)]}
+              {@const all = Boolean(folder && folder.selected === folder.ids.length)}
+              <label class="runner-folder" class:skipped={!folder}>
+                <input
+                  type="checkbox"
+                  class="check"
+                  checked={all}
+                  use:partial={Boolean(folder?.selected && !all)}
+                  disabled={locked || !folder}
+                  aria-label={`Select folder ${item.path.join(' / ')}`}
+                  onchange={() => folder && onSetRequestsSelected(folder.ids, !all)}
+                />
+                <span>{item.path.join(' / ')}</span>
+                {#if folder}<small>{folder.selected} of {folder.ids.length}</small>{/if}
+              </label>
             {:else}
             {@const request = item.request}
             {@const skipped = isRequestSkipped(request)}

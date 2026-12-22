@@ -90,6 +90,7 @@ type CollectionRunnerHost = {
   refreshCookieJar: (silent?: boolean, persistAfterRefresh?: boolean, workspaceId?: string) => Promise<void>;
   requestsById: Map<string, SavedRequest>;
   askPromptValues: (requests: SavedRequest[]) => Promise<boolean>;
+  confirmChangingSend: (requests: SavedRequest[]) => Promise<boolean>;
   ensureValidOAuth2TokenForRequest: (req: SavedRequest, values?: Record<string, string>, iterationData?: Record<string, string>) => Promise<SavedRequest>;
   requestForEditing: (id: string) => SavedRequest | undefined;
   saveTextFile: (name: string, content: string) => Promise<boolean>;
@@ -299,6 +300,20 @@ export const collectionRunnerFeature = {
     if (next.has(requestId)) next.delete(requestId);
     else next.add(requestId);
     this.collectionRunnerSelectedRequestIds = next;
+  },
+  setCollectionRunnerRequestsSelected(this: CollectionRunnerHost, requestIds: string[], selected: boolean) {
+    if (runnerPlanLocked(this)) return;
+    const next = new Set(this.collectionRunnerSelectedRequestIds);
+    for (const id of requestIds) {
+      if (selected) next.add(id);
+      else next.delete(id);
+    }
+    this.collectionRunnerSelectedRequestIds = next;
+  },
+  selectFailedCollectionRunnerRequests(this: CollectionRunnerHost) {
+    if (runnerPlanLocked(this)) return;
+    const failed = new Set(this.collectionRunnerResults.filter(result => result.status === 'failed' || result.status === 'error').map(result => result.requestId));
+    this.collectionRunnerSelectedRequestIds = new Set(this.collectionRunnerSelectableRequests.filter(request => failed.has(request.id)).map(request => request.id));
   },
   resetCollectionRunner(this: CollectionRunnerHost) {
     if (runnerPlanLocked(this)) return;
@@ -582,7 +597,7 @@ export const collectionRunnerFeature = {
       setTimeout(() => (this.collectionImportToast = ''), 3200);
       return;
     }
-    if (!await this.askPromptValues(runnableRequests)) return;
+    if (!await this.askPromptValues(runnableRequests) || !await this.confirmChangingSend(runnableRequests)) return;
     const dataRows = options.dataRows ?? [];
     const iterations = Math.max(1, dataRows.length || Math.floor(Number(options.iterations) || 1));
     const delayMs = Math.max(0, Math.floor(Number(options.delayMs) || 0));

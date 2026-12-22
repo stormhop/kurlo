@@ -37,6 +37,14 @@ Press Escape or move the pointer away to close the card. Clicking inside a varia
 
 A name may contain any character except `{` and `}` — letters from any alphabet, spaces and colons included — and spaces around it are ignored, so `{{токен}}`, `{{api key}}` and `{{ token }}` all work.
 
+### Turn a value into a variable
+
+Select a value in the URL, params, headers, auth or body, right-click it and choose **Set as variable…**. Enter a name and pick where to save it: the active environment, the collection or Globals. Kurlo puts the value there and replaces the selection with `{{name}}`. The variable works at once. Without autosave, save the environment or Globals to keep it. If the name already has another value there, Kurlo asks before replacing it.
+
+### Variables without a value
+
+A variable that no scope defines is underlined in red in fields and in the body. If you send the request anyway, the response shows a warning that names it, because `{{name}}` was sent as text. A variable that exists but is empty, such as a secret that is not filled in on this computer, gets a warning too. Values that a pre-request script sets count.
+
 ### Values written by a pre-request script
 
 A pre-request script runs before the templates are filled in for good. When it stores a value — `pm.environment.set("token", ...)`, `pm.collectionVariables.set(...)`, `pm.globals.set(...)` — every `{{token}}` in the same request already uses the new value. The script itself still sees the request as it was resolved before it ran, and edits it makes through `pm.request` are kept.

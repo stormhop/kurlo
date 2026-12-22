@@ -969,7 +969,7 @@
               <SettingRow title="Request timeout" description="Abort requests when they take longer than this value.">
                 <span class="setting-inline-number"><input class="field setting-number" type="number" value={settings.timeoutMs} min="0" step="1000" oninput={(event) => (settings.timeoutMs = inputNumber(event))} /><span>ms</span></span>
               </SettingRow>
-              <SettingRow title="Script timeout" description="How long a pre-request or test script may run. 0 keeps the 2000 ms default.">
+              <SettingRow title="Script timeout" description="How long a pre-request or test script may run. 0 keeps the 2000 ms default. Waiting for setTimeout does not count.">
                 <span class="setting-inline-number"><input class="field setting-number" type="number" value={settings.scriptTimeoutMs} min="0" max="60000" step="500" oninput={(event) => (settings.scriptTimeoutMs = inputNumber(event))} /><span>ms</span></span>
               </SettingRow>
               <SettingRow title="Allow pm.sendRequest" description="Let scripts in this collection make their own HTTP calls. Off means the sandbox has no network.">

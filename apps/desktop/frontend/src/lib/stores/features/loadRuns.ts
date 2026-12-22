@@ -12,6 +12,7 @@ import {
   stopLoadRun,
 } from '../../backend';
 import type { Collection, Environment } from '../../types/models';
+import { isLoopbackHost } from '../../changingRequests';
 import { environmentIsProtected } from '../../environmentInheritance';
 import type { K6Info, LoadRunResult, LoadRunState, LoadTest } from '../../wire';
 import type { LoadTestTab } from './loadTests';
@@ -20,11 +21,6 @@ import { listenRuntime } from '../../runtimeEvents';
 const K6_PATH_STORAGE_KEY = 'kurlo.k6Path.v1';
 const LOAD_RUN_LOG_LIMIT = 500;
 const requestedLastRuns = new Set<string>();
-
-export function isLoopbackHost(host: string): boolean {
-  const clean = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  return clean === 'localhost' || clean.endsWith('.localhost') || clean === '::1' || /^127(\.\d{1,3}){3}$/.test(clean);
-}
 
 type LoadRunHost = {
   activeLoadTestId: string;

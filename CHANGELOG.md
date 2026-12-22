@@ -12,6 +12,11 @@ All notable changes to Kurlo are documented here. This project follows
 - **Insomnia v5 import.** Import the YAML files current Insomnia versions export, with folders and their headers, auth and scripts, environments with inheritance, and gRPC, WebSocket and Socket.IO requests. `{{ _.name }}` references and the `{% uuid %}`, `{% now %}` and `{% prompt %}` tags are converted. The MCP server imports them too.
 - **Ask for a value on send.** Write `{{?One-time code}}` anywhere in a request and Kurlo asks for it when you press **Send**. Add a suggestion with `{{?Page size=20}}`. The Collection Runner asks once per run, and `kurlo run` takes the value from `--var`.
 - **Run a saved request from a script.** `pm.execution.runRequest("Auth/Login")` runs another request with its own auth and scripts and returns the response. The token it saves is ready for the request that called it. It works in the app, the Collection Runner, `kurlo run` and the MCP server, and needs **Allow pm.sendRequest**.
+- **Timers and `async` / `await` in scripts.** `setTimeout`, `setInterval`, promises and top-level `await` work as in Postman, so scripts can wait and poll. `await pm.sendRequest(…)` and `Promise.all` send several calls at once, and `pm.test` accepts async functions and `done`. A request script waits for the async work of its collection and folder scripts. It works in the app, the Collection Runner, `kurlo run` and the MCP server.
+- **Rerun only what failed.** **Select failed** in the Collection Runner selects the requests that failed, and a checkbox on each folder selects or clears everything in it.
+- **Ask before sending changes.** Turn it on for an environment, such as production, and Kurlo asks before it sends a request that can change data. A collection run asks once.
+- **Set as variable.** Select a value in a request, right-click it and save it as an environment, collection or global variable. `{{name}}` takes its place.
+- **Variables without a value.** The body marks variables nothing defines, and the response warns when a request was sent with an unset or empty variable.
 - **Compressed request bodies.** Turn on **Compress request body** in **Settings** to send any body, including files, with gzip.
 - **Host overrides.** Connect to another address for a host, like `curl --resolve`, while the URL, the `Host` header and the certificate check stay the same. Set it for a request or a whole collection. Pasted cURL commands keep `--resolve` and `--connect-to`.
 - **QUERY and your own methods.** `QUERY` joins the method list, and the field below it takes any other method, such as `PURGE` or `PROPFIND`. OpenAPI and Bruno imports keep them.
@@ -27,12 +32,14 @@ All notable changes to Kurlo are documented here. This project follows
 ### Changed
 
 - **Collections and Specs tabs.** API specs moved from the bottom of the sidebar to a **Specs** tab next to **Collections**. Each tab uses the full height and keeps its scroll position and its own filter. Sources and specs have a **•••** and right-click menu with fetch, review, copy path and remove, and an icon on hover jumps between a collection and its spec. **Starred** now scrolls with the collections. **Recently deleted** and the new **Collapse all** are in the **•••** menu next to the tabs.
+- **Bigger folders.** A folder holds up to 100 requests instead of 50.
 - **Compact request picker.** HTTP methods and SSE now sit in one row, with the other protocols grouped below as **API**, **Realtime**, **Messaging** and **AI & tools**. Arrow keys move through the picker, and it scrolls when a small window cannot fit it.
 - **Shorter response toolbar.** **Save as example**, **Save to file**, **Fold all** and **Wrap lines** moved to the **•••** menu of the response. Search, filter and copy stay one click away, and the status code still fits in a narrow pane.
 - **Adaptive workspace tool tabs.** Utility tabs such as **Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, and **History** now size to their label instead of using the full minimum width of request tabs, while keeping the close button clear of the title.
 
 ### Fixed
 
+- **Async tests.** A `pm.test` with an `async` function no longer passes before its checks run.
 - **Settings of new requests.** A new request starts with your saved defaults. It used to copy the settings of the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate carried over to the next requests. **Export all data** also saves the defaults instead of the open tab's settings.
 - **gRPC servers that are down.** A refused connection or an unknown host is reported at once with the reason instead of after the request timeout.
 - **Proxy errors.** When the proxy itself is down, the error names the proxy instead of the API address. On Windows, a refused connection shows `ECONNREFUSED` and the address, as on macOS and Linux.

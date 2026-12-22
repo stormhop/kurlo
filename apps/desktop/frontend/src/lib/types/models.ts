@@ -256,6 +256,7 @@ export type Environment = {
   secretSources?: SecretSource[];
   protected?: boolean;
   sandbox?: boolean;
+  confirmSend?: boolean;
   parentId?: string;
   color?: EnvironmentColor;
 };

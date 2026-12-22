@@ -21,7 +21,7 @@ environment:
       secret: true
 ```
 
-`protected: true` on the environment marks it as one that AI agents connected through [`kurlo mcp`](/docs/guides/mcp-server/permissions/#protected-environments) may not send requests with or change. `sandbox: true` marks an environment as safe for Agent mode to run requests against without asking on mutating methods. Both flags are left out when false.
+`protected: true` on the environment marks it as one that AI agents connected through [`kurlo mcp`](/docs/guides/mcp-server/permissions/#protected-environments) may not send requests with or change. `sandbox: true` marks an environment as safe for Agent mode to run requests against without asking on mutating methods. `confirmSend: true` makes the app [ask before it sends a request that can change data](/docs/guides/environments/secrets/#asking-before-a-request-changes-data). The flags are left out when false.
 
 `color` is the environment's color in the app: `red`, `amber`, `green`, `blue` or `gray`. It is left out when the environment has none; any other value is ignored.
 

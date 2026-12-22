@@ -130,6 +130,30 @@ function replaceSelection(target: TextTarget, text: string) {
   }
 }
 
+export type TextRange = { from: number; to: number };
+
+export function textTargetRange(target: TextTarget): TextRange | null {
+  if (target.kind === 'field') return { from: target.el.selectionStart ?? 0, to: target.el.selectionEnd ?? 0 };
+  if (target.kind === 'code') {
+    const { from, to } = target.view.state.selection.main;
+    return { from, to };
+  }
+  return null;
+}
+
+export function replaceTextRange(target: TextTarget, range: TextRange, expected: string, text: string): boolean {
+  if (target.kind === 'field') {
+    if (!target.el.isConnected || target.el.value.slice(range.from, range.to) !== expected) return false;
+    target.el.focus();
+    target.el.setSelectionRange(range.from, range.to);
+  } else if (target.kind === 'code') {
+    if (!target.view.dom.isConnected || target.view.state.sliceDoc(range.from, range.to) !== expected) return false;
+    target.view.dispatch({ selection: { anchor: range.from, head: range.to } });
+  } else return false;
+  replaceSelection(target, text);
+  return true;
+}
+
 export async function writeClipboard(text: string) {
   if (window.go?.api?.App?.ClipboardSet) await clipboardSet(text);
   else await clipboardCopy(text);

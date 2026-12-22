@@ -296,7 +296,7 @@ export function normalizeCollection(raw: Partial<Collection>, workspaceId: strin
 }
 
 export function normalizeEnvironment(raw: Partial<Environment>, workspaceId: string): Environment {
-    const input = sanitizeFields(raw, { strings: [...ENTITY_STRINGS, 'parentId'], booleans: ['protected', 'sandbox'], arrays: ['values', 'secretSources'] });
+    const input = sanitizeFields(raw, { strings: [...ENTITY_STRINGS, 'parentId'], booleans: ['protected', 'sandbox', 'confirmSend'], arrays: ['values', 'secretSources'] });
     const secretSources = normalizeSecretSources(input.secretSources);
     const id = input.id || newEntityId('environment');
     const parentId = input.parentId?.trim() ?? '';
@@ -310,6 +310,7 @@ export function normalizeEnvironment(raw: Partial<Environment>, workspaceId: str
         values: restoreRows(input.values),
         ...(input.protected ? { protected: true } : {}),
         ...(input.sandbox ? { sandbox: true } : {}),
+        ...(input.confirmSend ? { confirmSend: true } : {}),
         ...(parentId && parentId !== id ? { parentId } : {}),
         ...(color ? { color } : {}),
         ...(secretSources.length ? { secretSources } : {}),

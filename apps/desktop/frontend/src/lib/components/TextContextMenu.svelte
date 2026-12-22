@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { handleMenuKeydown } from '../menuKeyboard';
-  import { focusTextTarget, runTextAction, runTextTransform, textTargetState, transformText, type TextAction, type TextMenuState, type TextTransform } from '../textEditing';
+  import { canSetAsVariable } from '../setAsVariable';
+  import { focusTextTarget, runTextAction, runTextTransform, textTargetState, transformText, type TextAction, type TextMenuState, type TextTarget, type TextTargetState, type TextTransform } from '../textEditing';
 
-  let { menu, onclose }: { menu: TextMenuState; onclose: () => void } = $props();
+  let { menu, onclose, onsetvariable = undefined }: { menu: TextMenuState; onclose: () => void; onsetvariable?: (target: TextTarget, state: TextTargetState) => void } = $props();
 
   let node: HTMLDivElement | undefined = $state();
   let left = $state(0);
@@ -17,6 +18,15 @@
     { action: 'paste', label: 'Paste', key: 'V', enabled: !status.readOnly },
     { action: 'selectAll', label: 'Select all', key: 'A', enabled: !status.empty },
   ]);
+
+  const variableOffered = $derived(Boolean(onsetvariable) && canSetAsVariable(menu.target, status));
+
+  function setVariable() {
+    const { target } = menu;
+    const snapshot = status;
+    onclose();
+    onsetvariable?.(target, snapshot);
+  }
 
   const transforms = $derived.by(() => {
     if (!status.selection || status.readOnly || status.secret) return [];
@@ -95,6 +105,12 @@
       <kbd>{modifier}{item.key}</kbd>
     </button>
   {/each}
+  {#if variableOffered}
+    <div class="menu-separator" role="separator"></div>
+    <button class="menu-item" role="menuitem" type="button" onmousedown={(event) => event.preventDefault()} onclick={setVariable}>
+      <span>Set as variable…</span>
+    </button>
+  {/if}
   {#if transforms.length}
     <div class="menu-separator" role="separator"></div>
     {#each transforms as item (item.transform)}

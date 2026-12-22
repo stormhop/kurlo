@@ -38,6 +38,8 @@
   let choiceColumns = $derived(richSelect && (dialog.options?.length ?? 0) > 5);
   let hasMethods = $derived(dialog.mode === 'prompt' && Boolean(dialog.methodChoices?.methods.length));
 
+  let invalidFields = $derived(dialog.mode === 'fields' && dialog.fields.some(field => (field.validate?.(field.value) ?? null) !== null));
+
   function selectOnMount(node: HTMLInputElement, enabled?: boolean) {
     if (enabled) queueMicrotask(() => node.select());
   }
@@ -126,6 +128,8 @@
           </div>
         </div>
       {/if}
+    {/if}
+    {#if dialog.mode === 'prompt' || dialog.mode === 'confirm'}
       {#each dialog.toggles ?? [] as toggle, index (index)}
         <label class="dialog-toggle">
           <input class="check" type="checkbox" bind:checked={toggle.checked} />
@@ -137,18 +141,34 @@
     {#if dialog.mode === 'fields'}
       <div class="dialog-fields">
         {#each dialog.fields as field, index (index)}
-          <label class="dialog-field-label" for={`app-dialog-field-${index}`}>{field.label}</label>
-          <input
-            id={`app-dialog-field-${index}`}
-            bind:value={field.value}
-            onkeydown={onInputKeydown}
-            use:selectOnMount={index === 0}
-            data-autofocus={index === 0 ? '' : undefined}
-            spellcheck="false"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="none"
-          />
+          {#if field.options}
+            <div class="dialog-field">
+              <span class="dialog-field-label" id={`app-dialog-field-${index}`}>{field.label}</span>
+              <div class="dialog-options" role="radiogroup" aria-labelledby={`app-dialog-field-${index}`}>
+                {#each field.options as option (option.value)}
+                  <label class="dialog-option"><input class="check" type="radio" name={`app-dialog-field-${index}`} value={option.value} bind:group={field.value} /><span>{option.label}</span></label>
+                {/each}
+              </div>
+            </div>
+          {:else}
+            {@const problem = field.validate?.(field.value)}
+            <label class="dialog-field-label" for={`app-dialog-field-${index}`}>{field.label}</label>
+            <input
+              id={`app-dialog-field-${index}`}
+              bind:value={field.value}
+              onkeydown={onInputKeydown}
+              use:selectOnMount={index === 0}
+              data-autofocus={index === 0 ? '' : undefined}
+              placeholder={field.placeholder}
+              aria-invalid={problem ? 'true' : undefined}
+              aria-describedby={problem ? `app-dialog-problem-${index}` : undefined}
+              spellcheck="false"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+            />
+            {#if problem}<p class="dialog-field-problem" id={`app-dialog-problem-${index}`} role="alert">{problem}</p>{/if}
+          {/if}
         {/each}
       </div>
     {/if}
@@ -232,7 +252,7 @@
         {#if dialog.mode !== 'alert'}
           <button class="btn btn-secondary btn-lg" type="button" onclick={onCancel}>{dialog.cancelLabel}</button>
         {/if}
-        <button class="btn btn-primary btn-lg" class:btn-danger={dialog.danger} type="button" disabled={dialog.mode === 'prompt' && !inputValue.trim()} onclick={dialog.mode === 'alert' ? onDismiss : onSubmit}>{dialog.confirmLabel}</button>
+        <button class="btn btn-primary btn-lg" class:btn-danger={dialog.danger} type="button" disabled={(dialog.mode === 'prompt' && !inputValue.trim()) || invalidFields} onclick={dialog.mode === 'alert' ? onDismiss : onSubmit}>{dialog.confirmLabel}</button>
       {/if}
     </div>
   </div>

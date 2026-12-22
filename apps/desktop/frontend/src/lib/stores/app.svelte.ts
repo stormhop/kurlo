@@ -468,6 +468,8 @@ class AppVM {
   declare selectAllCollectionRunnerRequests: typeof collectionRunnerFeature.selectAllCollectionRunnerRequests;
   declare deselectAllCollectionRunnerRequests: typeof collectionRunnerFeature.deselectAllCollectionRunnerRequests;
   declare toggleCollectionRunnerRequest: typeof collectionRunnerFeature.toggleCollectionRunnerRequest;
+  declare setCollectionRunnerRequestsSelected: typeof collectionRunnerFeature.setCollectionRunnerRequestsSelected;
+  declare selectFailedCollectionRunnerRequests: typeof collectionRunnerFeature.selectFailedCollectionRunnerRequests;
   declare resetCollectionRunner: typeof collectionRunnerFeature.resetCollectionRunner;
   declare startCollectionRunnerFromSelection: typeof collectionRunnerFeature.startCollectionRunnerFromSelection;
   declare runnerResultShell: typeof collectionRunnerFeature.runnerResultShell;
@@ -758,6 +760,7 @@ class AppVM {
   declare buildRequest: typeof requestExecutionFeature.buildRequest;
   declare runActiveRequest: typeof requestExecutionFeature.runActiveRequest;
   declare askPromptValues: typeof requestExecutionFeature.askPromptValues;
+  declare confirmChangingSend: typeof requestExecutionFeature.confirmChangingSend;
   declare runActiveRequestAndDownload: typeof requestExecutionFeature.runActiveRequestAndDownload;
   declare openAndRunRequest: typeof requestExecutionFeature.openAndRunRequest;
   declare send: typeof requestExecutionFeature.send;
@@ -1002,6 +1005,7 @@ class AppVM {
   declare openNameDialog: typeof dialogFeature.openNameDialog;
   declare openFieldsDialog: typeof dialogFeature.openFieldsDialog;
   declare openDuplicateAsDialog: typeof dialogFeature.openDuplicateAsDialog;
+  declare openConfirmWithToggleDialog: typeof dialogFeature.openConfirmWithToggleDialog;
   declare openConfirmDialog: typeof dialogFeature.openConfirmDialog;
   declare openAlertDialog: typeof dialogFeature.openAlertDialog;
   declare openSelectDialog: typeof dialogFeature.openSelectDialog;
@@ -1098,6 +1102,7 @@ class AppVM {
   declare showEnvironmentScopeToast: typeof environmentFeature.showEnvironmentScopeToast;
   declare createEnvironment: typeof environmentFeature.createEnvironment;
   declare renameEnvironment: typeof environmentFeature.renameEnvironment;
+  declare setEnvironmentConfirmSend: typeof environmentFeature.setEnvironmentConfirmSend;
   declare setEnvironmentProtected: typeof environmentFeature.setEnvironmentProtected;
   declare setEnvironmentSandbox: typeof environmentFeature.setEnvironmentSandbox;
   declare setEnvironmentSecretSources: typeof environmentFeature.setEnvironmentSecretSources;

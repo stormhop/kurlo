@@ -741,6 +741,7 @@
         "filesystemName": { "$ref": "#/definitions/filesystemName" },
         "protected": { "type": "boolean" },
         "sandbox": { "type": "boolean" },
+        "confirmSend": { "type": "boolean", "description": "Kurlo asks before it sends a request that can change data with this environment or one that inherits from it." },
         "color": { "type": "string", "enum": ["red", "amber", "green", "blue", "gray"] },
         "values": {
           "type": "array",

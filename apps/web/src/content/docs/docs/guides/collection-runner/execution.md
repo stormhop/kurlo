@@ -15,6 +15,8 @@ Choose **In parallel** under **Order & pacing** only for independent requests. I
 
 ## Iterations
 
+In the request list, clear or select the checkbox of a folder to skip or run all its requests, subfolders included. A dash means that only some of them are selected.
+
 Set **Iterations** to repeat the selected set. Each execution gets its own result row.
 
 Iterations are ignored when a data file is loaded; the number of rows in the file becomes the iteration count.

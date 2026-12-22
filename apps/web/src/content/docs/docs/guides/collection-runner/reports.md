@@ -34,7 +34,7 @@ Kurlo remembers the most recent finished run of each collection — every reques
 
 The request list and the results are one continuous list each, however many requests the collection has: scroll through them, there are no pages.
 
-After a run, **Failed** above the results narrows the list to the requests that failed or errored, with their failed checks; **All** shows everything again.
+After a run, **Failed** above the results narrows the list to the requests that failed or errored, with their failed checks; **All** shows everything again. **Select failed** selects only those requests in the list below, so the next **Run** repeats just them.
 
 A run where every request was skipped is not recorded. The results live in the encrypted local profile next to your history, never in the workspace YAML, so they are not committed to Git and stay on this device.
 

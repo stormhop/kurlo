@@ -8,6 +8,7 @@ import type { HttpRequest, HttpResponse } from '../../backend';
 import { emptyHttpResponse } from '../../wire';
 import type {
   AuthType,
+  Environment,
   GrpcResponse,
   Method,
   RequestTab,
@@ -19,9 +20,12 @@ import { newRequestId } from '../../utils';
 import { callableFromScripts, type RequestSerializationHost, type RunnableHttpOptions } from './requestSerialization';
 import { linkedRequestsFor } from '../../linkedRequests';
 import { collectPromptVariables, requestPromptTexts, type PromptVariable } from '../../promptVariables';
+import { addressHost, isLoopbackHost, requestCanChangeData } from '../../changingRequests';
+import { environmentChain } from '../../environmentInheritance';
 import type { GlobalVariableChanges } from './globals';
 import type { SSEConnectOptions } from './sse';
 
+const sendsAllowedUntilClose = new Set<string>();
 const REQUEST_CANCELED_ERROR = 'Request canceled';
 const sendGenerations = new Map<string, number>();
 
@@ -49,6 +53,10 @@ function downloadFilenameFromUrl(url: string): string {
 type RequestExecutionHost = Pick<RequestSerializationHost, 'collectionForRequest' | 'environmentValuesForRequest' | 'normalizeRequestTypeValue' | 'requestWithCollectionDefaults'> & {
   promptAnswers: Record<string, string>;
   askPromptValues: (requests: SavedRequest[]) => Promise<boolean>;
+  confirmChangingSend: (requests: SavedRequest[]) => Promise<boolean>;
+  environments: Environment[];
+  resolveTemplate: (value: string, values?: Record<string, string>) => string;
+  openConfirmWithToggleDialog: (title: string, message: string, confirmLabel: string, toggle: string) => Promise<{ checked: boolean } | null>;
   openFieldsDialog: (title: string, message: string, fields: Array<{ label: string; value: string }>, confirmLabel: string) => Promise<string[] | null>;
   response: HttpResponse | null;
   nats: import('../../nats').NatsConfig;
@@ -157,7 +165,7 @@ export const requestExecutionFeature = {
       this.collectionImportToast = 'Save or revert your YAML edits before running this request.';
       return;
     }
-    if (starting && !await this.askPromptValues([this.snapshotActiveRequest()])) return;
+    if (starting && (!await this.askPromptValues([this.snapshotActiveRequest()]) || !await this.confirmChangingSend([this.snapshotActiveRequest()]))) return;
     if (this.requestType === 'ws') {
       if (this.webSocketConnected || this.webSocketConnecting) await this.webSocketDisconnect();
       else await this.webSocketConnect();
@@ -221,6 +229,36 @@ export const requestExecutionFeature = {
     return true;
   },
 
+  async confirmChangingSend(this: RequestExecutionHost, requests: SavedRequest[]): Promise<boolean> {
+    const environmentId = this.activeEnvironmentId;
+    const chain = environmentChain(this.environments, environmentId);
+    if (!chain.some(environment => environment.confirmSend) || sendsAllowedUntilClose.has(environmentId)) return true;
+    const changing = requests.filter(requestCanChangeData);
+    const hosts = changing.map(request => {
+      const effective = this.requestWithCollectionDefaults(request);
+      return addressHost(this.resolveTemplate(effective.url, this.environmentValuesForRequest(effective)));
+    });
+    const remote = changing.filter((_, index) => !isLoopbackHost(hosts[index]));
+    if (!remote.length) return true;
+    const names = [...new Set(hosts.filter(host => host && !isLoopbackHost(host)))];
+    const where = names.length ? ` to ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}` : '';
+    const environmentName = chain[0].name;
+    const requestId = this.activeRequestId;
+    const single = requests.length === 1;
+    const kind = remote[0].requestType === 'http' || !remote[0].requestType ? `${remote[0].method} request` : 'request';
+    const answer = await this.openConfirmWithToggleDialog(
+      `${single ? 'Send' : 'Run'} in ${environmentName}?`,
+      single
+        ? `This ${kind} goes${where} and can change data.`
+        : `${remote.length} of ${requests.length} requests can change data. They go${where || ' to this environment'}.`,
+      single ? 'Send' : 'Run',
+      `Don't ask again for ${environmentName} until Kurlo closes`,
+    );
+    if (!answer || this.activeRequestId !== requestId || this.activeEnvironmentId !== environmentId) return false;
+    if (answer.checked) sendsAllowedUntilClose.add(environmentId);
+    return true;
+  },
+
   async openAndRunRequest(this: RequestExecutionHost, id: string) {
     await this.switchRequest(id);
     if (this.activeRequestId !== id || this.topView !== 'request') return;
@@ -233,7 +271,7 @@ export const requestExecutionFeature = {
       this.collectionImportToast = 'Save or revert your YAML edits before running this request.';
       return;
     }
-    if (!this.loading && !await this.askPromptValues([this.snapshotActiveRequest()])) return;
+    if (!this.loading && (!await this.askPromptValues([this.snapshotActiveRequest()]) || !await this.confirmChangingSend([this.snapshotActiveRequest()]))) return;
     await this.send({ downloadName: downloadFilenameFromUrl(this.url) });
   },
 

@@ -125,6 +125,39 @@
   margin: 0 0 var(--space-1-5);
 }
 
+.dialog-options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dialog-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.dialog-option input {
+  flex: none;
+  border-radius: var(--radius-full);
+}
+
+.dialog-option span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-dialog .dialog-field-problem {
+  margin: var(--space-1-5) var(--space-4) 0;
+  padding: 0;
+  color: var(--danger-text);
+  font-size: var(--text-caption);
+}
+
 .dialog-method-picker {
   display: flex;
   flex-wrap: wrap;

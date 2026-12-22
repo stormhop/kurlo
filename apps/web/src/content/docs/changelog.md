@@ -19,6 +19,11 @@ shorter.
 - [Insomnia v5 import](/docs/getting-started/migrating/insomnia/): bring over the YAML files current Insomnia versions export, with folders, inherited auth and scripts, and environments.
 - [Ask for a value on send](/docs/guides/environments/ask-on-send/): write `{{?One-time code}}` in a request and Kurlo asks for it when you press **Send**, or once per collection run.
 - [Run a saved request from a script](/docs/reference/scripting-api/context/#pmexecutionrunrequestnameorid-options) with `pm.execution.runRequest("Auth/Login")` in the app, the Collection Runner, `kurlo run` and the MCP server.
+- [Timers, promises and `async` / `await` in scripts](/docs/reference/scripting-api/async/): wait, poll, send several `pm.sendRequest` calls at once and write tests that wait. A request script waits for the async work of its collection and folder scripts.
+- **Select failed** in the [Collection Runner](/docs/guides/collection-runner/reports/#last-run) selects the requests that failed, and [folder checkboxes](/docs/guides/collection-runner/execution/) select or clear everything in a folder.
+- [Ask before sending changes](/docs/guides/environments/secrets/#asking-before-a-request-changes-data) in an environment such as production.
+- [Set as variable](/docs/guides/environments/scopes/#turn-a-value-into-a-variable): right-click a selected value in a request to save it as a variable and put `{{name}}` in its place.
+- [Variables without a value](/docs/guides/environments/scopes/#variables-without-a-value) are marked in the body, and the response warns when a request was sent with an unset or empty one.
 - [Compress request bodies](/docs/guides/request-settings/http-transport/#compress-the-request-body) with gzip, and [connect a host to another address](/docs/guides/request-settings/http-transport/#connect-to-another-address) without changing DNS. Pasted cURL commands keep `--resolve` and `--connect-to`.
 - Send `QUERY` and [any method you type](/docs/guides/request-types/http/), such as `PURGE`.
 - [View a binary response as hex](/docs/guides/response-viewer/preview/#binary-responses), page by page.
@@ -33,12 +38,14 @@ shorter.
 ### Changed
 
 - API specs moved from the bottom of the sidebar to a [**Specs** tab](/docs/guides/openapi-sync/api-specs/) next to **Collections**. Each tab uses the full height and keeps its scroll position and its own filter. Sources and specs have their own **•••** menu, and an icon on hover jumps between a collection and its spec. **Starred** scrolls with the collections, and **Recently deleted** is in the **•••** menu next to the tabs.
+- A [folder](/docs/guides/workspaces/folders/) holds up to 100 requests instead of 50.
 - The [request picker](/docs/guides/request-types/choose/) shows HTTP methods in one row and groups the other protocols by purpose. It works with the arrow keys and scrolls in small windows.
 - **Save as example**, **Save to file**, **Fold all** and **Wrap lines** are now in the **•••** menu of the response, which leaves room for the status in narrow panes.
 - Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.
 
 ### Fixed
 
+- A `pm.test` with an `async` function no longer passes before its checks run, and a rejected promise that nothing handles fails the script instead of being ignored.
 - A new request starts with your [saved default settings](/docs/guides/request-settings/) instead of copying the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate no longer carries over. **Export all data** saves the defaults too.
 - A gRPC server that refuses the connection or has an unknown host is reported at once instead of after the request timeout.
 - When a [proxy](/docs/guides/proxy/) is down, the error names the proxy instead of the API address.

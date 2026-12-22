@@ -17,7 +17,8 @@ vi.mock('../lib/backend', async (importOriginal) => ({ ...(await importOriginal<
 
 import { loadRunKey } from '../lib/loadTests';
 import { emptyLoadRunState } from '../lib/backend';
-import { isLoopbackHost, loadRunFeature } from '../lib/stores/features/loadRuns';
+import { isLoopbackHost } from '../lib/changingRequests';
+import { loadRunFeature } from '../lib/stores/features/loadRuns';
 import type { Collection, Environment } from '../lib/types/models';
 import type { LoadRunResult, LoadRunState, LoadTest } from '../lib/wire';
 

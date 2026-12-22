@@ -20,13 +20,14 @@
   import type { VariableSuggestion } from './variables';
   import { VAULT_TEMPLATE_PREFIX, matchVariableSuggestions, templateVariableKey, variableDisplayValue } from './variables';
   import VariableHoverCard from './components/VariableHoverCard.svelte';
-  import { DYNAMIC_VARIABLES } from './dynamicVariables';
+  import { DYNAMIC_VARIABLES, isDynamicVariableName } from './dynamicVariables';
   import { maxLength as maxLengthFilter } from './editorLimit';
   import { registerEditorView, unregisterEditorView } from './editorViews';
   import { syncGutterBackground } from './effectiveBackground';
   import { editorCanTakeFocus, restorableSelection, saveEditorView, savedEditorView, trackEditorPointer, type SavedEditorView } from './editorViewState';
   import type { EditorGhost } from './ghostText';
 
+  const NO_SUGGESTIONS: VariableSuggestion[] = [];
   type Lang = 'json' | 'javascript' | 'html' | 'xml' | 'graphql' | 'yaml' | 'text';
 
   let {
@@ -41,7 +42,7 @@
     prose = false,
     testId = '',
     ariaLabel = '',
-    variableSuggestions = [],
+    variableSuggestions = NO_SUGGESTIONS,
     editorExtensions = [],
     completionSource,
     includeVariableCompletions = false,
@@ -76,6 +77,8 @@
     highlightWordAtCursor?: boolean;
     formatter?: () => unknown;
   } = $props();
+
+  const marksVariables = $derived(variableSuggestions !== NO_SUGGESTIONS && !readonly && !completionSource);
 
   let container: HTMLDivElement;
   let view: EditorView | undefined;
@@ -968,6 +971,37 @@
     return true;
   }
 
+  const refreshVariableMarks = StateEffect.define<null>();
+  const missingVariableMark = Decoration.mark({ class: 'cm-variable-missing' });
+
+  function missingVariables(target: EditorView): DecorationSet {
+    const builder = new RangeSetBuilder<Decoration>();
+    if (!marksVariables) return builder.finish();
+    const known = new Set(variableSuggestions.map(variable => variable.key));
+    for (const range of target.visibleRanges) {
+      for (const match of target.state.sliceDoc(range.from, range.to).matchAll(/\{\{\s*[$\p{L}\p{N}_.:-]+\s*\}\}/gu)) {
+        const key = templateVariableKey(match[0].slice(2, -2));
+        if (known.has(key) || isDynamicVariableName(key)) continue;
+        const from = range.from + (match.index ?? 0);
+        builder.add(from, from + match[0].length, missingVariableMark);
+      }
+    }
+    return builder.finish();
+  }
+
+  const missingVariablePlugin = ViewPlugin.fromClass(class {
+    decorations: DecorationSet;
+    constructor(target: EditorView) { this.decorations = missingVariables(target); }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged || update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshVariableMarks)))) this.decorations = missingVariables(update.view);
+    }
+  }, { decorations: plugin => plugin.decorations });
+
+  $effect(() => {
+    void variableSuggestions;
+    view?.dispatch({ effects: refreshVariableMarks.of(null) });
+  });
+
   function buildExtensions(lang: Lang) {
     const sources: CompletionSource[] = [];
     if (completionSource) sources.push(context => completionSource?.(context) ?? null);
@@ -987,6 +1021,7 @@
         tooltipClass: () => completionSource ? 'script-completions' : '',
       }),
       commentDecorationPlugin,
+      missingVariablePlugin,
       ghostExtension,
       kurloLinter,
       kurloLintTooltip,
@@ -1176,6 +1211,7 @@
   bind:this={container}
   class="cm-wrap"
   class:fill={fillHeight}
+  data-variables={marksVariables ? '' : undefined}
   data-testid={testId || undefined}
   aria-label={ariaLabel || undefined}
 ></div>
@@ -1223,6 +1259,12 @@
   :global(.cm-wrap .cm-kurlo-commented-line),
   :global(.cm-wrap .cm-kurlo-commented-line span) {
     color: var(--text-3) !important;
+  }
+  :global(.cm-wrap .cm-variable-missing) {
+    background: var(--danger-bg-strong);
+    border-radius: var(--radius-xs);
+    text-decoration: underline wavy color-mix(in srgb, var(--danger) 70%, transparent) 1px;
+    text-underline-offset: 0.125rem;
   }
   :global(.cm-wrap .cm-lintRange) {
     --lint-color: var(--danger);

@@ -22,6 +22,7 @@
   import DecodedValueCard from './lib/components/DecodedValueCard.svelte';
   import TextContextMenu from './lib/components/TextContextMenu.svelte';
   import { installFileDrop } from './lib/fileDrop';
+  import { setSelectionAsVariable } from './lib/setAsVariable';
   import { textTargetFrom, type TextMenuState } from './lib/textEditing';
   import RequestPane from './lib/components/RequestPane.svelte';
   import SideRequestPane from './lib/components/SideRequestPane.svelte';
@@ -1166,6 +1167,7 @@
         environmentSaveState={vm.environmentSaveState}
         createEnvironment={vm.createEnvironment}
         renameEnvironment={vm.renameEnvironment}
+        setEnvironmentConfirmSend={vm.setEnvironmentConfirmSend}
         setEnvironmentProtected={vm.setEnvironmentProtected}
         setEnvironmentSandbox={vm.setEnvironmentSandbox}
         setEnvironmentSecretSources={vm.setEnvironmentSecretSources}
@@ -1354,6 +1356,8 @@
         onSetParallel={vm.setCollectionRunnerParallel}
         onSetConcurrency={vm.setCollectionRunnerConcurrency}
         onToggleRequest={vm.toggleCollectionRunnerRequest}
+        onSetRequestsSelected={vm.setCollectionRunnerRequestsSelected}
+        onSelectFailed={vm.selectFailedCollectionRunnerRequests}
         onSelectAll={vm.selectAllCollectionRunnerRequests}
         onDeselectAll={vm.deselectAllCollectionRunnerRequests}
         onReset={vm.resetCollectionRunner}
@@ -1422,6 +1426,6 @@
   <DecodedValueCard />
 
   {#if textMenu}
-    <TextContextMenu menu={textMenu} onclose={() => (textMenu = null)} />
+    <TextContextMenu menu={textMenu} onclose={() => (textMenu = null)} onsetvariable={vm.topView === 'request' || vm.topView === 'collection' ? (target, state) => void setSelectionAsVariable(vm, target, state) : undefined} />
   {/if}
 </main>

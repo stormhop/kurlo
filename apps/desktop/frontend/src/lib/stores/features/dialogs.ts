@@ -108,6 +108,19 @@ export const dialogFeature = {
       this.appDialog = { mode: 'confirm', title, message, confirmLabel, cancelLabel: 'Cancel', danger, resolve: (value) => resolve(value === true) };
     });
   },
+  openConfirmWithToggleDialog(this: DialogHost, title: string, message: string, confirmLabel: string, toggle: string) {
+    this.closeFloatingMenus();
+    this.dialogSelectOpen = false;
+    this.dialogInputValue = '';
+    return new Promise<{ checked: boolean } | null>((resolve) => {
+      let live: AppDialogState | null = null;
+      this.appDialog = {
+        mode: 'confirm', title, message, confirmLabel, cancelLabel: 'Cancel', danger: false, toggles: [{ label: toggle, checked: false }],
+        resolve: value => resolve(value === true ? { checked: live?.mode === 'confirm' && live.toggles?.[0]?.checked === true } : null),
+      };
+      live = this.appDialog;
+    });
+  },
   openAlertDialog(this: DialogHost, heading: DialogHeading, message: string) {
     this.closeFloatingMenus();
     this.dialogSelectOpen = false;
@@ -178,6 +191,7 @@ export const dialogFeature = {
       dialog.resolve(true);
       return;
     }
+    if (dialog.mode === 'fields' && dialog.fields.some(field => (field.validate?.(field.value) ?? null) !== null)) return;
     if (dialog.mode === 'prompt') {
       const value = this.dialogInputValue.trim();
       if (!value) return;

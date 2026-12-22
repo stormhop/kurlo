@@ -32,10 +32,10 @@ func TestMCPListEnvironmentsShowsTheColor(t *testing.T) {
 	}
 }
 
-func TestEnvironmentColorSurvivesWorkspaceRoundTrip(t *testing.T) {
+func TestEnvironmentFlagsSurviveWorkspaceRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	workspaces := []map[string]any{{"id": "w1", "name": "WS"}}
-	environments := []map[string]any{{"id": "e1", "workspaceId": "w1", "name": "Prod", "color": "red", "values": []any{}}}
+	environments := []map[string]any{{"id": "e1", "workspaceId": "w1", "name": "Prod", "color": "red", "confirmSend": true, "values": []any{}}}
 	if err := writeYAMLWorkspaceStore(root, workspaces, nil, nil, environments, nil, nil); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestEnvironmentColorSurvivesWorkspaceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if len(loaded) != 1 || loaded[0]["color"] != "red" {
+	if len(loaded) != 1 || loaded[0]["color"] != "red" || loaded[0]["confirmSend"] != true {
 		t.Fatalf("environments = %v", loaded)
 	}
 }
