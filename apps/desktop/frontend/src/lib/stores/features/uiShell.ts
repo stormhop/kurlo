@@ -262,7 +262,7 @@ export const uiShellFeature = {
   get codePanelAvailable(): boolean {
     const host = this as unknown as UiShellHost;
     if (host.topView !== 'request' || !host.activeRequestId) return false;
-    return host.requestType !== 'kafka' && host.requestType !== 'mqtt' && host.requestType !== 'graphql' && host.requestType !== 'ws' && host.requestType !== 'socketio' && host.requestType !== 'grpc';
+    return host.requestType !== 'kafka' && host.requestType !== 'mqtt' && host.requestType !== 'nats' && host.requestType !== 'graphql' && host.requestType !== 'ws' && host.requestType !== 'socketio' && host.requestType !== 'grpc';
   },
 
   buildGlobalSearchResults(this: UiShellHost): SavedRequest[] {
@@ -280,6 +280,7 @@ export const uiShellFeature = {
         graphql: 'graphql gql graph ql',
         kafka: 'kafka topic broker produce consume',
         mqtt: 'mqtt iot broker topic publish subscribe',
+        nats: 'nats jetstream subject broker request publish subscribe',
         grpc: 'grpc protobuf proto reflection rpc service method',
       };
       const searchable = [

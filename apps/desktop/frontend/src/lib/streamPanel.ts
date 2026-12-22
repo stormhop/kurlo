@@ -8,6 +8,8 @@ export type ResponseIdleKind =
   | 'grpc'
   | 'kafka-produce'
   | 'kafka-consume'
+  | 'nats-subscribe'
+  | 'nats-replies'
   | 'mcp'
   | 'ai';
 
@@ -23,6 +25,8 @@ const IDLE_STATES: Record<ResponseIdleKind, ResponseIdleState> = {
   grpc: { title: 'Invoke a method to see the response', hint: 'to invoke' },
   'kafka-produce': { title: 'Produce a record to see what the broker stored', hint: 'to produce' },
   'kafka-consume': { title: 'Consume the selected topics to see their records', hint: 'to consume' },
+  'nats-subscribe': { title: 'Subscribe to see messages', hint: 'to subscribe' },
+  'nats-replies': { title: 'Send a request to see every reply', hint: 'to send' },
   mcp: { title: 'Send a call to see what the server answers', hint: 'to send' },
   ai: { title: 'Send the prompt to see the reply', hint: 'to send' },
 };

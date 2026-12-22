@@ -152,7 +152,7 @@ describe('AsyncAPI import', () => {
 
   it('explains documents it cannot turn into Kafka requests', () => {
     const mqtt = { asyncapi: '3.0.0', info: { title: 'Lights' }, servers: { broker: { host: 'rabbit.example.com', protocol: 'amqp' } }, channels: { on: { address: 'lights/on' } } };
-    expect(() => asyncApiImport(mqtt, 'col', 'Lights')).toThrow(/no Kafka or MQTT servers.*amqp/);
+    expect(() => asyncApiImport(mqtt, 'col', 'Lights')).toThrow(/no Kafka, MQTT or NATS servers.*amqp/);
     expect(() => asyncApiImport({ asyncapi: '1.2.0' }, 'col', 'Old')).toThrow(/not supported/);
     expect(() => asyncApiImport({ asyncapi: '3.0.0', channels: {} }, 'col', 'Empty')).toThrow(/No channels/);
   });
@@ -303,5 +303,34 @@ describe('AsyncAPI import', () => {
     const [request] = asyncApiImport(spec, 'col', 'Bare').requests;
     expect(request.requestType).toBe('mqtt');
     expect(request.mqtt?.topics).toEqual([{ name: 'a/b', qos: 1, enabled: true, description: 'subscribe a/b' }]);
+  });
+
+  it('builds NATS requests, publishers and subscriptions', () => {
+    const { requests, variables } = asyncApiImport({
+      asyncapi: '3.0.0',
+      info: { title: 'Orders' },
+      servers: { main: { host: 'nats.example.com:4222', protocol: 'nats', security: [{ type: 'userPassword' }] } },
+      channels: {
+        get: { address: 'orders.{region}.get', parameters: { region: { default: 'eu' } }, messages: { ask: { payload: { type: 'object', properties: { id: { type: 'integer', example: 17 } } } } } },
+        reply: { address: null },
+        created: { address: 'orders.{region}.created' },
+      },
+      operations: {
+        getOrder: { action: 'receive', channel: { $ref: '#/channels/get' }, reply: { channel: { $ref: '#/channels/reply' } } },
+        placeOrder: { action: 'receive', channel: { $ref: '#/channels/get' } },
+        orderCreated: { action: 'send', channel: { $ref: '#/channels/created' }, bindings: { nats: { queue: 'billing' } } },
+      },
+    }, 'col', 'Orders');
+    expect(requests.map(request => [request.name, request.requestType, request.nats?.mode])).toEqual([
+      ['getOrder', 'nats', 'request'], ['placeOrder', 'nats', 'publish'], ['orderCreated', 'nats', 'subscribe'],
+    ]);
+    expect(requests[0].nats?.subject).toBe('orders.{{region}}.get');
+    expect(JSON.parse(requests[0].bodyContent)).toEqual({ id: 17 });
+    expect(requests[2].nats).toMatchObject({ subjects: ['orders.*.created'], queueGroup: '' });
+    expect(requests[2].requestNotes).toContain('billing');
+    expect(requests[0].auth).toMatchObject({ type: 'basic', basicUser: '{{natsUsername}}' });
+    expect(variables.map(item => [item.key, item.value])).toEqual([
+      ['natsServer', 'nats://nats.example.com:4222'], ['natsUsername', ''], ['natsPassword', ''], ['region', 'eu'],
+    ]);
   });
 });

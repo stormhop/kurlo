@@ -11,7 +11,7 @@ The examples use an orders API with `GET /orders` and `GET /orders/:id`. Replace
 
 Every response the mock serves is a saved [example](/docs/guides/examples/). Get them in whichever way suits you:
 
-- **From a working server.** Send `GET {{baseUrl}}/orders`, then choose **Save as example** in the response panel. Name it after the case, such as `Two orders`.
+- **From a working server.** Send `GET {{baseUrl}}/orders`, then choose **Save as example** in the response's **•••** menu. Name it after the case, such as `Two orders`.
 - **From a spec.** [Import an OpenAPI spec](/docs/guides/import-export/openapi/): the responses it declares become examples straight away.
 - **From history.** Open a row's **•••** menu in [request history](/docs/guides/history/) and choose **Save as example**. This is the way to keep a response you can no longer reproduce.
 

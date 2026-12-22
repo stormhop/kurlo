@@ -257,6 +257,14 @@ func (f *File) message(name string) (string, error) {
 	return name, nil
 }
 
+func (f *File) Check(messageName string) error {
+	name, err := f.message(messageName)
+	if err == nil {
+		_, err = f.example(name)
+	}
+	return err
+}
+
 func (f *File) named(result Result, err error) (Result, error) {
 	info := f.info
 	info.Message = result.Info.Message

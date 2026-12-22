@@ -182,7 +182,8 @@ function requestHasExportSecrets(req: SavedRequest) {
     || hasRawSecret('tokenSecret', auth.oauth1TokenSecret ?? '')
     || hasRawSecret('privateKey', auth.oauth1PrivateKey ?? '')
     || hasRawSecret('clientSecret', auth.jwtSecret ?? '')
-    || hasRawSecret('privateKey', auth.jwtPrivateKey ?? '');
+    || hasRawSecret('privateKey', auth.jwtPrivateKey ?? '')
+    || hasRawSecret('privateKey', auth.natsSeed ?? '');
   return authHasSecrets
     || req.params.some(row => hasRawSecret(row.key, row.value, row.secret))
     || req.headers.some(row => hasRawSecret(row.key, row.value, row.secret))

@@ -64,3 +64,8 @@ export async function chooseRequestSection(page: Page, section: string) {
   }
   await page.locator('.request-editor-tabs-shell').getByRole('tab', { name: section }).click();
 }
+
+export async function chooseResponseAction(page: Page, action: string) {
+  await page.locator('.response-status-bar').getByRole('button', { name: 'More response actions' }).click();
+  await page.getByRole('menu', { name: 'More response actions' }).getByText(action, { exact: true }).click();
+}

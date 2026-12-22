@@ -67,6 +67,7 @@ const AUTH_FIELDS = [
   ['jwtHeaders', 'JWT header fields'],
   ['jwtHeaderPrefix', 'Header prefix'],
   ['jwtQueryParam', 'Query parameter'],
+  ['natsCredentials', 'NATS credentials file'],
 ] as const;
 
 const AUTH_FIELDS_BY_TYPE: Record<string, string[]> = {
@@ -77,6 +78,7 @@ const AUTH_FIELDS_BY_TYPE: Record<string, string[]> = {
   aws: ['awsRegion', 'awsService'],
   oauth1: ['oauth1ConsumerKey', 'oauth1Realm', 'oauth1Callback'],
   jwt: ['jwtPayload', 'jwtHeaders', 'jwtHeaderPrefix', 'jwtQueryParam'],
+  natscreds: ['natsCredentials'],
 };
 
 const RAW_BODY_TYPES = new Set(['json', 'text', 'xml', 'html']);

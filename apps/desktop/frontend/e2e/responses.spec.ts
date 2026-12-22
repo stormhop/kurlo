@@ -1,7 +1,7 @@
 import type { E2EWindow } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
 import { expectResizeHandle, expectUnobstructed, zoomToMaximum } from './support/layout';
-import { chooseRequestSection, chooseRequestType, collectionRow, fillCodeEditor, fillPrompt } from './support/actions';
+import { chooseRequestSection, chooseRequestType, chooseResponseAction, collectionRow, fillCodeEditor, fillPrompt } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
 
@@ -887,9 +887,9 @@ test('folds JSON and XML response blocks', async ({ page }) => {
   await viewer.locator('.rsp-fold-placeholder').click();
   await expect(viewer.locator('.response-line')).toHaveCount(17);
 
-  await page.getByRole('button', { name: 'Fold all' }).click();
+  await chooseResponseAction(page, 'Fold all');
   expect(await lineNumbers()).toEqual([1, 2, 3, 9, 17]);
-  await page.getByRole('button', { name: 'Unfold all' }).click();
+  await chooseResponseAction(page, 'Unfold all');
   await expect(viewer.locator('.response-line')).toHaveCount(17);
 
   await url.fill('https://api.kurlo.test/xml');
@@ -901,7 +901,7 @@ test('folds JSON and XML response blocks', async ({ page }) => {
   await url.fill('https://api.kurlo.test/big');
   await send.click();
   await expect(viewer).toHaveAttribute('data-virtualized', 'true');
-  await page.getByRole('button', { name: 'Fold all' }).click();
+  await chooseResponseAction(page, 'Fold all');
   expect(await lineNumbers()).toEqual([1, 2, 1604]);
   await page.getByRole('button', { name: 'Search response' }).click();
   await page.getByLabel('Search response body').fill('needle-250');
@@ -964,10 +964,19 @@ test('explains the status and size, lists cookies and wraps lines on request', a
   const tokenLine = page.locator('.response-line[data-line-number="2"]');
   const wrapped = (await tokenLine.boundingBox())!.height;
   expect(wrapped).toBeGreaterThan(40);
-  const wrap = page.getByRole('button', { name: 'Wrap lines' });
-  await expect(wrap).toHaveAttribute('aria-pressed', 'true');
-  await wrap.click();
-  await expect(wrap).toHaveAttribute('aria-pressed', 'false');
+  const actions = page.getByRole('button', { name: 'More response actions' });
+  const wrap = page.getByRole('menuitemcheckbox', { name: 'Wrap lines' });
+  await actions.click();
+  await expect(wrap).toHaveAttribute('aria-checked', 'true');
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-response-more.png'), animations: 'disabled' });
+  await page.keyboard.press('End');
+  await expect(wrap).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(wrap).toHaveCount(0);
+  await expect(actions).toBeFocused();
+  await actions.click();
+  await expect(wrap).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Escape');
   expect((await tokenLine.boundingBox())!.height).toBeLessThan(30);
   expect(await page.evaluate(() => localStorage.getItem('kurlo.responseWrap.v1'))).toBe('false');
 });
@@ -1374,4 +1383,62 @@ test('preserves HTTP response body scroll across tabs and isolates search and fi
   await requestTabs.nth(1).click();
   await expect(jsonFilter).toHaveValue('$.items[0].label');
   await expect(viewer).toContainText('alpha-0');
+});
+
+test('closes the response actions with a second click and by opening the format list', async ({ page }) => {
+  await sendMockedResponse(page, JSON.stringify({ total: 1 }, null, 2));
+  const actions = page.getByRole('button', { name: 'More response actions' });
+  const menu = page.getByRole('menu', { name: 'More response actions' });
+  const formats = page.getByRole('listbox', { name: 'Response format' });
+  await actions.click();
+  await expect(menu).toBeVisible();
+  await actions.click();
+  await expect(menu).toHaveCount(0);
+  await actions.click();
+  await expect(menu).toBeVisible();
+  await page.locator('.response-format-select .app-select-trigger').click();
+  await expect(menu).toHaveCount(0);
+  await expect(formats).toBeVisible();
+  await actions.click();
+  await expect(formats).toHaveCount(0);
+  await expect(menu).toBeVisible();
+});
+
+test('keeps the failed send on screen until the next response arrives', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.goto('/');
+  await page.evaluate(() => {
+    const failed = {
+      statusCode: 0, status: '', headers: [], body: '', duration: 0, size: 0,
+      error: 'pre-request script failed: ReferenceError: foo is not defined',
+      preRequestResult: { tests: [{ name: 'ok', passed: false, error: 'boom' }], logs: [], error: 'ReferenceError: foo is not defined' },
+      testResult: { tests: [], logs: [] },
+    };
+    const ok = {
+      statusCode: 200, status: '200 OK', headers: [{ key: 'Content-Type', value: 'application/json' }],
+      body: '{"total":1}', duration: 9, size: 11,
+      preRequestResult: { tests: [], logs: [] }, testResult: { tests: [], logs: [] },
+    };
+    let sends = 0;
+    (window as E2EWindow).go.api.App.SendRequest = () => {
+      sends += 1;
+      if (sends === 1) return Promise.resolve(failed);
+      return new Promise(resolve => window.addEventListener('kurlo-e2e-respond', () => resolve(ok), { once: true }));
+    };
+  });
+  await page.getByLabel('New unsaved request').click();
+  await chooseRequestType(page, 'HTTP Request');
+  await page.getByLabel('Request URL').fill('https://api.kurlo.test/thumb');
+  const send = page.locator('.send-split .btn-send');
+  const card = page.locator('.request-error-card');
+  await send.click();
+  await expect(card).toContainText('foo is not defined');
+  await send.click();
+  await expect(page.locator('.response-area')).toHaveAttribute('aria-busy', 'true');
+  await expect(card).toContainText('foo is not defined');
+  await expect(page.locator('.response-status-bar')).toHaveCount(0);
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-resend-after-failure.png'), animations: 'disabled' });
+  await page.evaluate(() => window.dispatchEvent(new Event('kurlo-e2e-respond')));
+  await expect(page.locator('.response-status-bar')).toContainText('200');
+  await expect(card).toHaveCount(0);
 });

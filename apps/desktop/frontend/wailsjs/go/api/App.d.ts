@@ -259,6 +259,8 @@ export function InspectAPISpecFolder(arg1:string):Promise<api.APISpecFolderInfo>
 
 export function InspectAPISpecRepo(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.APISpecRepoInfo>;
 
+export function InspectNats(arg1:model.HttpRequest):Promise<model.NatsDiscovery>;
+
 export function InspectRequestFile(arg1:string):Promise<api.RequestFileInfo>;
 
 export function InstallBrowserExtension(arg1:string):Promise<api.BrowserExtensionResult>;
@@ -272,6 +274,8 @@ export function ListAPISpecVersions(arg1:api.APISpecLocation):Promise<api.APISpe
 export function ListCookies(arg1:string):Promise<Array<model.Cookie>>;
 
 export function ListKafkaTopics(arg1:model.HttpRequest):Promise<Array<string>>;
+
+export function ListNatsContexts():Promise<Array<model.NatsContext>>;
 
 export function ListSchemaSubjects(arg1:model.HttpRequest):Promise<Array<string>>;
 
@@ -376,6 +380,8 @@ export function ReadAPISpecFile(arg1:string):Promise<api.APISpecReadResult>;
 export function ReadCollectionTextFiles(arg1:string):Promise<api.CollectionTextFilesResult>;
 
 export function ReadImportFile(arg1:string):Promise<api.ImportFileResult>;
+
+export function ReadNatsContext(arg1:string):Promise<model.NatsContextSettings>;
 
 export function ReadOpenAPIBaseSpec(arg1:string):Promise<api.OpenAPISpecFileResult>;
 

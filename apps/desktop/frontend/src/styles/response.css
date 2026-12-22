@@ -232,6 +232,10 @@
   flex-shrink: 0;
 }
 
+.response-menu-label {
+  flex: 1;
+}
+
 .response-format-select {
   flex: 0 1 auto;
   min-width: 0;

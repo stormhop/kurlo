@@ -6,7 +6,7 @@ import { buildRequestTabs, type RequestTabsInput } from '../lib/requestEditorTab
 const TAB_INPUT: RequestTabsInput = {
   requestType: 'http', method: 'GET', payloadHasContent: false, payloadFormat: '', paramsCount: 0, authConfigured: false,
   headerCount: 0, metadataCount: 0, varCount: 0, scriptLineCount: 0, assertionCount: 0, exampleCount: 0, eventCount: 0,
-  topicCount: 0, toolCount: 0, grpcMethodSelected: false, willEnabled: false, kafkaConsume: false,
+  topicCount: 0, toolCount: 0, grpcMethodSelected: false, willEnabled: false, consuming: false,
 };
 
 describe('restoring a request section', () => {

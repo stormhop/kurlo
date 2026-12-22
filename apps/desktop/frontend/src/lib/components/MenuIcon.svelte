@@ -1,5 +1,5 @@
 <script lang="ts">
-  type MenuIconName = 'palette' | 'request' | 'folder' | 'settings' | 'rename' | 'docs' | 'export' | 'import' | 'trash' | 'duplicate' | 'star' | 'copy' | 'play' | 'open' | 'example' | 'collection' | 'collection-add' | 'lock' | 'replace' | 'load' | 'archive' | 'restore' | 'key' | 'warning' | 'link' | 'unlink' | 'eye' | 'refresh' | 'shield' | 'split';
+  type MenuIconName = 'palette' | 'request' | 'folder' | 'settings' | 'rename' | 'docs' | 'export' | 'import' | 'trash' | 'duplicate' | 'star' | 'copy' | 'play' | 'open' | 'example' | 'collection' | 'collection-add' | 'lock' | 'replace' | 'load' | 'archive' | 'restore' | 'key' | 'warning' | 'link' | 'unlink' | 'eye' | 'refresh' | 'shield' | 'split' | 'fold' | 'unfold' | 'wrap';
 
   let { name }: { name: MenuIconName } = $props();
 </script>
@@ -12,6 +12,12 @@
     <path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3M8 8v4M6 10h4"/>
   {:else if name === 'split'}
     <rect x="2" y="3" width="12" height="10" rx="1.3"/><path d="M8 3v10"/>
+  {:else if name === 'fold'}
+    <path d="M5 2.5 8 5.5l3-3M5 13.5l3-3 3 3"/>
+  {:else if name === 'unfold'}
+    <path d="M5 5.5 8 2.5l3 3M5 10.5l3 3 3-3"/>
+  {:else if name === 'wrap'}
+    <path d="M2 3.5h12M2 8h9.5a2.25 2.25 0 0 1 0 4.5H8.5M2 12.5h3M10 11l-1.5 1.5L10 14"/>
   {:else if name === 'folder'}
     <path d="M2 4.2h4l1.2 1.3H14v7a1 1 0 01-1 1H3a1 1 0 01-1-1z"/><path d="M8 7.6v3.8M6.1 9.5h3.8"/>
   {:else if name === 'settings'}

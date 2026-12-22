@@ -17,7 +17,7 @@
     <div class="empty-state examples-empty">
       <p class="empty-state-title examples-empty-title">No saved examples</p>
       <p class="empty-state-text examples-empty-hint">
-        Send the request, then use <strong>Save as example</strong> in the response panel to keep what
+        Send the request, then choose <strong>Save as example</strong> in the ••• menu of the response to keep what
         came back. Examples travel with the workspace, so a saved response is reviewable in Git.
       </p>
     </div>

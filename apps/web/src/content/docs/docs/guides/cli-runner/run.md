@@ -22,7 +22,7 @@ The first argument is the workspace directory (the folder that contains `kurlo.y
 
 ## What it runs
 
-- **HTTP, GraphQL and [Kafka requests](/docs/guides/request-types/kafka/)**, in workspace order by default.
+- **HTTP, GraphQL, [Kafka](/docs/guides/request-types/kafka/) and [NATS requests](/docs/guides/request-types/nats/)**, in workspace order by default.
 - A script can [choose the next request](/docs/guides/collection-runner/execution/#choose-the-next-request) or end the current iteration with `pm.execution.setNextRequest(null)`.
 - **Pre-request and test scripts** — the same sandboxed JavaScript `pm.*` API as the app. Assertions become the pass/fail signal.
 - **Collection defaults** — a collection's auth, headers, scripts, and settings are applied exactly as they are in the app, so a request set to **Inherit auth** authenticates in CI too.

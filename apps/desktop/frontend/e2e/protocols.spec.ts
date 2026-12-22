@@ -305,16 +305,73 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(rows).toHaveCount(200);
   });
 
-  test('shows HTTP methods and other protocols side by side in the method menu', async ({ page }) => {
+  test('groups protocols by purpose under one row of HTTP methods', async ({ page }, testInfo) => {
     await installKurloBridge(page);
     await page.goto('/');
     await page.getByLabel('New unsaved request').click();
     await page.getByLabel('Method and protocol').click();
-    const groups = page.locator('.method-menu-group');
-    await expect(groups).toHaveCount(2);
-    const [http, other] = [await groups.first().boundingBox(), await groups.last().boundingBox()];
-    expect(other!.x).toBeGreaterThan(http!.x + http!.width - 2);
-    expect(Math.abs(other!.y - http!.y)).toBeLessThan(2);
+    const menu = page.getByRole('listbox', { name: 'Method and protocol' });
+    for (const [group, options] of [
+      ['HTTP', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'SSE']],
+      ['API', ['GraphQL', 'gRPC']],
+      ['Realtime', ['WebSocket', 'Socket.IO']],
+      ['Messaging', ['Kafka', 'MQTT', 'NATS']],
+      ['AI & tools', ['MCP', 'AI']],
+    ] as const) await expect(menu.getByRole('group', { name: group, exact: true }).getByRole('option')).toHaveText([...options]);
+    const get = (await menu.getByRole('option', { name: 'GET', exact: true }).boundingBox())!;
+    const sse = (await menu.getByRole('option', { name: 'SSE', exact: true }).boundingBox())!;
+    expect(Math.abs(get.y - sse.y)).toBeLessThan(2);
+    expect(await menu.locator('.menu-item').evaluateAll(items => items.filter(item => item.scrollWidth > item.clientWidth).map(item => item.textContent))).toEqual([]);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-request-picker-${testInfo.project.name}.png`), animations: 'disabled' });
+    await page.getByRole('option', { name: 'AI', exact: true }).click();
+    await expect(page.getByLabel('Provider base URL')).toBeVisible();
+  });
+
+  test('moves through the request picker with the keyboard', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.getByLabel('New unsaved request').click();
+    const trigger = page.getByRole('button', { name: 'Method and protocol' });
+    const option = (name: string) => page.getByRole('option', { name, exact: true });
+    await trigger.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(option('GET')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(option('POST')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(option('GraphQL')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(option('Kafka')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(option('Kafka')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    await expect(option('MQTT')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(trigger).toContainText('MQTT');
+    await expect(trigger).toBeFocused();
+  });
+
+  test('keeps the whole request picker reachable in a small window', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 640, height: 420 });
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.getByLabel('New unsaved request').click();
+    await page.getByLabel('Method and protocol').click();
+    const menu = page.getByRole('listbox', { name: 'Method and protocol' });
+    const box = (await menu.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(640);
+    const last = page.getByRole('option', { name: 'AI', exact: true });
+    await last.scrollIntoViewIfNeeded();
+    const lastBox = (await last.boundingBox())!;
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[role="option"]')?.textContent, [lastBox.x + lastBox.width / 2, lastBox.y + lastBox.height - 2])).toBe('AI');
+    expect(box.y + box.height).toBeLessThanOrEqual((await page.locator('.status-bar').boundingBox())!.y);
+    expect(await menu.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+    await reviewShot(page, { path: join(tmpdir(), `kurlo-request-picker-small-${testInfo.project.name}.png`), animations: 'disabled' });
     await page.getByRole('option', { name: 'AI', exact: true }).click();
     await expect(page.getByLabel('Provider base URL')).toBeVisible();
   });

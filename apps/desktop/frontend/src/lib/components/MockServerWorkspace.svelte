@@ -223,7 +223,7 @@
     {/if}
     {#if !canStart && !status.running && !loadingRoutes}
       <p class="mock-hint">
-        Send a request, then use <strong>Save as example</strong> in the response panel — the mock replays what you captured.
+        Send a request, then choose <strong>Save as example</strong> in the ••• menu of the response — the mock replays what you captured.
       </p>
     {/if}
   </header>

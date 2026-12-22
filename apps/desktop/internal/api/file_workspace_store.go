@@ -61,6 +61,7 @@ var requestAuthSecretFields = []string{
 	"oauth1PrivateKey",
 	"jwtSecret",
 	"jwtPrivateKey",
+	"natsSeed",
 }
 
 var requestSettingSecretFields = []string{

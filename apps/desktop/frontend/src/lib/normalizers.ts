@@ -1,4 +1,5 @@
 import { kafkaConfig } from './kafka';
+import { natsConfig } from './nats';
 import { mqttConfig } from './mqtt';
 import { normalizeBodyVariants } from './bodyVariants';
 import { resolveFormRequestTab } from './requestTabPreferences';
@@ -155,7 +156,7 @@ const REQUEST_FIELDS: FieldTypes = {
     ],
     booleans: ['nameAuto', 'isDraft', 'sioAck', 'grpcUseReflection', 'aiStream', 'aiKurloTools'],
     arrays: ['folderPath', 'params', 'pathParams', 'vars', 'postResponseVars', 'headers', 'formRows', 'sioEvents', 'sioArgs', 'bodyVariants', 'savedMessages', 'assertions', 'grpcMetadata', 'grpcProtoImportPaths', 'aiToolRequestIds', 'examples', 'mcpEnv'],
-    objects: ['auth', 'settings', 'settingsOverrides', 'kafka', 'mqtt'],
+    objects: ['auth', 'settings', 'settingsOverrides', 'kafka', 'mqtt', 'nats'],
 };
 
 const managedRequestFields = new Set([
@@ -178,6 +179,7 @@ export function extraRequestFileFields(request?: Partial<SavedRequest>): Record<
 export function normalizeRequestType(input: { requestType?: string; bodyType?: string; url?: string }): RequestType {
     if (input.requestType === 'kafka') return 'kafka';
     if (input.requestType === 'mqtt') return 'mqtt';
+    if (input.requestType === 'nats') return 'nats';
     if (input.requestType === 'mcp') return 'mcp';
     if (input.requestType === 'ai') return 'ai';
     if (input.requestType === 'grpc') return 'grpc';
@@ -333,7 +335,7 @@ export function normalizeSavedRequest(
     const isMcp = normalizedRequestType === 'mcp';
     const isAi = normalizedRequestType === 'ai';
     const bodyDefaults = requestBodyDefaultsFor(normalizedRequestType);
-    const realtimeLabel = normalizedRequestType === 'mqtt' ? 'MQTT' : normalizedRequestType === 'kafka' ? 'Kafka' : normalizedRequestType === 'ai' ? 'AI' : normalizedRequestType === 'mcp' ? 'MCP' : normalizedRequestType === 'grpc' ? 'gRPC' : normalizedRequestType === 'socketio' ? 'Socket.IO' : normalizedRequestType === 'ws' ? 'WS' : normalizedRequestType === 'graphql' ? 'GraphQL' : '';
+    const realtimeLabel = normalizedRequestType === 'mqtt' ? 'MQTT' : normalizedRequestType === 'nats' ? 'NATS' : normalizedRequestType === 'kafka' ? 'Kafka' : normalizedRequestType === 'ai' ? 'AI' : normalizedRequestType === 'mcp' ? 'MCP' : normalizedRequestType === 'grpc' ? 'gRPC' : normalizedRequestType === 'socketio' ? 'Socket.IO' : normalizedRequestType === 'ws' ? 'WS' : normalizedRequestType === 'graphql' ? 'GraphQL' : '';
     const normalizedName = input.name || requestTitleFrom(realtimeLabel || (input.method || 'GET'), input.url || '');
     const folderPath = normalizedStringList(input.folderPath);
     const id = input.id || newRequestId();
@@ -352,6 +354,7 @@ export function normalizeSavedRequest(
         nameAuto: input.nameAuto ?? false,
         requestType: normalizedRequestType,
         ...(normalizedRequestType === 'kafka' ? { kafka: kafkaConfig(input.kafka), } : {}),
+        ...(normalizedRequestType === 'nats' ? { nats: natsConfig(input.nats) } : {}),
         ...(normalizedRequestType === 'mqtt' ? { mqtt: mqttConfig(input.mqtt) } : {}),
         isDraft,
         collectionId,

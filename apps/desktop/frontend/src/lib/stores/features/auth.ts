@@ -20,6 +20,8 @@ type AuthHost = {
   awsService: string;
   oauth1: OAuth1Fields;
   jwt: JwtFields;
+  natsSeed: string;
+  natsCredentials: string;
   basicPass: string;
   basicUser: string;
   bearerToken: string;
@@ -126,6 +128,8 @@ export const authFeature = {
       awsService: this.awsService,
       ...oauth1AuthFields(this.oauth1),
       ...jwtAuthFields(this.jwt),
+      natsSeed: this.natsSeed,
+      natsCredentials: this.natsCredentials,
     };
   },
 
@@ -150,6 +154,8 @@ export const authFeature = {
       return Boolean(this.oauth2TokenURL && this.oauth2ClientID);
     }
     if (this.authType === 'aws') return Boolean(this.awsAccessKey && this.awsSecretKey && this.awsRegion && this.awsService);
+    if (this.authType === 'nkey') return Boolean(this.natsSeed);
+    if (this.authType === 'natscreds') return Boolean(this.natsCredentials);
     if (this.authType === 'oauth1') return Boolean(this.oauth1.consumerKey);
     if (this.authType === 'jwt') return Boolean(jwtAlgorithmUsesSecret(this.jwt.algorithm) ? this.jwt.secret : this.jwt.privateKey);
     return false;

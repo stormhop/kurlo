@@ -1,4 +1,4 @@
-import { addRequestFromFolder, chooseRequestSection, chooseRequestType, clickTabClose, collectionRow, fillCodeEditor, fillPrompt, folderRow, openCollectionImport } from './support/actions';
+import { addRequestFromFolder, chooseRequestSection, chooseRequestType, chooseResponseAction, clickTabClose, collectionRow, fillCodeEditor, fillPrompt, folderRow, openCollectionImport } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
 
@@ -213,7 +213,7 @@ test.describe("Kurlo desktop browser E2E", () => {
         && viewer.contains(selection.focusNode)
       );
     })).toBe(true);
-    await page.getByLabel('Save to file').click();
+    await chooseResponseAction(page, 'Save to file');
     await expect.poll(() => page.evaluate(() => window.__kurloE2E.savedFiles.length)).toBe(1);
 
     await page.getByRole('button', { name: 'History' }).click();

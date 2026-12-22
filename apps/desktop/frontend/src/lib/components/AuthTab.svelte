@@ -2,11 +2,12 @@
   import CheckIcon from './CheckIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import { editorVm } from '../stores/editorVm';
-  import { AUTH_OPTIONS, JWT_ALGORITHM_OPTIONS, OAUTH1_SIGNATURE_OPTIONS } from '../constants';
+  import { AUTH_OPTIONS, NATS_ONLY_AUTH, JWT_ALGORITHM_OPTIONS, OAUTH1_SIGNATURE_OPTIONS } from '../constants';
   import Select from './Select.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import VariableInput from './VariableInput.svelte';
   import SecretInput from './SecretInput.svelte';
+  import FilePathField from './FilePathField.svelte';
   import { isWorkspaceSecretReference } from '../variables';
   import { decodeJwt, formatJwtClaimValue, formatJwtNumericDate, jwtClaimRows, jwtHeaderRows, jwtTokenState, type JwtDecodeResult } from '../jwt';
   import { clipboardCopy, jwtAlgorithmUsesSecret } from '../utils';
@@ -34,7 +35,12 @@
     { value: 'oauth2', label: 'OAuth 2.0' }, { value: 'aws', label: 'AWS MSK IAM' },
   ];
   const MQTT_AUTH_OPTIONS = [{ value: 'inherit', label: 'Inherit auth' }, { value: 'none', label: 'No auth' }, { value: 'basic', label: 'Username and password' }];
-  let authOptions = $derived(vm.requestType === 'mqtt' ? MQTT_AUTH_OPTIONS : vm.requestType === 'kafka' ? KAFKA_AUTH_OPTIONS : vm.requestType === 'grpc' ? GRPC_AUTH_OPTIONS : AUTH_OPTIONS.filter(option => option.value !== 'ntlm' || vm.requestType === 'http' || vm.requestType === 'graphql'));
+  const NATS_AUTH_OPTIONS = [
+    { value: 'inherit', label: 'Inherit auth' }, { value: 'none', label: 'No auth' },
+    { value: 'basic', label: 'Username and password' }, { value: 'bearer', label: 'Token' },
+    { value: 'nkey', label: 'NKey' }, { value: 'natscreds', label: 'Credentials file' },
+  ];
+  let authOptions = $derived(vm.requestType === 'nats' ? NATS_AUTH_OPTIONS : vm.requestType === 'mqtt' ? MQTT_AUTH_OPTIONS : vm.requestType === 'kafka' ? KAFKA_AUTH_OPTIONS : vm.requestType === 'grpc' ? GRPC_AUTH_OPTIONS : AUTH_OPTIONS.filter(option => !NATS_ONLY_AUTH.includes(option.value) && (option.value !== 'ntlm' || vm.requestType === 'http' || vm.requestType === 'graphql')));
   const OAUTH2_GRANT_OPTIONS = [
     { value: 'client_credentials', label: 'Client credentials' },
     { value: 'authorization_code', label: 'Authorization code' },
@@ -523,6 +529,14 @@
         {/if}
       </div>
 
+    {:else if vm.authType === 'nkey'}
+      <label class="field-label" for="nats-seed">User seed</label>
+      <SecretInput id="nats-seed" className="field field-input field-mono" bind:value={vm.natsSeed} suggestions={vm.variableSuggestions} placeholder="SU…" />
+      <p class="auth-none-hint">Kurlo signs the server’s challenge with this seed and never sends it.</p>
+    {:else if vm.authType === 'natscreds'}
+      <span class="field-label">Credentials file</span>
+      <FilePathField variant="cell" bind:value={vm.natsCredentials} ariaLabel="NATS credentials file" dialogTitle="Choose a NATS .creds file" placeholder="path/to/user.creds" suggestions={vm.variableSuggestions} />
+      <p class="auth-none-hint">A path to a <code>.creds</code> file, or a secret variable with its contents.</p>
     {:else if vm.authType === 'inherit'}
       <p class="auth-none-hint">Uses the auth of the nearest folder or the collection that sets one. With no parent auth, none is sent.</p>
     {:else}

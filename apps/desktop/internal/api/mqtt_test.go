@@ -52,6 +52,17 @@ func freeAddr(t *testing.T) string {
 	return addr
 }
 
+func waitForListener(addr string) {
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if c, err := net.Dial("tcp", addr); err == nil {
+			_ = c.Close()
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func startMqttBroker(t *testing.T, withAuth bool) mqttTestBroker {
 	t.Helper()
 	server := mochi.New(&mochi.Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -79,16 +90,7 @@ func startMqttBroker(t *testing.T, withAuth bool) mqttTestBroker {
 	}
 	go func() { _ = server.Serve() }()
 	t.Cleanup(func() { closeMqttBroker(server) })
-	for _, addr := range []string{broker.tcp, broker.ws} {
-		deadline := time.Now().Add(3 * time.Second)
-		for time.Now().Before(deadline) {
-			if c, err := net.Dial("tcp", addr); err == nil {
-				_ = c.Close()
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}
+	waitForListener(broker.ws)
 	return broker
 }
 
@@ -574,16 +576,7 @@ func startMqttTLSBroker(t *testing.T, clientCAs *x509.CertPool) mqttTestBroker {
 	}
 	go func() { _ = server.Serve() }()
 	t.Cleanup(func() { closeMqttBroker(server) })
-	for _, addr := range []string{broker.tcp, broker.ws} {
-		deadline := time.Now().Add(3 * time.Second)
-		for time.Now().Before(deadline) {
-			if c, err := net.Dial("tcp", addr); err == nil {
-				_ = c.Close()
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}
+	waitForListener(broker.ws)
 	return broker
 }
 

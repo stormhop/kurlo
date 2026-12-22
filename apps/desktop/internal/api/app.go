@@ -728,22 +728,36 @@ func (a *App) SendRequest(req model.HttpRequest) model.HttpResponse {
 	}
 	if req.KafkaStreamID != "" && req.Kafka != nil && a.ctx != nil {
 		ctx = context.WithValue(ctx, kafkaStreamKey{}, func(records []kafkaRecord) {
-			if len(linked.values) > 0 {
-				body, _ := json.Marshal(records)
-				records = nil
-				masked := model.HttpResponse{Body: string(body)}
-				linked.finish(&masked)
-				if json.Unmarshal([]byte(masked.Body), &records) != nil {
-					return
-				}
+			if records = maskedRecords(linked, records); records != nil {
+				runtime.EventsEmit(a.ctx, "kafka:records:"+req.KafkaStreamID, records)
 			}
-			runtime.EventsEmit(a.ctx, "kafka:records:"+req.KafkaStreamID, records)
+		})
+	}
+	if req.NatsStreamID != "" && req.Nats != nil && a.ctx != nil {
+		ctx = context.WithValue(ctx, natsStreamKey{}, func(messages []natsMessage) {
+			if messages = maskedRecords(linked, messages); messages != nil {
+				runtime.EventsEmit(a.ctx, "nats:messages:"+req.NatsStreamID, messages)
+			}
 		})
 	}
 	resp := sendRequest(ctx, req, a.state, a.cookieJars, a.preflightCache)
 	linked.finish(&resp)
 	resp = a.keepLargeBodyOutOfTheWindow(req.RequestID, resp)
 	return resp
+}
+
+func maskedRecords[T any](linked linkedHTTPSecrets, records []T) []T {
+	if len(linked.values) == 0 {
+		return records
+	}
+	body, _ := json.Marshal(records)
+	masked := model.HttpResponse{Body: string(body)}
+	linked.finish(&masked)
+	var out []T
+	if json.Unmarshal([]byte(masked.Body), &out) != nil {
+		return nil
+	}
+	return out
 }
 
 type DownloadResult struct {

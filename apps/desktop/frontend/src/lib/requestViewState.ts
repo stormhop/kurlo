@@ -54,6 +54,16 @@ export type KafkaPanelViewState = {
   detailScrollTop: number;
 };
 
+export type NatsPanelViewState = {
+  query: string;
+  subject: string;
+  detail: 'value' | 'headers' | 'metadata';
+  tab: 'messages' | 'scripts';
+  searchOpen: boolean;
+  clearedCount: number;
+  selectedIndex: number;
+};
+
 export type McpPanelViewState = {
   tab: 'result' | 'raw' | 'stderr' | 'notifications';
   scrollTops: Record<'result' | 'raw' | 'stderr' | 'notifications', number>;

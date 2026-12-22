@@ -922,6 +922,12 @@
                   <div><label class="field-label" for="collection-aws-region">Region</label><VariableInput id="collection-aws-region" className="field field-input" bind:value={auth.awsRegion} suggestions={variableSuggestions} /></div>
                   <div><label class="field-label" for="collection-aws-service">Service</label><VariableInput id="collection-aws-service" className="field field-input" bind:value={auth.awsService} suggestions={variableSuggestions} /></div>
                 </div>
+              {:else if auth.type === 'nkey'}
+                <label class="field-label" for="collection-nats-seed">User seed</label>
+                <SecretInput id="collection-nats-seed" className="field field-input field-mono" bind:value={auth.natsSeed} suggestions={variableSuggestions} placeholder="SU…" />
+              {:else if auth.type === 'natscreds'}
+                <span class="field-label">Credentials file</span>
+                <FilePathField variant="cell" bind:value={() => auth.natsCredentials ?? '', value => (auth.natsCredentials = value)} ariaLabel="NATS credentials file" dialogTitle="Choose a NATS .creds file" placeholder="path/to/user.creds" suggestions={variableSuggestions} />
               {:else if auth.type === 'inherit'}
                 <p class="auth-none-hint">Requests in this folder that inherit auth take it from {parentAuthSource}.</p>
               {:else if isFolder}

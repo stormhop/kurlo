@@ -16,16 +16,20 @@ shorter.
 
 ### Added
 
+- [NATS requests](/docs/guides/request-types/nats/): call services, publish to a subject or JetStream, and read live subjects or stored streams, with JSON or Protobuf messages. Import the connection from a `nats` CLI context. They work with scripts, the Collection Runner, `kurlo run` and [AsyncAPI import](/docs/guides/import-export/asyncapi/#nats-requests).
 - [Read](/docs/guides/request-types/kafka/#decode-avro-protobuf-and-json-schema) and [produce](/docs/guides/request-types/kafka/#produce-with-a-schema) Avro, Protobuf and JSON Schema records in Kafka as JSON by connecting a Schema Registry in the request or collection settings, or by linking [`.avsc` and `.proto` files](/docs/guides/request-types/kafka/#use-schema-files-without-a-registry). Records that cannot be decoded stay in the list with the reason.
 - Use **Duplicate as…** on HTTP requests (`Shift+Cmd/Ctrl+D`, sidebar menu, tab menu, or command palette) to pick a new name and HTTP method in one dialog, while regular **Duplicate** (`Cmd/Ctrl+D`) stays one-click.
 - [CORS and browser emulation](/docs/guides/browser-security/cors/#samesite-cookies) now checks `SameSite` cookie rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) when sending and storing cookies and reports blocked cookies as response warnings.
 
 ### Changed
 
+- The [request picker](/docs/guides/request-types/choose/) shows HTTP methods in one row and groups the other protocols by purpose. It works with the arrow keys and scrolls in small windows.
+- **Save as example**, **Save to file**, **Fold all** and **Wrap lines** are now in the **•••** menu of the response, which leaves room for the status in narrow panes.
 - Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.
 
 ### Fixed
 
+- Sending again after a failed send no longer flashes an empty response with status `0`.
 - Large integers in Kafka records keep all their digits in the record view.
 - Small windows and large zoom no longer cut off **Tools** of an AI request, **Save to file** of a binary response, **Browser sync**, the variable matrix toolbar, API reference or the response format menu. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
 - Code completion in scripts no longer adds hidden space below the window.

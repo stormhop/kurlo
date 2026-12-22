@@ -3,7 +3,7 @@ import type { LoadTest } from '../wire';
 
 export type { CookieJarEntry, KeyValue, ResponseTimings, ScriptResult };
 
-export type RequestType = 'kafka' | 'mqtt' | 'http' | 'graphql' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
+export type RequestType = 'kafka' | 'mqtt' | 'nats' | 'http' | 'graphql' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'SSE';
 
 export type SSEStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'error';
@@ -139,7 +139,7 @@ export type RequestTab = 'docs' | 'params' | 'query' | 'auth' | 'headers' | 'var
 export type ScriptTab = 'pre-request' | 'tests' | 'assertions';
 export type ResponseTab = 'body' | 'preview' | 'headers' | 'cookies' | 'test-results' | 'timeline' | 'diff';
 export type GrpcResponseTab = 'messages' | 'metadata' | 'trailers' | 'scripts';
-export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'jwt' | 'oauth2' | 'oauth1' | 'aws' | 'digest' | 'ntlm';
+export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'jwt' | 'oauth2' | 'oauth1' | 'aws' | 'digest' | 'ntlm' | 'nkey' | 'natscreds';
 export type SidebarView = 'collections' | 'environments' | 'history' | 'agent';
 export type RequestSortMode = 'manual' | 'name';
 export type ShortcutId =
@@ -206,6 +206,7 @@ export type AuthState = {
   jwtAlgorithm?: JwtAlgorithm; jwtSecret?: string; jwtSecretBase64?: boolean; jwtPrivateKey?: string;
   jwtPayload?: string; jwtHeaders?: string; jwtExpiresIn?: string;
   jwtAddTo?: JwtAddTo; jwtHeaderPrefix?: string; jwtQueryParam?: string;
+  natsSeed?: string; natsCredentials?: string;
 };
 export type CollectionDefaults = {
   headers: KVRow[];
@@ -329,6 +330,7 @@ export type SavedRequest = {
   savedMessages?: SavedRealtimeMessage[];
   assertions?: import('../assertions').AssertionRow[];
   kafka?: NonNullable<import('../wire').HttpRequest['kafka']>;
+  nats?: NonNullable<import('../wire').HttpRequest['nats']>;
   mqtt?: import('../mqtt').MqttConfig;
   grpcMethod?: string;
   grpcMetadata?: KVRow[];

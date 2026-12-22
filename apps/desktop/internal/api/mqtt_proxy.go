@@ -59,7 +59,7 @@ func dialMqttTCP(ctx context.Context, req model.HttpRequest, target mqttTarget) 
 	case "http", "https":
 		return dialMqttHTTPProxy(ctx, req, proxyURL, target.addr)
 	}
-	return nil, fmt.Errorf("unsupported proxy scheme %q for MQTT", proxyURL.Scheme)
+	return nil, fmt.Errorf("unsupported proxy scheme %q for this connection", proxyURL.Scheme)
 }
 
 func mqttProxyAddr(u *url.URL, fallback string) string {

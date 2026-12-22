@@ -9,16 +9,20 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **NATS requests.** Call a service and see its reply like an HTTP response, publish to a subject or JetStream with an acknowledgement, and read live subjects or stored streams without acknowledging or removing messages. **Test connection** suggests service subjects and streams. Encode and decode Protobuf messages with a `.proto` file. Sign in with a password, token, NKey or `.creds` file, or fill in the connection from a `nats` CLI context. Write tests, run requests in the Collection Runner and `kurlo run`, and build them from an AsyncAPI document.
 - **Avro, Protobuf and JSON Schema in Kafka.** Connect a Schema Registry in the request or collection settings and consumed keys and values appear as JSON, with the schema type and version beside each record. To produce, choose the format, subject and version, insert an example message and edit the JSON; a message that breaks the schema is not sent. Topics without a registry can use local `.avsc` and `.proto` files. Records that cannot be decoded stay in the list with the reason. It also works in scripts, the Collection Runner and `kurlo run`.
 - **Duplicate as…** Open **Duplicate as…** on an HTTP request from the sidebar menu, tab menu, command palette, or `Shift+Cmd/Ctrl+D` to set a new name and HTTP method before creating the copy, then press Enter. Regular **Duplicate** (`Cmd/Ctrl+D`) remains instant in one click.
 - **SameSite cookie checks in CORS emulation.** Browser and CORS emulation now enforces `SameSite` rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) using schemeful same-site matching when sending cookies from the jar, storing `Set-Cookie` responses, and previewing auto-generated `Cookie` headers, with response warnings for each blocked cookie.
 
 ### Changed
 
+- **Compact request picker.** HTTP methods and SSE now sit in one row, with the other protocols grouped below as **API**, **Realtime**, **Messaging** and **AI & tools**. Arrow keys move through the picker, and it scrolls when a small window cannot fit it.
+- **Shorter response toolbar.** **Save as example**, **Save to file**, **Fold all** and **Wrap lines** moved to the **•••** menu of the response. Search, filter and copy stay one click away, and the status code still fits in a narrow pane.
 - **Adaptive workspace tool tabs.** Utility tabs such as **Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, and **History** now size to their label instead of using the full minimum width of request tabs, while keeping the close button clear of the title.
 
 ### Fixed
 
+- **Resending after a failed send.** The error stays on screen, dimmed, until the new response arrives instead of briefly turning into an empty response with status `0`.
 - **Large numbers in Kafka records.** Integers above 2^53 keep all their digits in the record view.
 - **Small windows and large zoom.** **Tools** of an AI request no longer draws a line through its text, and **Save to file** of a binary response can be scrolled to. **Browser sync**, the variable matrix toolbar, API reference and the response format menu stay inside the window. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
 - **Script editor.** Code completion no longer adds hidden space below the window that the whole app could scroll into.

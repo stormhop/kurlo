@@ -11,9 +11,10 @@ describe('collection runner skipped requests', () => {
     expect(skipped({ requestType: 'graphql', url: 'http://api.test/graphql', bodyContent: JSON.stringify({ query: 'query A { a } subscription B { b }', operationName: 'B' }) })).toBe(true);
   });
 
-  it('runs GraphQL queries, Kafka and gRPC requests', () => {
+  it('runs GraphQL queries, Kafka, NATS and gRPC requests', () => {
     expect(skipped({ requestType: 'graphql', url: 'http://api.test/graphql', bodyContent: JSON.stringify({ query: 'query A { a } subscription B { b }', operationName: 'A' }) })).toBe(false);
     expect(skipped({ requestType: 'kafka', url: 'localhost:9092' })).toBe(false);
+    expect(skipped({ requestType: 'nats', url: 'nats://localhost:4222' })).toBe(false);
     expect(skipped({ requestType: 'grpc', url: 'localhost:50051' })).toBe(false);
   });
 });

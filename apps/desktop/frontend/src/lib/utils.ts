@@ -221,12 +221,12 @@ export function methodColor(m: string) {
     PATCH: 'method-patch', DELETE: 'method-delete',
     HEAD: 'method-head', OPTIONS: 'method-options',
     SSE: 'method-sse', GRAPHQL: 'method-graphql', GQL: 'method-graphql',
-    WS: 'method-ws', WEBSOCKET: 'method-ws', SIO: 'method-sio', 'SOCKET.IO': 'method-sio', GRPC: 'method-grpc', MCP: 'method-mcp', AI: 'method-ai', KAFKA: 'method-kafka', MQTT: 'method-mqtt',
+    WS: 'method-ws', WEBSOCKET: 'method-ws', SIO: 'method-sio', 'SOCKET.IO': 'method-sio', GRPC: 'method-grpc', MCP: 'method-mcp', AI: 'method-ai', KAFKA: 'method-kafka', MQTT: 'method-mqtt', NATS: 'method-nats',
   };
   return map[m.toUpperCase()] ?? '';
 }
 
-export type RequestKind = 'kafka' | 'mqtt' | 'http' | 'graphql' | 'sse' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
+export type RequestKind = 'kafka' | 'mqtt' | 'nats' | 'http' | 'graphql' | 'sse' | 'ws' | 'socketio' | 'grpc' | 'mcp' | 'ai';
 export type RequestKindInput = {
   requestType?: RequestType;
   method?: string;
@@ -236,6 +236,7 @@ export type RequestKindInput = {
 export function requestKindFor(input: RequestKindInput): RequestKind {
   if (input.requestType === 'kafka') return 'kafka';
   if (input.requestType === 'mqtt') return 'mqtt';
+  if (input.requestType === 'nats') return 'nats';
   if (input.requestType === 'socketio') return 'socketio';
   if (input.requestType === 'mcp') return 'mcp';
   if (input.requestType === 'ai') return 'ai';
@@ -250,6 +251,7 @@ export function requestBadgeLabel(input: RequestKindInput): string {
   const kind = requestKindFor(input);
   if (kind === 'kafka') return 'Kafka';
   if (kind === 'mqtt') return 'MQTT';
+  if (kind === 'nats') return 'NATS';
   if (kind === 'socketio') return 'Socket.IO';
   if (kind === 'mcp') return 'MCP';
   if (kind === 'ai') return 'AI';
@@ -312,7 +314,7 @@ export function normalizeRawBodyTypeForUi(value: unknown): RawBodyType {
 export function requestTitleFrom(methodValue: string, urlValue: string) {
   const cleanUrl = urlValue.trim();
   if (!cleanUrl) return 'New Request';
-  if (['grpc', 'kafka'].includes(methodValue.toLowerCase()) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(cleanUrl)) {
+  if (['grpc', 'kafka', 'nats'].includes(methodValue.toLowerCase()) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(cleanUrl)) {
     return `${methodValue} ${cleanUrl.split('/')[0].slice(0, 42)}`;
   }
   try {
@@ -327,6 +329,7 @@ export function requestTitleFrom(methodValue: string, urlValue: string) {
 export function requestTransportLabel(req: { requestType?: string; method: string; url?: string }) {
   if (req.requestType === 'kafka') return 'Kafka';
   if (req.requestType === 'mqtt') return 'MQTT';
+  if (req.requestType === 'nats') return 'NATS';
   if (req.requestType === 'socketio') return 'Socket.IO';
   if (req.requestType === 'mcp') return 'MCP';
   if (req.requestType === 'ai') return 'AI';
@@ -336,7 +339,7 @@ export function requestTransportLabel(req: { requestType?: string; method: strin
 }
 
 export function requestKindFromTransportLabel(label: string): RequestKind {
-  const kinds: Record<string, RequestKind> = { Kafka: 'kafka', MQTT: 'mqtt', 'Socket.IO': 'socketio', SIO: 'socketio', MCP: 'mcp', AI: 'ai', gRPC: 'grpc', GraphQL: 'graphql', GQL: 'graphql', WS: 'ws', WebSocket: 'ws', SSE: 'sse' };
+  const kinds: Record<string, RequestKind> = { Kafka: 'kafka', MQTT: 'mqtt', NATS: 'nats', 'Socket.IO': 'socketio', SIO: 'socketio', MCP: 'mcp', AI: 'ai', gRPC: 'grpc', GraphQL: 'graphql', GQL: 'graphql', WS: 'ws', WebSocket: 'ws', SSE: 'sse' };
   return kinds[label] ?? 'http';
 }
 
@@ -387,6 +390,7 @@ export function emptyAuthState() {
     awsAccessKey: '', awsSecretKey: '', awsSessionToken: '', awsRegion: 'us-east-1', awsService: 'execute-api',
     ...oauth1AuthFields(oauth1FieldsFromAuth({})),
     ...jwtAuthFields(jwtFieldsFromAuth({})),
+    natsSeed: '', natsCredentials: '',
   };
 }
 
@@ -496,6 +500,8 @@ export function authStateHasData(auth: SavedRequest['auth'], type: AuthType = au
     return has(fields.secret, fields.privateKey, fields.payload, fields.headers, fields.expiresIn)
       || fields.algorithm !== 'HS256' || fields.addTo !== 'header' || fields.headerPrefix !== 'Bearer' || fields.queryParam !== 'token' || fields.secretBase64;
   }
+  if (type === 'nkey') return has(auth.natsSeed ?? '');
+  if (type === 'natscreds') return has(auth.natsCredentials ?? '');
   if (type === 'aws') {
     return has(auth.awsAccessKey, auth.awsSecretKey, auth.awsSessionToken ?? '') || auth.awsRegion.trim() !== 'us-east-1' || auth.awsService.trim() !== 'execute-api';
   }

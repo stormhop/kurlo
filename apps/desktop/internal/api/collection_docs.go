@@ -249,6 +249,10 @@ func docsAuth(auth cliAuth) (string, [][2]string) {
 		return "NTLM", nil
 	case "jwt":
 		return "JWT bearer", nil
+	case "nkey":
+		return "NKey", nil
+	case "natscreds":
+		return "NATS credentials file", nil
 	case "oauth1":
 		return "OAuth 1.0", nil
 	case "aws", "awsv4":
@@ -712,6 +716,8 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 		method = "Socket.IO"
 	case kind == "kafka":
 		method = "Kafka"
+	case kind == "nats":
+		method = "NATS"
 	case kind == "mqtt":
 		method = "MQTT"
 	case kind != "http":
@@ -763,6 +769,33 @@ func collectionDocsEndpoint(req cliSavedRequest, credentials map[string]bool) do
 					{Key: "Partition", Value: k.Partition, Enabled: k.Partition != ""},
 					{Key: "Value format", Value: defaultString(k.Format, "json"), Enabled: true},
 					{Key: "Schema subject", Value: kafkaSchemaSelection(k, false).Subject, Enabled: kafkaRegistryTypes[k.Format] != "" && k.SchemaSource != "file"},
+				})
+			}
+		}
+	case "nats":
+		if n := req.Nats; n != nil {
+			switch {
+			case n.Mode == "subscribe":
+				rows := []cliKV{}
+				for _, subject := range n.Subjects {
+					rows = append(rows, cliKV{Key: subject, Enabled: true})
+				}
+				message.addRows("Subjects", rows)
+				message.addRows("Subscription", []cliKV{
+					{Key: "Stream", Value: n.Stream, Enabled: n.Source == "stream"},
+					{Key: "Start from", Value: strings.TrimSpace(defaultString(n.StartFrom, "all") + " " + n.StartValue), Enabled: n.Source == "stream"},
+					{Key: "Queue group", Value: n.QueueGroup, Enabled: n.Source != "stream" && n.QueueGroup != ""},
+					{Key: "Stop after", Value: strings.TrimSpace(defaultString(n.StopAfter, "records") + " " + n.StopValue), Enabled: true},
+				})
+			default:
+				message.addRows("Message", []cliKV{
+					{Key: "Mode", Value: defaultString(n.Mode, "request"), Enabled: true},
+					{Key: "Subject", Value: n.Subject, Enabled: n.Subject != ""},
+					{Key: "Format", Value: defaultString(n.Format, "json"), Enabled: true},
+					{Key: "Message type", Value: n.SchemaMessage, Enabled: n.Format == "protobuf" && n.SchemaMessage != ""},
+					{Key: "Reply type", Value: n.ReplyMessage, Enabled: n.Mode != "publish" && n.Format == "protobuf" && n.ReplyMessage != ""},
+					{Key: "JetStream ack", Value: "true", Enabled: n.Mode == "publish" && n.JetStream},
+					{Key: "Message ID", Value: n.MessageID, Enabled: n.Mode == "publish" && n.MessageID != ""},
 				})
 			}
 		}

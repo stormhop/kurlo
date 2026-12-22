@@ -28,7 +28,7 @@ If the body is not valid in the chosen format, Kurlo shows it as text with a not
 
 Hover over the body to see an arrow next to the line number of each JSON object or array and each XML or HTML element that spans several lines. Click it to fold the block into one line, such as `"customer": {⋯},`. Click the arrow or the `⋯` marker to unfold it.
 
-**Fold all** next to the response actions folds every block below the top level, so you can open the structure one level at a time. When anything is folded, the same button shows **Unfold all**. Line numbers keep their original values, so you can see how many lines a folded block hides.
+**Fold all** in the response's **•••** menu folds every block below the top level, so you can open the structure one level at a time. When anything is folded, the menu shows **Unfold all** instead. Line numbers keep their original values, so you can see how many lines a folded block hides.
 
 Search also looks inside folded blocks and unfolds the block that holds the current match when you move to it. You can fold that block again while the query is still in the search bar.
 
@@ -38,7 +38,7 @@ Press the middle mouse button over a long body and move the pointer up or down: 
 
 ## Wrapping long lines
 
-Long lines wrap to the width of the panel by default. Click **Wrap lines** next to the response actions to keep each line on one row and scroll sideways instead, which helps with long tokens or minified fields. Kurlo remembers the choice.
+Long lines wrap to the width of the panel by default. Turn off **Wrap lines** in the response's **•••** menu to keep each line on one row and scroll sideways instead, which helps with long tokens or minified fields. Kurlo remembers the choice.
 
 ## Use a field from the response
 

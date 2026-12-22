@@ -71,6 +71,15 @@ func (l *cliLinkedSecrets) onlyFor(req *cliSavedRequest) *cliLinkedSecrets {
 			add(slot.value)
 		}
 	}
+	if req.Nats != nil {
+		target.scripts += "\n" + req.Nats.OnMessage
+		for _, slot := range linkedStringSlots(req.Nats) {
+			add(slot.value)
+		}
+		if req.BodyType == "" || req.BodyType == "none" {
+			add(req.BodyContent)
+		}
+	}
 	for _, slot := range linkedStringSlots(&req.Settings) {
 		add(slot.value)
 	}

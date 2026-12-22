@@ -1,5 +1,5 @@
 import type { E2EWindow } from './support/bridge';
-import { chooseRequestType, collectionRow, fillPrompt } from './support/actions';
+import { chooseRequestType, chooseResponseAction, collectionRow, fillPrompt } from './support/actions';
 
 import { installKurloBridge } from './support/bridge';
 
@@ -20,7 +20,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const responseStatus = page.locator('.status-badge');
     await expect(responseStatus).toContainText('200 OK');
-    await page.getByRole('button', { name: 'Save as example', exact: true }).click();
+    await chooseResponseAction(page, 'Save as example');
     await expect(page.locator('.examples-row')).toHaveCount(1);
 
     await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders/moved');
@@ -61,7 +61,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('200 OK')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Save as example', exact: true }).click();
+    await chooseResponseAction(page, 'Save as example');
 
     await expect(page.locator('.examples-row')).toHaveCount(1);
     await expect(page.locator('.examples-name')).toHaveText('200 OK');
@@ -72,7 +72,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await captureDocsScreenshot(page, 'examples-panel');
 
     await page.locator('.response-mini-tabs').getByRole('tab', { name: 'Body' }).click();
-    await page.getByRole('button', { name: 'Save as example', exact: true }).click();
+    await chooseResponseAction(page, 'Save as example');
     await expect(page.locator('.examples-row')).toHaveCount(2);
     await expect(page.locator('.examples-name').nth(1)).toHaveText('200 OK (2)');
 
@@ -114,7 +114,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders/8123');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('200 OK')).toBeVisible();
-    await page.getByRole('button', { name: 'Save as example', exact: true }).click();
+    await chooseResponseAction(page, 'Save as example');
     await expect(page.locator('.examples-row')).toHaveCount(1);
     await page.locator('.save-btn:not(.revert-btn)').first().click();
     await expect(page.locator('.save-btn:not(.revert-btn)').first()).toBeDisabled();
@@ -183,7 +183,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.getByLabel('Request URL').fill('https://api.kurlo.test/orders/8123');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('200 OK')).toBeVisible();
-    await page.getByRole('button', { name: 'Save as example', exact: true }).click();
+    await chooseResponseAction(page, 'Save as example');
     await page.locator('.save-btn:not(.revert-btn)').first().click();
     await expect(page.locator('.save-btn:not(.revert-btn)').first()).toBeDisabled();
 
@@ -198,7 +198,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(panel).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await page.getByRole('button', { name: 'Save as example', exact: true }).click();
+    await chooseResponseAction(page, 'Save as example');
     await expect(page.locator('.examples-row')).toHaveCount(2);
     await page.locator('.save-btn:not(.revert-btn)').first().click();
     await expect(page.locator('.save-btn:not(.revert-btn)').first()).toBeDisabled();

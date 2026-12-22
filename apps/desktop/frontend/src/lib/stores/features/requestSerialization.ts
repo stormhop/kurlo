@@ -1,4 +1,5 @@
 import { kafkaConfig } from '../../kafka';
+import { natsConfig } from '../../nats';
 import { mqttWire } from '../../mqttWire';
 import { emptyAuthConfig, emptyHttpRequest } from '../../wire';
 import type { AiMessage, AiRequest, GrpcRequest, HttpRequest } from '../../backend';
@@ -194,7 +195,7 @@ export const requestSerializationFeature = {
     const resolveValue = (value: string) => (defer ? value : this.resolveTemplate(value, envValues));
     const resolveRows = (rows: KVRow[]) => (defer ? rows : this.resolveRows(rows, envValues));
     const isGraphQL = this.normalizeRequestTypeValue(req.requestType, req.url) === 'graphql' || req.bodyType === 'graphql';
-    const rawBody = req.requestType === 'kafka' || req.requestType === 'mqtt' ? req.bodyContent : bodyContentForSend(this, req);
+    const rawBody = req.requestType === 'kafka' || req.requestType === 'mqtt' || req.requestType === 'nats' ? req.bodyContent : bodyContentForSend(this, req);
     const graphQLPayload = isGraphQL ? this.graphQLPayloadFromRequest(req) : null;
     const deferredGraphQL = defer && graphQLPayload
       ? { query: graphQLPayload.query, variables: stripJsonComments(graphQLPayload.variables), operationName: graphQLPayload.operationName }
@@ -214,8 +215,9 @@ export const requestSerializationFeature = {
     const resolvedUrl = defer ? req.url.trim() : resolveQueryUrl(req.url.trim(), resolveValue);
     return {
       workspaceId: options.workspaceId ?? this.activeWorkspaceId,
-      method: normalizedRequestType === 'kafka' ? 'KAFKA' : isGraphQL ? 'POST' : req.method,
+      method: normalizedRequestType === 'kafka' ? 'KAFKA' : normalizedRequestType === 'nats' ? 'NATS' : isGraphQL ? 'POST' : req.method,
       ...(normalizedRequestType === 'kafka' ? { kafka: kafkaConfig(req.kafka) } : {}),
+      ...(normalizedRequestType === 'nats' ? { nats: natsConfig(req.nats) } : {}),
       ...(normalizedRequestType === 'kafka' && req.settings.schemaRegistryUrl?.trim() ? {
         schemaRegistry: {
           url: resolveValue(req.settings.schemaRegistryUrl.trim()),
@@ -225,7 +227,7 @@ export const requestSerializationFeature = {
         },
       } : {}),
       ...(normalizedRequestType === 'mqtt' ? { mqtt: mqttWire(req.mqtt, resolveValue) } : {}),
-      url: normalizedRequestType === 'kafka' || normalizedRequestType === 'mqtt' ? resolveValue(req.url.trim()) : normalizedRequestType === 'ws' || normalizedRequestType === 'socketio'
+      url: normalizedRequestType === 'kafka' || normalizedRequestType === 'mqtt' || normalizedRequestType === 'nats' ? resolveValue(req.url.trim()) : normalizedRequestType === 'ws' || normalizedRequestType === 'socketio'
         ? this.normalizeWebSocketUrlForSend(resolvedUrl)
         : this.normalizeRequestUrlForSend(resolvedUrl),
       params: resolveRows(params).filter(r => r.enabled && r.key).map(({ key, value, enabled }) => ({ key, value, enabled, isFile: false, fileName: '', contentType: '' })),
@@ -248,6 +250,8 @@ export const requestSerializationFeature = {
         awsService: resolveValue(req.auth.awsService),
         ...oauth1ConfigFields(req.auth, resolveValue),
         ...jwtConfigFields(req.auth, resolveValue),
+        natsSeed: resolveValue(req.auth.natsSeed ?? ''),
+        natsCredentials: resolveValue(req.auth.natsCredentials ?? ''),
       },
       bodyType: isGraphQL ? 'graphql' : outBodyType,
       body: outBody,

@@ -77,6 +77,8 @@ type cliAuth struct {
 	JWTSecret       string `json:"jwtSecret"`
 	JWTSecretBase64 bool   `json:"jwtSecretBase64"`
 	JWTPrivateKey   string `json:"jwtPrivateKey"`
+	NatsSeed        string `json:"natsSeed"`
+	NatsCredentials string `json:"natsCredentials"`
 	JWTPayload      string `json:"jwtPayload"`
 	JWTHeaders      string `json:"jwtHeaders"`
 	JWTExpiresIn    string `json:"jwtExpiresIn"`
@@ -159,6 +161,7 @@ type cliExample struct {
 
 type cliSavedRequest struct {
 	Kafka                  *model.KafkaRequest `json:"kafka,omitempty"`
+	Nats                   *model.NatsRequest  `json:"nats,omitempty"`
 	Mqtt                   *model.MqttRequest  `json:"mqtt,omitempty"`
 	CollectionVariables    map[string]string   `json:"-"`
 	CollectionSecretValues []string            `json:"-"`
@@ -301,7 +304,7 @@ func enabledRowValues(rows []cliKV) map[string]string {
 
 func cliRunnable(req cliSavedRequest) bool {
 	switch strings.ToLower(strings.TrimSpace(req.RequestType)) {
-	case "", "http", "graphql", "kafka":
+	case "", "http", "graphql", "kafka", "nats":
 		if isGraphQLRequest(req) && graphqlOperationKind(req.BodyContent) == "subscription" {
 			return false
 		}
@@ -385,12 +388,21 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 		}
 		method = "KAFKA"
 	}
+	var broker *model.NatsRequest
+	if req.RequestType == "nats" {
+		broker = req.Nats
+		if broker == nil {
+			broker = &model.NatsRequest{}
+		}
+		method = "NATS"
+	}
 	var registry *model.SchemaRegistry
 	if s := req.Settings; kafka != nil && strings.TrimSpace(s.SchemaRegistryURL) != "" {
 		registry = &model.SchemaRegistry{URL: s.SchemaRegistryURL, Auth: s.SchemaRegistryAuth, User: s.SchemaRegistryUser, Password: s.SchemaRegistryPassword}
 	}
 	return model.HttpRequest{
 		Kafka: kafka,
+		Nats:  broker,
 
 		SchemaRegistry: registry,
 
@@ -451,6 +463,8 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 			JWTSecret:                 req.Auth.JWTSecret,
 			JWTSecretBase64:           req.Auth.JWTSecretBase64,
 			JWTPrivateKey:             req.Auth.JWTPrivateKey,
+			NatsSeed:                  req.Auth.NatsSeed,
+			NatsCredentials:           req.Auth.NatsCredentials,
 			JWTPayload:                req.Auth.JWTPayload,
 			JWTHeaders:                req.Auth.JWTHeaders,
 			JWTExpiresIn:              req.Auth.JWTExpiresIn,

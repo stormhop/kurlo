@@ -49,6 +49,7 @@
       case 'grpc': return 'JSON';
       case 'mqtt': return payloadFormatLabel(vm.mqtt.format);
       case 'kafka': return payloadFormatLabel(vm.kafka.format);
+      case 'nats': return payloadFormatLabel(vm.nats.format);
       case 'http': {
         const mode = vm.bodyMode();
         return payloadFormatLabel(mode === 'raw' ? vm.rawBodyType : mode);
@@ -62,7 +63,8 @@
       case 'mcp': return Boolean(vm.mcpArguments.trim());
       case 'ai': return Boolean(vm.aiPrompt.trim());
       case 'kafka': return vm.kafka.format === 'tombstone' || Boolean(vm.bodyContent.trim());
-      case 'mqtt': return Boolean(vm.bodyContent.trim());
+      case 'mqtt':
+      case 'nats': return Boolean(vm.bodyContent.trim());
       default: return vm.bodyHasContent();
     }
   }
@@ -74,7 +76,7 @@
     payloadFormat: payloadFormat(),
     paramsCount,
     authConfigured: requestType === 'mqtt' ? vm.authType === 'basic' : authConfigured,
-    headerCount: requestType === 'kafka' ? activeCount(vm.reqHeaders) : headerCount,
+    headerCount: requestType === 'kafka' || requestType === 'nats' ? activeCount(vm.reqHeaders) : headerCount,
     metadataCount: activeCount(vm.grpcMetadata),
     varCount,
     scriptLineCount,
@@ -85,7 +87,7 @@
     toolCount: vm.aiToolRequestIds.length + (vm.aiKurloTools ? 1 : 0),
     grpcMethodSelected: Boolean(vm.grpcMethod),
     willEnabled: vm.mqtt.will.enabled,
-    kafkaConsume: vm.kafka.mode === 'consume',
+    consuming: requestType === 'nats' ? vm.nats.mode === 'subscribe' : vm.kafka.mode === 'consume',
     mcpStdio: requestType === 'mcp' && vm.mcpTransport === 'stdio',
     environmentCount: activeCount(vm.mcpEnv),
   }));

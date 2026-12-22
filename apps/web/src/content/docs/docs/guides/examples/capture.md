@@ -7,7 +7,7 @@ An example is a saved response: a known-good answer, an error case, or a reply y
 
 ## Saving an example
 
-Send a request, then in the response panel use **Save as example**. The name defaults to the status code; rename it to what the case actually is — `Empty list`, `Expired token`, `422 missing name`.
+Send a request, then open the response's **•••** menu and choose **Save as example**. The name defaults to the status code; rename it to what the case actually is — `Empty list`, `Expired token`, `422 missing name`.
 
 You can also save one from [request history](/docs/guides/history/): open a row's ••• menu and pick **Save as example**. This is the usual way to capture a failure you have already stopped being able to reproduce.
 

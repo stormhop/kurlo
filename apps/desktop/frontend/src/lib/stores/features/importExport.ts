@@ -289,7 +289,7 @@ export const importExportFeature = {
       { value: 'bruno', label: 'Bruno / OpenCollection', format: 'bruno', description: 'Import a Bruno collection folder with opencollection.yml or legacy .bru files.' },
       { value: 'wsdl', label: 'WSDL / SOAP', format: 'wsdl', description: 'Build SOAP 1.1 and 1.2 requests with sample envelopes from a WSDL 1.1 file.' },
       { value: 'wsdl-url', label: 'WSDL from URL', format: 'wsdl', description: 'Fetch a WSDL from a link — https://example.com/Service.svc?wsdl' },
-      { value: 'asyncapi', label: 'AsyncAPI', format: 'asyncapi', description: 'Build Kafka and MQTT requests from an AsyncAPI 2.x or 3.x JSON/YAML document.' },
+      { value: 'asyncapi', label: 'AsyncAPI', format: 'asyncapi', description: 'Build Kafka, MQTT and NATS requests from an AsyncAPI 2.x or 3.x JSON/YAML document.' },
       { value: 'har', label: 'HAR from DevTools', format: 'har', description: 'Turn captured browser traffic into requests.' },
       { value: 'httpfile', label: '.http / .rest file', format: 'httpfile', description: 'Import a JetBrains HTTP Client or VS Code REST Client file.' },
     ], 'Import');
@@ -813,7 +813,7 @@ export const importExportFeature = {
     this.closeFloatingMenus();
     const label = format === 'swagger2' ? 'Swagger 2.0' : 'OpenAPI 3.0';
     const target = format === 'swagger2' ? 'swagger' : 'openapi';
-    const exportableReqs = reqs.filter(req => !this.savedRequestIsRealtime(req) && !this.savedRequestIsGraphQL(req) && !['grpc', 'mcp', 'ai', 'kafka', 'mqtt'].includes(req.requestType ?? 'http'));
+    const exportableReqs = reqs.filter(req => !this.savedRequestIsRealtime(req) && !this.savedRequestIsGraphQL(req) && !['grpc', 'mcp', 'ai', 'kafka', 'mqtt', 'nats'].includes(req.requestType ?? 'http'));
     const skippedUnsupported = reqs.length - exportableReqs.length;
     if (!exportableReqs.length) {
       await this.openAlertDialog(exportHeading(`${label} export skipped`, target), `${label} export only supports HTTP and SSE requests. GraphQL, gRPC, MCP, AI and realtime requests are not written to the spec.`);

@@ -75,6 +75,9 @@ type AuthConfig struct {
 	JWTAddTo        string `json:"jwtAddTo"`
 	JWTHeaderPrefix string `json:"jwtHeaderPrefix"`
 	JWTQueryParam   string `json:"jwtQueryParam"`
+
+	NatsSeed        string `json:"natsSeed"`
+	NatsCredentials string `json:"natsCredentials"`
 }
 
 type JWTBearerPreview struct {
@@ -125,6 +128,8 @@ type HttpRequest struct {
 	KafkaStreamID string        `json:"kafkaStreamId,omitempty"`
 	Kafka         *KafkaRequest `json:"kafka,omitempty"`
 	Mqtt          *MqttRequest  `json:"mqtt,omitempty"`
+	NatsStreamID  string        `json:"natsStreamId,omitempty"`
+	Nats          *NatsRequest  `json:"nats,omitempty"`
 
 	SchemaRegistry *SchemaRegistry `json:"schemaRegistry,omitempty"`
 
@@ -230,6 +235,8 @@ type LinkedSecretFailure struct {
 
 type HttpResponse struct {
 	KafkaStopReason  string          `json:"kafkaStopReason,omitempty"`
+	NatsMessages     bool            `json:"natsMessages,omitempty"`
+	NatsStopReason   string          `json:"natsStopReason,omitempty"`
 	StatusCode       int             `json:"statusCode"`
 	Status           string          `json:"status"`
 	Headers          []KeyValue      `json:"headers"`

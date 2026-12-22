@@ -109,6 +109,8 @@ func resolveAuthTemplates(cfg model.AuthConfig, values map[string]string) model.
 	cfg.JWTExpiresIn = resolve(cfg.JWTExpiresIn)
 	cfg.JWTHeaderPrefix = resolve(cfg.JWTHeaderPrefix)
 	cfg.JWTQueryParam = resolve(cfg.JWTQueryParam)
+	cfg.NatsSeed = resolve(cfg.NatsSeed)
+	cfg.NatsCredentials = resolve(cfg.NatsCredentials)
 	return cfg
 }
 
@@ -129,6 +131,17 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 			k.Topics[i] = model.KafkaTopic{SchemaPath: resolve(t.SchemaPath), Name: resolve(t.Name), Partitions: resolve(t.Partitions), StartOffset: resolve(t.StartOffset), EndOffset: resolve(t.EndOffset), SchemaMessage: resolve(t.SchemaMessage), KeySchemaPath: resolve(t.KeySchemaPath), KeySchemaMessage: resolve(t.KeySchemaMessage)}
 		}
 		out.Kafka = &k
+	}
+	if req.Nats != nil {
+		n := *req.Nats
+		for _, field := range []*string{&n.Subject, &n.ReplyWaitMs, &n.MessageID, &n.QueueGroup, &n.Stream, &n.StartValue, &n.StopValue, &n.InboxPrefix, &n.SchemaPath, &n.SchemaMessage, &n.ReplyMessage} {
+			*field = resolve(*field)
+		}
+		n.Subjects = make([]string, len(req.Nats.Subjects))
+		for i, subject := range req.Nats.Subjects {
+			n.Subjects[i] = resolve(subject)
+		}
+		out.Nats = &n
 	}
 	if req.SchemaRegistry != nil {
 		r := *req.SchemaRegistry
@@ -166,7 +179,7 @@ func resolveHTTPRequestTemplates(req model.HttpRequest, values map[string]string
 		out.BodyType = "graphql"
 	} else {
 		out.Body = resolve(req.Body)
-		if _, raw := rawBodyContentTypes[out.BodyType]; req.Kafka == nil && raw && strings.TrimSpace(out.Body) == "" {
+		if _, raw := rawBodyContentTypes[out.BodyType]; req.Kafka == nil && req.Nats == nil && raw && strings.TrimSpace(out.Body) == "" {
 			out.BodyType = "none"
 			out.Body = ""
 		}

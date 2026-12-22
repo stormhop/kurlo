@@ -36,6 +36,7 @@ const FIELD_LABELS: Record<string, string> = {
   oauth1PrivateKey: 'OAuth 1.0 private key',
   jwtSecret: 'JWT signing secret',
   jwtPrivateKey: 'JWT signing private key',
+  natsSeed: 'NATS NKey seed',
   digestPassword: 'Digest password',
   clientKeyPassword: 'Client key passphrase',
   schemaRegistryPassword: 'Schema Registry password',

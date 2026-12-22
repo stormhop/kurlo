@@ -510,6 +510,10 @@ export function InspectAPISpecRepo(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['InspectAPISpecRepo'](arg1, arg2, arg3, arg4);
 }
 
+export function InspectNats(arg1) {
+  return window['go']['api']['App']['InspectNats'](arg1);
+}
+
 export function InspectRequestFile(arg1) {
   return window['go']['api']['App']['InspectRequestFile'](arg1);
 }
@@ -536,6 +540,10 @@ export function ListCookies(arg1) {
 
 export function ListKafkaTopics(arg1) {
   return window['go']['api']['App']['ListKafkaTopics'](arg1);
+}
+
+export function ListNatsContexts() {
+  return window['go']['api']['App']['ListNatsContexts']();
 }
 
 export function ListSchemaSubjects(arg1) {
@@ -744,6 +752,10 @@ export function ReadCollectionTextFiles(arg1) {
 
 export function ReadImportFile(arg1) {
   return window['go']['api']['App']['ReadImportFile'](arg1);
+}
+
+export function ReadNatsContext(arg1) {
+  return window['go']['api']['App']['ReadNatsContext'](arg1);
 }
 
 export function ReadOpenAPIBaseSpec(arg1) {

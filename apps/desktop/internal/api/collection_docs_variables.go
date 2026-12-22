@@ -127,6 +127,10 @@ func docsAuthCredentials(auth cliAuth) []string {
 		return []string{auth.APIKeyValue}
 	case "jwt":
 		return []string{auth.JWTSecret, auth.JWTPrivateKey}
+	case "nkey":
+		return []string{auth.NatsSeed}
+	case "natscreds":
+		return []string{auth.NatsCredentials}
 	case "oauth2":
 		return []string{auth.OAuth2Secret, auth.OAuth2Token, auth.OAuth2RefreshToken, auth.OAuth2Password, auth.OAuth2AssertionPrivateKey}
 	case "oauth1":

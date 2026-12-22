@@ -538,20 +538,30 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 		"canSend":     ctx.Send != nil,
 	}
 
-	if ctx.Kafka != nil {
-		k := ctx.Kafka
-		host["kafkaMode"] = k.Mode
-		host["kafkaRequest"] = map[string]string{"topic": k.Topic, "key": k.Key, "partition": k.Partition, "timestamp": k.Timestamp, "compression": k.Compression, "acknowledgements": k.Acks, "startFrom": k.StartFrom, "stopAfter": k.StopAfter}
-		host["kafkaMessage"] = ctx.KafkaMessage
-		host["kafkaEdit"] = func(key, value string) {
-			if ctx.KafkaEdits == nil {
-				ctx.KafkaEdits = map[string]string{}
+	if k := ctx.Kafka; k != nil {
+		host["brokerKind"], host["brokerMessages"] = "kafka", k.Mode == "consume"
+		host["brokerRequest"] = map[string]string{"topic": k.Topic, "key": k.Key, "partition": k.Partition, "timestamp": k.Timestamp, "compression": k.Compression, "acknowledgements": k.Acks, "startFrom": k.StartFrom, "stopAfter": k.StopAfter}
+		if ctx.Response != nil {
+			host["brokerStopReason"] = ctx.Response.KafkaStopReason
+		}
+	}
+	if n := ctx.Nats; n != nil {
+		host["brokerKind"], host["brokerMessages"] = "nats", n.Mode == "subscribe" || (n.Mode != "publish" && n.Replies == "all")
+		host["brokerRequest"] = map[string]string{"subject": n.Subject, "messageId": n.MessageID, "stream": n.Stream, "queueGroup": n.QueueGroup, "startFrom": n.StartFrom, "startValue": n.StartValue, "stopAfter": n.StopAfter, "stopValue": n.StopValue}
+		if ctx.Response != nil {
+			host["brokerStopReason"] = ctx.Response.NatsStopReason
+		}
+	}
+	if ctx.Kafka != nil || ctx.Nats != nil {
+		host["brokerMessage"] = ctx.BrokerMessage
+		host["brokerEdit"] = func(key, value string) {
+			if ctx.BrokerEdits == nil {
+				ctx.BrokerEdits = map[string]string{}
 			}
-			ctx.KafkaEdits[key] = limitJSHostString(value)
+			ctx.BrokerEdits[key] = limitJSHostString(value)
 		}
 		if ctx.Response != nil {
-			host["kafkaError"] = ctx.Response.Error
-			host["kafkaStopReason"] = ctx.Response.KafkaStopReason
+			host["brokerError"] = ctx.Response.Error
 		}
 	}
 	if ctx.Send != nil {
@@ -1021,7 +1031,7 @@ var __kurloAPI = (function (host) {
   Object.defineProperty(requestBody, 'mode', { get: function () { return host.reqGetBodyMode(); }, configurable: true });
   Object.defineProperty(requestBody, 'urlencoded', { get: function () { return host.reqGetBodyMode() === 'urlencoded' ? formList : undefined; }, configurable: true });
   Object.defineProperty(requestBody, 'formdata', { get: function () { return host.reqGetBodyMode() === 'formdata' ? formList : undefined; }, configurable: true });
-  function kafkaMessage(record) {
+  function brokerMessage(record) {
     if (record.key === null) delete record.key;
     if (typeof record.value === 'string' && !record.encoding) {
       try { record.value = JSON.parse(record.value); } catch (_) {}
@@ -1029,15 +1039,15 @@ var __kurloAPI = (function (host) {
     if (record.keySchema && typeof record.key === 'string' && !record.keyEncoding) {
       try { record.key = JSON.parse(record.key); } catch (_) {}
     }
-    record.schema = record.valueSchema || null;
+    if (host.brokerKind === 'kafka') record.schema = record.valueSchema || null;
     return record;
   }
-  if (host.kafkaRequest) {
-    Object.keys(host.kafkaRequest).forEach(function (key) {
-      var value = host.kafkaRequest[key];
+  if (host.brokerRequest) {
+    Object.keys(host.brokerRequest).forEach(function (key) {
+      var value = host.brokerRequest[key];
       Object.defineProperty(pm.request, key, { enumerable: true,
         get: function () { return value; },
-        set: function (next) { value = next; host.kafkaEdit(key, String(next)); }
+        set: function (next) { value = next; host.brokerEdit(key, String(next)); }
       });
     });
     Object.defineProperty(pm.request, 'value', {
@@ -1045,7 +1055,7 @@ var __kurloAPI = (function (host) {
       set: function (v) { host.reqSetBody(typeof v === 'string' ? v : JSON.stringify(v)); }
     });
     Object.defineProperty(pm.request, 'url', { get: function () { return host.reqGetUrl(); }, set: function (v) { host.reqSetUrl(String(v)); } });
-    if (host.kafkaMessage) pm.message = kafkaMessage(JSON.parse(host.kafkaMessage));
+    if (host.brokerMessage) pm.message = brokerMessage(JSON.parse(host.brokerMessage));
   }
   pm.request.body = requestBody;
   pm.request.setBody = function (v) { host.reqSetBody(valStr(v)); };
@@ -1234,12 +1244,12 @@ var __kurloAPI = (function (host) {
     Object.defineProperty(resp, 'time', { get: function () { return host.resTime(); }, configurable: true });
     Object.defineProperty(resp, 'size', { get: function () { return host.resSize(); }, configurable: true });
     Object.defineProperty(resp, 'to', { get: function () { return new Assertion(resp); }, configurable: true });
-    if (host.kafkaRequest) {
-      if (host.kafkaError) resp.error = host.kafkaError;
-      if (host.kafkaMode === 'consume') {
-        Object.defineProperty(resp, 'messages', { get: function () { return resp.json().map(kafkaMessage); } });
-        resp.reason = host.kafkaError || host.kafkaStopReason;
-      } else {
+    if (host.brokerRequest) {
+      if (host.brokerError) resp.error = host.brokerError;
+      if (host.brokerMessages) {
+        Object.defineProperty(resp, 'messages', { get: function () { return resp.json().map(brokerMessage); } });
+        resp.reason = host.brokerError || host.brokerStopReason;
+      } else if (host.brokerKind === 'kafka') {
         var receipt = resp.body ? resp.json()[0] : null;
         if (receipt) ['topic','partition','offset','timestamp'].forEach(function (key) { resp[key] = receipt[key]; });
       }

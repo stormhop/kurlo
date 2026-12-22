@@ -1,4 +1,5 @@
 import { kafkaConfig } from './kafka';
+import { natsConfig } from './nats';
 import { mqttConfig } from './mqtt';
 import type { KVRow, SavedRequest, CollectionDefaults, Environment, FolderDefaults, AuthType, BodyType, JwtAlgorithm, OAuth1SignatureMethod, OAuth2ClientAuth, OAuth2GrantType, RawBodyType, Method, RequestExample, RequestSettings, RequestTab, RequestType, SavedRealtimeMessage, SIOArg } from './types/models';
 import { DEFAULT_REQUEST_SETTINGS, JWT_ALGORITHMS } from './constants';
@@ -18,7 +19,7 @@ import { additionalQueryRows, appendQueryString, matchQueryRows, parseQuery, spl
 import type { PostmanDiagnostics } from './postmanDiagnostics';
 
 const KURLO_EXTENSION_KEY = 'x-kurlo';
-const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt']);
+const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt', 'nats']);
 const KURLO_REQUEST_TABS = new Set<RequestTab>(['docs', 'params', 'query', 'auth', 'headers', 'metadata', 'body', 'schema', 'service', 'events', 'scripts', 'settings']);
 
 function postmanDescription(value: unknown) {
@@ -511,6 +512,7 @@ export function postmanRequestsFromItems(
         } : {}),
       } : {}),
       ...(requestType === 'kafka' ? { kafka: kafkaConfig(isRecord(kurlo.kafka) ? kurlo.kafka : undefined) } : {}),
+      ...(requestType === 'nats' ? { nats: natsConfig(isRecord(kurlo.nats) ? kurlo.nats : undefined) } : {}),
       ...(requestType === 'mqtt' ? { mqtt: mqttConfig(isRecord(kurlo.mqtt) ? kurlo.mqtt : undefined) } : {}),
       ...(requestType === 'grpc' ? {
         grpcMethod,
@@ -839,6 +841,10 @@ function kurloExtensionFromRequest(req: SavedRequest, stripFn: (s: string, t: st
   if (requestType === 'mqtt') {
     extension.mqtt = req.mqtt;
     extension.message = exportBodyLikeValue(req.bodyContent, req.mqtt?.format === 'json' ? 'json' : 'text', stripFn, includeSecrets);
+  }
+  if (requestType === 'nats') {
+    extension.nats = req.nats;
+    extension.message = exportBodyLikeValue(req.bodyContent, req.nats?.format || 'json', stripFn, includeSecrets);
   }
   if (requestType === 'kafka') {
     extension.kafka = req.kafka;

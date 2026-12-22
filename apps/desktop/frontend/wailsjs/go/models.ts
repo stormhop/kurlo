@@ -2834,6 +2834,8 @@ export namespace model {
 	}
 	export class HttpResponse {
 	    kafkaStopReason?: string;
+	    natsMessages?: boolean;
+	    natsStopReason?: string;
 	    statusCode: number;
 	    status: string;
 	    headers: KeyValue[];
@@ -2876,6 +2878,8 @@ export namespace model {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.kafkaStopReason = source["kafkaStopReason"];
+	        this.natsMessages = source["natsMessages"];
+	        this.natsStopReason = source["natsStopReason"];
 	        this.statusCode = source["statusCode"];
 	        this.status = source["status"];
 	        this.headers = this.convertValues(source["headers"], KeyValue);
@@ -3426,6 +3430,8 @@ export namespace model {
 	    jwtAddTo: string;
 	    jwtHeaderPrefix: string;
 	    jwtQueryParam: string;
+	    natsSeed: string;
+	    natsCredentials: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AuthConfig(source);
@@ -3489,6 +3495,8 @@ export namespace model {
 	        this.jwtAddTo = source["jwtAddTo"];
 	        this.jwtHeaderPrefix = source["jwtHeaderPrefix"];
 	        this.jwtQueryParam = source["jwtQueryParam"];
+	        this.natsSeed = source["natsSeed"];
+	        this.natsCredentials = source["natsCredentials"];
 	    }
 	}
 	export class SchemaRegistry {
@@ -3507,6 +3515,58 @@ export namespace model {
 	        this.auth = source["auth"];
 	        this.user = source["user"];
 	        this.password = source["password"];
+	    }
+	}
+	export class NatsRequest {
+	    mode?: string;
+	    subject?: string;
+	    format?: string;
+	    schemaPath?: string;
+	    schemaMessage?: string;
+	    replyMessage?: string;
+	    replies?: string;
+	    replyWaitMs?: string;
+	    jetstream?: boolean;
+	    messageId?: string;
+	    source?: string;
+	    subjects?: string[];
+	    queueGroup?: string;
+	    stream?: string;
+	    startFrom?: string;
+	    startValue?: string;
+	    stopAfter?: string;
+	    stopValue?: string;
+	    inboxPrefix?: string;
+	    handshakeFirst?: boolean;
+	    onMessage?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NatsRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.subject = source["subject"];
+	        this.format = source["format"];
+	        this.schemaPath = source["schemaPath"];
+	        this.schemaMessage = source["schemaMessage"];
+	        this.replyMessage = source["replyMessage"];
+	        this.replies = source["replies"];
+	        this.replyWaitMs = source["replyWaitMs"];
+	        this.jetstream = source["jetstream"];
+	        this.messageId = source["messageId"];
+	        this.source = source["source"];
+	        this.subjects = source["subjects"];
+	        this.queueGroup = source["queueGroup"];
+	        this.stream = source["stream"];
+	        this.startFrom = source["startFrom"];
+	        this.startValue = source["startValue"];
+	        this.stopAfter = source["stopAfter"];
+	        this.stopValue = source["stopValue"];
+	        this.inboxPrefix = source["inboxPrefix"];
+	        this.handshakeFirst = source["handshakeFirst"];
+	        this.onMessage = source["onMessage"];
 	    }
 	}
 	export class MqttWill {
@@ -3827,6 +3887,8 @@ export namespace model {
 	    kafkaStreamId?: string;
 	    kafka?: KafkaRequest;
 	    mqtt?: MqttRequest;
+	    natsStreamId?: string;
+	    nats?: NatsRequest;
 	    schemaRegistry?: SchemaRegistry;
 	    requestId: string;
 	    workspaceId: string;
@@ -3917,6 +3979,8 @@ export namespace model {
 	        this.kafkaStreamId = source["kafkaStreamId"];
 	        this.kafka = this.convertValues(source["kafka"], KafkaRequest);
 	        this.mqtt = this.convertValues(source["mqtt"], MqttRequest);
+	        this.natsStreamId = source["natsStreamId"];
+	        this.nats = this.convertValues(source["nats"], NatsRequest);
 	        this.schemaRegistry = this.convertValues(source["schemaRegistry"], SchemaRegistry);
 	        this.requestId = source["requestId"];
 	        this.workspaceId = source["workspaceId"];
@@ -5982,6 +6046,129 @@ export namespace model {
 	        this.error = source["error"];
 	    }
 	}
+	
+	
+	export class NatsContext {
+	    name: string;
+	    description?: string;
+	    selected?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new NatsContext(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.description = source["description"];
+	        this.selected = source["selected"];
+	    }
+	}
+	export class NatsContextSettings {
+	    url: string;
+	    authType: string;
+	    username?: string;
+	    password?: string;
+	    token?: string;
+	    seed?: string;
+	    credentials?: string;
+	    certPath?: string;
+	    keyPath?: string;
+	    inboxPrefix?: string;
+	    handshakeFirst?: boolean;
+	    notes: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new NatsContextSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.url = source["url"];
+	        this.authType = source["authType"];
+	        this.username = source["username"];
+	        this.password = source["password"];
+	        this.token = source["token"];
+	        this.seed = source["seed"];
+	        this.credentials = source["credentials"];
+	        this.certPath = source["certPath"];
+	        this.keyPath = source["keyPath"];
+	        this.inboxPrefix = source["inboxPrefix"];
+	        this.handshakeFirst = source["handshakeFirst"];
+	        this.notes = source["notes"];
+	    }
+	}
+	export class NatsStream {
+	    name: string;
+	    subjects: string[];
+	    messages: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new NatsStream(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.subjects = source["subjects"];
+	        this.messages = source["messages"];
+	    }
+	}
+	export class NatsEndpoint {
+	    subject: string;
+	    service: string;
+	    name: string;
+	    description?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NatsEndpoint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.subject = source["subject"];
+	        this.service = source["service"];
+	        this.name = source["name"];
+	        this.description = source["description"];
+	    }
+	}
+	export class NatsDiscovery {
+	    server: string;
+	    version: string;
+	    endpoints: NatsEndpoint[];
+	    streams: NatsStream[];
+	
+	    static createFrom(source: any = {}) {
+	        return new NatsDiscovery(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.server = source["server"];
+	        this.version = source["version"];
+	        this.endpoints = this.convertValues(source["endpoints"], NatsEndpoint);
+	        this.streams = this.convertValues(source["streams"], NatsStream);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	
 	
 	export class NetworkSettings {

@@ -7,7 +7,7 @@ import type {
   JWTBearerPreview, OAuth2TokenResponse, SaveRequestStoreResult, SocketIOEmitMessage, SocketIOEmitResult, UpdateCheckResult,
   UpdateInfo, WebSocketSendMessage, WebSocketSendResult, WorkspaceDiagnostic, WorkspaceOpenResult,
   RequestFileYAMLResult, WorkspaceYAMLFileResult, HistoryResponseResult, MockServerConfig, MockServerStatus, MockRequestLog, MockRequestRef, MockRoute,
-  McpResponse, AiRequest, AiResponse, AgentMcpServer, AgentMcpServersState, AgentMcpTestResult, AgentWorkspaceNotes, AgentNotesSaveResult, AgentActivityEntry, AgentActivityFilter, AgentActivityList, GitPullRequestResult, AgentApproval, AgentChat, AgentChatSummary, AgentResult, AgentSendInput, AgentTurnResult, AiConnectionsState, AiConnectionInput, AiConnectionTestResult, AiLocalDiscovery, AiConnectState, LoadDataPreview, RequestFileInfo, LoadTest, LoadTestRequest, K6ExportResult, K6Info, LoadRunResult, LoadRunState, RunnerSecretCheck, RunnerSecretCheckResult,
+  McpResponse, AiRequest, AiResponse, AgentMcpServer, AgentMcpServersState, AgentMcpTestResult, AgentWorkspaceNotes, AgentNotesSaveResult, AgentActivityEntry, AgentActivityFilter, AgentActivityList, GitPullRequestResult, AgentApproval, AgentChat, AgentChatSummary, AgentResult, AgentSendInput, AgentTurnResult, AiConnectionsState, AiConnectionInput, AiConnectionTestResult, AiLocalDiscovery, AiConnectState, LoadDataPreview, RequestFileInfo, LoadTest, LoadTestRequest, K6ExportResult, K6Info, LoadRunResult, LoadRunState, RunnerSecretCheck, RunnerSecretCheckResult, NatsDiscovery, NatsContext, NatsContextSettings,
 } from './wire';
 import {
   EMPTY_GIT_BRANCH_LIST, EMPTY_GIT_CONFLICT_FILE, EMPTY_GIT_LOG,
@@ -71,6 +71,22 @@ export async function openLogFolder(): Promise<string> {
   const app = window.go?.api?.App;
   if (!app?.OpenLogFolder) return 'The log folder is only available in the desktop app.';
   return app.OpenLogFolder();
+}
+
+export async function inspectNats(req: HttpRequest): Promise<NatsDiscovery> {
+  const app = window.go?.api?.App;
+  if (!app?.InspectNats) throw new Error('NATS connections require the desktop app');
+  return app.InspectNats(req);
+}
+
+export async function listNatsContexts(): Promise<NatsContext[]> {
+  return (await window.go?.api?.App?.ListNatsContexts?.()) ?? [];
+}
+
+export async function readNatsContext(name: string): Promise<NatsContextSettings> {
+  const app = window.go?.api?.App;
+  if (!app?.ReadNatsContext) throw new Error('nats CLI contexts require the desktop app');
+  return app.ReadNatsContext(name);
 }
 
 export async function sendHttpRequest(req: HttpRequest): Promise<HttpResponse> {

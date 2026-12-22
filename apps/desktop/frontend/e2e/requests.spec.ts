@@ -1,4 +1,4 @@
-import { addRequestFromFolder, chooseRequestSection, chooseRequestType, collectionRow, fillCodeEditor, fillPrompt, folderRow } from './support/actions';
+import { addRequestFromFolder, chooseRequestSection, chooseRequestType, chooseResponseAction, collectionRow, fillCodeEditor, fillPrompt, folderRow } from './support/actions';
 import { reviewShot } from './support/reviewShot';
 
 import { installKurloBridge } from './support/bridge';
@@ -414,7 +414,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await fillCodeEditor(page, 'request-body-editor', '{\n  "customerId": "cus_1",\n  "currency": "EUR"\n}');
     await page.getByRole('button', { name: /^Send( |$)/ }).first().click();
     await expect(page.locator('.response-status-bar')).toContainText(/\d{3}/);
-    await page.getByRole('button', { name: 'Save as example', exact: true }).click();
+    await chooseResponseAction(page, 'Save as example');
     await expect(page.locator('.examples-row')).toHaveCount(1);
 
     await chooseRequestSection(page, 'Body');
@@ -542,7 +542,7 @@ test.describe('Send races', () => {
     await expect(badge).not.toHaveClass(/status-arrived/);
   });
 
-  test('a narrow response pane shrinks the status to its code and then to the dot instead of cutting it', async ({ page }) => {
+  test('a narrow response pane shrinks the status to its code instead of cutting it', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 800 });
     await installKurloBridge(page);
     await page.addInitScript(() => localStorage.setItem('kurlo.responseLayout.v1', 'right'));
@@ -569,12 +569,12 @@ test.describe('Send races', () => {
     await divider.focus();
     for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
     const narrow = await state();
-    expect(narrow).toEqual({ code: false, text: false, fits: true, centred: true });
+    expect(narrow).toEqual({ code: true, text: false, fits: true, centred: true });
     const format = page.locator('.response-status-bar .response-format-select');
     const [select, toolbar] = await Promise.all([format, page.locator('.response-status-bar .status-right')].map(target => target.evaluate(node => node.getBoundingClientRect().toJSON())));
     expect(select.left).toBeGreaterThanOrEqual(toolbar.left - 0.5);
     await expect(format.locator('.app-select-chevron')).toBeInViewport({ ratio: 0.99 });
-    await expect(page.locator('.response-status-bar').getByRole('button', { name: 'Save to file' })).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator('.response-status-bar').getByRole('button', { name: 'More response actions' })).toBeInViewport({ ratio: 0.99 });
     await page.locator('.response-status-bar').screenshot({ path: test.info().outputPath('narrow-status.png') });
 
     await page.setViewportSize({ width: 1800, height: 800 });

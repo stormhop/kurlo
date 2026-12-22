@@ -497,9 +497,6 @@
 .method-menu button.method-sse {
   color: var(--s2xx);
 }
-.method-menu button.method-sse.active .method-check {
-  color: var(--s2xx);
-}
 
 .btn-sse-connect  { min-width: 5.625rem; }
 

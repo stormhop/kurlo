@@ -109,6 +109,7 @@ type RequestCrudHost = {
   aiPanelStates?: Map<string, unknown>;
   grpcPanelStates?: Map<string, unknown>;
   kafkaPanelStates?: Map<string, unknown>;
+  natsPanelStates?: Map<string, unknown>;
   mcpPanelStates?: Map<string, unknown>;
   streamPanelStates?: Map<string, unknown>;
   requestTabScrollTops?: Map<string, number>;
@@ -278,12 +279,13 @@ export const requestCrudFeature = {
   },
 
   isRequestType(this: RequestCrudHost, value: unknown): value is RequestType {
-    return value === 'kafka' || value === 'mqtt' || value === 'http' || value === 'graphql' || value === 'ws' || value === 'socketio' || value === 'grpc' || value === 'mcp' || value === 'ai';
+    return value === 'kafka' || value === 'mqtt' || value === 'nats' || value === 'http' || value === 'graphql' || value === 'ws' || value === 'socketio' || value === 'grpc' || value === 'mcp' || value === 'ai';
   },
 
   normalizeRequestTypeValue(this: RequestCrudHost, value: unknown, url = ''): RequestType {
     if (value === 'kafka') return 'kafka';
     if (value === 'mqtt') return 'mqtt';
+    if (value === 'nats') return 'nats';
     if (value === 'mcp') return 'mcp';
     if (value === 'ai') return 'ai';
     if (value === 'grpc') return 'grpc';
@@ -316,6 +318,7 @@ export const requestCrudFeature = {
   requestTypeLabel(this: RequestCrudHost, type: RequestType = this.requestType) {
     if (type === 'kafka') return 'Kafka';
     if (type === 'mqtt') return 'MQTT';
+    if (type === 'nats') return 'NATS';
     if (this.normalizeRequestTypeValue(type) === 'grpc') return 'gRPC';
     if (this.normalizeRequestTypeValue(type) === 'socketio') return 'Socket.IO';
     if (this.normalizeRequestTypeValue(type) === 'graphql') return 'GraphQL';
@@ -430,6 +433,16 @@ export const requestCrudFeature = {
       this.rawBodyType = 'text';
       if (wasGraphQL) this.bodyContent = '';
       if (!['none', 'inherit', 'basic', 'bearer', 'oauth2', 'aws'].includes(this.authType)) this.authType = 'none';
+    } else if (this.requestType === 'nats') {
+      if (this.method === 'SSE') void this.sseDisconnect();
+      if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
+      if (previousType === 'socketio') void this.socketIODisconnect();
+      this.method = 'GET';
+      this.requestTab = 'body';
+      this.bodyType = 'text';
+      this.rawBodyType = 'text';
+      if (wasGraphQL) this.bodyContent = '';
+      if (!['none', 'inherit', 'basic', 'bearer', 'nkey', 'natscreds'].includes(this.authType)) this.authType = 'none';
     } else if (this.requestType === 'grpc') {
       if (this.method === 'SSE') void this.sseDisconnect();
       if (previousType === 'ws' || previousType === 'graphql') void this.webSocketDisconnect();
@@ -1070,6 +1083,7 @@ export const requestCrudFeature = {
     if (this.aiPanelStates) for (const id of gone) this.aiPanelStates.delete(id);
     if (this.grpcPanelStates) for (const id of gone) this.grpcPanelStates.delete(id);
     if (this.kafkaPanelStates) for (const id of gone) this.kafkaPanelStates.delete(id);
+    if (this.natsPanelStates) for (const id of gone) this.natsPanelStates.delete(id);
     if (this.mcpPanelStates) for (const id of gone) this.mcpPanelStates.delete(id);
     if (this.streamPanelStates) for (const id of gone) this.streamPanelStates.delete(id);
     if (this.requestTabScrollTops) {

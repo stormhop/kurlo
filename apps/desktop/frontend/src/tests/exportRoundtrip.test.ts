@@ -7,6 +7,7 @@ import { DEFAULT_REQUEST_SETTINGS, mkRow } from '../lib/constants';
 import type { AuthType, BodyType, SavedRequest } from '../lib/types/models';
 import { emptyAuthState } from '../lib/utils';
 import { kafkaConfig } from '../lib/kafka';
+import { natsConfig } from '../lib/nats';
 import { mqttConfig } from '../lib/mqtt';
 
 function row(key: string, value: string, enabled = true) {
@@ -156,6 +157,26 @@ describe('Kafka requests survive export and import', () => {
   it('through Insomnia', () => {
     const exported = JSON.parse(JSON.stringify(buildInsomniaExport('API', '', original, strip, true)));
     check(insomniaRequestsFromResources(exported, 'collection-2', 'API'));
+  });
+});
+
+describe('NATS requests survive export and import', () => {
+  const nats = { ...natsConfig(), mode: 'subscribe', source: 'stream', stream: 'ORDERS', subjects: ['orders.*'], startFrom: 'sequence', startValue: '12', stopAfter: 'end', stopValue: '', onMessage: 'pm.expect(pm.message.value).to.exist', savedMessages: [{ id: 'n1', name: 'Paid', subject: 'orders.paid', value: '{"id":1}', format: 'json' }] };
+  const original = [richRequest('n', { requestType: 'nats', url: 'tls://nats.local:4222', bodyType: 'text', bodyContent: '{"id":1}', params: [], nats })];
+  const check = (imported: SavedRequest[]) => {
+    expect(imported).toHaveLength(1);
+    expect(imported[0].requestType).toBe('nats');
+    expect(imported[0].url).toBe('tls://nats.local:4222');
+    expect(imported[0].bodyContent).toBe('{"id":1}');
+    expect(imported[0].nats).toEqual(nats);
+  };
+
+  it('through Postman', () => {
+    check(postmanCollectionBundle(JSON.parse(JSON.stringify(buildPostmanCollection('API', '', original, strip, true))), 'collection-2', 'API').requests);
+  });
+
+  it('through Insomnia', () => {
+    check(insomniaRequestsFromResources(JSON.parse(JSON.stringify(buildInsomniaExport('API', '', original, strip, true))), 'collection-2', 'API'));
   });
 });
 

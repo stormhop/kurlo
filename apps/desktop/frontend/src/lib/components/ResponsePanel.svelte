@@ -17,6 +17,9 @@
   import { responseMediaType, responsePreviewFor } from '../responsePreview';
   import type { ResponseDiff } from '../responseDiff';
   import Select from './Select.svelte';
+  import CheckIcon from './CheckIcon.svelte';
+  import MenuIcon from './MenuIcon.svelte';
+  import OverflowMenu from './OverflowMenu.svelte';
   import { RESPONSE_FORMAT_CHOICES, RESPONSE_FORMAT_LABELS, isResponseFormatChoice } from '../responseFormat';
   import { foldAllRegions, responseFoldRegions } from '../responseFolding';
   import { httpStatusInfo } from '../httpStatus';
@@ -158,6 +161,7 @@
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
   });
+  let failedSendError = $derived(requestError || (response && !response.statusCode ? response.error : ''));
   let canFilter = $derived(Boolean(response?.body && !response.bodyIsBinary && !response.error && vm.isJsonResponse(response)));
   let filterResult = $derived(vm.responseFilterResult);
   let filterStatus = $derived.by(() => {
@@ -169,7 +173,7 @@
   let responsePreview = $derived(responsePreviewFor(response));
   let showFormatSelect = $derived(Boolean(responseTab === 'body' && response?.body && !response.bodyIsBinary && !response.error && !responseBodyIsPaged));
   let resolvedFormat = $derived(vm.responseFormat);
-  let statusInfo = $derived(response ? httpStatusInfo(response.statusCode) : null);
+  let statusInfo = $derived(response && vm.requestType !== 'nats' ? httpStatusInfo(response.statusCode) : null);
   let statusClassLabel = $derived(response ? `${Math.floor(response.statusCode / 100)}xx` : '');
   let contentEncoding = $derived(response?.headers?.find(header => header.key.toLowerCase() === 'content-encoding')?.value ?? '');
   let sizeRows = $derived.by(() => {
@@ -374,7 +378,7 @@
     <div class="secret-failure-host">
       <LinkedSecretFailurePanel failures={response.linkedSecretFailures} onRetry={() => vm.runActiveRequest()} />
     </div>
-  {:else if requestError}
+  {:else if failedSendError}
     <div class="response-placeholder error" class:has-script-output={hasScriptOutput} role="textbox" aria-readonly="true" tabindex="0">
       <div class="request-error-shell">
         <div class="request-error-title">Could not send request</div>
@@ -383,7 +387,7 @@
             <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
             <path d="M10 7v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
-          <span>{requestError}</span>
+          <span>{failedSendError}</span>
         </div>
         {#if hasScriptOutput}
           <div class="request-error-scripts" aria-label="Script output">
@@ -436,20 +440,6 @@
               onChange={value => { if (isResponseFormatChoice(value)) { responseSearchIndex = 0; vm.setResponseFormat(value); } }}
             />
           {/if}
-          {#if showFormatSelect && !responseBodyVirtualized}
-            <button class="btn btn-icon" aria-label="Wrap lines" aria-pressed={wrapLines} onclick={toggleWrapLines} type="button">
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M1.5 3h10M1.5 6.5h8a2 2 0 010 4H7M1.5 10h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 9l-1.2 1.5L8 12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-          {/if}
-          {#if showFormatSelect && canFold}
-            <button class="btn btn-icon" aria-label={anyFolded ? 'Unfold all' : 'Fold all'} onclick={toggleFoldAll} type="button">
-              {#if anyFolded}
-                <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M4 4.5l2.5-2.5L9 4.5M4 8.5l2.5 2.5L9 8.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              {:else}
-                <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M4 2l2.5 2.5L9 2M4 11l2.5-2.5L9 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              {/if}
-            </button>
-          {/if}
           <button class="btn btn-icon" aria-label="Search response" aria-pressed={responseSearchOpen} onclick={toggleResponseSearch} type="button">
             <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none">
               <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
@@ -470,25 +460,30 @@
               <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><rect x="3" y="1" width="8" height="9" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M1 3.5v7a1.2 1.2 0 001.2 1.2H8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
             {/if}
           </button>
-          {#if saveResponseAsExample}
-            <button
-              class="btn btn-icon"
-              aria-label="Save as example"
-              onclick={saveResponseAsExample}
-              type="button"
-            >
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-                <path d="M3.5 1.5h6a1 1 0 011 1v9l-4-2.2-4 2.2v-9a1 1 0 011-1z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
-              </svg>
-            </button>
-          {/if}
-          <button class="btn btn-icon" class:feedback-ok={savedResponse} aria-label={savedResponse ? 'Saved response' : 'Save to file'} onclick={saveResponseFile} type="button">
-            {#if savedResponse}
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M2 6.5l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            {:else}
-              <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none"><path d="M6.5 2v7M4 7l2.5 2.5L9 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 11h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-            {/if}
-          </button>
+          <OverflowMenu label={savedResponse ? 'Saved response' : 'More response actions'} done={savedResponse} resetKey={vm.activeRequestId}>
+            {#snippet trigger()}
+              {#if savedResponse}
+                <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none" aria-hidden="true"><path d="M2 6.5l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              {:else}
+                <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="13" cy="8" r="1.25"/></svg>
+              {/if}
+            {/snippet}
+            {#snippet children(close)}
+              {#if saveResponseAsExample}
+                <button class="menu-item" type="button" role="menuitem" onclick={() => { close(); saveResponseAsExample?.(); }}><MenuIcon name="example" />Save as example</button>
+              {/if}
+              <button class="menu-item" type="button" role="menuitem" onclick={() => { close(); saveResponseFile(); }}><MenuIcon name="import" />Save to file</button>
+              {#if showFormatSelect && (canFold || !responseBodyVirtualized)}
+                <div class="menu-separator" role="separator"></div>
+                {#if canFold}
+                  <button class="menu-item" type="button" role="menuitem" onclick={() => { close(); toggleFoldAll(); }}><MenuIcon name={anyFolded ? 'unfold' : 'fold'} />{anyFolded ? 'Unfold all' : 'Fold all'}</button>
+                {/if}
+                {#if !responseBodyVirtualized}
+                  <button class="menu-item" type="button" role="menuitemcheckbox" aria-checked={wrapLines} onclick={() => { close(); toggleWrapLines(); }}><MenuIcon name="wrap" /><span class="response-menu-label">Wrap lines</span>{#if wrapLines}<CheckIcon />{/if}</button>
+                {/if}
+              {/if}
+            {/snippet}
+          </OverflowMenu>
         </div>
       </div>
       <div class="tab-bar response-mini-tabs" role="tablist" use:tabListKeyboard>

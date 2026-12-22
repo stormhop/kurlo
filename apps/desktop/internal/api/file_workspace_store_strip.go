@@ -83,6 +83,8 @@ var authActiveFields = map[string][]string{
 		"jwtAlgorithm", "jwtSecret", "jwtSecretBase64", "jwtPrivateKey", "jwtPayload",
 		"jwtHeaders", "jwtExpiresIn", "jwtAddTo", "jwtHeaderPrefix", "jwtQueryParam",
 	},
+	"nkey":      {"natsSeed"},
+	"natscreds": {"natsCredentials"},
 }
 
 var authTypesWithoutFields = map[string]bool{"inherit": true, "jwt": true}
@@ -196,6 +198,7 @@ var webSocketRequestSettingFieldSet = stringSet(webSocketRequestSettingFields)
 var socketIORequestSettingFieldSet = stringSet(socketIORequestSettingFields)
 var kafkaRequestSettingFieldSet = stringSet([]string{"timeoutMs", "enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "scriptTimeoutMs", "allowSendRequest", "schemaRegistryUrl", "schemaRegistryAuth", "schemaRegistryUser", "schemaRegistryPassword"})
 var schemaRegistrySettingFields = []string{"schemaRegistryUrl", "schemaRegistryAuth", "schemaRegistryUser", "schemaRegistryPassword"}
+var natsRequestSettingFieldSet = stringSet([]string{"timeoutMs", "enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "scriptTimeoutMs", "allowSendRequest", "proxyMode", "proxyUrl", "proxyBypass"})
 var mqttRequestSettingFieldSet = stringSet([]string{"enableSSLVerification", "clientCertPath", "clientKeyPath", "clientKeyPassword", "proxyMode", "proxyUrl", "proxyBypass"})
 
 var grpcRequestSettingFieldSet = stringSet(grpcRequestSettingFields)
@@ -269,7 +272,7 @@ func stripBodyFieldsForType(request map[string]any, requestType string) {
 		delete(request, "formRows")
 		return
 	}
-	if requestType == "ws" || requestType == "mqtt" {
+	if requestType == "ws" || requestType == "mqtt" || requestType == "nats" {
 		delete(request, "bodyFilePath")
 		delete(request, "bodyFileName")
 		delete(request, "formRows")
@@ -300,6 +303,9 @@ func stripRealtimeFieldsForType(request map[string]any, requestType string) {
 	}
 	if requestType != "mqtt" {
 		delete(request, "mqtt")
+	}
+	if requestType != "nats" {
+		delete(request, "nats")
 	}
 	if requestType != "socketio" {
 		delete(request, "sioEvents")
@@ -343,7 +349,7 @@ var aiRequestFields = []string{
 func stripMethodForType(request map[string]any, requestType string) {
 	method := stringValue(request, "method")
 	switch requestType {
-	case "ws", "socketio", "grpc", "mcp", "ai", "kafka", "mqtt":
+	case "ws", "socketio", "grpc", "mcp", "ai", "kafka", "mqtt", "nats":
 		delete(request, "method")
 	case "graphql":
 		if method == "POST" {
@@ -454,6 +460,8 @@ func requestSettingFieldsForType(requestType string) map[string]bool {
 	switch requestType {
 	case "kafka":
 		return kafkaRequestSettingFieldSet
+	case "nats":
+		return natsRequestSettingFieldSet
 	case "mqtt":
 		return mqttRequestSettingFieldSet
 	case "", "http", "graphql", "mcp", "ai":

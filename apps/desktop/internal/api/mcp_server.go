@@ -1079,6 +1079,9 @@ func (s *mcpServer) toolGetRequest(_ context.Context, arguments json.RawMessage)
 	if script := req.TestScriptJs; strings.TrimSpace(script) != "" {
 		detail["testScript"] = script
 	}
+	if req.Nats != nil && mcpRequestType(req) == "nats" {
+		detail["nats"] = req.Nats
+	}
 	if len(req.Assertions) > 0 {
 		detail["assertions"] = req.Assertions
 	}

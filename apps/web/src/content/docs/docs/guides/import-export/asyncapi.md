@@ -1,13 +1,13 @@
 ---
-title: "Import AsyncAPI for Kafka and MQTT"
-description: Build Kafka producers and consumers, or an MQTT session with subscriptions and saved messages, from an AsyncAPI 2.x or 3.x document.
+title: "Import AsyncAPI for Kafka, MQTT and NATS"
+description: Build Kafka and NATS requests, or an MQTT session with subscriptions and saved messages, from an AsyncAPI 2.x or 3.x document.
 ---
 
-An AsyncAPI document describes the topics and messages of an event-driven API. Import it to get ready-made Kafka producers and consumers, or an MQTT session, with example messages filled in.
+An AsyncAPI document describes the topics and messages of an event-driven API. Import it to get ready-made Kafka producers and consumers, NATS requests, or an MQTT session, with example messages filled in.
 
-Select **AsyncAPI** in **Import collection**, click **Import**, and choose a JSON or YAML AsyncAPI 2.x or 3.x document. You can also drop the file onto the window. Kurlo builds a collection named after `info.title` with [Kafka requests](/docs/guides/request-types/kafka/) for Kafka servers and an [MQTT request](/docs/guides/request-types/mqtt/) for MQTT servers.
+Select **AsyncAPI** in **Import collection**, click **Import**, and choose a JSON or YAML AsyncAPI 2.x or 3.x document. You can also drop the file onto the window. Kurlo builds a collection named after `info.title` with [Kafka requests](/docs/guides/request-types/kafka/) for Kafka servers, an [MQTT request](/docs/guides/request-types/mqtt/) for MQTT servers and [NATS requests](/docs/guides/request-types/nats/) for NATS servers.
 
-Servers with the `kafka` or `kafka-secure` protocol make Kafka requests; `mqtt`, `mqtt5`, `secure-mqtt`, `ws` and `wss` make MQTT. When a document has both, each channel goes to the protocol of the servers it lists, or to both when it lists none. A document without servers uses MQTT when its bindings are MQTT only, and Kafka otherwise.
+Servers with the `kafka` or `kafka-secure` protocol make Kafka requests; `mqtt`, `mqtt5`, `secure-mqtt`, `ws` and `wss` make MQTT; `nats` makes NATS. When a document has several, each channel goes to the protocols of the servers it lists, or to all of them when it lists none. A document without servers follows its MQTT or NATS bindings, and uses Kafka otherwise.
 
 ![Kafka collection imported from AsyncAPI, with a producer filled with the example message](../../../../../assets/screenshots/import-asyncapi.png)
 
@@ -64,3 +64,11 @@ One MQTT connection both subscribes and publishes, so the MQTT part of a documen
 - **Docs** lists every publish topic and subscription with its description.
 
 The request is named after the document, or **MQTT session** when the document also has Kafka requests.
+
+## NATS requests
+
+Each operation becomes a request that connects to `{{natsServer}}`, a collection variable with the server address:
+
+- An operation the service receives becomes **Publish**, or **Request** when it declares a `reply` in AsyncAPI 3. It has the example message and headers, and parameters in the subject become `{{variables}}`.
+- An operation the service sends becomes **Subscribe**, with `*` in place of each parameter. A queue group from the NATS binding is listed in **Docs** but not used, so watching does not take messages from the service.
+- X.509 security uses `tls://`, and a `userPassword` scheme sends `{{natsUsername}}` and `{{natsPassword}}`.

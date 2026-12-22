@@ -21,4 +21,4 @@ You can also diff against a **saved example** instead of the previous response. 
 
 ## Saving a response as an example
 
-**Save as example** keeps the response — status, headers and body — next to the request that produced it, as a file in your workspace rather than something only you can see. Secrets are redacted on capture. Examples are what the [mock server](/docs/guides/mock-server/) replays. See [Response examples](/docs/guides/examples/).
+**Save as example** in the response's **•••** menu keeps the response — status, headers and body — next to the request that produced it, as a file in your workspace rather than something only you can see. Secrets are redacted on capture. Examples are what the [mock server](/docs/guides/mock-server/) replays. See [Response examples](/docs/guides/examples/).

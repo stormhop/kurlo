@@ -62,11 +62,11 @@ describe('stdio MCP request shape', () => {
 
 describe('stdio MCP tabs', () => {
   it('trades Headers and Authorization for Environment', () => {
-    const stdio = requestTabIds({ requestType: 'mcp', method: 'POST', kafkaConsume: false, mcpStdio: true });
+    const stdio = requestTabIds({ requestType: 'mcp', method: 'POST', consuming: false, mcpStdio: true });
     expect(stdio).toContain('environment');
     expect(stdio).not.toContain('headers');
     expect(stdio).not.toContain('auth');
-    const http = requestTabIds({ requestType: 'mcp', method: 'POST', kafkaConsume: false });
+    const http = requestTabIds({ requestType: 'mcp', method: 'POST', consuming: false });
     expect(http).toContain('headers');
     expect(http).not.toContain('environment');
   });

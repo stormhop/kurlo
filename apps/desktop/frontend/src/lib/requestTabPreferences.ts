@@ -2,10 +2,10 @@ import type { RequestTab, RequestType, SavedRequest } from './types/models';
 import type { RequestSection } from './stores/requestFiles.svelte';
 import { requestTabIds } from './requestEditorTabs';
 
-const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'kafka', 'mqtt', 'grpc', 'mcp', 'ai'];
+const REQUEST_TYPES: RequestType[] = ['http', 'graphql', 'ws', 'socketio', 'kafka', 'mqtt', 'nats', 'grpc', 'mcp', 'ai'];
 
 function formTabs(protocol: RequestType, method = 'GET', mcpStdio = false): RequestTab[] {
-  return requestTabIds({ requestType: protocol, method, kafkaConsume: false, mcpStdio }).filter((tab): tab is RequestTab => tab !== 'file');
+  return requestTabIds({ requestType: protocol, method, consuming: false, mcpStdio }).filter((tab): tab is RequestTab => tab !== 'file');
 }
 
 const sections = new Set<string>(['file', ...REQUEST_TYPES.flatMap(type => formTabs(type)), ...formTabs('mcp', 'POST', true)]);

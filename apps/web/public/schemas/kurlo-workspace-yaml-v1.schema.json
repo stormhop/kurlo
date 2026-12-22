@@ -100,7 +100,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["inherit", "none", "bearer", "basic", "apikey", "jwt", "oauth1", "oauth2", "aws", "digest", "ntlm"]
+          "enum": ["inherit", "none", "bearer", "basic", "apikey", "jwt", "oauth1", "oauth2", "aws", "digest", "ntlm", "nkey", "natscreds"]
         },
         "bearerToken": { "type": "string" },
         "basicUser": { "type": "string" },
@@ -151,6 +151,8 @@
         "jwtSecret": { "type": "string" },
         "jwtSecretBase64": { "type": "boolean" },
         "jwtPrivateKey": { "type": "string" },
+        "natsSeed": { "type": "string", "description": "NKey user seed for NATS." },
+        "natsCredentials": { "type": "string", "description": "Path to a NATS .creds file, or a variable with its contents." },
         "jwtPayload": { "type": "string" },
         "jwtHeaders": { "type": "string" },
         "jwtExpiresIn": { "type": "string" },
@@ -461,7 +463,7 @@
         "name": { "type": "string" },
         "filesystemName": { "$ref": "#/definitions/filesystemName" },
         "nameAuto": { "type": "boolean" },
-        "requestType": { "type": "string", "enum": ["http", "graphql", "ws", "socketio", "grpc", "kafka", "mqtt", "mcp", "ai"] },
+        "requestType": { "type": "string", "enum": ["http", "graphql", "ws", "socketio", "grpc", "kafka", "mqtt", "nats", "mcp", "ai"] },
         "isDraft": { "type": "boolean" },
         "isPinned": { "type": "boolean" },
         "collectionId": { "$ref": "#/definitions/id" },
@@ -627,6 +629,37 @@
               "delayInterval": { "type": "string" },
               "properties": { "$ref": "#/definitions/mqttPublishProperties" }
             } }
+          }
+        },
+        "nats": {
+          "type": "object",
+          "properties": {
+            "mode": { "type": "string", "enum": ["request", "publish", "subscribe"] },
+            "subject": { "type": "string", "description": "Subject a request or message is sent to." },
+            "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "protobuf"] },
+            "schemaPath": { "type": "string", "description": "A .proto file that encodes a protobuf message, or decodes the messages a subscription receives." },
+            "schemaMessage": { "type": "string", "description": "Message type in schemaPath. Needed when the file has several." },
+            "replyMessage": { "type": "string", "description": "Message type that decodes replies to a protobuf request. Empty leaves them as they are." },
+            "replies": { "type": "string", "enum": ["first", "all"], "description": "Take the first reply, or collect all of them for replyWaitMs." },
+            "replyWaitMs": { "type": "string" },
+            "jetstream": { "type": "boolean", "description": "Wait until a JetStream stream confirms the published message." },
+            "messageId": { "type": "string", "description": "Sent as Nats-Msg-Id so JetStream can drop duplicates." },
+            "source": { "type": "string", "enum": ["live", "stream"] },
+            "subjects": { "type": "array", "description": "Subjects to listen to, or filters for a stream. * matches one part and > the rest.", "items": { "type": "string" } },
+            "queueGroup": { "type": "string" },
+            "stream": { "type": "string" },
+            "startFrom": { "type": "string", "enum": ["all", "new", "last", "lastPerSubject", "sequence", "time"] },
+            "startValue": { "type": "string" },
+            "stopAfter": { "type": "string", "enum": ["records", "duration", "idle", "end"] },
+            "stopValue": { "type": "string" },
+            "inboxPrefix": { "type": "string" },
+            "handshakeFirst": { "type": "boolean" },
+            "onMessage": { "type": "string", "description": "JavaScript that runs for each received message." },
+            "savedMessages": { "type": "array", "description": "NATS messages saved with the request.", "items": { "type": "object", "required": ["name"], "properties": {
+              "id": { "type": "string" }, "name": { "type": "string" }, "subject": { "type": "string" }, "value": { "type": "string" },
+              "format": { "type": "string", "enum": ["json", "text", "hex", "base64", "protobuf"] },
+              "schemaPath": { "type": "string" }, "schemaMessage": { "type": "string" }, "replyMessage": { "type": "string" }
+            } } }
           }
         },
         "mcpMethod": { "type": "string" },

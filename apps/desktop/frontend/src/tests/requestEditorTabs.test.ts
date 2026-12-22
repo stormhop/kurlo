@@ -20,7 +20,7 @@ const base: RequestTabsInput = {
   toolCount: 0,
   grpcMethodSelected: false,
   willEnabled: false,
-  kafkaConsume: false,
+  consuming: false,
 };
 
 function labels(input: Partial<RequestTabsInput>) {
@@ -50,7 +50,7 @@ describe('request editor tabs', () => {
   });
 
   it('turns the Kafka payload into Topics without Headers for a consumer', () => {
-    expect(labels({ requestType: 'kafka', kafkaConsume: true })).toEqual(['Docs', 'Topics', 'Auth', 'Vars', 'Scripts', 'File', 'Settings']);
+    expect(labels({ requestType: 'kafka', consuming: true })).toEqual(['Docs', 'Topics', 'Auth', 'Vars', 'Scripts', 'File', 'Settings']);
   });
 
   it('marks a filled payload with its format, or On when it has none', () => {
@@ -60,7 +60,7 @@ describe('request editor tabs', () => {
     expect(payload({ requestType: 'kafka', payloadFormat: 'Text' })).toMatchObject({ badge: 'Text', badgeKind: 'on' });
     expect(payload({ requestType: 'mcp' })).toMatchObject({ badge: 'On', badgeKind: 'on' });
     expect(payload({ requestType: 'graphql' })).toMatchObject({ badge: 'On', badgeKind: 'on' });
-    expect(payload({ requestType: 'kafka', kafkaConsume: true })?.badge).toBeUndefined();
+    expect(payload({ requestType: 'kafka', consuming: true })?.badge).toBeUndefined();
     expect(buildRequestTabs(base).find(tab => tab.id === 'body')?.badge).toBeUndefined();
   });
 

@@ -1,5 +1,6 @@
 import type { PostmanReport, PostmanTarget } from '../postmanReport';
 import { kafkaConfig } from '../kafka';
+import { natsConfig } from '../nats';
 import { mqttConfig } from '../mqtt';
 import {
   loadRequestStore, loadWorkspace, loadWorkspaceDiagnostics, storedHistoryResponseIds,
@@ -16,7 +17,7 @@ import type { CookieJarEntry, CookieSyncStatus, GitBranchListResult, GitConflict
 import { EMPTY_COOKIE_SYNC_STATUS, EMPTY_MOCK_SERVER_STATUS } from '../wire';
 import { DEFAULT_MOCK_PORT } from '../mockRoutes';
 import type { AssertionRow } from '../assertions';
-import type { AiPanelViewState, GrpcPanelViewState, HttpResponseViewState, KafkaPanelViewState, McpPanelViewState, StreamPanelViewState } from '../requestViewState';
+import type { AiPanelViewState, GrpcPanelViewState, HttpResponseViewState, KafkaPanelViewState, McpPanelViewState, NatsPanelViewState, StreamPanelViewState } from '../requestViewState';
 import type { SSEEventEntry, SSESession, WebSocketMessageEntry, WebSocketSession, SocketIOMessageEntry, SocketIOSession, SocketIOClientVersion } from '../types/models';
 import { initialThemeState, type AppTheme, type ResolvedAppTheme } from '../theme';
 import {
@@ -1312,6 +1313,8 @@ class AppVM {
   awsSessionToken = $state('');
   awsRegion = $state('us-east-1');
   awsService = $state('execute-api');
+  natsSeed = $state('');
+  natsCredentials = $state('');
   oauth1 = $state<OAuth1Fields>(oauth1FieldsFromAuth({}));
   jwt = $state<JwtFields>(jwtFieldsFromAuth({}));
 
@@ -1361,6 +1364,7 @@ class AppVM {
   aiPanelStates = new Map<string, AiPanelViewState>();
   grpcPanelStates = new Map<string, GrpcPanelViewState>();
   kafkaPanelStates = new Map<string, KafkaPanelViewState>();
+  natsPanelStates = new Map<string, NatsPanelViewState>();
   mcpPanelStates = new Map<string, McpPanelViewState>();
   streamPanelStates = new Map<string, StreamPanelViewState>();
   requestTabScrollTops = new Map<string, number>();
@@ -1427,6 +1431,7 @@ class AppVM {
   sioSelectedArgId = $state('1');
   sioAck = $state(false);
   kafka = $state(kafkaConfig());
+  nats = $state(natsConfig());
   mqtt = $state(mqttConfig());
   grpcMethod = $state('');
   mcpMethod = $state('tools/list');
