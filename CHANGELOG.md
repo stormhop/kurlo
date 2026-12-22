@@ -33,6 +33,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Expected errors in the Collection Runner.** A request that gets a 4xx or 5xx status passes when it has tests or assertions and all of them pass, as in `kurlo run`. Without tests, such a status still fails the request.
 - **Small windows and large zoom.** **Tools** of an AI request no longer draws a line through its text, and **Save to file** of a binary response can be scrolled to. **Browser sync**, the variable matrix toolbar, API reference and the response format menu stay inside the window. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
 - **Script editor.** Code completion no longer adds hidden space below the window that the whole app could scroll into.
+- **Focus ring in the request bar.** Picking a protocol, a Kafka, NATS or RabbitMQ operation, an MQTT version or an MCP transport with the mouse no longer leaves the control and the whole bar outlined. Keyboard focus stays visible.
 
 ## [3.3.4] - 2026-12-20
 

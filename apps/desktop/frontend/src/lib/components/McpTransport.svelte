@@ -19,20 +19,4 @@
     padding-inline: var(--space-1);
     border-right: 0.0625rem solid var(--border-subtle);
   }
-
-  .mcp-transport :global(.app-select-trigger) {
-    border-color: transparent;
-    background: transparent;
-    font-size: var(--text-label);
-    font-weight: var(--weight-medium);
-  }
-
-  .mcp-transport :global(.app-select-trigger:hover:not(:disabled)) {
-    background: var(--hover);
-  }
-
-  .mcp-transport :global(.app-select-trigger:focus:not(:focus-visible):not(.open)) {
-    border-color: transparent;
-    box-shadow: none;
-  }
 </style>

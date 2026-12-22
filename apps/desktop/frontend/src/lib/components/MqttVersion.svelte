@@ -22,15 +22,4 @@
     padding-inline: var(--space-1);
     border-right: 0.0625rem solid var(--border-subtle);
   }
-
-  .mqtt-version :global(.app-select-trigger) {
-    border-color: transparent;
-    background: transparent;
-    font-size: var(--text-label);
-    font-weight: var(--weight-medium);
-  }
-
-  .mqtt-version :global(.app-select-trigger:hover:not(:disabled)) {
-    background: var(--hover);
-  }
 </style>

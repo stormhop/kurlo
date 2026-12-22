@@ -155,9 +155,21 @@
   background: var(--elevated);
   transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
 }
-.url-field:focus-within {
+.url-field:has(:focus-visible) {
   border-color: var(--accent-border-72);
   box-shadow: var(--focus-ring);
+}
+.url-field .field.app-select-trigger {
+  background: transparent;
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+}
+.url-field .field.app-select-trigger:not(:focus-visible):not(.open) {
+  border-color: transparent;
+  box-shadow: none;
+}
+.url-field .field.app-select-trigger:hover:not(:disabled) {
+  background: var(--hover);
 }
 .url-field > .variable-input-wrap {
   flex: 1 1 auto;

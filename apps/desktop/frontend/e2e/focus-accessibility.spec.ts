@@ -43,3 +43,41 @@ test('closes theme, protocol and send menus with Escape and keeps the opener foc
   }
   expect(await page.evaluate(() => window.__kurloE2E.sentRequests)).toHaveLength(0);
 });
+
+for (const { protocol, control, next } of [
+  { protocol: 'Kafka', control: 'Kafka operation', next: 'Consume' },
+  { protocol: 'NATS', control: 'NATS operation', next: 'Publish' },
+  { protocol: 'RabbitMQ', control: 'RabbitMQ operation', next: 'Consume' },
+  { protocol: 'MQTT', control: 'MQTT version', next: 'MQTT 3.1.1' },
+  { protocol: 'MCP', control: 'MCP transport', next: 'stdio' },
+]) {
+  test(`leaves no focus ring in the URL bar after picking ${control} with the mouse`, async ({ page }) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+    const field = page.locator('.url-field');
+    await expect(field).toBeVisible();
+    await page.mouse.move(0, 0);
+    const idleShadow = await field.evaluate(element => getComputedStyle(element).boxShadow);
+    await page.getByRole('button', { name: 'Method and protocol', exact: true }).click();
+    await page.getByRole('option', { name: protocol, exact: true }).click();
+    await page.mouse.move(0, 0);
+    await expect(field).toHaveCSS('box-shadow', idleShadow);
+    const trigger = field.getByRole('button', { name: new RegExp(`^${control}`) });
+    await field.locator('.url-input').click();
+    await trigger.click();
+    await page.getByRole('option', { name: next, exact: true }).click();
+    await page.mouse.move(0, 0);
+    await expect(trigger).toHaveAccessibleName(`${control}: ${next}`);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveCSS('box-shadow', 'none');
+    await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(field).toHaveCSS('box-shadow', idleShadow);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(trigger).toBeFocused();
+    await expect(field).not.toHaveCSS('box-shadow', idleShadow);
+    await field.locator('.url-input').click();
+    await expect(field).not.toHaveCSS('box-shadow', idleShadow);
+  });
+}

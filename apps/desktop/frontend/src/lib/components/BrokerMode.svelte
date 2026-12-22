@@ -23,15 +23,4 @@
     padding-inline: var(--space-1);
     border-right: 0.0625rem solid var(--border-subtle);
   }
-
-  .broker-mode :global(.app-select-trigger) {
-    border-color: transparent;
-    background: transparent;
-    font-size: var(--text-label);
-    font-weight: var(--weight-medium);
-  }
-
-  .broker-mode :global(.app-select-trigger:hover:not(:disabled)) {
-    background: var(--hover);
-  }
 </style>
