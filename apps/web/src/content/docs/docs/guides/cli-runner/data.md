@@ -25,6 +25,8 @@ Environment names are resolved in each collection's own workspace, so two worksp
 
 Secrets are the reason `--var` and `--env-file` exist: keep them out of the committed workspace and inject them from the CI environment. A value from `--var` or `--env-file` whose name contains `token`, `secret`, `password`, `passwd`, `apikey`, `privatekey`, `credential`, `sessionid`, `cookie`, `authorization`, `bearer` or `jwt` (ignoring case, `-`, `_` and `.`) is masked as `[secret]` in the terminal, the JSON and JUnit reports and script logs. Other values, such as `baseUrl`, are printed as they are.
 
+A password, token or key typed straight into **Auth** stays on the device where you entered it, so a run cannot read it. The request then fails before it is sent, and the error names the field. Use a `{{variable}}` in **Auth** and pass its value to the run.
+
 ```bash
 kurlo run . --env CI --var authToken="$API_TOKEN" --env-file .ci.env
 ```

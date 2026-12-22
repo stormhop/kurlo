@@ -431,13 +431,18 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	if len(httpReq.LinkedRequests) > 0 {
 		ctx = context.WithValue(ctx, savedRunPrepareKey{}, savedRunPrepare(func(child *model.HttpRequest) error {
 			resolved := resolveAuthTemplates(child.Auth, child.TemplateValues)
+			if err := checkRequestDeviceSecrets(*child, resolved); err != nil {
+				return err
+			}
 			if err := tokens.resolveOAuth2Token(&resolved); err != nil {
 				return err
 			}
 			if err := auth.PrepareJWTBearer(&resolved); err != nil {
 				return err
 			}
-			child.Auth.Token = resolved.Token
+			if issuesAuthToken(resolved) {
+				child.Auth.Token = resolved.Token
+			}
 			child.SecretEnvironmentValues = append(child.SecretEnvironmentValues, requestAuthSecrets(resolved)...)
 			return nil
 		}))
@@ -455,6 +460,11 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	if r := httpReq.SchemaRegistry; r != nil {
 		base.secrets = append(base.secrets, registrySecrets(&model.SchemaRegistry{User: resolveTemplateValue(r.User, values), Password: resolveTemplateValue(r.Password, values)})...)
 	}
+	if err := checkRequestDeviceSecrets(httpReq, resolvedAuth); err != nil {
+		base.Error = err.Error()
+		redactCLIResult(&base)
+		return base, model.HttpResponse{}
+	}
 	if err := tokens.resolveOAuth2Token(&resolvedAuth); err != nil {
 		base.Error = err.Error()
 		redactCLIResult(&base)
@@ -465,7 +475,9 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 		redactCLIResult(&base)
 		return base, model.HttpResponse{}
 	}
-	httpReq.Auth.Token = resolvedAuth.Token
+	if issuesAuthToken(resolvedAuth) {
+		httpReq.Auth.Token = resolvedAuth.Token
+	}
 	authSecrets := requestAuthSecrets(resolvedAuth)
 	base.secrets = append(base.secrets, authSecrets...)
 	httpReq.SecretEnvironmentValues = append(httpReq.SecretEnvironmentValues, authSecrets...)

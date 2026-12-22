@@ -62,6 +62,8 @@ All notable changes to Kurlo are documented here. This project follows
 - **Small display fixes.** A failed Kafka produce keeps its title after you switch to **Consume**, gRPC errors show the right time, the MQTT log lists connecting and subscribing in order, and the last button of the response toolbar shows its whole focus ring.
 - **Focus ring in the request bar.** Picking a protocol, a Kafka, NATS or RabbitMQ operation, an MQTT version or an MCP transport with the mouse no longer leaves the control and the whole bar outlined. Keyboard focus stays visible.
 - **Arrow keys in dropdown lists on macOS.** After you open a list with the mouse, the arrow keys move through its options and the current one is highlighted. They used to switch to another request in the sidebar.
+- **Secrets missing in `kurlo run`.** When a password, token or key in **Auth** was typed in the app and is not in the workspace, the request stops with an error that names the field. It used to send the internal `{{kurloSecret:…}}` placeholder to the server.
+- **Bearer token set by a pre-request script in `kurlo run`.** A script that changes the variable used as the bearer token now affects the same request, not only the next ones.
 
 ## [3.3.4] - 2026-12-20
 

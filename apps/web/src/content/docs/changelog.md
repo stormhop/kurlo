@@ -70,6 +70,8 @@ shorter.
 - Code completion in scripts no longer adds hidden space below the window.
 - Picking a protocol, operation, MQTT version or MCP transport with the mouse no longer leaves the request bar outlined. Keyboard focus stays visible.
 - On macOS, the arrow keys move through a dropdown list opened with the mouse instead of switching to another request in the sidebar.
+- [`kurlo run`](/docs/guides/cli-runner/data/#variables) stops a request whose **Auth** secret is not in the workspace and names the field, instead of sending an internal placeholder to the server.
+- In `kurlo run`, a pre-request script that changes the bearer token variable affects the same request.
 
 ## 3.3.4
 

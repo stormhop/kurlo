@@ -48,7 +48,20 @@ func (c *oauth2TokenCache) resolveOAuth2Token(cfg *model.AuthConfig) error {
 	}
 	c.mu.Unlock()
 
+	if storedOnDevice(cfg.Token) {
+		cfg.Token = ""
+	}
+	if err := checkDeviceSecrets(*cfg); err != nil {
+		if cfg.Token != "" {
+			return nil
+		}
+		return err
+	}
+
 	fetch := *cfg
+	if storedOnDevice(fetch.OAuth2RefreshToken) {
+		fetch.OAuth2RefreshToken = ""
+	}
 	if cached.refreshToken != "" {
 		fetch.OAuth2RefreshToken = cached.refreshToken
 	}
