@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- [Insomnia v5 import](/docs/getting-started/migrating/insomnia/): bring over the YAML files current Insomnia versions export, with folders, inherited auth and scripts, and environments.
 - [Ask for a value on send](/docs/guides/environments/ask-on-send/): write `{{?One-time code}}` in a request and Kurlo asks for it when you press **Send**, or once per collection run.
 - [Run a saved request from a script](/docs/reference/scripting-api/context/#pmexecutionrunrequestnameorid-options) with `pm.execution.runRequest("Auth/Login")` in the app, the Collection Runner, `kurlo run` and the MCP server.
 - [Compress request bodies](/docs/guides/request-settings/http-transport/#compress-the-request-body) with gzip, and [connect a host to another address](/docs/guides/request-settings/http-transport/#connect-to-another-address) without changing DNS. Pasted cURL commands keep `--resolve` and `--connect-to`.

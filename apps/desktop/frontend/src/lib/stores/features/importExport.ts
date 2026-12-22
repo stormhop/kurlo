@@ -2,7 +2,7 @@ import type { CollectionTextFilesResult } from '../../wire';
 import { environmentChain } from '../../environmentInheritance';
 import { requestExamplesPending } from '../../examples';
 import { exportCollectionDocs, chooseImportFile, hasNativeImportDialog, inspectRequestFile, openDirectoryDialog, readCollectionTextFiles, readImportFile, sendHttpRequest, writeCollectionTextFiles, writeNewCollectionTextFiles } from '../../backend';
-import { detectImportSource, isBrunoFolder, isPostmanV3Document, isPostmanV3Folder, type ImportSource } from '../../importSource';
+import { parseDocument, detectImportSource, isBrunoFolder, isPostmanV3Document, isPostmanV3Folder, type ImportSource } from '../../importSource';
 import { emptyAuthConfig, emptyHttpRequest } from '../../wire';
 import type { BodyType, Collection, CollectionDefaults, Environment, FolderDefaults, KVRow, RequestHistoryEntry, SavedRequest, Workspace } from '../../types/models';
 import type { PostmanReport, PostmanSource, PostmanTarget } from '../../postmanReport';
@@ -182,7 +182,7 @@ export type ImportExportHost = {
   importCollectionBundle: (bundle: ImportedCollectionBundle, destination?: ImportDestination, onSaved?: OnSaved) => Promise<number>;
   globalVariables: KVRow[];
   importHttpFilePayload: (text: string, fileName: string) => Promise<number>;
-  importInsomniaPayload: (payload: unknown, fileName: string) => Promise<number>;
+  importInsomniaPayload: (payload: unknown, fileName: string, destination?: ImportDestination) => Promise<number>;
   importOpenApiPayload: (payload: unknown, fileName: string, sourceUrl?: string, destination?: ImportDestination) => Promise<ImportedRequests>;
   importOpenApiFromUrl: (specUrl: string, options?: UrlImportOptions) => Promise<number>;
   openPromptWithToggleDialog: (title: DialogHeading, message: string, placeholder: string, confirmLabel: string, toggle: { label: string; hint?: string; checked?: boolean; warn?: boolean } | Array<{ label: string; hint?: string; checked?: boolean; warn?: boolean }>) => Promise<{ value: string; checked: boolean; checks: boolean[] } | null>;
@@ -215,6 +215,15 @@ async function confirmImportedRequests(host: ImportExportHost, destination: Impo
   if (saved) return;
   for (const request of requests) host.updateRequestDirtyState(request.id);
   throw new Error('Kurlo could not save the workspace.');
+}
+
+async function importEnvironments(host: ImportExportHost, imported: Environment[], destination: ImportDestination) {
+  requireImportDestination(host, destination);
+  await host.persistActiveRequestNow();
+  requireImportDestination(host, destination);
+  const environments = [...host.environments, ...imported.map(environment => normalizeEnvironment(environment, destination.workspaceId))];
+  host.environments = environments;
+  await confirmImportedRequests(host, destination, [], host.persistRequestStore(host.requests, undefined, host.openRequestIds, host.workspaces, host.collections, destination.workspaceId, host.requestHistory, environments, host.activeEnvironmentId));
 }
 
 function collapseImportedCollection(host: ImportExportHost, collection: Collection, requests: SavedRequest[]) {
@@ -285,7 +294,7 @@ export const importExportFeature = {
       { value: 'postman-v3', label: 'Postman v3 collection folder', format: 'postman', description: 'Import a Postman v12 collection folder with .request.yaml files, environments and globals.' },
       { value: 'openapi', label: 'OpenAPI / Swagger', format: 'openapi', description: 'Import OpenAPI 3.x or Swagger 2.0 JSON/YAML specs.' },
       { value: 'openapi-url', label: 'OpenAPI / Swagger from URL', format: 'openapi', description: 'Fetch a spec from a link — https://api.example.com/openapi.json' },
-      { value: 'insomnia', label: 'Insomnia export', format: 'insomnia', description: 'Import an Insomnia workspace or collection export JSON file.' },
+      { value: 'insomnia', label: 'Insomnia export', format: 'insomnia', description: 'Import an Insomnia v5 YAML or v4 JSON export with its folders and environments.' },
       { value: 'bruno', label: 'Bruno / OpenCollection', format: 'bruno', description: 'Import a Bruno collection folder with opencollection.yml or legacy .bru files.' },
       { value: 'wsdl', label: 'WSDL / SOAP', format: 'wsdl', description: 'Build SOAP 1.1 and 1.2 requests with sample envelopes from a WSDL 1.1 file.' },
       { value: 'wsdl-url', label: 'WSDL from URL', format: 'wsdl', description: 'Fetch a WSDL from a link — https://example.com/Service.svc?wsdl' },
@@ -428,7 +437,7 @@ export const importExportFeature = {
       return this.importOpenCollectionFiles([{ path: fileName, content: text }], fileName.replace(/\.(bru|ya?ml)$/i, '') || 'Bruno Collection');
     }
     if (source === 'httpfile') return this.importHttpFilePayload(text, fileName);
-    if (source === 'insomnia') return this.importInsomniaPayload(JSON.parse(text) as unknown, fileName);
+    if (source === 'insomnia') return this.importInsomniaPayload(parseDocument(text), fileName, destination);
     if (source === 'har') return this.importHarPayload(JSON.parse(text) as unknown, fileName);
     const { parseOpenApiDocument } = await import('../../openapi');
     const spec = parseOpenApiDocument(text);
@@ -610,7 +619,25 @@ export const importExportFeature = {
     await confirmImportedRequests(this, destination, importedReqs, this.persistRequestStore(nextReqs, first.id, nextOpenIds, this.workspaces, nextCols, wsId));
     return { collectionId: collection.id, requestCount: importedReqs.length };
   },
-  async importInsomniaPayload(this: ImportExportHost, payload: unknown, fileName: string) {
+  async importInsomniaPayload(this: ImportExportHost, payload: unknown, fileName: string, destination = importDestination(this)) {
+    const { insomniaV5Bundle, insomniaV5Environments, insomniaV5Kind, insomniaV5Name } = await import('../../insomniaV5');
+    const kind = insomniaV5Kind(payload);
+    if (kind === 'environment') {
+      const environments = insomniaV5Environments(payload, destination.workspaceId, insomniaV5Name(payload, fileName));
+      if (!environments.length) throw new Error('No variables found in this Insomnia environment');
+      await importEnvironments(this, environments, destination);
+      this.collectionImportSummary = `Imported ${environments.length} environment${environments.length === 1 ? '' : 's'}`;
+      return 0;
+    }
+    if (kind === 'mock' || kind === 'mcpclient') throw new Error(`Kurlo can't import an Insomnia ${kind === 'mock' ? 'mock server' : 'MCP client'}. Export a collection instead`);
+    if (kind) {
+      const bundle = insomniaV5Bundle(payload, destination.workspaceId, fileName);
+      if (!bundle.requests.length && !bundle.environments?.length) throw new Error('No requests found in import file');
+      const count = await this.importCollectionBundle(bundle, destination);
+      const environments = bundle.environments?.length ?? 0;
+      if (environments) this.collectionImportSummary = `Imported ${count} request${count === 1 ? '' : 's'} and ${environments} environment${environments === 1 ? '' : 's'}`;
+      return count;
+    }
     const { insomniaCollectionName, insomniaRequestsFromResources } = await import('../../insomnia');
     const collectionName = insomniaCollectionName(payload, fileName);
     const { requestCount } = await this.importRequestsPayload(collectionName, (collectionId, name) => insomniaRequestsFromResources(payload, collectionId, name));

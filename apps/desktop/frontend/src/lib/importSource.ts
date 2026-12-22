@@ -13,7 +13,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parseDocument(text: string): unknown {
+export function parseDocument(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -31,6 +31,7 @@ function sourceFromDocument(document: unknown): ImportSource | null {
   if (typeof document.asyncapi === 'string') return 'asyncapi';
   if (isRecord(document.log) && Array.isArray(document.log.entries)) return 'har';
   if (document._type === 'export' || document.__export_format !== undefined) return 'insomnia';
+  if (typeof document.type === 'string' && /^[a-z]+\.insomnia(\.rest)?\/5\.\d+$/i.test(document.type)) return 'insomnia';
   if (isRecord(document.info) && (document.info._postman_id !== undefined || /postman/i.test(String(document.info.schema ?? '')))) return 'postman';
   if (document._postman_variable_scope !== undefined || document._postman_exported_using !== undefined) return 'postman';
   return null;
@@ -42,7 +43,6 @@ export function detectImportSource(fileName: string, text: string): ImportSource
   if (extension === 'bru') return 'bruno';
   if (extension === 'wsdl' || isWsdlDocument(text)) return 'wsdl';
   const fromDocument = sourceFromDocument(parseDocument(text));
-  if (fromDocument === 'insomnia' && !text.trimStart().startsWith('{')) return null;
   if (fromDocument) return fromDocument;
   if (extension === 'har') return 'har';
   return null;

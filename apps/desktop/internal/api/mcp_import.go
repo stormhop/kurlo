@@ -139,7 +139,7 @@ func decodeWorkspaceImport(content, format, name string, sourceURL ...string) (w
 		switch {
 		case doc["openapi"] != nil || doc["swagger"] != nil:
 			format = "openapi"
-		case doc["resources"] != nil:
+		case doc["resources"] != nil || insomniaV5Kind(doc) != "":
 			format = "insomnia"
 		case doc["log"] != nil:
 			format = "har"
@@ -157,6 +157,9 @@ func decodeWorkspaceImport(content, format, name string, sourceURL ...string) (w
 		}
 		return bundle, err
 	case "insomnia":
+		if insomniaV5Kind(doc) != "" {
+			return importInsomniaV5(doc, defaultString(name, "Insomnia import"))
+		}
 		return importInsomnia(doc, defaultString(name, "Insomnia import"))
 	case "har":
 		return importHAR(doc, defaultString(name, "HAR import"))

@@ -50,7 +50,7 @@ function row(key: string, value: string, enabled = true, description = '', isFil
   return { ...mkRow(), key, value, enabled, description, isFile, fileName: isFile ? value.split('/').pop() ?? value : '', contentType };
 }
 
-function insomniaRows(list: unknown, keyNames = ['name', 'key']) {
+export function insomniaRows(list: unknown, keyNames = ['name', 'key']) {
   return asArray(list).map(item => {
     if (!isRecord(item)) return null;
     const key = keyNames.map(name => asText(item[name])).find(Boolean) ?? '';
@@ -103,7 +103,7 @@ function mergeVariableRows(inherited: KVRow[], own: KVRow[]): KVRow[] {
   return [...inherited.filter(item => !ownKeys.has(item.key)), ...own];
 }
 
-function authConfig(resource: Record<string, unknown>): SavedRequest['auth'] {
+export function insomniaAuthState(resource: Record<string, unknown>): SavedRequest['auth'] {
   const auth = isRecord(resource.authentication) ? resource.authentication : isRecord(resource.auth) ? resource.auth : {};
   const config: SavedRequest['auth'] = emptyAuthState();
   const type = asText(auth.type).toLowerCase();
@@ -119,7 +119,7 @@ function authConfig(resource: Record<string, unknown>): SavedRequest['auth'] {
     config.type = 'apikey';
     config.apiKeyName = asText(auth.key || auth.name) || 'X-API-Key';
     config.apiKeyValue = asText(auth.value);
-    config.apiKeyIn = asText(auth.addTo || auth.in) === 'query' ? 'query' : 'header';
+    config.apiKeyIn = asText(auth.addTo || auth.in).startsWith('query') ? 'query' : 'header';
   } else if (type === 'oauth2') {
     config.type = 'oauth2';
     config.oauth2Token = asText(auth.accessToken || auth.token);
@@ -302,7 +302,7 @@ export function insomniaRequestsFromResources(payload: unknown, collectionId: st
       headers,
       ...(vars.length ? { vars } : {}),
       ...(postResponseVars.length ? { postResponseVars } : {}),
-      auth: authConfig(resource),
+      auth: insomniaAuthState(resource),
       bodyType: requestType === 'grpc' && body.bodyType === 'none' ? 'json' : body.bodyType,
       rawBodyType: body.rawBodyType,
       bodyContent: requestType === 'grpc' ? asText(kurlo.message) || body.bodyContent : body.bodyContent || asText(kurlo.message),

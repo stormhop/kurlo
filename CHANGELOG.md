@@ -9,6 +9,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **Insomnia v5 import.** Import the YAML files current Insomnia versions export, with folders and their headers, auth and scripts, environments with inheritance, and gRPC, WebSocket and Socket.IO requests. `{{ _.name }}` references and the `{% uuid %}`, `{% now %}` and `{% prompt %}` tags are converted. The MCP server imports them too.
 - **Ask for a value on send.** Write `{{?One-time code}}` anywhere in a request and Kurlo asks for it when you press **Send**. Add a suggestion with `{{?Page size=20}}`. The Collection Runner asks once per run, and `kurlo run` takes the value from `--var`.
 - **Run a saved request from a script.** `pm.execution.runRequest("Auth/Login")` runs another request with its own auth and scripts and returns the response. The token it saves is ready for the request that called it. It works in the app, the Collection Runner, `kurlo run` and the MCP server, and needs **Allow pm.sendRequest**.
 - **Compressed request bodies.** Turn on **Compress request body** in **Settings** to send any body, including files, with gzip.

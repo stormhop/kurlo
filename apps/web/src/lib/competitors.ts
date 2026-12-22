@@ -116,7 +116,7 @@ export const competitors: Competitor[] = [
     migrate: {
       intro: 'Kurlo reads Insomnia’s export directly and recognizes the format by itself.',
       steps: [
-        'In Insomnia, open Preferences, then Data, and export your data as Insomnia v4 JSON.',
+        'In Insomnia, open Preferences, then Data, and export your data as Insomnia v5.',
         'Drop the file on Kurlo’s sidebar, or use the import button next to +.',
         'Pick an environment and send a request you use often to check it.',
       ],
