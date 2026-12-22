@@ -67,6 +67,7 @@ shorter.
 - Small windows and large zoom no longer cut off **Tools** of an AI request, **Save to file** of a binary response, **Browser sync**, the variable matrix toolbar, API reference or the response format menu. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
 - Code completion in scripts no longer adds hidden space below the window.
 - Picking a protocol, operation, MQTT version or MCP transport with the mouse no longer leaves the request bar outlined. Keyboard focus stays visible.
+- On macOS, the arrow keys move through a dropdown list opened with the mouse instead of switching to another request in the sidebar.
 
 ## 3.3.4
 

@@ -53,6 +53,8 @@
     if (searchable) {
       await tick();
       searchInput?.focus({ preventScroll: true });
+    } else {
+      triggerButton?.focus({ preventScroll: true });
     }
   }
 

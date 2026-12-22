@@ -59,6 +59,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Script editor.** Code completion no longer adds hidden space below the window that the whole app could scroll into.
 - **Small display fixes.** A failed Kafka produce keeps its title after you switch to **Consume**, gRPC errors show the right time, the MQTT log lists connecting and subscribing in order, and the last button of the response toolbar shows its whole focus ring.
 - **Focus ring in the request bar.** Picking a protocol, a Kafka, NATS or RabbitMQ operation, an MQTT version or an MCP transport with the mouse no longer leaves the control and the whole bar outlined. Keyboard focus stays visible.
+- **Arrow keys in dropdown lists on macOS.** After you open a list with the mouse, the arrow keys move through its options and the current one is highlighted. They used to switch to another request in the sidebar.
 
 ## [3.3.4] - 2026-12-20
 
