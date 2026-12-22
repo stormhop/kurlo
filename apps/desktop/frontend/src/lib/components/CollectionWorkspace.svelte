@@ -15,10 +15,10 @@
   import { tabListKeyboard } from '../a11y';
   import { AUTH_OPTIONS, COLLECTION_AUTH_OPTIONS, JWT_ALGORITHM_OPTIONS, OAUTH1_SIGNATURE_OPTIONS, NAME_MAX_LENGTH, shortName } from '../constants';
   import { HEADER_PICKER_NAMES, getHeaderValues } from '../headers';
-  import { collectionSettingsFingerprint, emptyCollectionDefaults, emptyFolderDefaults, folderDefaultsFingerprint, folderDefaultsFor, inheritedAuthSource, normalizeCollectionDefaults } from '../collectionDefaults';
+  import { collectionSettingsFingerprint, emptyCollectionDefaults, emptyFolderDefaults, folderDefaultsFingerprint, folderDefaultsFor, inheritedAuthSource, normalizeCollectionDefaults, onlyOAuth2TokensChanged, rebaseOAuth2Tokens } from '../collectionDefaults';
   import { activeCount, cloneRowsForStore, guardTrailing, jwtAlgorithmUsesSecret, removeRow, restoreRows, scriptLineCount } from '../utils';
   import { collectionUnsavedDrafts } from '../workspaceViewState';
-  import type { AuthState, Collection, CollectionDefaults, Environment, FolderDefaults, JwtAlgorithm, KVRow, OAuth1AddTo, OAuth1SignatureMethod, RequestSettings } from '../types/models';
+  import type { AuthState, Collection, CollectionDefaults, Environment, FolderDefaults, JwtAlgorithm, KVRow, OAuth1AddTo, OAuth1SignatureMethod, OAuth2FormFields, RequestSettings } from '../types/models';
   import { defaultPinnedEnvironmentId, normalizeCollectionEnvironmentPins } from '../collectionEnvironments';
   import type { VariableSuggestion } from '../variables';
   import CodeEditor from '../CodeEditor.svelte';
@@ -33,8 +33,10 @@
   import SecretInput from './SecretInput.svelte';
   import SchemaRegistrySetting from './SchemaRegistrySetting.svelte';
   import CollapsibleMarkdown from './CollapsibleMarkdown.svelte';
+  import OAuth2Auth from './OAuth2Auth.svelte';
   import OpenApiSyncPanel from './OpenApiSyncPanel.svelte';
   import { vm } from '../stores/app.svelte';
+  import { authWithOAuth2Result } from '../stores/features/auth';
   import CollectionIcon from './CollectionIcon.svelte';
   import { collectionIcons } from '../collectionIcons.svelte';
   import { markdownSizeLabel, markdownTooLongToPreview } from '../markdown';
@@ -182,6 +184,9 @@
     if (incoming !== loadedFingerprint) {
       if (draftFingerprint() === loadedFingerprint) {
         loadCollection(collection);
+      } else if (onlyOAuth2TokensChanged(loadedFingerprint, incoming)) {
+        auth = rebaseOAuth2Tokens(auth, loadedFingerprint, incoming);
+        loadedFingerprint = incoming;
       } else {
         externalUpdate = true;
       }
@@ -215,7 +220,30 @@
     };
   });
 
+  let destroyed = false;
+  const oauth2OwnerId = $derived(`defaults:${settingsKey(collection)}`);
+  const oauth2Busy = $derived(vm.oauth2Loading && vm.oauth2RequestId === oauth2OwnerId);
+  const oauth2Prompt = $derived(vm.oauth2RequestId === oauth2OwnerId ? vm.oauth2DevicePrompt : null);
+
+  async function requestOAuth2Token(refresh: boolean) {
+    if (!collection || workspaceBlocked) return;
+    const key = settingsKey(collection);
+    const collectionId = collection.id;
+    const path = [...folderPath];
+    const { enableSSLVerification } = isFolder ? normalizeCollectionDefaults(collection.defaults).settings : settings;
+    const result = await vm.requestDefaultsOAuth2Token({ ownerId: oauth2OwnerId, collectionId, auth: { ...auth }, verifySsl: enableSSLVerification, refresh });
+    if (!result) return;
+    if (!destroyed && loadedCollectionId === key) {
+      if (auth.type === 'oauth2') auth = authWithOAuth2Result(auth, result);
+      return;
+    }
+    const draft = collectionUnsavedDrafts.get(key);
+    if (draft?.auth.type === 'oauth2') draft.auth = authWithOAuth2Result(draft.auth, result);
+    else vm.storeDefaultsOAuth2Token(collectionId, path, result);
+  }
+
   onDestroy(() => {
+    destroyed = true;
     if (autosave) void flushAutosave();
     else saveUnsavedDraft();
   });
@@ -246,13 +274,13 @@
     loadedFingerprint = incomingFingerprint(next);
     externalUpdate = false;
     const savedDraft = !autosave ? collectionUnsavedDrafts.get(loadedCollectionId) : undefined;
-    if (savedDraft && savedDraft.baseFingerprint === loadedFingerprint) {
+    if (savedDraft && (savedDraft.baseFingerprint === loadedFingerprint || onlyOAuth2TokensChanged(savedDraft.baseFingerprint, loadedFingerprint))) {
       if (isFolder) folderId = (folderDefaultsFor(next, folderPath) ?? emptyFolderDefaults(folderPath)).id;
       name = savedDraft.name;
       description = savedDraft.description;
       headers = savedDraft.headers.map(row => ({ ...row }));
       variables = savedDraft.variables.map(row => ({ ...row }));
-      auth = { ...savedDraft.auth };
+      auth = rebaseOAuth2Tokens({ ...savedDraft.auth }, savedDraft.baseFingerprint, loadedFingerprint);
       preRequestScriptJs = savedDraft.preRequestScriptJs;
       testScriptJs = savedDraft.testScriptJs;
       settings = { ...savedDraft.settings };
@@ -843,14 +871,19 @@
                   <label class="segmented-item radio-label"><input type="radio" bind:group={auth.apiKeyIn} value="query" /> Query string</label>
                 </div>
               {:else if auth.type === 'oauth2'}
-                <label class="field-label" for="collection-oauth-url">Token URL</label>
-                <VariableInput id="collection-oauth-url" className="field field-input" bind:value={auth.oauth2TokenURL} suggestions={variableSuggestions} />
-                <label class="field-label" for="collection-oauth-id">Client ID</label>
-                <VariableInput id="collection-oauth-id" className="field field-input" bind:value={auth.oauth2ClientID} suggestions={variableSuggestions} />
-                <label class="field-label" for="collection-oauth-secret">Client secret</label>
-                <SecretInput id="collection-oauth-secret" className="field field-input" bind:value={auth.oauth2Secret} suggestions={variableSuggestions} />
-                <label class="field-label" for="collection-oauth-scope">Scope</label>
-                <VariableInput id="collection-oauth-scope" className="field field-input" bind:value={auth.oauth2Scope} suggestions={variableSuggestions} />
+                <OAuth2Auth
+                  bind:auth={() => auth as OAuth2FormFields, value => (auth = { ...auth, ...value })}
+                  ownerKey={settingsKey(collection)}
+                  idPrefix="collection-oauth2"
+                  collectionId={collection.id}
+                  verifySsl={isFolder ? normalizeCollectionDefaults(collection.defaults).settings.enableSSLVerification : settings.enableSSLVerification}
+                  busy={oauth2Busy}
+                  prompt={oauth2Prompt}
+                  suggestions={variableSuggestions}
+                  disabled={workspaceBlocked}
+                  onFetch={() => requestOAuth2Token(false)}
+                  onRefresh={() => requestOAuth2Token(true)}
+                />
               {:else if auth.type === 'oauth1'}
                 <div class="auth-grid-2">
                   <div>

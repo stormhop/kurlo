@@ -7,6 +7,7 @@ import type {
   Collection,
   Environment,
   KVRow,
+  OAuth2ProfileTokens,
   PersistRequestStore,
   RequestHistoryEntry,
   RequestStore,
@@ -16,6 +17,7 @@ import type {
 import { cloneRowsForStore, requestTabLabel } from '../../utils';
 import type { CookieJarEntry } from '../../backend';
 import type { SaveRequestStoreResult } from '../../wire';
+import { keptOAuth2Tokens } from '../../oauth2Profiles';
 import type { CollectionRunRecord } from '../../collectionRuns';
 
 const saveFailures = new WeakMap<object, number>();
@@ -144,6 +146,7 @@ type RequestPersistenceHost = {
   workspaceBlocked: boolean;
   workspaceCookies: Record<string, CookieJarEntry[]>;
   collectionLastRuns: Record<string, CollectionRunRecord>;
+  oauth2ProfileTokens: OAuth2ProfileTokens;
   workspacePersistTimer: ReturnType<typeof setTimeout> | null;
   workspaces: Workspace[];
   applySavedRequest: (request: SavedRequest) => void;
@@ -278,6 +281,7 @@ export const requestPersistenceFeature = {
       history: this.pruneHistory(nextHistory),
       globals: cloneRowsForStore(this.globalsForStore()),
       workspaceCookies: storeWorkspaceCookies,
+      oauth2Tokens: keptOAuth2Tokens(this.oauth2ProfileTokens, new Set(storeWorkspaces.flatMap(workspace => (workspace.oauth2Profiles ?? []).map(profile => profile.id))), new Set(storeEnvironments.map(environment => environment.id))),
       collectionRuns: Object.fromEntries(
         Object.entries(this.collectionLastRuns).filter(([collectionId]) => storeCollections.some(collection => collection.id === collectionId)),
       ),

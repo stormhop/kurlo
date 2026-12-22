@@ -15,7 +15,7 @@ Shared YAML files may contain placeholders in sensitive auth and setting fields 
 
 Kurlo replaces these fields with placeholders when writing YAML:
 
-- **Request, collection, and folder auth:** `bearerToken`, `basicPass`, `apiKeyValue`, `oauth2Secret`, `oauth2Token`, `oauth2RefreshToken`, `oauth2Password`, `oauth2AssertionPrivateKey`, `awsAccessKey`, `awsSecretKey`, `awsSessionToken`, `oauth1ConsumerSecret`, `oauth1Token`, `oauth1TokenSecret`, `oauth1PrivateKey`, `jwtSecret`, `jwtPrivateKey`, and `natsSeed`.
+- **Request, collection, folder, and OAuth 2.0 profile auth:** `bearerToken`, `basicPass`, `apiKeyValue`, `oauth2Secret`, `oauth2Token`, `oauth2RefreshToken`, `oauth2Password`, `oauth2AssertionPrivateKey`, `awsAccessKey`, `awsSecretKey`, `awsSessionToken`, `oauth1ConsumerSecret`, `oauth1Token`, `oauth1TokenSecret`, `oauth1PrivateKey`, `jwtSecret`, `jwtPrivateKey`, and `natsSeed`.
 - **Request settings:** `clientKeyPassword`, `schemaRegistryPassword`.
 - **Rows with `secret: true`:** request `params`, `pathParams`, `vars`, `postResponseVars`, `headers`, `formRows`, `sioEvents`, `grpcMetadata`, and `mcpEnv`; collection `headers` and `variables`; and environment `values`.
 

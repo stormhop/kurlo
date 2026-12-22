@@ -186,8 +186,7 @@ export const JWT_ALGORITHMS: JwtAlgorithm[] = ['HS256', 'HS384', 'HS512', 'RS256
 export const JWT_ALGORITHM_OPTIONS = JWT_ALGORITHMS.map(value => ({ value, label: value }));
 
 export const COLLECTION_AUTH_OPTIONS = AUTH_OPTIONS
-  .filter(option => option.value !== 'inherit')
-  .map(option => option.value === 'oauth2' ? { ...option, label: 'OAuth 2.0 (client credentials)' } : option);
+  .filter(option => option.value !== 'inherit');
 
 let _rowCounter = 0;
 const reservedRowIds = new Set<number>();

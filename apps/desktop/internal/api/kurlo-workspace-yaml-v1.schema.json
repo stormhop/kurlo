@@ -108,6 +108,7 @@
         "apiKeyName": { "type": "string" },
         "apiKeyValue": { "type": "string" },
         "apiKeyIn": { "type": "string", "enum": ["header", "query"] },
+        "oauth2ProfileId": { "type": "string", "description": "Id of an entry in oauth2Profiles of workspace.yml. The other oauth2 fields are then taken from that profile." },
         "oauth2GrantType": { "type": "string", "enum": ["client_credentials", "authorization_code", "password", "device_code"] },
         "oauth2AuthURL": { "type": "string" },
         "oauth2TokenURL": { "type": "string" },
@@ -255,7 +256,23 @@
             "sources": { "type": "array", "items": { "$ref": "#/definitions/apiSpecSource" } },
             "specs": { "type": "array", "items": { "$ref": "#/definitions/apiSpec" } }
           }
+        },
+        "oauth2Profiles": {
+          "type": "array",
+          "description": "Named OAuth 2.0 settings that requests, folders and collections select with auth.oauth2ProfileId.",
+          "items": { "$ref": "#/definitions/oauth2Profile" }
         }
+      }
+    },
+    "oauth2Profile": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id"],
+      "description": "OAuth 2.0 settings without tokens: Kurlo keeps the tokens on each device, one for every environment.",
+      "properties": {
+        "id": { "$ref": "#/definitions/id" },
+        "name": { "type": "string" },
+        "auth": { "$ref": "#/definitions/auth" }
       }
     },
     "apiSpecSource": {

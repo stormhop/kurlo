@@ -188,6 +188,7 @@ export type ImportExportHost = {
   openPromptWithToggleDialog: (title: DialogHeading, message: string, placeholder: string, confirmLabel: string, toggle: { label: string; hint?: string; checked?: boolean; warn?: boolean } | Array<{ label: string; hint?: string; checked?: boolean; warn?: boolean }>) => Promise<{ value: string; checked: boolean; checks: boolean[] } | null>;
   linkImportedOpenApiCollection: (collectionId: string, source: { url: string; skipTlsVerification?: boolean }, spec: unknown) => Promise<boolean>;
   openOpenApiUrlImport: () => Promise<void>;
+  collectionWithInlineProfiles: (collection: Collection, requests: SavedRequest[]) => { collection: Collection; requests: SavedRequest[] };
   exportCollectionToOpenCollection: (collectionId: string) => Promise<void>;
   exportCollectionToPostman: (collectionId: string) => Promise<void>;
   exportCollectionToPostmanV3: (collectionId: string) => Promise<void>;
@@ -694,7 +695,8 @@ export const importExportFeature = {
         .map(({ id, name, workspaceId, parentId, protected: protectedEnv, values }) => ({
           id, name, workspaceId, parentId, protected: protectedEnv, values: variables(values),
         }));
-      await exportCollectionDocs(JSON.stringify({ collection: selected ? { ...collection, folderPaths: [] } : collection, requests, environments, globals: variables(this.globalsForStore()), linkBaseUrl }));
+      const inlined = this.collectionWithInlineProfiles(collection, requests);
+      await exportCollectionDocs(JSON.stringify({ collection: selected ? { ...inlined.collection, folderPaths: [] } : inlined.collection, requests: inlined.requests, environments, globals: variables(this.globalsForStore()), linkBaseUrl }));
     } catch (error) {
       await this.openAlertDialog('Could not export collection documentation', String(error));
     }
@@ -718,8 +720,8 @@ export const importExportFeature = {
   },
   async exportCollectionToOpenCollection(this: ImportExportHost, collectionId: string) {
     await this.ensureCollectionExamples(collectionId);
-    const col = this.collections.find(c => c.id === collectionId); if (!col) return;
-    const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
+    const source = this.collections.find(c => c.id === collectionId); if (!source) return;
+    const { collection: col, requests: reqs } = this.collectionWithInlineProfiles(source, this.requests.filter(r => r.collectionId === collectionId && !r.isDraft));
     const folderPaths = col.folderPaths ?? [];
     if (!reqs.length && !folderPaths.length) {
       await this.openAlertDialog(exportHeading('OpenCollection export skipped', 'opencollection'), 'This collection has no requests or folders to export.');
@@ -747,8 +749,8 @@ export const importExportFeature = {
   },
   async exportCollectionToPostman(this: ImportExportHost, collectionId: string) {
     await this.ensureCollectionExamples(collectionId);
-    const col = this.collections.find(c => c.id === collectionId); if (!col) return;
-    const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
+    const source = this.collections.find(c => c.id === collectionId); if (!source) return;
+    const { collection: col, requests: reqs } = this.collectionWithInlineProfiles(source, this.requests.filter(r => r.collectionId === collectionId && !r.isDraft));
     if (!reqs.length) {
       await this.openAlertDialog(exportHeading('Postman export skipped', 'postman'), 'This collection has no requests to export.');
       return;
@@ -769,9 +771,9 @@ export const importExportFeature = {
   },
   async exportCollectionToPostmanV3(this: ImportExportHost, collectionId: string) {
     const { buildPostmanV3Files, isPostmanV3Exportable, postmanV3FolderName } = await import('../../postmanV3Export');
-    const col = this.collections.find(c => c.id === collectionId);
-    if (!col) return;
-    const reqs = this.requests.filter(req => req.collectionId === collectionId && !req.isDraft);
+    const source = this.collections.find(c => c.id === collectionId);
+    if (!source) return;
+    const { collection: col, requests: reqs } = this.collectionWithInlineProfiles(source, this.requests.filter(req => req.collectionId === collectionId && !req.isDraft));
     const supported = reqs.filter(isPostmanV3Exportable);
     if (!supported.length) {
       await this.openAlertDialog(exportHeading('Postman v3 export skipped', 'postman'), 'This collection has no saved HTTP, SSE, GraphQL, or gRPC requests.');
@@ -814,8 +816,8 @@ export const importExportFeature = {
   },
   async exportCollectionToInsomnia(this: ImportExportHost, collectionId: string) {
     await this.ensureCollectionExamples(collectionId);
-    const col = this.collections.find(c => c.id === collectionId); if (!col) return;
-    const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
+    const source = this.collections.find(c => c.id === collectionId); if (!source) return;
+    const { collection: col, requests: reqs } = this.collectionWithInlineProfiles(source, this.requests.filter(r => r.collectionId === collectionId && !r.isDraft));
     if (!reqs.length) {
       await this.openAlertDialog(exportHeading('Insomnia export skipped', 'insomnia'), 'This collection has no requests to export.');
       return;
@@ -835,8 +837,8 @@ export const importExportFeature = {
   },
   async exportCollectionToOpenApi(this: ImportExportHost, collectionId: string, format: OpenApiExportFormat) {
     await this.ensureCollectionExamples(collectionId);
-    const col = this.collections.find(c => c.id === collectionId); if (!col) return;
-    const reqs = this.requests.filter(r => r.collectionId === collectionId && !r.isDraft);
+    const source = this.collections.find(c => c.id === collectionId); if (!source) return;
+    const { collection: col, requests: reqs } = this.collectionWithInlineProfiles(source, this.requests.filter(r => r.collectionId === collectionId && !r.isDraft));
     this.closeFloatingMenus();
     const label = format === 'swagger2' ? 'Swagger 2.0' : 'OpenAPI 3.0';
     const target = format === 'swagger2' ? 'swagger' : 'openapi';

@@ -178,6 +178,7 @@ export type WorkspaceApiSpecs = { sources: ApiSpecSource[]; specs: ApiSpec[] };
 export type Workspace = {
   id: string; name: string; filesystemName: string; description: string;
   apiSpecs?: WorkspaceApiSpecs;
+  oauth2Profiles?: OAuth2Profile[];
   readmeIssue?: string;
   workspaceDiagnostics?: WorkspaceDiagnostic[];
   isInvalid?: boolean;
@@ -193,6 +194,7 @@ export type AuthState = {
   apiKeyName: string; apiKeyValue: string; apiKeyIn: 'header' | 'query';
   oauth2TokenURL: string; oauth2ClientID: string; oauth2Secret: string;
   oauth2Scope: string; oauth2Token: string;
+  oauth2ProfileId?: string;
   oauth2GrantType?: OAuth2GrantType; oauth2AuthURL?: string; oauth2DeviceAuthURL?: string;
   oauth2RefreshToken?: string; oauth2TokenExpiry?: number; oauth2UsePKCE?: boolean;
   oauth2Audience?: string;
@@ -211,6 +213,16 @@ export type AuthState = {
   jwtAddTo?: JwtAddTo; jwtHeaderPrefix?: string; jwtQueryParam?: string;
   natsSeed?: string; natsCredentials?: string;
 };
+export type OAuth2Profile = { id: string; name: string; auth: AuthState };
+export type OAuth2ProfileToken = { accessToken: string; refreshToken: string; expiresAt: number };
+export type OAuth2ProfileTokens = Record<string, Record<string, OAuth2ProfileToken>>;
+export type OAuth2FormFields = Required<Pick<AuthState,
+  | 'oauth2GrantType' | 'oauth2AuthURL' | 'oauth2DeviceAuthURL' | 'oauth2TokenURL'
+  | 'oauth2Username' | 'oauth2Password' | 'oauth2ClientID' | 'oauth2Secret' | 'oauth2ClientAuth'
+  | 'oauth2AssertionPrivateKey' | 'oauth2AssertionKeyID' | 'oauth2AssertionAlgorithm' | 'oauth2AssertionAudience'
+  | 'oauth2Scope' | 'oauth2Audience' | 'oauth2UsePKCE'
+  | 'oauth2ProfileId' | 'oauth2Token' | 'oauth2RefreshToken' | 'oauth2TokenExpiry'
+>>;
 export type CollectionDefaults = {
   headers: KVRow[];
   variables: KVRow[];
@@ -485,6 +497,7 @@ export type RequestStore = {
   requests: SavedRequest[]; history?: RequestHistoryEntry[]; globals?: KVRow[];
   workspaceCookies?: Record<string, CookieJarEntry[]>;
   collectionRuns?: Record<string, import('../collectionRuns').CollectionRunRecord>;
+  oauth2Tokens?: OAuth2ProfileTokens;
 };
 export type FolderGroup = {
   key: string; path: string[]; name: string; requests: SavedRequest[];

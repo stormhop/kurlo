@@ -32,6 +32,7 @@ import { normalizeCollectionEnvironmentPins } from './collectionEnvironments';
 import { normalizeEnvironmentColor } from './environmentColors';
 import { normalizeOpenApiSource } from './openapiSource';
 import { normalizeWorkspaceApiSpecs } from './apiSpecs';
+import { normalizeOAuth2Profiles } from './oauth2Profiles';
 import { normalizeSecretSources } from './linkedSecrets';
 import { requestBodyDefaultsFor } from './requestBodyDefaults';
 import {
@@ -260,12 +261,14 @@ export function normalizeWorkspace(raw: Partial<Workspace>): Workspace {
     const id = input.id || newEntityId('workspace');
     const name = input.name || DEFAULT_WORKSPACE;
     const apiSpecs = normalizeWorkspaceApiSpecs(raw.apiSpecs);
+    const oauth2Profiles = normalizeOAuth2Profiles(raw.oauth2Profiles);
     return {
         id,
         name,
         filesystemName: filesystemNameFromName(input.filesystemName || name, id),
         description: input.description || '',
         ...(apiSpecs ? { apiSpecs } : {}),
+        ...(oauth2Profiles.length ? { oauth2Profiles } : {}),
         ...(typeof raw.readmeIssue === 'string' && raw.readmeIssue ? { readmeIssue: raw.readmeIssue } : {}),
     };
 }

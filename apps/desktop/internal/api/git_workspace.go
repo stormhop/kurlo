@@ -3749,6 +3749,9 @@ func workspaceSecretLabel(key string) string {
 	if len(parts) >= 6 && parts[0] == "request" && parts[3] == "row" {
 		return fmt.Sprintf("Request %s %s row %s", parts[1], parts[2], parts[4])
 	}
+	if len(parts) >= 6 && parts[0] == "workspace" && parts[2] == "oauth2Profile" && parts[4] == "auth" {
+		return fmt.Sprintf("OAuth 2.0 profile %s %s", parts[3], parts[5])
+	}
 	if len(parts) >= 5 && parts[0] == "environment" && parts[2] == "row" {
 		return fmt.Sprintf("Environment %s row %s", parts[1], parts[3])
 	}

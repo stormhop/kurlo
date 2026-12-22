@@ -12,6 +12,8 @@ Set auth once on a collection or folder and let its requests inherit it, instead
 
 ![Folder settings with a default header and Bearer auth](../../../../../assets/screenshots/folder-settings.png)
 
+For OAuth 2.0, get the token in the same **Auth** tab; see [Share one token between requests](/docs/guides/authentication/oauth2/#share-one-token-between-requests). To switch between several users, use [OAuth 2.0 profiles](/docs/guides/authentication/oauth2/#oauth-20-profiles).
+
 A request set to **Inherit auth** uses the auth of the nearest enclosing folder that sets one, or the collection's when none does. A request with its own auth type overrides it. See [Folder defaults](/docs/guides/collection-defaults/folders/) and [Precedence](/docs/guides/collection-defaults/precedence/).
 
 ## The Auth tab wins over a hand-written header

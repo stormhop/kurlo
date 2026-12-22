@@ -8,12 +8,16 @@ import {
   REQUEST_SETTING_KEYS,
 } from '../../collectionDefaults';
 import { DEFAULT_REQUEST_SETTINGS } from '../../constants';
-import type { AuthState, AuthType, Collection, KVRow, RequestSettings, RequestSettingsOverrides, SavedRequest } from '../../types/models';
+import type { AuthState, AuthType, Collection, KVRow, OAuth2ProfileTokens, RequestSettings, RequestSettingsOverrides, SavedRequest, Workspace } from '../../types/models';
+import { resolveProfileAuth } from '../../oauth2Profiles';
 import { rowHasContent, scriptLineCount } from '../../utils';
 
 type CollectionDefaultsHost = {
   activeCollectionSettingsId: string;
+  activeEnvironmentId: string;
   activeWorkspaceId: string;
+  oauth2ProfileTokens: OAuth2ProfileTokens;
+  workspaces: Workspace[];
   authType: AuthType;
   collections: Collection[];
   reqHeaders: KVRow[];
@@ -106,7 +110,11 @@ export const collectionDefaultsFeature = {
   },
 
   requestWithCollectionDefaults(this: CollectionDefaultsHost, req: SavedRequest): SavedRequest {
-    return applyCollectionDefaultsToRequest(req, this.collectionForRequest(req));
+    const collection = this.collectionForRequest(req);
+    const effective = applyCollectionDefaultsToRequest(req, collection);
+    const workspace = this.workspaces.find(candidate => candidate.id === (collection?.workspaceId ?? this.activeWorkspaceId));
+    const auth = resolveProfileAuth(effective.auth, workspace?.oauth2Profiles, this.oauth2ProfileTokens, this.activeEnvironmentId);
+    return auth === effective.auth ? effective : { ...effective, auth };
   },
 
   activeRequestCollection(this: CollectionDefaultsHost): Collection | undefined {

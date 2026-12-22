@@ -38,6 +38,7 @@ const RAW_BODY_TYPES = ['text', 'json', 'html', 'xml'] as const;
 
 function oauth2RequestFields(auth: SavedRequest['auth'], resolve: (value: string) => string) {
   return {
+    ...(auth.type === 'oauth2' && auth.oauth2ProfileId ? { oauth2ProfileId: auth.oauth2ProfileId } : {}),
     oauth2GrantType: auth.oauth2GrantType ?? '',
     oauth2AuthURL: resolve(auth.oauth2AuthURL ?? ''),
     oauth2TokenURL: resolve(auth.oauth2TokenURL),

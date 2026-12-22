@@ -29,7 +29,7 @@ var agentChangeLabels = map[string]string{
 	"preRequestScriptJs": "Pre-request script", "requestNotes": "Docs",
 	"docs": "Docs", "description": "Description", "settings": "Settings", "settingsOverrides": "Settings",
 	"examples": "Examples", "values": "Variables", "protected": "Protected", "sandbox": "Sandbox for the agent", "confirmSend": "Ask before sending changes", "color": "Color",
-	"parentId": "Parent environment", "savedMessages": "Saved messages", "assertions": "Assertions", "defaults": "Defaults", "folders": "Folders", "variables": "Variables",
+	"parentId": "Parent environment", "oauth2Profiles": "OAuth 2.0 profiles", "savedMessages": "Saved messages", "assertions": "Assertions", "defaults": "Defaults", "folders": "Folders", "variables": "Variables",
 	"response": "Response", "status": "Status", "statusCode": "Status", "body": "Body",
 }
 

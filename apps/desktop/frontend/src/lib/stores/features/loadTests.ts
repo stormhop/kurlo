@@ -2,9 +2,10 @@ import { clampName } from '../../constants';
 import { exportLoadTestK6, openDirectoryDialog, openFileDialog, previewLoadTestData, saveLoadTestK6Folder, validateLoadTest } from '../../backend';
 import { loadTestFingerprint, normalizeLoadTest } from '../../loadTests';
 import { presetExecutor } from '../../loadPresets';
+import { withInlineOAuth2Profiles } from '../../oauth2Profiles';
 import { flattenedEnvironment } from '../../environmentInheritance';
 import { filesystemNameFromName } from '../../normalizers';
-import type { Collection, Environment, KVRow, PersistRequestStore, SavedRequest, SidebarTab, SidebarView } from '../../types/models';
+import type { Collection, Environment, KVRow, OAuth2ProfileTokens, PersistRequestStore, SavedRequest, SidebarTab, SidebarView, Workspace } from '../../types/models';
 import { newEntityId, requestTabLabel } from '../../utils';
 import type { K6ExportResult, LoadDataPreview, LoadStep, LoadTest } from '../../wire';
 import type { TopView } from '../ui';
@@ -14,6 +15,8 @@ export type LoadTestTab = 'flow' | 'load' | 'data' | 'results';
 const LOAD_TEST_REQUEST_TYPES = new Set(['', 'http', 'graphql']);
 
 type LoadTestHost = {
+  workspaces: Workspace[];
+  oauth2ProfileTokens: OAuth2ProfileTokens;
   activeLoadTestId: string;
   activeLoadTestCollectionId: string;
   loadTestDraft: { collectionId: string; test: LoadTest } | null;
@@ -115,11 +118,14 @@ export const loadTestFeature = {
     if (!collection) return null;
     const requestIds = new Set((test.scenarios[0]?.steps ?? []).map(step => step.requestId));
     const environment = this.loadTestEnvironment(collection, test);
-    const { loadTests: _loadTests, ...collectionWithoutTests } = collection;
+    const steps = this.requests.map(request => this.requestForEditing(request.id) ?? request).filter(request => requestIds.has(request.id) && request.collectionId === collectionId);
+    const profiles = this.workspaces.find(workspace => workspace.id === collection.workspaceId)?.oauth2Profiles;
+    const inlined = withInlineOAuth2Profiles(collection, steps, profiles, this.oauth2ProfileTokens, environment?.id ?? '');
+    const { loadTests: _loadTests, ...collectionWithoutTests } = inlined.collection;
     return JSON.stringify({
       loadTest: test,
       collection: collectionWithoutTests,
-      requests: this.requests.map(request => this.requestForEditing(request.id) ?? request).filter(request => requestIds.has(request.id) && request.collectionId === collectionId),
+      requests: inlined.requests,
       environment: environment ? { name: environment.name, values: flattenedEnvironment(this.environments, environment).values } : null,
       globals: this.globalVariables,
     });

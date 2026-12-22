@@ -3451,6 +3451,7 @@ export namespace model {
 	    keyName: string;
 	    keyValue: string;
 	    keyIn: string;
+	    oauth2ProfileId?: string;
 	    oauth2GrantType: string;
 	    oauth2TokenURL: string;
 	    oauth2AuthURL: string;
@@ -3516,6 +3517,7 @@ export namespace model {
 	        this.keyName = source["keyName"];
 	        this.keyValue = source["keyValue"];
 	        this.keyIn = source["keyIn"];
+	        this.oauth2ProfileId = source["oauth2ProfileId"];
 	        this.oauth2GrantType = source["oauth2GrantType"];
 	        this.oauth2TokenURL = source["oauth2TokenURL"];
 	        this.oauth2AuthURL = source["oauth2AuthURL"];

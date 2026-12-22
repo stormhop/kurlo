@@ -70,6 +70,7 @@ describe('starred request ids', () => {
       workspaceCookies: {},
       cookies: [],
       collectionLastRuns: {},
+      oauth2ProfileTokens: {},
       environmentsForStore: (environments: unknown[]) => environments,
       pruneHistory: (history: unknown[]) => history,
       globalsForStore: () => [],

@@ -165,6 +165,7 @@ type RequestStateHost = {
   mcpCatalogOperationToken: number;
   inFlightRequestIds: Set<string>;
   method: Method;
+  oauth2ProfileId: string;
   oauth2ClientID: string;
   oauth2GrantType: OAuth2GrantType;
   oauth2AuthURL: string;
@@ -558,6 +559,7 @@ export const requestStateFeature = {
     this.authType = req.auth.type; this.bearerToken = req.auth.bearerToken; this.basicUser = req.auth.basicUser; this.basicPass = req.auth.basicPass;
     this.apiKeyName = req.auth.apiKeyName; this.apiKeyValue = req.auth.apiKeyValue; this.apiKeyIn = req.auth.apiKeyIn;
     this.oauth2TokenURL = req.auth.oauth2TokenURL; this.oauth2ClientID = req.auth.oauth2ClientID; this.oauth2Secret = req.auth.oauth2Secret;
+    this.oauth2ProfileId = req.auth.oauth2ProfileId ?? '';
     this.oauth2Scope = req.auth.oauth2Scope; this.oauth2Token = req.auth.oauth2Token;
     this.oauth2GrantType = req.auth.oauth2GrantType ?? 'client_credentials'; this.oauth2AuthURL = req.auth.oauth2AuthURL ?? '';
     this.oauth2DeviceAuthURL = req.auth.oauth2DeviceAuthURL ?? ''; this.oauth2Audience = req.auth.oauth2Audience ?? '';

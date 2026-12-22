@@ -810,12 +810,14 @@ func (s *mcpServer) loadStore() (*mcpStore, error) {
 
 func (s *mcpServer) loadWorkspace() (mcpWorkspace, error) {
 	secrets := map[string]string{}
+	var tokens cliOAuth2Tokens
 	if s.opts.loadAppSecrets {
 		if store, _, err := loadLocalRequestStore(requestStorePath()); err == nil && store != nil {
 			secrets = stringMap(store["secrets"])
+			tokens = localOAuth2Tokens(store)
 		}
 	}
-	_, collections, requests, environments, err := loadCLIWorkspaceWithSecrets(s.opts.workspace, secrets)
+	_, collections, requests, environments, err := loadCLIWorkspaceWithTokens(s.opts.workspace, secrets, tokens)
 	if err != nil {
 		return mcpWorkspace{}, err
 	}
@@ -1312,7 +1314,23 @@ func (s *mcpServer) prepareRun(ws mcpWorkspace, envName string, overrides map[st
 		collections[collection.ID] = rows
 		sm.SetCollectionVariables(collection.ID, rows)
 	}
-	return &mcpRunContext{envName: envName, values: values, secrets: append(secrets, globalSecrets...), sm: sm, collections: collections}, nil
+	run := &mcpRunContext{envName: envName, values: values, secrets: append(secrets, globalSecrets...), sm: sm, collections: collections}
+	environmentID := ""
+	if env, err := findEnvironmentForWorkspace(ws.environments, envName, workspaceID); envName != "" && err == nil {
+		environmentID = env.ID
+	}
+	for _, target := range targets {
+		for _, req := range append([]cliSavedRequest{target}, linkedCLIRequests(target, options)...) {
+			token, ok := req.Auth.profileTokens[environmentID]
+			if !ok {
+				continue
+			}
+			scoped := cliRequestCollectionScope(req, sm)
+			resolved := cliRequestValues(scoped, sm, nil)
+			s.tokens.seedProfileToken(resolveAuthTemplates(buildHTTPRequest(scoped, resolved, nil, 0).Auth, resolved), token)
+		}
+	}
+	return run, nil
 }
 
 func (s *mcpServer) linkedSecrets(workspaceID string) *cliLinkedSecrets {

@@ -366,3 +366,10 @@ func writeCallbackPage(w http.ResponseWriter, ok bool, detail string) {
 	}
 	_, _ = io.WriteString(w, callbackpage.Render(ok, title, body, false))
 }
+
+func CheckOAuth2Profile(cfg model.AuthConfig) error {
+	if cfg.OAuth2ProfileID == "" || !strings.EqualFold(cfg.Type, "oauth2") {
+		return nil
+	}
+	return fmt.Errorf("the OAuth 2.0 profile %q does not exist in this workspace; choose another profile in Auth", cfg.OAuth2ProfileID)
+}

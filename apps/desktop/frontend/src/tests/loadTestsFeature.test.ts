@@ -24,6 +24,8 @@ function makeHost(requestType: SavedRequest['requestType'] = 'http') {
     openSaveChangesDialog: vi.fn().mockResolvedValue('discard' as 'save' | 'discard' | 'cancel'),
     activeRequestId: 'req-login',
     activeWorkspaceId: 'ws-1',
+    workspaces: [],
+    oauth2ProfileTokens: {},
     collections: [collection] as Collection[],
     loadTestSaveState: 'idle' as 'idle' | 'saving' | 'saved',
     loadTestSavedTimer: null as ReturnType<typeof setTimeout> | null,

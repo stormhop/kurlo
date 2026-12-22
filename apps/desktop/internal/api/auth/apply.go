@@ -12,6 +12,9 @@ func Apply(req *http.Request, cfg model.AuthConfig) error {
 	switch strings.ToLower(strings.TrimSpace(cfg.Type)) {
 	case "", "none":
 	case "bearer", "oauth2":
+		if err := CheckOAuth2Profile(cfg); err != nil {
+			return err
+		}
 		if cfg.Token != "" {
 			req.Header.Set("Authorization", "Bearer "+cfg.Token)
 		}

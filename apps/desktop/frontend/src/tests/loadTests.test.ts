@@ -146,6 +146,7 @@ describe('load tests on a collection', () => {
       starredRequestIds: new Set<string>(),
       globalVariables: [],
       collectionLastRuns: {},
+      oauth2ProfileTokens: {},
       pruneHistory: () => [],
       environmentsForStore: (environments: unknown[]) => environments,
       globalsForStore: () => [],

@@ -118,7 +118,7 @@ func (st *mcpStore) save() error {
 	secrets := map[string]string{}
 	requests := sanitizeRequestsForFilesystem(requestsAll, existing, secrets)
 	environments := sanitizeEnvironmentsForFilesystem(environmentsAll, existing, secrets)
-	workspaces := sanitizeWorkspacesForFilesystem(workspacesAll)
+	workspaces := sanitizeWorkspacesForFilesystem(workspacesAll, existing, secrets)
 	collections := sanitizeCollectionsForFilesystem(collectionsAll, existing, secrets)
 	cookies := sanitizeWorkspaceCookiesForFilesystem(st.cookies, entityIDSet(workspacesAll), existing, secrets)
 	if len(secrets) > 0 {

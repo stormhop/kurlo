@@ -136,6 +136,7 @@ describe('workspace scoped cookies', () => {
       openRequestIds: [],
       requestHistory: [],
       collectionLastRuns: {},
+      oauth2ProfileTokens: {},
       pruneHistory: (history: unknown[]) => history,
       environmentsForStore: (environments: unknown[]) => environments,
       globalsForStore: () => [],

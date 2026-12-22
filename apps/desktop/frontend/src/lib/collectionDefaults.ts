@@ -66,12 +66,16 @@ export function emptyCollectionDefaults(): CollectionDefaults {
   };
 }
 
+export function sanitizeAuthState(raw?: Partial<AuthState>): AuthState {
+  return { ...emptyAuthState(), ...sanitizeLike(raw, emptyAuthState()) };
+}
+
 export function normalizeCollectionDefaults(raw?: Partial<CollectionDefaults>): CollectionDefaults {
   const input = sanitizeLike(raw, emptyCollectionDefaults());
   return {
     headers: cloneRowsForStore(input.headers ?? []),
     variables: cloneRowsForStore(input.variables ?? []),
-    auth: { ...emptyAuthState(), ...sanitizeLike(input.auth, emptyAuthState()) },
+    auth: sanitizeAuthState(input.auth),
     preRequestScriptJs: input.preRequestScriptJs ?? '',
     testScriptJs: input.testScriptJs ?? '',
     settings: { ...DEFAULT_REQUEST_SETTINGS, ...sanitizeLike(input.settings, DEFAULT_REQUEST_SETTINGS) },
@@ -111,6 +115,37 @@ export function collectionVariableValues(collection: Collection | undefined): Re
     if (row.enabled && row.key.trim()) values[row.key.trim()] = row.value;
   }
   return values;
+}
+
+function fingerprintAuth(fingerprint: string): { value: unknown; auth?: AuthState } {
+  if (!fingerprint) return { value: null };
+  const value = JSON.parse(fingerprint) as { auth?: AuthState; defaults?: { auth?: AuthState } };
+  return { value, auth: value.defaults?.auth ?? value.auth };
+}
+
+function fingerprintWithoutOAuth2Tokens(fingerprint: string): string {
+  const { value, auth } = fingerprintAuth(fingerprint);
+  if (auth?.type === 'oauth2') {
+    Object.assign(auth, { bearerToken: '', oauth2Token: '', oauth2RefreshToken: '', oauth2TokenExpiry: 0 });
+  }
+  return JSON.stringify(value);
+}
+
+export function onlyOAuth2TokensChanged(before: string, after: string): boolean {
+  return before !== after && fingerprintWithoutOAuth2Tokens(before) === fingerprintWithoutOAuth2Tokens(after);
+}
+
+export function rebaseOAuth2Tokens(draft: AuthState, before: string, after: string): AuthState {
+  const previous = fingerprintAuth(before).auth;
+  const next = fingerprintAuth(after).auth;
+  if (draft.type !== 'oauth2' || next?.type !== 'oauth2' || draft.oauth2Token !== previous?.oauth2Token) return draft;
+  return {
+    ...draft,
+    bearerToken: next.bearerToken,
+    oauth2Token: next.oauth2Token,
+    oauth2RefreshToken: next.oauth2RefreshToken,
+    oauth2TokenExpiry: next.oauth2TokenExpiry,
+  };
 }
 
 const REQUEST_VARIABLE_PATTERN = /\{\{([^{}]*)\}\}/g;

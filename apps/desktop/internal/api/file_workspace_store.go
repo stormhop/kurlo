@@ -375,7 +375,7 @@ func saveKurloStoreWithHints(localStorePath, workspaceRoot string, store map[str
 
 	sanitizedRequests := sanitizeRequestsForFilesystem(requests, existingSecrets, secrets)
 	sanitizedEnvironments := sanitizeEnvironmentsForFilesystem(environments, existingSecrets, secrets)
-	sanitizedWorkspaces := sanitizeWorkspacesForFilesystem(workspaces)
+	sanitizedWorkspaces := sanitizeWorkspacesForFilesystem(workspaces, existingSecrets, secrets)
 	sanitizedCollections := sanitizeCollectionsForFilesystem(collections, existingSecrets, secrets)
 	sanitizedWorkspaceCookies := sanitizeWorkspaceCookiesForFilesystem(workspaceCookies, entityIDSet(workspaces), existingSecrets, secrets)
 	sharedHash, err := sharedStoreHash(sanitizedWorkspaces, sanitizedCollections, sanitizedRequests, sanitizedEnvironments, sanitizedWorkspaceCookies)
@@ -1371,6 +1371,7 @@ func readYAMLWorkspaceEntriesWithDiagnostics(root string, secrets map[string]str
 		}
 		applyWorkspaceReadme(path, workspace)
 		mergeWorkspaceCookieSecrets(doc.Cookies, secrets)
+		mergeWorkspaceProfileSecrets(workspace, secrets)
 		sortOrder, ok := orderIndex[id]
 		if !ok {
 			sortOrder = len(orderIndex) + index

@@ -386,6 +386,7 @@ export function emptyAuthState() {
     bearerToken: '', basicUser: '', basicPass: '',
     apiKeyName: 'X-API-Key', apiKeyValue: '', apiKeyIn: 'header' as 'header' | 'query',
     oauth2TokenURL: '', oauth2ClientID: '', oauth2Secret: '', oauth2Scope: '', oauth2Token: '',
+    oauth2ProfileId: '',
     oauth2GrantType: 'client_credentials' as const, oauth2AuthURL: '', oauth2DeviceAuthURL: '',
     oauth2RefreshToken: '', oauth2TokenExpiry: 0, oauth2UsePKCE: true, oauth2Audience: '',
     oauth2Username: '', oauth2Password: '', oauth2ClientAuth: 'basic' as const,
@@ -488,6 +489,7 @@ export function authStateHasData(auth: SavedRequest['auth'], type: AuthType = au
   if (type === 'apikey') return has(auth.apiKeyValue) || auth.apiKeyName.trim() !== 'X-API-Key' || auth.apiKeyIn !== 'header';
   if (type === 'oauth2') {
     return has(
+      auth.oauth2ProfileId ?? '',
       auth.oauth2TokenURL, auth.oauth2AuthURL ?? '', auth.oauth2DeviceAuthURL ?? '',
       auth.oauth2ClientID, auth.oauth2Secret, auth.oauth2Scope, auth.oauth2Token,
       auth.oauth2RefreshToken ?? '', auth.oauth2Audience ?? '',

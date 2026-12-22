@@ -134,6 +134,17 @@ export function describeWorkspaceSecret(key: string, context: SecretLabelContext
       title: rowLabel('variables', parts[3], environment?.values, rowKey),
     };
   }
+  if (parts[0] === 'workspace' && parts[2] === 'oauth2Profile' && parts[4] === 'auth' && parts.length === 6) {
+    const profile = context.workspaces.find(candidate => candidate.id === parts[1])?.oauth2Profiles?.find(candidate => candidate.id === parts[3]);
+    return {
+      ...base,
+      groupKey: `oauth2Profile:${parts[1]}:${parts[3]}`,
+      groupKind: 'other',
+      groupTitle: profile ? `OAuth 2.0 profile “${profile.name}”` : 'OAuth 2.0 profile no longer in this workspace',
+      groupDetail: 'Shared by everything that selects it',
+      title: fieldLabel(parts[5]),
+    };
+  }
   if (parts[0] === 'workspace' && parts[2] === 'cookies' && parts.length >= 5) {
     const workspace = context.workspaces.find(candidate => candidate.id === parts[1]);
     const name = parts[3];

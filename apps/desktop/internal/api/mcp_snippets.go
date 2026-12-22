@@ -39,6 +39,9 @@ func (s *mcpServer) toolCodeSnippet(_ context.Context, arguments json.RawMessage
 	if err != nil {
 		return nil, err
 	}
+	if err := attachOAuth2Profiles(st.workspaces, collections, nil); err != nil {
+		return nil, err
+	}
 	saved = (mcpWorkspace{collections: collections}).withDefaults(saved)
 	req := buildHTTPRequest(saved, nil, nil, 0)
 	lang := strings.ToLower(defaultString(args.Language, "curl"))

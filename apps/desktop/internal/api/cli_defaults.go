@@ -36,7 +36,7 @@ func applyCollectionDefaults(req cliSavedRequest, collection *cliCollection) cli
 		tests = append(tests, folder.TestScriptJs)
 	}
 
-	req.Auth = mergeCollectionAuth(auth, req.Auth)
+	req.Auth = withOAuth2Profile(mergeCollectionAuth(auth, req.Auth), collection)
 	req.Headers = mergeDefaultRows(headers, req.Headers)
 	req.PreRequestScriptJs = script.JoinLevels(append(pre, req.PreRequestScriptJs)...)
 	req.TestScriptJs = script.JoinLevels(append(tests, req.TestScriptJs)...)

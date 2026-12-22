@@ -33,6 +33,8 @@ shorter.
 - Wait for one message in [Kafka](/docs/guides/request-types/kafka/#wait-for-one-record), [NATS](/docs/guides/request-types/nats/#wait-for-one-message) and [RabbitMQ](/docs/guides/request-types/rabbitmq/#wait-for-one-message): stop at the one with a given field value and skip other traffic.
 - [Read](/docs/guides/request-types/kafka/#decode-avro-protobuf-and-json-schema) and [produce](/docs/guides/request-types/kafka/#produce-with-a-schema) Avro, Protobuf and JSON Schema records in Kafka as JSON by connecting a Schema Registry in the request or collection settings, or by linking [`.avsc` and `.proto` files](/docs/guides/request-types/kafka/#use-schema-files-without-a-registry). Records that cannot be decoded stay in the list with the reason.
 - Use **Duplicate as…** on HTTP requests (`Shift+Cmd/Ctrl+D`, sidebar menu, tab menu, or command palette) to pick a new name and HTTP method in one dialog, while regular **Duplicate** (`Cmd/Ctrl+D`) stays one-click.
+- [OAuth 2.0 on a collection or folder](/docs/guides/authentication/oauth2/#share-one-token-between-requests) has every grant type and gets the token right in the settings. All requests set to **Inherit auth** share it.
+- [OAuth 2.0 profiles](/docs/guides/authentication/oauth2/#oauth-20-profiles): save OAuth 2.0 settings under a name and switch between users on a request, folder or collection. Every environment keeps its own token.
 - [CORS and browser emulation](/docs/guides/browser-security/cors/#samesite-cookies) now checks `SameSite` cookie rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) when sending and storing cookies and reports blocked cookies as response warnings.
 
 ### Changed

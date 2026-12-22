@@ -67,7 +67,7 @@ var authActiveFields = map[string][]string{
 	"ntlm":    {"basicUser", "basicPass"},
 	"apikey":  {"apiKeyName", "apiKeyValue", "apiKeyIn"},
 	"oauth2": {
-		"oauth2GrantType", "oauth2AuthURL", "oauth2DeviceAuthURL", "oauth2TokenURL",
+		"oauth2ProfileId", "oauth2GrantType", "oauth2AuthURL", "oauth2DeviceAuthURL", "oauth2TokenURL",
 		"oauth2ClientID", "oauth2Secret", "oauth2Scope", "oauth2Audience",
 		"oauth2Token", "oauth2RefreshToken", "oauth2TokenExpiry", "oauth2UsePKCE",
 		"oauth2Username", "oauth2Password", "oauth2ClientAuth",
@@ -583,10 +583,11 @@ func stripEnvironmentForFilesystem(environment map[string]any) {
 	stripEmptyAndDefaults(environment, nil)
 }
 
-func sanitizeWorkspacesForFilesystem(workspaces []map[string]any) []map[string]any {
+func sanitizeWorkspacesForFilesystem(workspaces []map[string]any, existingSecrets, secrets map[string]string) []map[string]any {
 	sanitized := make([]map[string]any, 0, len(workspaces))
 	for _, workspace := range workspaces {
 		next := cloneMap(workspace)
+		sanitizeWorkspaceProfiles(next, existingSecrets, secrets)
 		stripWorkspaceForFilesystem(next)
 		sanitized = append(sanitized, next)
 	}
@@ -612,6 +613,10 @@ func stripAuthForFilesystem(request map[string]any) {
 	authType := stringValue(auth, "type")
 	if authType == "" || authType == "none" {
 		delete(request, "auth")
+		return
+	}
+	if profileID := stringValue(auth, "oauth2ProfileId"); authType == "oauth2" && profileID != "" {
+		request["auth"] = map[string]any{"type": authType, "oauth2ProfileId": profileID}
 		return
 	}
 	keep := map[string]bool{"type": true}

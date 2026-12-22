@@ -21,6 +21,7 @@ type AuthConfig struct {
 	KeyValue string `json:"keyValue"`
 	KeyIn    string `json:"keyIn"`
 
+	OAuth2ProfileID          string `json:"oauth2ProfileId,omitempty"`
 	OAuth2GrantType          string `json:"oauth2GrantType"`
 	OAuth2TokenURL           string `json:"oauth2TokenURL"`
 	OAuth2AuthURL            string `json:"oauth2AuthURL"`

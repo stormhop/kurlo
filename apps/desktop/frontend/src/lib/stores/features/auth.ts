@@ -2,7 +2,8 @@ import { authorizeOAuth2 as requestOAuth2Authorize, authorizeOAuth2Device as req
 import { emptyAuthConfig } from '../../wire';
 import type { AuthConfig, JWTBearerPreview, OAuth2DevicePrompt, OAuth2TokenResponse } from '../../backend';
 import { AUTH_OPTIONS } from '../../constants';
-import { inheritedAuth, withInheritedAuth } from '../../collectionDefaults';
+import { OAuth2ProfileError, profileCanSignInAlone, requestProfileId } from '../../oauth2Profiles';
+import { folderDefaultsFor, inheritedAuth, withFolderDefaults, withInheritedAuth } from '../../collectionDefaults';
 import type { AuthType, OAuth2ClientAuth, OAuth2GrantType, RequestType, SavedRequest } from '../../types/models';
 import { authForPersistence as resolveAuthForPersistence, authStateHasData as authHasPersistableData, base64Encode, jwtAlgorithmUsesSecret, jwtAuthFields, jwtConfigFields, oauth1AuthFields, type JwtFields, type OAuth1Fields } from '../../utils';
 
@@ -26,6 +27,13 @@ type AuthHost = {
   basicUser: string;
   bearerToken: string;
   enableSSLVerification: boolean;
+  oauth2ProfileId: string;
+  oauth2ProfileTokens: import('../../types/models').OAuth2ProfileTokens;
+  activeEnvironmentId: string;
+  activeWorkspaceId: string;
+  oauth2Profiles: (workspaceId?: string) => import('../../types/models').OAuth2Profile[];
+  setOAuth2ProfileToken: (profileId: string, environmentId: string, result: OAuth2TokenResponse) => void;
+  assertOAuth2ProfileReady: (profileId: string, workspaceId: string, auth: SavedRequest['auth']) => void;
   oauth2ClientID: string;
   oauth2Loading: boolean;
   oauth2Scope: string;
@@ -77,7 +85,7 @@ function requestOAuth2ForGrant(grant: OAuth2GrantType, cfg: AuthConfig): Promise
   }
 }
 
-function authWithOAuth2Result(auth: SavedRequest['auth'], result: OAuth2TokenResponse): SavedRequest['auth'] {
+export function authWithOAuth2Result(auth: SavedRequest['auth'], result: OAuth2TokenResponse): SavedRequest['auth'] {
   return {
     ...auth,
     oauth2Token: result.access_token,
@@ -85,6 +93,35 @@ function authWithOAuth2Result(auth: SavedRequest['auth'], result: OAuth2TokenRes
     oauth2TokenExpiry: result.expires_in > 0 ? Date.now() + result.expires_in * 1000 : 0,
     oauth2RefreshToken: result.refresh_token || auth.oauth2RefreshToken,
   };
+}
+
+const profileTokenFlights = new Map<string, Promise<OAuth2TokenResponse>>();
+
+async function requestProfileToken(auth: SavedRequest['auth'], config: AuthConfig): Promise<OAuth2TokenResponse> {
+  let result: OAuth2TokenResponse | null = null;
+  let failure = '';
+  if (auth.oauth2RefreshToken) {
+    try {
+      result = await requestOAuth2Refresh(config);
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+    }
+  }
+  const signsInAlone = profileCanSignInAlone(auth);
+  if (!result?.access_token && signsInAlone) result = await requestOAuth2Token(config);
+  if (result?.access_token) return result;
+  const reason = result?.error ? `${result.error}${result.error_description ? ` — ${result.error_description}` : ''}` : failure;
+  if (!signsInAlone) throw new OAuth2ProfileError(`The token of this OAuth 2.0 profile expired${reason ? ` and could not be refreshed: ${reason}` : ''}. Sign in again in Auth.`);
+  throw new OAuth2ProfileError(`Could not get an OAuth 2.0 token: ${reason || 'the token endpoint returned no access token'}`);
+}
+
+async function freshProfileToken(key: string, auth: SavedRequest['auth'], config: AuthConfig): Promise<OAuth2TokenResponse | null> {
+  const expired = Boolean(auth.oauth2TokenExpiry) && Date.now() >= (auth.oauth2TokenExpiry ?? 0) - 30_000;
+  if (auth.oauth2Token && !expired) return null;
+  const flightKey = `${key}\n${JSON.stringify(config)}`;
+  const flight = profileTokenFlights.get(flightKey) ?? requestProfileToken(auth, config).finally(() => profileTokenFlights.delete(flightKey));
+  profileTokenFlights.set(flightKey, flight);
+  return flight;
 }
 
 export const authFeature = {
@@ -102,6 +139,7 @@ export const authFeature = {
       apiKeyName: this.apiKeyName,
       apiKeyValue: this.apiKeyValue,
       apiKeyIn: this.apiKeyIn,
+      oauth2ProfileId: this.oauth2ProfileId,
       oauth2TokenURL: this.oauth2TokenURL,
       oauth2ClientID: this.oauth2ClientID,
       oauth2Secret: this.oauth2Secret,
@@ -147,6 +185,7 @@ export const authFeature = {
     if (this.authType === 'basic' || this.authType === 'digest' || this.authType === 'ntlm') return Boolean(this.basicUser || this.basicPass);
     if (this.authType === 'apikey') return Boolean(this.apiKeyName && this.apiKeyValue);
     if (this.authType === 'oauth2') {
+      if (this.oauth2ProfileId) return this.oauth2Profiles().some(profile => profile.id === this.oauth2ProfileId);
       if (this.oauth2Token) return true;
       if (this.oauth2GrantType === 'authorization_code') return Boolean(this.oauth2AuthURL && this.oauth2TokenURL && this.oauth2ClientID);
       if (this.oauth2GrantType === 'device_code') return Boolean(this.oauth2DeviceAuthURL && this.oauth2TokenURL && this.oauth2ClientID);
@@ -313,9 +352,47 @@ export const authFeature = {
     }
   },
 
+  async requestDefaultsOAuth2Token(this: AuthHost, target: { ownerId: string; collectionId: string; auth: SavedRequest['auth']; verifySsl: boolean; refresh: boolean }): Promise<OAuth2TokenResponse | null> {
+    const { ownerId, auth } = target;
+    this.oauth2RequestId = ownerId;
+    this.oauth2Loading = true;
+    this.oauth2DevicePrompt = null;
+    try {
+      const values = this.environmentValuesForRequest({ collectionId: target.collectionId });
+      const cfg = this.oauth2ConfigForAuthState(auth, values, target.verifySsl);
+      const result = target.refresh
+        ? await requestOAuth2Refresh(cfg)
+        : await requestOAuth2ForGrant(auth.oauth2GrantType ?? 'client_credentials', cfg);
+      if (result?.error) void this.openAlertDialog('OAuth2 error', `${result.error}${result.error_description ? ' — ' + result.error_description : ''}`);
+      else if (result?.access_token) return result;
+    } catch (e) {
+      void this.openAlertDialog('OAuth2 error', String(e));
+    } finally {
+      if (this.oauth2RequestId === ownerId) {
+        this.oauth2Loading = false;
+        this.oauth2DevicePrompt = null;
+        this.oauth2RequestId = '';
+      }
+    }
+    return null;
+  },
+
+  storeDefaultsOAuth2Token(this: AuthHost, collectionId: string, folderPath: string[], result: OAuth2TokenResponse) {
+    this.collections = this.collections.map(collection => {
+      if (collection.id !== collectionId) return collection;
+      if (folderPath.length) {
+        const folder = folderDefaultsFor(collection, folderPath);
+        return folder?.auth.type === 'oauth2' ? withFolderDefaults(collection, { ...folder, auth: authWithOAuth2Result(folder.auth, result) }) : collection;
+      }
+      if (collection.defaults.auth.type !== 'oauth2') return collection;
+      return { ...collection, defaults: { ...collection.defaults, auth: authWithOAuth2Result(collection.defaults.auth, result) } };
+    });
+    this.scheduleRequestStorePersist();
+  },
+
   async ensureValidOAuth2Token(this: AuthHost) {
     const requestId = this.activeRequestId;
-    if (this.authType === 'inherit') {
+    if (this.authType === 'inherit' || (this.authType === 'oauth2' && this.oauth2ProfileId)) {
       await this.ensureValidOAuth2TokenForRequest(this.snapshotActiveRequest());
       return;
     }
@@ -331,10 +408,22 @@ export const authFeature = {
   async ensureValidOAuth2TokenForRequest(this: AuthHost, req: SavedRequest, envValues?: Record<string, string>, iterationData?: Record<string, string>): Promise<SavedRequest> {
     const effective = this.requestWithCollectionDefaults(req);
     if (effective.auth.type !== 'oauth2') return req;
+    const owner = this.collectionForRequest(req);
+    const profileId = requestProfileId(req, owner);
+    if (profileId) {
+      const environmentId = this.activeEnvironmentId;
+      const workspaceId = owner?.workspaceId ?? this.activeWorkspaceId;
+      this.assertOAuth2ProfileReady(profileId, workspaceId, effective.auth);
+      const values = this.environmentValuesForRequest(req, envValues, undefined, iterationData);
+      const config = this.oauth2ConfigForAuthState(effective.auth, values, effective.settings.enableSSLVerification);
+      const token = await freshProfileToken(`${profileId}\n${environmentId}`, effective.auth, config);
+      if (token) this.setOAuth2ProfileToken(profileId, environmentId, token);
+      return token ? { ...req, auth: authWithOAuth2Result(effective.auth, token) } : req;
+    }
     if (!oauth2TokenNeedsRefresh(effective.auth.oauth2Token, effective.auth.oauth2RefreshToken, effective.auth.oauth2TokenExpiry)) return req;
 
     const inherited = req.auth.type === 'inherit';
-    const collection = inherited ? this.collectionForRequest(req) : undefined;
+    const collection = inherited ? owner : undefined;
     if (inherited && !collection) return req;
 
     let result: OAuth2TokenResponse | null = null;

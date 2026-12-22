@@ -95,6 +95,7 @@ type GrpcHost = {
   recordRequestHistory: (httpResponse: HttpResponse, requestSnapshot?: SavedRequest) => Promise<void>;
   requestIsActive: (requestId: string) => boolean;
   requestForEditing: (requestId: string) => SavedRequest | undefined;
+  ensureValidOAuth2TokenForRequest: (req: SavedRequest, values?: Record<string, string>) => Promise<SavedRequest>;
   savedRequestToRunnableGrpcRequest: (req: SavedRequest, envValues?: Record<string, string>, secretValues?: string[], secretKeys?: string[], requestId?: string, globals?: Record<string, string>) => GrpcRequest;
   setActiveGrpcResponse: (response: GrpcResponse | null, requestId?: string) => void;
   setActiveGrpcResponseTab: (tab: GrpcResponseTab, requestId?: string) => void;
@@ -489,7 +490,7 @@ export const grpcFeature = {
       this.requestError = 'Bearer token is empty — add a token in the Auth tab or change the auth type';
       return;
     }
-    const requestSnapshot = this.snapshotActiveRequest();
+    let requestSnapshot = this.snapshotActiveRequest();
     const environmentId = this.activeEnvironmentId;
     const envValues = this.activeEnvironmentValues();
     const globals = this.globalVariableValues();
@@ -505,6 +506,7 @@ export const grpcFeature = {
     this.responseSearchIndex = 0;
     try {
       await this.persistActiveRequestNow();
+      requestSnapshot = await this.ensureValidOAuth2TokenForRequest(requestSnapshot, envValues);
       const resp = await sendGrpcRequest({ ...this.savedRequestToRunnableGrpcRequest(requestSnapshot, envValues, secretValues, secretKeys, requestId, globals), interactive: true });
       try { await this.applyEnvironmentChangesFromResponse(resp, environmentId); } catch {}
       try { await this.applyGlobalVariableChangesFromResponse(resp); } catch {}

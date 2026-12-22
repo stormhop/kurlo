@@ -12,7 +12,8 @@ import { authFeature } from '../lib/stores/features/auth';
 import type { OAuth2TokenResponse } from '../lib/backend';
 import { normalizeSavedRequest } from '../lib/normalizers';
 import { emptyAuthState } from '../lib/utils';
-import type { SavedRequest } from '../lib/types/models';
+import { collectionSettingsFingerprint, emptyCollectionDefaults, emptyFolderDefaults, folderDefaultsFingerprint, folderDefaultsFor, onlyOAuth2TokensChanged, rebaseOAuth2Tokens } from '../lib/collectionDefaults';
+import type { AuthState, SavedRequest } from '../lib/types/models';
 
 const mockAuthorize = vi.mocked(authorizeOAuth2);
 const mockDevice = vi.mocked(authorizeOAuth2Device);
@@ -367,5 +368,99 @@ describe('OAuth2 request ownership', () => {
     await fetching;
     expect(host.requests).toEqual([]);
     expect(host.oauth2Token).toBe('old-b');
+  });
+});
+
+describe('OAuth2 on collections and folders', () => {
+  const auth = (over: Partial<AuthState> = {}): AuthState => ({
+    ...emptyAuthState(), type: 'oauth2', oauth2GrantType: 'password', oauth2TokenURL: '{{oauth_url}}', oauth2ClientID: 'cid',
+    oauth2Secret: 'secret', oauth2ClientAuth: 'body', oauth2Username: '{{user}}', oauth2Password: 'pw', ...over,
+  });
+  const target = (over: Record<string, unknown> = {}) => ({ ownerId: 'defaults:c1', collectionId: 'c1', auth: auth(), verifySsl: false, refresh: false, ...over });
+  const defaultsHost = (over: Record<string, unknown> = {}) => makeHost({
+    requestDefaultsOAuth2Token: authFeature.requestDefaultsOAuth2Token,
+    storeDefaultsOAuth2Token: authFeature.storeDefaultsOAuth2Token,
+    oauth2RequestId: '',
+    ...over,
+  });
+
+  beforeEach(() => {
+    [mockFetch, mockRefresh, mockAuthorize, mockDevice].forEach(mock => mock.mockReset());
+  });
+
+  it('sends the password grant with the collection fields and variables', async () => {
+    mockFetch.mockResolvedValue(tokenResponse({ access_token: 'T1', refresh_token: 'R1' }));
+    const values: Record<string, string> = { oauth_url: 'https://auth.test/token', user: 'alice' };
+    const host = defaultsHost({
+      environmentValuesForRequest: () => values,
+      resolveTemplate: (value: string) => value.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => values[key] ?? ''),
+    });
+
+    const result = await host.requestDefaultsOAuth2Token(target());
+
+    expect(result.access_token).toBe('T1');
+    expect(mockFetch.mock.calls[0][0]).toMatchObject({
+      oauth2GrantType: 'password', oauth2TokenURL: 'https://auth.test/token', oauth2Username: 'alice',
+      oauth2Password: 'pw', oauth2ClientAuth: 'body', oauth2InsecureSkipVerify: true,
+    });
+    expect(host).toMatchObject({ oauth2Loading: false, oauth2RequestId: '', oauth2Token: '' });
+  });
+
+  it('uses the browser, device and refresh flows', async () => {
+    const response = tokenResponse({ access_token: 'T1' });
+    mockAuthorize.mockResolvedValue(response);
+    mockDevice.mockResolvedValue(response);
+    mockRefresh.mockResolvedValue(response);
+    const host = defaultsHost();
+
+    await host.requestDefaultsOAuth2Token(target({ auth: auth({ oauth2GrantType: 'authorization_code' }) }));
+    await host.requestDefaultsOAuth2Token(target({ auth: auth({ oauth2GrantType: 'device_code' }) }));
+    await host.requestDefaultsOAuth2Token(target({ refresh: true }));
+
+    expect(mockAuthorize).toHaveBeenCalledTimes(1);
+    expect(mockDevice).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('reports a rejected token request and returns nothing', async () => {
+    mockFetch.mockResolvedValue(tokenResponse({ access_token: '', error: 'invalid_client', error_description: 'bad secret' }));
+    const host = defaultsHost();
+
+    expect(await host.requestDefaultsOAuth2Token(target())).toBeNull();
+    expect(host.openAlertDialog).toHaveBeenCalledWith('OAuth2 error', 'invalid_client — bad secret');
+    expect(host.oauth2Loading).toBe(false);
+  });
+
+  it('stores a late token only where the OAuth settings are', () => {
+    const collection = {
+      id: 'c1', defaults: { ...emptyCollectionDefaults(), auth: auth({ oauth2RefreshToken: 'R0' }) },
+      folderDefaults: [{ ...emptyFolderDefaults(['Admin']), auth: auth() }, { ...emptyFolderDefaults(['Public']), auth: { ...emptyAuthState(), type: 'none' } }],
+    };
+    const host = defaultsHost({ collections: [collection] });
+
+    host.storeDefaultsOAuth2Token('c1', ['Admin'], tokenResponse({ access_token: 'ADMIN' }));
+    host.storeDefaultsOAuth2Token('c1', ['Public'], tokenResponse({ access_token: 'NOPE' }));
+    expect(host.collections[0].defaults.auth.oauth2Token).toBe('');
+    expect(folderDefaultsFor(host.collections[0], ['Admin'])?.auth.oauth2Token).toBe('ADMIN');
+    expect(folderDefaultsFor(host.collections[0], ['Public'])?.auth.oauth2Token).toBe('');
+
+    host.storeDefaultsOAuth2Token('c1', [], tokenResponse({ access_token: 'ROOT' }));
+    expect(host.collections[0].defaults.auth).toMatchObject({ oauth2Token: 'ROOT', bearerToken: 'ROOT', oauth2RefreshToken: 'R0' });
+  });
+
+  it('keeps unsaved edits when only the token was refreshed', () => {
+    const fingerprint = (state: AuthState, description = '') => collectionSettingsFingerprint({ name: 'Shop', description, defaults: { ...emptyCollectionDefaults(), auth: state } });
+    const before = fingerprint(auth({ oauth2Token: 'old' }));
+    const fresh = auth({ oauth2Token: 'new', bearerToken: 'new', oauth2RefreshToken: 'R2', oauth2TokenExpiry: 5 });
+
+    expect(onlyOAuth2TokensChanged(before, fingerprint(fresh))).toBe(true);
+    expect(onlyOAuth2TokensChanged(before, fingerprint(fresh, 'edited'))).toBe(false);
+    expect(onlyOAuth2TokensChanged(fingerprint({ ...emptyAuthState(), type: 'bearer', bearerToken: 'a' }), fingerprint({ ...emptyAuthState(), type: 'bearer', bearerToken: 'b' }))).toBe(false);
+    expect(rebaseOAuth2Tokens(auth({ oauth2Token: 'old', oauth2Scope: 'draft' }), before, fingerprint(fresh)))
+      .toMatchObject({ oauth2Token: 'new', oauth2RefreshToken: 'R2', oauth2Scope: 'draft' });
+    expect(rebaseOAuth2Tokens(auth({ oauth2Token: 'just fetched' }), before, fingerprint(fresh)).oauth2Token).toBe('just fetched');
+    const folder = (state: AuthState) => folderDefaultsFingerprint({ ...emptyFolderDefaults(['Admin']), auth: state });
+    expect(onlyOAuth2TokensChanged(folder(auth()), folder(fresh))).toBe(true);
   });
 });

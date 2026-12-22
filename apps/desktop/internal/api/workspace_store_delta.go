@@ -47,7 +47,9 @@ func canonicalJSON(value any) string {
 }
 
 func workspacesOnDisk(value any) string {
-	return canonicalJSON(sanitizeWorkspacesForFilesystem(mapSlice(value)))
+	secrets := map[string]string{}
+	workspaces := sanitizeWorkspacesForFilesystem(mapSlice(value), map[string]string{}, secrets)
+	return canonicalJSON([]any{workspaces, secrets})
 }
 
 func collectionsOnDisk(value any) string {
@@ -272,7 +274,7 @@ func (a *App) saveRequestStoreDelta(payload string) (int64, []string, error) {
 	fresh := map[string]string{}
 	sanitizedRequests := sanitizeRequestsForFilesystem(delta.Requests, existingSecrets, fresh)
 	sanitizedEnvironments := sanitizeEnvironmentsForFilesystem(environments, existingSecrets, fresh)
-	sanitizedWorkspaces := sanitizeWorkspacesForFilesystem(workspaces)
+	sanitizedWorkspaces := sanitizeWorkspacesForFilesystem(workspaces, existingSecrets, fresh)
 	sanitizedCollections := sanitizeCollectionsForFilesystem(collections, existingSecrets, fresh)
 	sanitizedCookies := sanitizeWorkspaceCookiesForFilesystem(workspaceCookiesFromStore(store["workspaceCookies"]), entityIDSet(workspaces), existingSecrets, fresh)
 	secrets, secretsChanged := secretsAhead(existingSecrets, fresh)

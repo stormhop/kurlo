@@ -99,6 +99,8 @@ import { trashFeature, type TrashEntry } from './features/trash';
 import { mkSioEventRow, socketioFormFeature } from './features/socketioForm';
 import { mockServerFeature } from './features/mockServer';
 import { openApiSyncFeature, type OpenApiReviewState, type OpenApiSyncStatus } from './features/openapiSync';
+import { oauth2ProfilesFeature } from './features/oauth2Profiles';
+import { normalizeOAuth2Tokens } from '../oauth2Profiles';
 import { apiSpecsFeature, type ApiSpecStatus, type ApiSpecView } from './features/apiSpecs';
 import { dialogFeature } from './features/dialogs';
 import { environmentFeature, readEnvironmentView, type EnvironmentView } from './features/environments';
@@ -897,6 +899,19 @@ class AppVM {
   declare applyOAuth2Result: typeof authFeature.applyOAuth2Result;
   declare fetchOAuth2Token: typeof authFeature.fetchOAuth2Token;
   declare refreshOAuth2Token: typeof authFeature.refreshOAuth2Token;
+  declare requestDefaultsOAuth2Token: typeof authFeature.requestDefaultsOAuth2Token;
+  declare storeDefaultsOAuth2Token: typeof authFeature.storeDefaultsOAuth2Token;
+  declare oauth2Profiles: typeof oauth2ProfilesFeature.oauth2Profiles;
+  declare saveOAuth2Profiles: typeof oauth2ProfilesFeature.saveOAuth2Profiles;
+  declare createOAuth2Profile: typeof oauth2ProfilesFeature.createOAuth2Profile;
+  declare updateOAuth2Profile: typeof oauth2ProfilesFeature.updateOAuth2Profile;
+  declare renameOAuth2Profile: typeof oauth2ProfilesFeature.renameOAuth2Profile;
+  declare oauth2ProfileUses: typeof oauth2ProfilesFeature.oauth2ProfileUses;
+  declare deleteOAuth2Profile: typeof oauth2ProfilesFeature.deleteOAuth2Profile;
+  declare setOAuth2ProfileToken: typeof oauth2ProfilesFeature.setOAuth2ProfileToken;
+  declare signInOAuth2Profile: typeof oauth2ProfilesFeature.signInOAuth2Profile;
+  declare assertOAuth2ProfileReady: typeof oauth2ProfilesFeature.assertOAuth2ProfileReady;
+  declare collectionWithInlineProfiles: typeof oauth2ProfilesFeature.collectionWithInlineProfiles;
   declare ensureValidOAuth2Token: typeof authFeature.ensureValidOAuth2Token;
   declare ensureValidOAuth2TokenForRequest: typeof authFeature.ensureValidOAuth2TokenForRequest;
 
@@ -1328,6 +1343,8 @@ class AppVM {
   oauth2AssertionAudience = $state('');
   oauth2DevicePrompt = $state<OAuth2DevicePrompt | null>(null);
   oauth2RequestId = $state('');
+  oauth2ProfileId = $state('');
+  oauth2ProfileTokens = $state<import('../types/models').OAuth2ProfileTokens>({});
   awsAccessKey = $state('');
   awsSecretKey = $state('');
   awsSessionToken = $state('');
@@ -2089,6 +2106,7 @@ class AppVM {
     this.unsavedRequestSnapshots = new Map();
     this.folderCollapseState = lFolderCollapsed; this.starredRequestIds = new Set(lStarredIds); this.activeWorkspaceId = lWsId; this.activeEnvironmentId = lEnvId;
     this.workspaceCookies = lWorkspaceCookies;
+    this.oauth2ProfileTokens = normalizeOAuth2Tokens(requestStoreParsed?.oauth2Tokens);
     this.globalVariables = lGlobals;
     void this.syncBackendGlobals();
     await this.restoreWorkspaceCookieJar(lWsId);
@@ -2497,6 +2515,7 @@ applyFeatures(
   snippetsFeature,
   responseFeature,
   authFeature,
+  oauth2ProfilesFeature,
   importExportFeature,
   dataBackupFeature,
   gitFeature,

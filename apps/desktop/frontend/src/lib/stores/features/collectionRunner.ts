@@ -9,6 +9,7 @@ import type { RunnerDataRow } from '../../runnerData';
 import { refreshLinkedRequestTokens } from './requestExecution';
 import { downloadTextFile, requestTabLabel, requestTransportLabel } from '../../utils';
 import type { TopView } from '../ui';
+import { OAuth2ProfileError } from '../../oauth2Profiles';
 import { collectionRunRecord, collectionRunVerdict, summarizeResults, type CollectionRunRecord, type CollectionRunSettings } from '../../collectionRuns';
 
 const REQUEST_CANCELED_ERROR = 'Request canceled';
@@ -532,7 +533,12 @@ export const collectionRunnerFeature = {
         iteration,
         iterationCount: context.iterationCount,
       };
-      try { req = await this.ensureValidOAuth2TokenForRequest(req, envValues, dataRow); } catch {}
+      try { req = await this.ensureValidOAuth2TokenForRequest(req, envValues, dataRow); } catch (error) {
+        if (error instanceof OAuth2ProfileError) {
+          this.updateCollectionRunnerResult(runId, { status: 'error', error: error.message });
+          return;
+        }
+      }
       if (this.collectionRunnerCancelRequested) {
         this.updateCollectionRunnerResult(runId, { status: 'skipped', error: '', stopped: true });
         return;

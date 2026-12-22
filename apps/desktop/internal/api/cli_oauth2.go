@@ -30,6 +30,9 @@ func (c *oauth2TokenCache) resolveOAuth2Token(cfg *model.AuthConfig) error {
 	if c == nil || cfg == nil || !strings.EqualFold(cfg.Type, "oauth2") {
 		return nil
 	}
+	if err := auth.CheckOAuth2Profile(*cfg); err != nil {
+		return fmt.Errorf("auth error: %w", err)
+	}
 
 	key := oauth2CacheKey(*cfg)
 	flight, _ := c.flights.LoadOrStore(key, &sync.Mutex{})

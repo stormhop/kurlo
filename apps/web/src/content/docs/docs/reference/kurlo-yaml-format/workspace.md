@@ -84,6 +84,35 @@ URLs must start with `https://` or `http://`, have a host, and contain no user n
 
 Top-level `cookies` is optional and may hold saved workspace cookies; sensitive cookie values are replaced with `{{kurloSecret:...}}` placeholders.
 
+## OAuth 2.0 profiles
+
+`oauth2Profiles` lists the [OAuth 2.0 profiles](/docs/guides/authentication/oauth2/#oauth-20-profiles) of the workspace. Requests, folders and collections select one with `auth.oauth2ProfileId`.
+
+```yaml
+workspace:
+  id: workspace-main
+  name: Main
+  oauth2Profiles:
+    - id: oauth2-admin
+      name: Admin
+      auth:
+        type: oauth2
+        oauth2GrantType: password
+        oauth2TokenURL: "{{oauth_url}}"
+        oauth2ClientID: shop
+        oauth2ClientAuth: body
+        oauth2Username: "{{admin_username}}"
+        oauth2Password: "{{admin_password}}"
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | The id that `auth.oauth2ProfileId` refers to. |
+| `name` | Name shown in Kurlo. |
+| `auth` | The same `oauth2*` fields as in the [auth of a request](/docs/reference/kurlo-yaml-format/request-fields/). |
+
+Tokens are never written here. Kurlo keeps them in the encrypted local profile, one for each environment.
+
 ## API specs
 
 `apiSpecs` lists the [API specs](/docs/guides/openapi-sync/api-specs/) of the workspace. Sources say where specs come from; specs name one file each and its pinned version. Specs are read only: Kurlo never writes to a source.

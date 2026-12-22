@@ -869,6 +869,10 @@ func loadCLIWorkspace(root string) ([]map[string]any, []cliCollection, []cliSave
 }
 
 func loadCLIWorkspaceWithSecrets(root string, secrets map[string]string) ([]map[string]any, []cliCollection, []cliSavedRequest, []cliEnvironment, error) {
+	return loadCLIWorkspaceWithTokens(root, secrets, nil)
+}
+
+func loadCLIWorkspaceWithTokens(root string, secrets map[string]string, tokens cliOAuth2Tokens) ([]map[string]any, []cliCollection, []cliSavedRequest, []cliEnvironment, error) {
 	if !hasYAMLWorkspaceStore(root) {
 		return nil, nil, nil, nil, fmt.Errorf("%q is not a Kurlo YAML workspace (no kurlo.yml found)", root)
 	}
@@ -892,6 +896,9 @@ func loadCLIWorkspaceWithSecrets(root string, secrets map[string]string) ([]map[
 		return nil, nil, nil, nil, err
 	}
 	attachWorkspaceSpecs(workspaces, collections, requests)
+	if err := attachOAuth2Profiles(workspaces, collections, tokens); err != nil {
+		return nil, nil, nil, nil, err
+	}
 	return workspaces, collections, requests, flattenCLIEnvironments(environments), nil
 }
 

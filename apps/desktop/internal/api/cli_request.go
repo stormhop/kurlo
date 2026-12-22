@@ -31,6 +31,9 @@ type cliAuth struct {
 	APIKeyValue string `json:"apiKeyValue"`
 	APIKeyIn    string `json:"apiKeyIn"`
 
+	OAuth2ProfileID string `json:"oauth2ProfileId,omitempty"`
+	profileTokens   map[string]cliOAuth2Token
+
 	OAuth2GrantType           string `json:"oauth2GrantType"`
 	OAuth2Token               string `json:"oauth2Token"`
 	OAuth2TokenURL            string `json:"oauth2TokenURL"`
@@ -258,6 +261,7 @@ type cliCollection struct {
 	Name           string                `json:"name"`
 	Defaults       cliCollectionDefaults `json:"defaults"`
 	OpenAPI        *cliOpenAPISource     `json:"openapi"`
+	oauth2Profiles map[string]cliAuth
 }
 
 type cliEnvironment struct {
@@ -436,6 +440,7 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 			KeyName:                   req.Auth.APIKeyName,
 			KeyValue:                  req.Auth.APIKeyValue,
 			KeyIn:                     req.Auth.APIKeyIn,
+			OAuth2ProfileID:           req.Auth.OAuth2ProfileID,
 			OAuth2GrantType:           req.Auth.OAuth2GrantType,
 			OAuth2TokenURL:            req.Auth.OAuth2TokenURL,
 			OAuth2AuthURL:             req.Auth.OAuth2AuthURL,

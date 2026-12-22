@@ -16,6 +16,29 @@ Use OAuth 2.0 when the API takes access tokens from an authorization server, suc
 
 If the provider returns a refresh token, Kurlo shows **Refresh token** and refreshes an expired access token by itself before sending a request.
 
+## Share one token between requests
+
+Set OAuth 2.0 on a collection or folder instead of filling it in on every request:
+
+1. Open **Settings** from the **⋯** menu of the collection or folder and go to **Auth**.
+2. Choose **OAuth 2.0**, fill in the same fields as on a request and get the token there.
+3. With manual saving, click **Save**.
+4. Set **Authorization** of the requests to **Inherit auth**.
+
+All these requests send the same token. When it expires, Kurlo refreshes it with the refresh token and saves the new one to the collection or folder. To switch between tokens, for example of an admin and a customer, use [profiles](#oauth-20-profiles).
+
+## OAuth 2.0 profiles
+
+A profile is a named set of OAuth 2.0 settings, such as *Admin* or *Customer*. Requests, folders and collections of the workspace select it instead of repeating the settings.
+
+1. Fill in the OAuth 2.0 form on a request, folder or collection and click **Save as profile…**.
+2. Elsewhere, choose **OAuth 2.0** and pick the profile in **Profile**.
+3. For authorization code and device code, sign in once in each environment. For client credentials and password, Kurlo gets the token on the first send.
+
+To send one request as another user, pick another profile on it. **Edit settings**, **Rename** and **Delete** are in the **•••** menu next to the profile. A change applies everywhere the profile is selected.
+
+Each environment has its own token, so switching from *dev* to *prod* never sends a *dev* token. The settings are saved in `workspace.yml` and shared through Git; tokens and literal secrets stay on your device. `kurlo run` gets its own token for a profile, see [OAuth 2.0 in CI](/docs/guides/cli-runner/oauth/).
+
 ## Grant types
 
 - **Client credentials**: a service talks to an API as itself. Enter the token URL, client ID, client secret and optional scope, then click **Get access token**.
@@ -38,6 +61,10 @@ In CI, `kurlo run` gets its own token; see [OAuth 2.0 in CI](/docs/guides/cli-ru
 
 ## Limits and details
 
+- **No refresh token.** Providers usually do not return one for client credentials. A profile gets a new token on the next send. Without a profile, get a new one with the same button.
+- **Profiles without a token.** If Kurlo cannot get a token for a profile, or the profile was deleted, the request is not sent and the error says why.
+- **SSE, WebSocket, Socket.IO, MCP and AI requests** use the saved token of a profile but do not get or refresh it by themselves. Use the button in **Auth** first.
+- **Exports** to Postman, OpenCollection, Insomnia and OpenAPI contain the settings of the profile instead of a link to it.
 - **PKCE** uses the S256 method.
 - **Device code polling** honours the server's `interval` and backs off on `slow_down`.
 - **JWT assertions.** For both assertion methods the audience defaults to the token URL, which is what providers expect; override it if yours differs. Assertions are made fresh for each token request, with a random `jti` and a five-minute lifetime.

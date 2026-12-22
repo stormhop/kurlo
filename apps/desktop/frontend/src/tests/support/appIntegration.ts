@@ -287,6 +287,8 @@ class TestApp {
   apiKeyName = '';
   apiKeyValue = '';
   apiKeyIn: 'header' | 'query' = 'header';
+  oauth2ProfileId = '';
+  oauth2ProfileTokens = {};
   oauth2GrantType: OAuth2GrantType = 'client_credentials';
   oauth2AuthURL = '';
   oauth2TokenURL = '';
