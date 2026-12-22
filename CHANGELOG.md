@@ -35,7 +35,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 - **Settings of new requests.** A new request starts with your saved defaults. It used to copy the settings of the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate carried over to the next requests. **Export all data** also saves the defaults instead of the open tab's settings.
 - **gRPC servers that are down.** A refused connection or an unknown host is reported at once with the reason instead of after the request timeout.
-- **Proxy errors.** When the proxy itself is down, the error names the proxy instead of the API address.
+- **Proxy errors.** When the proxy itself is down, the error names the proxy instead of the API address. On Windows, a refused connection shows `ECONNREFUSED` and the address, as on macOS and Linux.
 - **`Sec-Fetch-Site` in browser emulation.** Requests to another port or subdomain of the same site send `same-site`, as a browser does. Only a different site gets `cross-site`.
 - **Kafka schema errors.** A message that breaks its JSON Schema gets a short reason, such as `missing property 'currency'`, without internal schema addresses.
 - **Retry in agent chats.** Retrying a message the agent never answered replaces it instead of adding another copy.

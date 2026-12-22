@@ -1541,7 +1541,7 @@ func formatProxyError(err error) string {
 func formatConnectionError(err error, targetAddr, hostname string) string {
 	lower := strings.ToLower(err.Error())
 	switch {
-	case strings.Contains(lower, "connection refused"):
+	case strings.Contains(lower, "connection refused"), strings.Contains(lower, "actively refused"):
 		return "Error: connect ECONNREFUSED " + targetAddr
 	case strings.Contains(lower, "connection reset"):
 		return "Error: read ECONNRESET " + targetAddr

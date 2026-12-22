@@ -1113,6 +1113,14 @@ func TestFormatRequestErrorNetworkReachability(t *testing.T) {
 	}
 }
 
+func TestFormatRequestErrorWindowsRefusal(t *testing.T) {
+	target, _ := url.Parse("http://127.0.0.1:3005/")
+	got := formatRequestError(errors.New("dial tcp 127.0.0.1:3005: connectex: No connection could be made because the target machine actively refused it."), target, time.Second)
+	if want := "Error: connect ECONNREFUSED 127.0.0.1:3005"; got != want {
+		t.Fatalf("formatRequestError = %q, want %q", got, want)
+	}
+}
+
 func TestSendRequestNamesTheProxyThatRefusesConnections(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

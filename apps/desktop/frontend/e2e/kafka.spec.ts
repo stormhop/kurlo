@@ -111,6 +111,7 @@ test('keeps thousands of topics and records responsive and selectable', async ({
   await page.keyboard.press('End');
   await expect(chosen).toContainText('key-9999');
   await expect(chosen).toBeInViewport();
+  await expect(chosen).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await page.getByRole('tab', { name: 'Metadata', exact: true }).click();
   await expect(page.getByLabel('Selected Kafka record')).toContainText('"offset": "1009998"');

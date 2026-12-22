@@ -42,6 +42,7 @@ shorter.
 - A new request starts with your [saved default settings](/docs/guides/request-settings/) instead of copying the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate no longer carries over. **Export all data** saves the defaults too.
 - A gRPC server that refuses the connection or has an unknown host is reported at once instead of after the request timeout.
 - When a [proxy](/docs/guides/proxy/) is down, the error names the proxy instead of the API address.
+- On Windows, a refused connection shows `ECONNREFUSED` and the address, as on macOS and Linux.
 - [Browser emulation](/docs/guides/browser-security/configure/) sends `Sec-Fetch-Site: same-site` to another port or subdomain of the same site.
 - A Kafka message that breaks its JSON Schema gets a short reason without internal schema addresses.
 - **Retry** in an agent chat replaces a message that got no answer instead of adding another copy.

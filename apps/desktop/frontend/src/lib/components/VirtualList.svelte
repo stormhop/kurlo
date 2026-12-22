@@ -139,6 +139,7 @@
 
   function onListKeydown(event: KeyboardEvent) {
     if (!onSelectKey || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.key === 'Backspace') event.preventDefault();
     const at = rows.findIndex(item => item.key === selectedKey);
     const page = Math.max(1, Math.floor(viewportHeight / (rowHeight * $uiScale)) - 1);
     const target = { ArrowDown: at + 1, ArrowUp: at - 1, PageDown: at + page, PageUp: at - page, Home: 0, End: rows.length - 1 }[event.key];
@@ -149,7 +150,11 @@
     void revealRow(key);
   }
 
-  async function revealRow(key: string) {
+  function onListClick(event: MouseEvent) {
+    if (event.target instanceof Element) event.target.closest<HTMLElement>('[role="option"]')?.focus({ preventScroll: true });
+  }
+
+  function scrollToRow(key: string) {
     const el = scrollEl;
     const offset = anchorOffset(rows, { key, delta: 0 }, heights, $uiScale);
     if (!el || offset === null) return;
@@ -158,6 +163,12 @@
     if (top < el.scrollTop) el.scrollTop = top;
     else if (top + height > el.scrollTop + el.clientHeight) el.scrollTop = top + height - el.clientHeight;
     sync();
+  }
+
+  async function revealRow(key: string) {
+    scrollToRow(key);
+    await tick();
+    scrollToRow(key);
     await tick();
     listEl?.querySelector<HTMLElement>(`[data-virtual-key="${CSS.escape(key)}"] [role="option"]`)?.focus({ preventScroll: true });
   }
@@ -166,7 +177,11 @@
     const el = listEl;
     if (!el || !onSelectKey) return;
     el.addEventListener('keydown', onListKeydown);
-    return () => el.removeEventListener('keydown', onListKeydown);
+    el.addEventListener('click', onListClick);
+    return () => {
+      el.removeEventListener('keydown', onListKeydown);
+      el.removeEventListener('click', onListClick);
+    };
   });
 
   $effect(() => {
