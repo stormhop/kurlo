@@ -94,6 +94,8 @@ type Context struct {
 
 	Timeout time.Duration
 
+	Cancelled <-chan struct{}
+
 	Send SendFunc
 
 	RunSaved RunSavedFunc

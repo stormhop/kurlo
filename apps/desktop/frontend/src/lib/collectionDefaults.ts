@@ -245,9 +245,11 @@ export function mergeCollectionSettings(
   return merged;
 }
 
+export const SCRIPT_LEVEL_SEPARATOR = '"kurlo:next-script";';
+
 function joinScripts(...scripts: string[]) {
   const parts = scripts.map(script => script.trim()).filter(Boolean);
-  return parts.join('\n\n');
+  return parts.join(`\n\n${SCRIPT_LEVEL_SEPARATOR}\n\n`);
 }
 
 export function emptyFolderDefaults(path: string[], id = newEntityId('folder')): FolderDefaults {

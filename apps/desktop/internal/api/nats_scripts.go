@@ -33,6 +33,7 @@ type messageHook struct {
 func newMessageHook(ctx context.Context, req model.HttpRequest, source string, sm *state.Manager, before model.ScriptResult) *messageHook {
 	scope := beginScriptScope(sm, collectionVariablesAfter(req.CollectionVariables, before), req.RequestVariables)
 	populateScriptRequestContext(scope.ctx, req)
+	scope.ctx.Cancelled = ctx.Done()
 	scope.ctx.Send = newScriptSender(ctx, req.AllowSendRequest, req)
 	return &messageHook{source: source, req: req, scope: scope}
 }

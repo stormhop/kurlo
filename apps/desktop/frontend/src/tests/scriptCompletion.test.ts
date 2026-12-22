@@ -4,7 +4,8 @@ import { CompletionContext } from '@codemirror/autocomplete';
 import { javascript } from '@codemirror/lang-javascript';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { scriptMembers } from '../lib/scriptApi';
+import { SCRIPT_LEVEL_SEPARATOR } from '../lib/collectionDefaults';
+import { scriptMembers, scriptRoots } from '../lib/scriptApi';
 import { completeScript, type ScriptScope } from '../lib/scriptCompletion';
 
 const requestTargets = () => [
@@ -64,6 +65,19 @@ describe('script completions', () => {
     }
   });
 
+  it('lists timers the sandbox defines and joins scripts with the separator it expects', () => {
+    const source = readFileSync(new URL('../../../internal/script/engine_javascript.go', import.meta.url), 'utf8');
+    const loop = readFileSync(new URL('../../../internal/script/event_loop.go', import.meta.url), 'utf8');
+    for (const name of ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']) {
+      expect(source).toContain(`    ${name}: `);
+      expect(scriptRoots.map(root => root.name)).toContain(name);
+    }
+    expect(loop).toContain(`= \`${SCRIPT_LEVEL_SEPARATOR}\``);
+    expect(labels('setT|')).toEqual(['setTimeout']);
+    expect(labels('Promise.|')).toContain('all');
+    expect(labels('pm.sendRequest(url).|')).toContain('then');
+  });
+
   it('completes the built-in globals the sandbox provides', () => {
     expect(labels('console.|')).toEqual(['log', 'info', 'warn', 'error', 'debug']);
     expect(labels('JSON.|')).toEqual(['parse', 'stringify']);
@@ -80,7 +94,7 @@ describe('script completions', () => {
     expect(labels('Cry|')).toEqual(['CryptoJS']);
     expect(labels('co|')).toEqual(['console']);
     expect(labels('a|')).toEqual(['Array', 'atob']);
-    expect(labels('p|')).toEqual(['pm']);
+    expect(labels('p|')).toEqual(['pm', 'Promise']);
     expect(labels('xyz|')).toEqual([]);
   });
 

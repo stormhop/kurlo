@@ -114,7 +114,7 @@ function requestOptions(call: 'setNextRequest' | 'runRequest', literal: SyntaxNo
       label: target.name,
       type: 'text',
       detail: duplicate ? `${folder || 'collection root'} · ID` : folder || 'request',
-      info: () => hint(call === 'runRequest' ? 'pm.execution.runRequest(nameOrId, options?): Response' : 'pm.execution.setNextRequest(nameOrId): void', `pm.execution.${call}(${JSON.stringify(inserted)})`),
+      info: () => hint(call === 'runRequest' ? 'pm.execution.runRequest(nameOrId, options?): Promise<Response | null>' : 'pm.execution.setNextRequest(nameOrId): void', `pm.execution.${call}(${JSON.stringify(inserted)})`),
       apply: escaped(inserted, quote) + (closed ? '' : quote),
     });
   }

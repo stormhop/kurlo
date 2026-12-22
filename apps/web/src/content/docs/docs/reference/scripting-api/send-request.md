@@ -5,7 +5,7 @@ description: "Send an HTTP request from a script, for example to fetch a token f
 
 Makes an HTTP call from a script — for fetching a token before the send, or chaining setup. **Off by default:** turn on **Allow pm.sendRequest** in the request's Settings tab, or pass `--allow-send-request` to [`kurlo run`](/docs/guides/cli-runner/). Without it, the call throws and explains how to enable it.
 
-Both Postman's callback form and a direct return value work; the call is synchronous, so the callback runs immediately rather than on a later tick.
+Use `await`, a promise or Postman's callback form. The request is sent, or the tests end, only after every call and [timer](/docs/reference/scripting-api/async/) has finished.
 
 ```js
 // Callback form — what imported Postman scripts use.
@@ -19,10 +19,22 @@ pm.sendRequest({
   pm.request.headers.set("Authorization", "Bearer " + res.json().access_token)
 })
 
-// Return-value form.
-const res = pm.sendRequest("https://api.example.com/health")
+// await.
+const res = await pm.sendRequest("https://api.example.com/health")
 pm.test("dependency is up", () => pm.expect(res.code).to.equal(200))
+
+// Several calls at the same time.
+const [user, plan] = await Promise.all([
+  pm.sendRequest("https://api.example.com/user"),
+  pm.sendRequest("https://api.example.com/plan"),
+])
 ```
+
+A callback runs before the next line of the script, so calls with callbacks go out one after another. Calls without a callback go out at the same time, up to 10 at once.
+
+Without a callback, a failed call rejects: use `try` / `catch` around `await`, or `.catch(error => …)`. An error you do not handle fails the script.
+
+Reading the result without `await` works too: `pm.sendRequest(url).json()` waits for the response.
 
 Options follow Postman's request format:
 
@@ -68,6 +80,8 @@ Limits and deliberate omissions:
 ## Script timeout
 
 A script is capped at **2000 ms** by default. Raise it per request with **Script timeout** in the Settings tab, or for a whole run with `kurlo run --script-timeout`. The ceiling is 60000 ms, so a runaway loop can never wedge a send or a CI job. The same cap bounds a [`pm.sendRequest`](/docs/reference/scripting-api/send-request/) call: a call that would run past the script deadline is canceled at that deadline.
+
+Time spent only waiting for [`setTimeout` or `setInterval`](/docs/reference/scripting-api/async/) does not count toward the script timeout. A script with timers can run for up to 60 seconds in total.
 
 ## `pm.iterationData`
 

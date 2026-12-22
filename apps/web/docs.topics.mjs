@@ -256,6 +256,7 @@ export const DOCS_TOPICS = {
     ['context', 'Run context and cookies'],
     ['crypto', 'pm.crypto'],
     ['send-request', 'pm.sendRequest'],
+    ['async', 'Timers and async code'],
     ['assertions', 'Assertions'],
     ['compatibility', 'Bundled modules and compatibility'],
     ['logging', 'Logging and engine notes'],

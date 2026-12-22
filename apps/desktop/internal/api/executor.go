@@ -85,6 +85,7 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 	ctx := scope.ctx
 	populateScriptRequestContext(ctx, req)
 	populateScriptCookies(ctx, req, jars)
+	ctx.Cancelled = requestCtx.Done()
 	ctx.Send = newScriptSender(requestCtx, req.AllowSendRequest, req)
 	ctx.RunSaved = newSavedRequestRunner(requestCtx, req, ctx, jars, cache)
 
@@ -203,6 +204,7 @@ func runRequestWithBodySink(requestCtx context.Context, req model.HttpRequest, s
 		testCtx.Response = &resp
 		populateScriptRequestContext(testCtx, req)
 		populateScriptCookies(testCtx, req, jars)
+		testCtx.Cancelled = requestCtx.Done()
 		testCtx.Send = newScriptSender(requestCtx, req.AllowSendRequest, req)
 		testCtx.RunSaved = newSavedRequestRunner(requestCtx, req, testCtx, jars, cache)
 		resp.TestResult = script.RunTests(req.TestScript, testCtx)

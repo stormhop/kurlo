@@ -34,7 +34,7 @@ for (const [name, example] of Object.entries({
 pm.method('expect', 'value', 'Assertion', 'pm.info.requestName', 'assertion');
 pm.method('test', 'name, callback', 'void', '"URL is set", () => pm.expect(pm.request.url).to.be.ok');
 pm.method('log', '...values', 'void', 'pm.info.requestName');
-pm.method('sendRequest', 'urlOrOptions, callback?', 'Response | callback result', '"https://api.example.com/status"', 'sentResponse');
+pm.method('sendRequest', 'urlOrOptions, callback?', 'Promise<Response> | callback result', '"https://api.example.com/status"', 'sentResponse');
 
 for (const scope of ['variables', 'environment', 'globals', 'collectionVariables']) {
   const vars = group(`pm.${scope}`);
@@ -54,7 +54,7 @@ cookies.method('names', '', 'string[]', '');
 const execution = group('pm.execution');
 execution.method('skipRequest', '', 'void', '');
 execution.method('setNextRequest', 'nameOrId', 'void', '"Login"');
-execution.method('runRequest', 'nameOrId, options?', 'Response | null', '"Login", { variables: { user: "demo" } }', 'sentResponse');
+execution.method('runRequest', 'nameOrId, options?', 'Promise<Response | null>', '"Login", { variables: { user: "demo" } }', 'sentResponse');
 const info = group('pm.info');
 info.property('requestName', 'string', 'if (pm.info.requestName === "Login") pm.log("Signing in")');
 info.property('eventName', '"prerequest" | "test"');
@@ -142,7 +142,11 @@ for (const owner of ['pm.response', 'sentResponse']) {
   res.property('to', 'Assertion', `${receiver}.to.have.status(200)`, 'assertion');
   res.method('json', '', 'JSON', '');
   res.method('text', '', 'string', '');
-  if (sent) res.method('body', '', 'string', '');
+  if (sent) {
+    res.method('body', '', 'string', '');
+    res.method('then', 'onResponse, onError?', 'Promise', 'res => pm.environment.set("status", String(res.code))');
+    res.method('catch', 'onError', 'Promise', 'error => pm.log(error.message)');
+  }
   else {
     res.property('body', 'string');
     res.method('llm', '', 'AI response', '', 'pm.response.llm()');
@@ -219,6 +223,10 @@ date.method('now', '', 'number', '');
 date.method('parse', 'text', 'number', '"2026-01-01T00:00:00Z"');
 date.method('UTC', 'year, month, day?, hours?, minutes?, seconds?', 'number', '2026, 0, 1');
 
+const promise = group('Promise');
+promise.method('all allSettled race any', 'promises', 'Promise', '[pm.sendRequest(firstUrl), pm.sendRequest(secondUrl)]');
+promise.method('resolve reject', 'value?', 'Promise', '"ready"');
+
 const lodash = group('_');
 const lodashMethods: [string, string, string, string][] = [
   ['get', 'object, path, fallback?', 'any', 'pm.response.json(), "user.roles[0]", "guest"'],
@@ -271,6 +279,11 @@ export const scriptRoots: readonly ScriptMember[] = [
   { name: 'Array', signature: 'Array', example: 'Array.isArray(pm.response.json())', type: 'property' },
   { name: 'Number', signature: 'Number', example: 'Number.parseInt(pm.environment.get("page"), 10)', type: 'property' },
   { name: 'Date', signature: 'Date', example: 'pm.environment.set("now", String(Date.now()))', type: 'property' },
+  { name: 'Promise', signature: 'Promise', example: 'await new Promise(resolve => setTimeout(resolve, 1000))', type: 'property' },
+  { name: 'setTimeout', signature: 'setTimeout(callback, ms, ...args): number', example: 'await new Promise(resolve => setTimeout(resolve, 1000))', type: 'method' },
+  { name: 'clearTimeout', signature: 'clearTimeout(id): void', example: 'clearTimeout(timer)', type: 'method' },
+  { name: 'setInterval', signature: 'setInterval(callback, ms, ...args): number', example: 'const timer = setInterval(() => pm.log("waiting"), 1000)', type: 'method' },
+  { name: 'clearInterval', signature: 'clearInterval(id): void', example: 'clearInterval(timer)', type: 'method' },
   { name: '_', signature: '_ (lodash)', example: '_.get(pm.response.json(), "user.id")', type: 'property' },
   { name: 'CryptoJS', signature: 'CryptoJS', example: 'CryptoJS.SHA256("text").toString(CryptoJS.enc.Base64)', type: 'property' },
   { name: 'atob', signature: 'atob(encoded): string', example: 'atob("aGVsbG8=")', type: 'method' },

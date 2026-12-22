@@ -10,6 +10,7 @@ import {
   normalizeCollectionDefaults,
   valuesWithBrunoPriority,
   REQUEST_SETTING_KEYS,
+  SCRIPT_LEVEL_SEPARATOR,
 } from '../lib/collectionDefaults';
 import { DEFAULT_REQUEST_SETTINGS, mkRow } from '../lib/constants';
 import type { Collection, SavedRequest } from '../lib/types/models';
@@ -166,7 +167,7 @@ describe('collection defaults', () => {
 
     const merged = applyCollectionDefaultsToRequest(request, collection(defaults));
 
-    expect(merged.testScriptJs).toBe('pm.test("collection", true)\n\npm.test("request", true)');
+    expect(merged.testScriptJs).toBe(`pm.test("collection", true)\n\n${SCRIPT_LEVEL_SEPARATOR}\n\npm.test("request", true)`);
   });
 
   it('resolves environment variables above collection values like Bruno', () => {

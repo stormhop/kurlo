@@ -8,6 +8,7 @@ import {
   normalizeFolderDefaultsList,
   removeFolderDefaultsTree,
   renameFolderDefaults,
+  SCRIPT_LEVEL_SEPARATOR,
   withInheritedAuth,
 } from '../lib/collectionDefaults';
 import { mkRow } from '../lib/constants';
@@ -59,8 +60,8 @@ describe('folder defaults', () => {
     const effective = applyCollectionDefaultsToRequest(request(['Orders', 'Write'], { headers: [header('X-Write', 'request')], preRequestScriptJs: 'request-pre', testScriptJs: 'request-test' }), shop);
     expect(Object.fromEntries(effective.headers.map(row => [row.key, row.value]))).toEqual({ 'X-Team': 'core', Accept: 'application/json', 'X-Write': 'request' });
     expect(effective.auth.bearerToken).toBe('orders-token');
-    expect(effective.preRequestScriptJs).toBe('collection-pre\n\norders-pre\n\nwrite-pre\n\nrequest-pre');
-    expect(effective.testScriptJs).toBe('collection-test\n\norders-test\n\nwrite-test\n\nrequest-test');
+    expect(effective.preRequestScriptJs).toBe(['collection-pre', 'orders-pre', 'write-pre', 'request-pre'].join(`\n\n${SCRIPT_LEVEL_SEPARATOR}\n\n`));
+    expect(effective.testScriptJs).toBe(['collection-test', 'orders-test', 'write-test', 'request-test'].join(`\n\n${SCRIPT_LEVEL_SEPARATOR}\n\n`));
   });
 
   it('let a folder turn auth off and leave other folders on the collection', () => {

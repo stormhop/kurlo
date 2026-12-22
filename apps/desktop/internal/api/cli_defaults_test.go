@@ -161,6 +161,50 @@ func TestRunCLIAppliesCollectionScriptSettings(t *testing.T) {
 	}
 }
 
+func TestRunCLIWaitsForAsyncCollectionScripts(t *testing.T) {
+	httpTransports.closeAll()
+	helper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"token":"async"}`))
+	}))
+	defer helper.Close()
+	var sawAuth, sawStep string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sawAuth, sawStep = r.Header.Get("Authorization"), r.Header.Get("X-Step")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	root := writeDefaultsWorkspace(t, server.URL, strings.Join([]string{
+		"    preRequestScriptJs: |",
+		"      (async () => {",
+		"        const res = await pm.sendRequest(\"" + helper.URL + "/token\")",
+		"        pm.environment.set(\"token\", res.json().token)",
+		"      })()",
+		"    settings:",
+		"      allowSendRequest: true",
+	}, "\n"), strings.Join([]string{
+		"  auth:",
+		"    type: none",
+		"  bodyType: none",
+		"  bodyContent: \"\"",
+		"  preRequestScriptJs: |",
+		"    pm.request.headers.set(\"Authorization\", \"Bearer \" + pm.environment.get(\"token\"))",
+		"    setTimeout(() => pm.request.headers.set(\"X-Step\", \"after timer\"), 20)",
+		"  testScriptJs: |",
+		"    pm.test(\"async\", async () => { await new Promise(r => setTimeout(r, 5)); pm.expect(pm.response.code).to.equal(201) })",
+		"  settings: {}",
+	}, "\n"))
+
+	var out bytes.Buffer
+	code := runCLI(cliOptions{workspace: root, reporters: []string{"cli"}, iterations: 1, stdout: &out, stderr: &out})
+	if sawAuth != "Bearer async" || sawStep != "after timer" {
+		t.Errorf("Authorization = %q, X-Step = %q\n%s", sawAuth, sawStep, out.String())
+	}
+	if code == 0 || !strings.Contains(out.String(), "expected 200 to equal 201") {
+		t.Errorf("a failing async test passed: exit %d\n%s", code, out.String())
+	}
+}
+
 func TestRunCLIAppliesCollectionHeadersAndScripts(t *testing.T) {
 	httpTransports.closeAll()
 	t.Cleanup(httpTransports.closeAll)

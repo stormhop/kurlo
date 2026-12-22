@@ -13,11 +13,13 @@ Recipes for common scripting jobs, and the limits every script runs under.
 
 **Schema checks:** `pm.response.to.have.jsonSchema(schema)` validates the body against a JSON Schema. `tv4` and `require("ajv")` are available for collections that were written against those.
 
+**Wait or poll:** `await new Promise(resolve => setTimeout(resolve, 1000))` pauses a script. See [Timers and async code](/docs/reference/scripting-api/async/) for polling and tests that wait.
+
 **Logging:** `pm.log(...)` writes to the **Scripts** panel. Output is per-request and cleared on next send.
 
 ## Limits
 
-- 2-second wall clock per script by default, configurable per request up to 60 seconds.
+- 2-second wall clock per script by default, configurable per request up to 60 seconds. Waiting for timers does not count, but a script never runs longer than 60 seconds in total.
 - A single regular-expression match stops after 2 seconds. A pattern with lookahead or a backreference that backtracks without end, such as `/^(a+)+(?=b)/` on a long string, no longer hangs the app or a CI run. Under the default 2-second script limit the script then fails with a time-out.
 - No module imports, process access, filesystem access, or direct network sockets. `require` resolves only [Kurlo's bundled stand-ins](/docs/reference/scripting-api/compatibility/#require) — `lodash`, `ajv`, `tv4`, `uuid`, `crypto-js`, `chai`.
 - Scripts make HTTP calls only through `pm.sendRequest`, and only when the request opts in.

@@ -711,6 +711,7 @@ func finishAiTests(ctx context.Context, req model.AiRequest, out model.AiRespons
 	testCtx.Response = &resp
 	populateScriptRequestContext(testCtx, testReq)
 	populateScriptCookies(testCtx, testReq, jars)
+	testCtx.Cancelled = ctx.Done()
 	testCtx.Send = newScriptSender(ctx, testReq.AllowSendRequest, testReq)
 	result := script.RunTests(testReq.TestScript, testCtx)
 	result = redactScriptResult(result, testReq.SecretEnvironmentValues)

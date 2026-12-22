@@ -37,6 +37,7 @@ export const preRequestSnippets: readonly ScriptSnippet[] = [
       '})',
     ].join('\n'),
   },
+  { label: 'Wait before sending', code: 'await new Promise(resolve => setTimeout(resolve, 1000))' },
   { label: 'Skip this request', code: 'if (!pm.environment.get("token")) pm.execution.skipRequest()' },
   { label: 'Log a value', code: 'console.log("token", pm.environment.get("token"))' },
 ];

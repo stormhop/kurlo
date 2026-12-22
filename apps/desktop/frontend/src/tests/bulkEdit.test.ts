@@ -104,7 +104,7 @@ describe('script snippets', () => {
     for (const snippet of [...preRequestSnippets, ...testSnippets]) {
       expect(snippet.label.trim()).not.toBe('');
       expect(snippet.code.trim()).not.toBe('');
-      expect(() => new Function(snippet.code)).not.toThrow();
+      expect(() => new Function(`return async () => {\n${snippet.code}\n}`)).not.toThrow();
     }
   });
 

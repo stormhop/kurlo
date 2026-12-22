@@ -689,8 +689,8 @@ func TestJSSendRequestCallsAreLogged(t *testing.T) {
 		return SendResponse{Error: "dial tcp: connection refused"}
 	}
 	result := runPre(t, ctx, `
-		pm.sendRequest("https://example.com/ok")
-		pm.sendRequest({ url: "https://example.com/bad", method: "POST" })
+		await pm.sendRequest("https://example.com/ok")
+		await pm.sendRequest({ url: "https://example.com/bad", method: "POST" })
 		pm.sendRequest("https://down.example.com", function () {})
 	`)
 	want := []string{

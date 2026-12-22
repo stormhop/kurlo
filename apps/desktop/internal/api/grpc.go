@@ -294,6 +294,7 @@ func sendGrpcRequestWith(requestCtx context.Context, req model.GrpcRequest, sm *
 	ctx := scope.ctx
 	populateScriptGrpcRequestContext(ctx, req)
 	ctx.IterationData, ctx.Info.Iteration, ctx.Info.IterationCount = iteration.data, iteration.index, iteration.count
+	ctx.Cancelled = requestCtx.Done()
 	ctx.Send = newScriptSender(requestCtx, req.AllowSendRequest, model.HttpRequest{EnableSSLVerification: req.EnableSSLVerification})
 
 	var preResult model.ScriptResult
@@ -334,6 +335,7 @@ func sendGrpcRequestWith(requestCtx context.Context, req model.GrpcRequest, sm *
 		testCtx := testScope.ctx
 		populateScriptGrpcRequestContext(testCtx, req)
 		testCtx.IterationData, testCtx.Info.Iteration, testCtx.Info.IterationCount = iteration.data, iteration.index, iteration.count
+		testCtx.Cancelled = requestCtx.Done()
 		testCtx.Send = newScriptSender(requestCtx, req.AllowSendRequest, model.HttpRequest{EnableSSLVerification: req.EnableSSLVerification})
 		testCtx.Response = grpcResponseAsHTTP(resp)
 		resp.TestResult = script.RunTests(req.TestScript, testCtx)

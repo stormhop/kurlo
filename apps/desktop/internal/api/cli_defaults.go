@@ -2,6 +2,8 @@ package api
 
 import (
 	"strings"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/script"
 )
 
 func applyCollectionDefaults(req cliSavedRequest, collection *cliCollection) cliSavedRequest {
@@ -36,8 +38,8 @@ func applyCollectionDefaults(req cliSavedRequest, collection *cliCollection) cli
 
 	req.Auth = mergeCollectionAuth(auth, req.Auth)
 	req.Headers = mergeDefaultRows(headers, req.Headers)
-	req.PreRequestScriptJs = joinScripts(append(pre, req.PreRequestScriptJs)...)
-	req.TestScriptJs = joinScripts(append(tests, req.TestScriptJs)...)
+	req.PreRequestScriptJs = script.JoinLevels(append(pre, req.PreRequestScriptJs)...)
+	req.TestScriptJs = script.JoinLevels(append(tests, req.TestScriptJs)...)
 	req.Settings = mergeCollectionSettings(defaults.Settings, req.Settings)
 	if req.RequestType == "kafka" {
 		req.Settings = mergeRegistrySettings(defaults.Settings, req.Settings, req.SettingsOverrides)

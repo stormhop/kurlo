@@ -54,14 +54,14 @@ See [Choose the next request](/docs/guides/collection-runner/execution/#choose-t
 Runs a saved request and returns its response, so a login or a setup call lives in one place. The request runs with its own auth, headers, variables and scripts. What its scripts set, such as a token, is available to the calling script and to the request that is about to be sent.
 
 ```js
-const login = pm.execution.runRequest("Auth/Login", { variables: { user: "demo" } })
+const login = await pm.execution.runRequest("Auth/Login", { variables: { user: "demo" } })
 pm.test("signed in", () => pm.expect(login.code).to.equal(200))
 ```
 
 - Turn on **Allow pm.sendRequest** in the **Settings** tab of the calling request, or pass `--allow-send-request` to `kurlo run` and `kurlo mcp`.
 - Pass a name, a path such as `Auth/Login`, or an ID. Kurlo looks in the same collection first, then in the rest of the workspace. Type `runRequest("` to pick a request from a list.
 - `options.variables` sets values for this call only.
-- The response has the same fields as the one from [`pm.sendRequest`](/docs/reference/scripting-api/send-request/). `await` works too. The result is `null` when the called request skips itself.
+- The response has the same fields as the one from [`pm.sendRequest`](/docs/reference/scripting-api/send-request/). The result is `null` when the called request skips itself.
 - Failed tests of the called request appear in the script output and do not fail the calling request.
 - HTTP and GraphQL requests can be called, up to five levels deep. gRPC scripts cannot call requests.
 - The time counts toward the [script timeout](/docs/guides/request-settings/timeouts-and-scripts/), which is 2 seconds unless you raise it.
@@ -70,7 +70,7 @@ pm.test("signed in", () => pm.expect(login.code).to.equal(200))
 A collection or folder script also runs for the request it calls. Leave that request out, or it calls itself and stops with an error:
 
 ```js
-if (pm.info.requestName !== "Login") pm.execution.runRequest("Login")
+if (pm.info.requestName !== "Login") await pm.execution.runRequest("Login")
 ```
 
 ## See also

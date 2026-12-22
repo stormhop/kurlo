@@ -6,9 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/dlclark/regexp2"
@@ -31,26 +29,18 @@ func runJS(src string, ctx *Context, hasResponse bool) string {
 	vm := goja.New()
 	vm.SetMaxCallStackSize(jsMaxCallStackSize)
 
-	timeout := resolveTimeout(ctx.Timeout)
-	deadline := time.Now().Add(timeout)
+	loop := newEventLoop(vm, resolveTimeout(ctx.Timeout), ctx.Cancelled)
 
-	if err := vm.Set("__kurloHost", buildJSHost(vm, ctx, hasResponse, deadline, timeout)); err != nil {
+	if err := vm.Set("__kurloHost", buildJSHost(vm, ctx, hasResponse, loop)); err != nil {
 		return "setup error: " + err.Error()
 	}
 	if _, err := vm.RunProgram(jsPreludeProgram); err != nil {
 		return "setup error: " + err.Error()
 	}
 
-	timer := time.AfterFunc(timeout, func() {
-		vm.Interrupt("script timed out after " + timeout.String())
-	})
-	defer timer.Stop()
-
-	_, runErr := vm.RunString(wrapTopLevelAwait(src))
+	programs, runErr := compileScript(src)
 	if runErr == nil {
-		if failure := vm.Get("__kurloAsyncError"); failure != nil && !goja.IsUndefined(failure) && !goja.IsNull(failure) {
-			runErr = asyncScriptError(vm, failure)
-		}
+		runErr = loop.run(programs)
 	}
 	if ctx.droppedLogs > 0 {
 		ctx.Logs = append(ctx.Logs, fmt.Sprintf("[warn] %d more log %s not shown: a script keeps its first %d log lines", ctx.droppedLogs, pluralLines(ctx.droppedLogs), jsMaxLogEntries))
@@ -67,35 +57,6 @@ func runJS(src string, ctx *Context, hasResponse bool) string {
 		return jsErrorMessage(runErr)
 	}
 	return ""
-}
-
-var topLevelAwait = regexp.MustCompile(`\bawait\b`)
-
-func wrapTopLevelAwait(src string) string {
-	if !topLevelAwait.MatchString(src) {
-		return src
-	}
-	if _, err := goja.Compile("script", src, false); err == nil {
-		return src
-	}
-	wrapped := "(async function () {\n" + src + "\n})().catch(function (e) { __kurloAsyncError = e === undefined || e === null ? new Error(String(e)) : e; });"
-	if _, err := goja.Compile("script", wrapped, false); err != nil {
-		return src
-	}
-	return wrapped
-}
-
-func asyncScriptError(vm *goja.Runtime, failure goja.Value) error {
-	if object, ok := failure.(*goja.Object); ok {
-		if message := object.Get("message"); message != nil && !goja.IsUndefined(message) {
-			name := "Error"
-			if value := object.Get("name"); value != nil && !goja.IsUndefined(value) {
-				name = value.String()
-			}
-			return errors.New(name + ": " + message.String())
-		}
-	}
-	return errors.New(failure.String())
 }
 
 func pluralLines(n int) string {
@@ -239,7 +200,7 @@ func jsErrorMessage(err error) string {
 	}
 }
 
-func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time.Time, timeout time.Duration) map[string]interface{} {
+func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, loop *eventLoop) map[string]interface{} {
 	undef := goja.Undefined()
 
 	headerGet := func(store map[string]string, key string) goja.Value {
@@ -399,6 +360,26 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 				return
 			}
 			ctx.Tests = append(ctx.Tests, model.TestResult{Name: limitJSHostString(name), Passed: passed, Error: limitJSHostString(errMsg)})
+		},
+		"openTest": func(name string) int {
+			if len(ctx.Tests) >= jsMaxTestEntries {
+				return -1
+			}
+			ctx.Tests = append(ctx.Tests, model.TestResult{Name: limitJSHostString(name), Error: "the test did not finish: its promise never settled or done() was not called"})
+			return len(ctx.Tests) - 1
+		},
+		"closeTest": func(index int, passed bool, errMsg string) {
+			if index >= 0 && index < len(ctx.Tests) {
+				ctx.Tests[index].Passed, ctx.Tests[index].Error = passed, limitJSHostString(errMsg)
+			}
+		},
+		"timerStart": loop.startTimer,
+		"timerClear": loop.clearTimer,
+		"whenSettled": func(callback goja.Value) {
+			loop.settled = append(loop.settled, loop.function(callback))
+		},
+		"watchMain": func(promise goja.Value) {
+			loop.main, _ = promise.Export().(*goja.Promise)
 		},
 		"log": func(msg string) {
 			if len(ctx.Logs) >= jsMaxLogEntries {
@@ -572,42 +553,15 @@ func buildJSHost(vm *goja.Runtime, ctx *Context, hasResponse bool, deadline time
 		}
 	}
 	if ctx.Send != nil {
-		host["sendRequest"] = func(method, url string, headers map[string]string, body string) goja.Value {
-			resp := ctx.Send(SendRequest{
-				Method:        method,
-				URL:           url,
-				Headers:       headers,
-				Body:          body,
-				Deadline:      deadline,
-				ScriptTimeout: timeout,
-			})
-			out := map[string]any{
-				"code":         resp.StatusCode,
-				"status":       resp.Status,
-				"body":         resp.Body,
-				"responseTime": resp.DurationMs,
-				"size":         resp.Size,
-				"headers":      resp.Headers,
-				"error":        resp.Error,
-			}
-			return vm.ToValue(out)
+		host["sendStart"] = func(method, url string, headers map[string]string, body string, callback goja.Value) int64 {
+			return loop.startSend(ctx.Send, SendRequest{Method: method, URL: url, Headers: headers, Body: body}, loop.function(callback))
 		}
+		host["sendFinish"] = loop.finishSend
 	}
 
 	if ctx.RunSaved != nil {
 		host["runRequest"] = func(name string, variables map[string]string) goja.Value {
-			resp := ctx.RunSaved(SavedRun{Name: name, Variables: variables, Deadline: deadline, ScriptTimeout: timeout})
-			return vm.ToValue(map[string]any{
-				"code":         resp.StatusCode,
-				"status":       resp.Status,
-				"body":         resp.Body,
-				"responseTime": resp.DurationMs,
-				"size":         resp.Size,
-				"headers":      resp.Headers,
-				"error":        resp.Error,
-				"skipped":      resp.Skipped,
-				"notes":        resp.Notes,
-			})
+			return vm.ToValue(sentValue(ctx.RunSaved(SavedRun{Name: name, Variables: variables, Deadline: loop.deadline(), ScriptTimeout: loop.timeout})))
 		}
 	}
 
@@ -869,7 +823,9 @@ var __kurloAPI = (function (host) {
     var variables = {}, given = options && options.variables ? options.variables : {};
     for (var key in given) variables[key] = valStr(given[key]);
     var label = 'pm.execution.runRequest "' + name + '"';
-    var raw = host.runRequest(String(name), variables);
+    return sentRequest(function () { return finishSavedRun(label, host.runRequest(String(name), variables)); });
+  }
+  function finishSavedRun(label, raw) {
     if (raw.error) {
       host.log('[error] ' + label + ' failed: ' + raw.error);
       throw new Error(raw.error);
@@ -882,6 +838,39 @@ var __kurloAPI = (function (host) {
     }
     host.log((raw.code >= 400 ? '[warn] ' : '[request] ') + label + ' → ' + (raw.status || String(raw.code)) + ' · ' + raw.responseTime + ' ms');
     return wrapSentResponse(raw);
+  }
+
+  var SENT_FIELDS = ['code', 'status', 'responseTime', 'time', 'size', 'text', 'body', 'json', 'headers', 'to'];
+  function sentRequest(read, start) {
+    var settled = false, failed = false, value, failure, resolve, reject;
+    var promise = new Promise(function (onValue, onError) { resolve = onValue; reject = onError; });
+    function settle(produce) {
+      if (settled) return;
+      settled = true;
+      try { value = produce(); } catch (e) { failed = true; failure = e; }
+      if (failed) reject(failure);
+      else resolve(value);
+    }
+    function now() {
+      settle(read);
+      if (failed) {
+        promise.catch(function () {});
+        throw failure;
+      }
+      return value;
+    }
+    SENT_FIELDS.forEach(function (name) {
+      Object.defineProperty(promise, name, { get: function () { return now()[name]; }, enumerable: name !== 'to', configurable: true });
+    });
+    if (start) start(settle);
+    else settle(read);
+    return promise;
+  }
+
+  function takesDone(fn) {
+    if (!fn.length) return false;
+    var name = /^(?:async\s*)?(?:function\b[^(]*)?\(?\s*([A-Za-z_$][\w$]*)/.exec(String(fn));
+    return !name || String(fn).split(new RegExp('(?:^|[^\\w$])' + name[1].replace(/\$/g, '\\$') + '(?![\\w$])')).length > 2;
   }
 
   function setNextRequest(next) { host.setNextRequest(next === null || next === undefined ? '' : String(next)); }
@@ -938,13 +927,30 @@ var __kurloAPI = (function (host) {
       }
     },
     test: function (name, fn) {
+      name = String(name);
+      var slot = null, finished = false;
+      function finish(passed, error) {
+        if (finished) return;
+        finished = true;
+        var msg = passed ? '' : (error && error.message !== undefined) ? String(error.message) : String(error);
+        if (slot === null) host.recordTest(name, passed, msg);
+        else host.closeTest(slot, passed, msg);
+      }
+      function done(error) { finish(error === undefined || error === null, error); }
       try {
-        if (typeof fn === 'function') fn();
-        else if (!fn) throw new Error('expected condition to be truthy');
-        host.recordTest(String(name), true, '');
+        if (typeof fn !== 'function') {
+          if (!fn) throw new Error('expected condition to be truthy');
+          return finish(true);
+        }
+        var usesDone = takesDone(fn);
+        var result = usesDone ? fn(done) : fn();
+        var isPromise = result !== null && typeof result === 'object' && typeof result.then === 'function';
+        if (!usesDone && !isPromise) return finish(true);
+        if (finished) return;
+        slot = host.openTest(name);
+        if (isPromise) result.then(function () { if (!usesDone) finish(true); }, function (e) { finish(false, e); });
       } catch (e) {
-        var msg = (e && e.message !== undefined) ? String(e.message) : String(e);
-        host.recordTest(String(name), false, msg);
+        finish(false, e);
       }
     },
     expect: expect,
@@ -1260,17 +1266,24 @@ var __kurloAPI = (function (host) {
     }
     if (!url) throw new Error('pm.sendRequest requires a url');
 
-    var raw = host.sendRequest(method, url, headers, body);
-    if (raw.error) {
-      host.log('[error] pm.sendRequest ' + method + ' ' + url + ' failed: ' + raw.error);
-      var err = new Error(raw.error);
-      if (typeof callback === 'function') return callback(err, undefined);
-      throw err;
+    var id, label = 'pm.sendRequest ' + method + ' ' + url;
+    function finish(raw) {
+      if (raw.error) {
+        host.log('[error] ' + label + ' failed: ' + raw.error);
+        throw new Error(raw.error);
+      }
+      host.log((raw.code >= 400 ? '[warn] ' : '[request] ') + label + ' → ' + (raw.status || String(raw.code)) + ' · ' + raw.responseTime + ' ms');
+      return wrapSentResponse(raw);
     }
-    host.log((raw.code >= 400 ? '[warn] ' : '[request] ') + 'pm.sendRequest ' + method + ' ' + url + ' → ' + (raw.status || String(raw.code)) + ' · ' + raw.responseTime + ' ms');
-    var wrapped = wrapSentResponse(raw);
-    if (typeof callback === 'function') return callback(null, wrapped);
-    return wrapped;
+    if (typeof callback === 'function') {
+      var response, failure = null;
+      id = host.sendStart(method, url, headers, body, function () {});
+      try { response = finish(host.sendFinish(id)); } catch (e) { failure = e; }
+      return callback(failure, response);
+    }
+    return sentRequest(function () { return finish(host.sendFinish(id)); }, function (settle) {
+      id = host.sendStart(method, url, headers, body, function (raw) { settle(function () { return finish(raw); }); });
+    });
   };
 
   if (host.hasResponse) {
@@ -1730,7 +1743,27 @@ var __kurloAPI = (function (host) {
   function atob(encoded) { return host.cryptoBase64Decode(valStr(encoded)); }
   function btoa(raw) { return host.cryptoBase64Encode(valStr(raw)); }
 
-  return { pm: pm, expect: expect, console: console, CryptoJS: CryptoJS, require: require, _: lodashModule, tv4: tv4, Ajv: Ajv, atob: atob, btoa: btoa, legacy: legacy };
+  function timerId(value) { return typeof value === 'number' ? value : 0; }
+  function timerStarter(repeat) {
+    return function (fn, delay) { return host.timerStart(fn, Number(delay), repeat, Array.prototype.slice.call(arguments, 2)); };
+  }
+  function clearTimer(id) { host.timerClear(timerId(id)); }
+  var timers = {
+    setTimeout: timerStarter(false),
+    clearTimeout: clearTimer,
+    setInterval: timerStarter(true),
+    clearInterval: clearTimer,
+    setImmediate: function (fn) { return host.timerStart(fn, 0, false, Array.prototype.slice.call(arguments, 1)); },
+    clearImmediate: clearTimer,
+    queueMicrotask: function (fn) {
+      if (typeof fn !== 'function') throw new TypeError('queueMicrotask needs a function to call');
+      Promise.resolve().then(function () { fn(); });
+    }
+  };
+  function settled() { return new Promise(function (resolve) { host.whenSettled(function () { resolve(); }); }); }
+  function watchMain(promise) { host.watchMain(promise); }
+
+  return { timers: timers, settled: settled, watchMain: watchMain, pm: pm, expect: expect, console: console, CryptoJS: CryptoJS, require: require, _: lodashModule, tv4: tv4, Ajv: Ajv, atob: atob, btoa: btoa, legacy: legacy };
 })(__kurloHost);
 
 (function (globalScope) {
@@ -1744,6 +1777,9 @@ var __kurloAPI = (function (host) {
   globalScope.Ajv = __kurloAPI.Ajv;
   globalScope.atob = __kurloAPI.atob;
   globalScope.btoa = __kurloAPI.btoa;
+  Object.defineProperty(globalScope, '__kurloSettled', { value: __kurloAPI.settled });
+  Object.defineProperty(globalScope, '__kurloMain', { value: __kurloAPI.watchMain });
+  for (var timer in __kurloAPI.timers) globalScope[timer] = __kurloAPI.timers[timer];
   for (var name in __kurloAPI.legacy) globalScope[name] = __kurloAPI.legacy[name];
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 __kurloHost = undefined;

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/script"
 )
 
 func folderDefaultsCollection() *cliCollection {
@@ -49,10 +51,10 @@ func TestApplyCollectionDefaultsLayersFoldersBetweenCollectionAndRequest(t *test
 	if got.Auth.Type != "bearer" || got.Auth.BearerToken != "orders-token" {
 		t.Fatalf("auth should come from the nearest folder that sets one: %+v", got.Auth)
 	}
-	if got.PreRequestScriptJs != "collection-pre\n\norders-pre\n\nwrite-pre\n\nrequest-pre" {
+	if got.PreRequestScriptJs != script.JoinLevels("collection-pre", "orders-pre", "write-pre", "request-pre") {
 		t.Fatalf("pre-request order = %q", got.PreRequestScriptJs)
 	}
-	if got.TestScriptJs != "collection-test\n\norders-test\n\nwrite-test\n\nrequest-test" {
+	if got.TestScriptJs != script.JoinLevels("collection-test", "orders-test", "write-test", "request-test") {
 		t.Fatalf("test order = %q", got.TestScriptJs)
 	}
 }
