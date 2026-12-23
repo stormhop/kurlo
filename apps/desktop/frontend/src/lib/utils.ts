@@ -28,7 +28,9 @@ export function asText(value: unknown): string {
 }
 
 export function newRequestId() {
-  return crypto.randomUUID?.() ?? `req-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('');
+  return `req-${Date.now()}-${suffix}`;
 }
 
 export function newEntityId(prefix: string) {

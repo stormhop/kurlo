@@ -10,7 +10,7 @@ export class JsonNumber {
   }
 }
 
-const TOKEN_RE = /"(?:[^"\\]+|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+const TOKEN_RE = /"[^"\\]*(?:\\.[^"\\]*)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
 function unusedMarker(text: string) {
   let marker = '\uE000';

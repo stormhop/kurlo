@@ -29,6 +29,13 @@ describe('number-preserving JSON', () => {
     expect(() => parseLosslessJson(`{"a":"${'x'.repeat(100_000)}`)).toThrow();
   });
 
+  it('reads long and heavily escaped strings in linear time', () => {
+    const source = `{"plain":"${'!'.repeat(2_000_000)}","escaped":"${'\\"'.repeat(500_000)}","id":${BIG}}`;
+    const started = performance.now();
+    expect(stringifyLosslessJson(parseLosslessJson(source)) === source).toBe(true);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
   it('does not mistake text for a number', () => {
     const source = `{"a":"\uE000${BIG}","b":${BIG},"\uE000\uE000":"\uE000\uE000"}`;
     expect(stringifyLosslessJson(parseLosslessJson(source))).toBe(source);
