@@ -43,6 +43,7 @@ shorter.
 - A [folder](/docs/guides/workspaces/folders/) holds up to 100 requests instead of 50.
 - The [request picker](/docs/guides/request-types/choose/) shows HTTP methods in one row and groups the other protocols by purpose. It works with the arrow keys and scrolls in small windows.
 - **Save as example**, **Save to file**, **Fold all** and **Wrap lines** are now in the **•••** menu of the response, which leaves room for the status in narrow panes.
+- `kurlo run` and `run_collection` in the MCP server [fail a request with a 4xx or 5xx status](/docs/guides/cli-runner/run/#error-statuses) when it has no tests, as the Collection Runner does. A CI job that used to pass may start to fail: add a test for the status you expect.
 - Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.
 
 ### Fixed

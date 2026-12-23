@@ -64,6 +64,8 @@ type cliTestResult struct {
 type cliRunResult struct {
 	secrets     []string
 	next        *string
+	statusText  string
+	checked     bool
 	Name        string          `json:"name"`
 	Method      string          `json:"method"`
 	URL         string          `json:"url"`
@@ -83,6 +85,13 @@ type cliRunResult struct {
 
 func (r cliRunResult) failed() bool {
 	return !r.Skipped && (r.Error != "" || (r.TestsTotal > 0 && r.TestsPassed != r.TestsTotal))
+}
+
+func (r *cliRunResult) judgeStatus() {
+	if r.Skipped || r.Error != "" || r.StatusCode < 400 || r.checked || r.failed() {
+		return
+	}
+	r.Error = defaultString(redactSecrets(r.statusText, r.secrets), fmt.Sprintf("HTTP %d", r.StatusCode))
 }
 
 func RunCLI(args []string) int {
@@ -504,6 +513,8 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	}
 
 	base.StatusCode = resp.StatusCode
+	base.statusText = resp.Status
+	base.checked = len(resp.TestResult.Tests) > 0
 	base.DurationMs = resp.Duration
 	base.Size = resp.Size
 	base.ContentType = headerLookup(resp.Headers, "Content-Type")
@@ -1031,7 +1042,8 @@ func printVerbose(w io.Writer, r cliRunResult) {
 	fmt.Fprintf(w, "→ %s\n", r.title())
 	if r.Error != "" {
 		fmt.Fprintf(w, "  ✗ %s\n", r.Error)
-	} else {
+	}
+	if r.Error == "" || r.StatusCode != 0 {
 		ct := r.ContentType
 		if ct == "" {
 			ct = "—"

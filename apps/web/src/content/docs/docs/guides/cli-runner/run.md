@@ -35,12 +35,12 @@ The first argument is the workspace directory (the folder that contains `kurlo.y
 
 ### Error statuses
 
-A 4xx or 5xx status does not fail a request by itself: only transport errors, script errors, and failed tests or assertions do. The [desktop Collection Runner](/docs/guides/collection-runner/reports/#pass-and-fail-rules) is stricter and also fails such a response when the request has no tests.
+A 4xx or 5xx status fails a request that has no tests or assertions, as in the [desktop Collection Runner](/docs/guides/collection-runner/reports/#pass-and-fail-rules). When the request has them and all pass, the status counts as expected.
 
-To catch error statuses in CI, add this to the **Tests** of the collection. It runs for every request in it. For a request that expects an error, check `pm.info.requestName` first, as in `if (pm.info.requestName !== "Missing order")`:
+For a request that should return an error, test for that status:
 
 ```js
-pm.test("no error status", () => pm.expect(pm.response.code).to.be.below(400))
+pm.test("order is missing", () => pm.response.to.have.status(404))
 ```
 
 Scripts get the same sandbox as the app, including [`pm.crypto` and `CryptoJS`](/docs/reference/scripting-api/crypto/) for request signing. Two capabilities are opt-in because they change what a run can do:

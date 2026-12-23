@@ -48,5 +48,5 @@ kurlo run . --env CI --folder "Billing/Refunds"      # a folder subtree
 | Code | Meaning |
 |------|---------|
 | `0` | Every request succeeded and every assertion passed. |
-| `1` | At least one request errored or one assertion failed. A 4xx or 5xx status [does not count as an error by itself](/docs/guides/cli-runner/run/#error-statuses). |
+| `1` | At least one request errored, one assertion failed, or a request without tests got a [4xx or 5xx status](/docs/guides/cli-runner/run/#error-statuses). |
 | `2` | Setup problem — workspace not found, unknown environment, no requests matched, or a linked secret could not be fetched. |

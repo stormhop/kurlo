@@ -31,6 +31,7 @@ func walkRunIteration(requests []cliSavedRequest, send func(cliSavedRequest) (cl
 		if !ok {
 			return false
 		}
+		result.judgeStatus()
 		steps++
 		next, problem := runnerNextIndex(requests, index, result.next)
 		if problem == "" && next < len(requests) && steps >= limit {
