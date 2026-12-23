@@ -1,4 +1,5 @@
 import { mkRow } from './constants';
+import { parseLosslessJson, stringifyLosslessJson } from './losslessJson';
 import { isSensitiveExportKey, isTemplateExportValue, sanitizeExportExample } from './secretExport';
 import type { HttpResponse } from './backend';
 import type {
@@ -78,13 +79,13 @@ export function redactExampleBody(body: string, secretValues: string[]): string 
   if (!masked.trim()) return masked;
   let parsed: unknown;
   try {
-    parsed = JSON.parse(masked);
+    parsed = parseLosslessJson(masked);
   } catch {
     return masked;
   }
   const swept = sanitizeExportExample(parsed);
   if (!jsonRedactionChanged(parsed, swept)) return masked;
-  return JSON.stringify(swept, null, 2);
+  return stringifyLosslessJson(swept, 2);
 }
 
 function jsonRedactionChanged(before: unknown, after: unknown): boolean {

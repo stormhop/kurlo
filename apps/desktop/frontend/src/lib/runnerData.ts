@@ -1,14 +1,17 @@
+import { JsonNumber, parseLosslessJson, stringifyLosslessJson } from './losslessJson';
+
 export type RunnerDataRow = Record<string, string>;
 
 function normalizeCell(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return JSON.stringify(value);
+  if (value instanceof JsonNumber) return value.source;
+  return stringifyLosslessJson(value);
 }
 
 function normalizeObjectRow(value: unknown, index: number): RunnerDataRow {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || value instanceof JsonNumber) {
     throw new Error(`Runner data row ${index + 1} must be an object.`);
   }
   return Object.fromEntries(
@@ -19,7 +22,7 @@ function normalizeObjectRow(value: unknown, index: number): RunnerDataRow {
 }
 
 function parseJsonRows(text: string): RunnerDataRow[] {
-  const payload = JSON.parse(text) as unknown;
+  const payload = parseLosslessJson(text);
   const rows = Array.isArray(payload)
     ? payload
     : payload && typeof payload === 'object' && Array.isArray((payload as { data?: unknown }).data)

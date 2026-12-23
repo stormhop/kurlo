@@ -1,3 +1,4 @@
+import { parseLosslessJson, stringifyLosslessJson } from './losslessJson';
 import type { RequestSettings } from './types/models';
 
 import { serializeGraphQLPayload } from './graphql';
@@ -102,7 +103,7 @@ export function graphQLBodyContentFromJsonText(text: string): string | null {
   }
 
   try {
-    const parsed: unknown = JSON.parse(trimmed);
+    const parsed = parseLosslessJson(trimmed);
     if (!isRecord(parsed) || typeof parsed.query !== 'string' || !looksLikeGraphQLQuery(parsed.query)) {
       return null;
     }
@@ -116,7 +117,7 @@ export function graphQLBodyContentFromJsonText(text: string): string | null {
           ? variables
           : variables === undefined
             ? ''
-            : JSON.stringify(variables, null, 2)
+            : stringifyLosslessJson(variables, 2)
     });
   } catch {
     return null;

@@ -3,6 +3,7 @@ import { DEFAULT_REQUEST_SETTINGS, mkRow } from './constants';
 import { asArray, asText, isRecord, newRequestId } from './utils';
 import { emptyAuthState } from './utils';
 import { parseYaml } from './yaml';
+import { JsonNumber, parseLosslessJson } from './losslessJson';
 import { safeExportRow, safeExportUrl, safeExportValue, sanitizeExportExample } from './secretExport';
 import { filesystemNameFromName } from './normalizers';
 import { normalizeRequestExample } from './examples';
@@ -841,6 +842,7 @@ function scalarSchemaFromValue(value: string): Record<string, unknown> {
 function inferSchema(value: unknown, depth = 0): Record<string, unknown> {
   if (depth > 6) return { type: 'object' };
   if (value === null) return { type: 'string', nullable: true };
+  if (value instanceof JsonNumber) return { type: /^-?\d+$/.test(value.source) ? 'integer' : 'number' };
   if (Array.isArray(value)) {
     return { type: 'array', items: value.length ? inferSchema(value[0], depth + 1) : { type: 'string' } };
   }
@@ -858,7 +860,7 @@ function parseJsonBody(source: string, includeSecrets = false): { schema: Record
   const text = source.trim();
   if (!text) return { schema: { type: 'object' } };
   try {
-    const parsed = JSON.parse(text) as unknown;
+    const parsed = parseLosslessJson(text);
     return { schema: inferSchema(parsed), example: sanitizeExportExample(parsed, includeSecrets) };
   } catch {
     if (text.startsWith('[')) return { schema: { type: 'array', items: { type: 'object' } } };

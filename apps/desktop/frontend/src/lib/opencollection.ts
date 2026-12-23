@@ -3,6 +3,7 @@ import { emptyFolderDefaults, folderDefaultsHaveContent, normalizeCollectionDefa
 import { folderPathKey } from './collections';
 import { normalizeRequestExample } from './examples';
 import { safeExportRow, safeExportSettings, safeExportUrl, safeExportValue, sanitizeExportExample } from './secretExport';
+import { parseLosslessJson, stringifyLosslessJson } from './losslessJson';
 import type { AuthState, AuthType, BodyType, CollectionDefaults, Environment, FolderDefaults, KVRow, RawBodyType, RequestExample, RequestSettings, RequestSettingsOverrides, RequestTab, RequestType, SavedRequest, SIOArg } from './types/models';
 import { asArray, asText, authStateHasData, emptyAuthState, inheritAuthState, isRecord, newEntityId, newRequestId, safeFileName } from './utils';
 import { filesystemNameFromName } from './normalizers';
@@ -289,8 +290,8 @@ function bodyFromOpenCollection(value: unknown): Pick<SavedRequest, 'bodyType' |
     const variables = isRecord(value.variables) || Array.isArray(value.variables)
       ? JSON.stringify(value.variables, null, 2)
       : asText(value.variables);
-    const payload = { query, variables: variables ? safeParseJSON(variables, {}) : {}, operationName: asText(value.operationName) || undefined };
-    return { bodyType: 'graphql', rawBodyType: 'json', bodyContent: JSON.stringify(payload, null, 2), formRows: [] };
+    const payload = { query, variables: variables ? safeParseJSON(variables, {}, parseLosslessJson) : {}, operationName: asText(value.operationName) || undefined };
+    return { bodyType: 'graphql', rawBodyType: 'json', bodyContent: stringifyLosslessJson(payload, 2), formRows: [] };
   }
   if (type === 'form-urlencoded' || type === 'urlencoded') {
     return { bodyType: 'urlencoded', rawBodyType: 'json', bodyContent: '', formRows: rowsFromOpenCollectionList(value.data) };
@@ -315,11 +316,13 @@ function bodyToOpenCollection(req: SavedRequest, stripFn: (source: string, bodyT
     return { type: 'multipart-form', data: req.formRows.filter(row => row.key || row.value).map(row => rowToOpenCollection(row, undefined, includeSecrets)) };
   }
   if (req.bodyType === 'graphql') {
-    const payload = safeParseJSON(stripFn(req.bodyContent, req.bodyType), {}) as Record<string, unknown>;
+    const payload = safeParseJSON(stripFn(req.bodyContent, req.bodyType), {}, parseLosslessJson) as Record<string, unknown>;
+    const variables = sanitizeExportExample(payload.variables, includeSecrets);
+    const variablesText = payload.variables ? stringifyLosslessJson(variables, 2) : '';
     return {
       type: 'graphql',
       data: asText(payload.query),
-      ...(payload.variables ? { variables: sanitizeExportExample(payload.variables, includeSecrets) } : {}),
+      ...(payload.variables ? { variables: variablesText === JSON.stringify(variables, null, 2) ? variables : variablesText } : {}),
       ...(payload.operationName ? { operationName: payload.operationName } : {}),
     };
   }
@@ -1011,10 +1014,10 @@ function requestFromBruFile(file: CollectionTextFile, collectionId: string, coll
   } else if (bodyMode === 'graphql') {
     bodyType = 'graphql';
     rawBodyType = 'json';
-    bodyContent = JSON.stringify({
+    bodyContent = stringifyLosslessJson({
       query: bodyContent,
-      variables: safeParseJSON(byName.get('body:graphql:vars') ?? '{}', {}),
-    }, null, 2);
+      variables: safeParseJSON(byName.get('body:graphql:vars') ?? '{}', {}, parseLosslessJson),
+    }, 2);
   }
   const authType = (methodConfig.auth || 'none').toLowerCase();
   const auth = authType === 'inherit' ? inheritAuthState() : authType === 'none' ? emptyAuthState() : authFromBruBlocks(byName, authType);
@@ -1083,9 +1086,9 @@ function environmentFromBruFile(file: CollectionTextFile, workspaceId: string): 
   };
 }
 
-function safeParseJSON(source: string, fallback: unknown) {
+function safeParseJSON(source: string, fallback: unknown, parse: (source: string) => unknown = JSON.parse) {
   try {
-    return JSON.parse(source);
+    return parse(source);
   } catch {
     return fallback;
   }
@@ -1096,7 +1099,7 @@ function exportBodyLikeValue(source: string, bodyType: string, stripFn: (source:
   if (includeSecrets) return stripped;
   if (bodyType === 'json') {
     try {
-      return JSON.stringify(sanitizeExportExample(JSON.parse(stripped), includeSecrets), null, 2);
+      return stringifyLosslessJson(sanitizeExportExample(parseLosslessJson(stripped), includeSecrets), 2);
     } catch {}
   }
   return safeExportValue('body', stripped, includeSecrets);

@@ -1,3 +1,4 @@
+import { stringifyLosslessJson } from '../../losslessJson';
 import type { CollectionTextFilesResult } from '../../wire';
 import { environmentChain } from '../../environmentInheritance';
 import { requestExamplesPending } from '../../examples';
@@ -828,7 +829,7 @@ export const importExportFeature = {
     const payload = buildInsomniaExport(col.name, col.description ?? '', reqs, (s, t) => this.stripBodyComments(s, t as BodyType), includeSecrets);
     this.closeFloatingMenus();
     const name = `${safeFileName(col.name)}.insomnia.json`;
-    const content = JSON.stringify(payload, null, 2);
+    const content = stringifyLosslessJson(payload, 2);
     try {
       if (!(await this.saveTextFile(name, content))) return;
       this.collectionImportToast = `Exported ${col.name}`;
@@ -855,7 +856,7 @@ export const importExportFeature = {
     try {
       const { buildOpenApiExport } = await import('../../openapi');
       const payload = buildOpenApiExport(format, col.name, col.description ?? '', exportableReqs, (s, t) => this.stripBodyComments(s, t as BodyType), includeSecrets);
-      content = JSON.stringify(payload, null, 2);
+      content = stringifyLosslessJson(payload, 2);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       this.collectionImportToast = `${label} export failed`;

@@ -1,3 +1,4 @@
+import { JsonNumber } from './losslessJson';
 import type { KVRow, RequestSettings, SavedRequest } from './types/models';
 
 const TEMPLATE_VALUE_RE = /^\s*(?:(?:Bearer|Basic|Token|JWT|ApiKey|API-Key|Digest)\s+)?\{\{[^{}]+\}\}\s*$/i;
@@ -36,7 +37,7 @@ export function safeExportSettings(settings: RequestSettings, includeSecrets = f
 }
 
 export function sanitizeExportExample(value: unknown, includeSecrets = false, keyHint = ''): unknown {
-  if (includeSecrets) return value;
+  if (includeSecrets || value instanceof JsonNumber) return value;
   if (typeof value === 'string') return safeExportValue(keyHint, value, false);
   if (Array.isArray(value)) return value.map(item => sanitizeExportExample(item, false, keyHint));
   if (value && typeof value === 'object') {

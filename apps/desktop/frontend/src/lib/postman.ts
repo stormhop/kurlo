@@ -9,6 +9,7 @@ import { isRecord, asArray, asText, newRequestId } from './utils';
 import { mkRow } from './constants';
 import { emptyAuthState, inheritAuthState } from './utils';
 import { safeExportRow, safeExportSettings, safeExportUrl, safeExportValue, sanitizeExportExample } from './secretExport';
+import { parseLosslessJson, stringifyLosslessJson } from './losslessJson';
 import { parseGraphQLPayload, parseGraphQLVariables, serializeGraphQLPayload } from './graphql';
 import { filterSocketIOTransportParams, graphQLBodyContentFromJsonText, isWebSocketUrl, socketIOImportDetails } from './importDetection';
 import { filesystemNameFromName, normalizeMcpTransport } from './normalizers';
@@ -776,7 +777,7 @@ export function postmanBodyFromKurlo(req: SavedRequest, stripFn: (s: string, t: 
     const raw = stripFn(req.bodyContent, req.bodyType);
     if (req.bodyType === 'json') {
       try {
-        return { mode: 'raw', raw: JSON.stringify(sanitizeExportExample(JSON.parse(raw), includeSecrets), null, 2), options: { raw: { language: req.rawBodyType } } };
+        return { mode: 'raw', raw: stringifyLosslessJson(sanitizeExportExample(parseLosslessJson(raw), includeSecrets), 2), options: { raw: { language: req.rawBodyType } } };
       } catch {}
     }
     return { mode: 'raw', raw, options: { raw: { language: req.rawBodyType } } };
@@ -795,7 +796,7 @@ export function postmanBodyFromKurlo(req: SavedRequest, stripFn: (s: string, t: 
         mode: 'graphql',
         graphql: {
           query: parsed.query,
-          variables: typeof variables === 'string' ? variables : JSON.stringify(variables ?? {}, null, 2),
+          variables: typeof variables === 'string' ? variables : stringifyLosslessJson(variables ?? {}, 2),
           ...(parsed.operationName ? { operationName: parsed.operationName } : {}),
         },
       };
@@ -815,7 +816,7 @@ export function exportBodyLikeValue(source: string, bodyType: string, stripFn: (
   if (includeSecrets) return stripped;
   if (bodyType === 'json') {
     try {
-      return JSON.stringify(sanitizeExportExample(JSON.parse(stripped), includeSecrets), null, 2);
+      return stringifyLosslessJson(sanitizeExportExample(parseLosslessJson(stripped), includeSecrets), 2);
     } catch {}
   }
   return safeExportValue('body', stripped, includeSecrets);

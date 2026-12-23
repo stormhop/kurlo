@@ -11,6 +11,7 @@ import { filterSocketIOTransportParams, graphQLBodyContentFromJsonText, isWebSoc
 import { filesystemNameFromName } from './normalizers';
 import { DEFAULT_GRPC_MESSAGE } from './requestBodyDefaults';
 import { safeExportRow, safeExportSettings, safeExportUrl, safeExportValue, sanitizeExportExample } from './secretExport';
+import { parseLosslessJson, stringifyLosslessJson } from './losslessJson';
 import { pathParamsFromUrl } from './pathParams';
 
 const KURLO_REQUEST_TYPES = new Set<RequestType>(['http', 'graphql', 'ws', 'socketio', 'grpc', 'mcp', 'kafka', 'mqtt', 'nats', 'amqp']);
@@ -427,7 +428,7 @@ function insomniaBody(req: SavedRequest, stripFn: (source: string, bodyType: str
     const raw = stripFn(req.bodyContent, req.bodyType);
     if (req.bodyType === 'json') {
       try {
-        return { mimeType: 'application/json', text: JSON.stringify(sanitizeExportExample(JSON.parse(raw), includeSecrets), null, 2) };
+        return { mimeType: 'application/json', text: stringifyLosslessJson(sanitizeExportExample(parseLosslessJson(raw), includeSecrets), 2) };
       } catch {}
     }
     return { mimeType: mimeTypeForRequest(req), text: raw };
@@ -446,7 +447,7 @@ function exportBodyLikeValue(source: string, bodyType: string, stripFn: (source:
   if (includeSecrets) return stripped;
   if (bodyType === 'json') {
     try {
-      return JSON.stringify(sanitizeExportExample(JSON.parse(stripped), includeSecrets), null, 2);
+      return stringifyLosslessJson(sanitizeExportExample(parseLosslessJson(stripped), includeSecrets), 2);
     } catch {}
   }
   return safeExportValue('body', stripped, includeSecrets);

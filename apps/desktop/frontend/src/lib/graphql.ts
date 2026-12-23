@@ -2,6 +2,7 @@ import { parse } from 'graphql/language/parser';
 import { print } from 'graphql/language/printer';
 import type { OperationDefinitionNode } from 'graphql/language/ast';
 import { stripJsonComments } from './jsonEditing';
+import { JsonNumber, parseLosslessJson, stringifyLosslessJson } from './losslessJson';
 import { asText, isRecord } from './utils';
 
 export type GraphQLPayload = {
@@ -142,12 +143,12 @@ function prettyConnectionPayload(value: unknown) {
     const clean = value.trim();
     if (!clean) return '';
     try {
-      return JSON.stringify(JSON.parse(stripJsonComments(clean)), null, 2);
+      return stringifyLosslessJson(parseLosslessJson(stripJsonComments(clean)), 2);
     } catch {
       return value;
     }
   }
-  return JSON.stringify(value, null, 2);
+  return stringifyLosslessJson(value, 2);
 }
 
 function prettyJsonValue(value: unknown) {
@@ -155,13 +156,13 @@ function prettyJsonValue(value: unknown) {
     const clean = value.trim();
     if (!clean) return DEFAULT_GRAPHQL_VARIABLES;
     try {
-      return JSON.stringify(JSON.parse(stripJsonComments(clean)), null, 2);
+      return stringifyLosslessJson(parseLosslessJson(stripJsonComments(clean)), 2);
     } catch {
       return value;
     }
   }
   if (value === undefined || value === null) return DEFAULT_GRAPHQL_VARIABLES;
-  return JSON.stringify(value, null, 2);
+  return stringifyLosslessJson(value, 2);
 }
 
 export function parseGraphQLPayload(source: string): GraphQLPayload {
@@ -171,7 +172,7 @@ export function parseGraphQLPayload(source: string): GraphQLPayload {
   }
 
   try {
-    const parsed = JSON.parse(stripJsonComments(clean)) as unknown;
+    const parsed = parseLosslessJson(stripJsonComments(clean)) as unknown;
     if (isRecord(parsed)) {
       return {
         query: asText(parsed.query) || DEFAULT_GRAPHQL_QUERY,
@@ -190,8 +191,8 @@ export function parseGraphQLPayload(source: string): GraphQLPayload {
 export function parseGraphQLVariables(source: string): Record<string, unknown> {
   const clean = source.trim();
   if (!clean) return {};
-  const parsed = JSON.parse(stripJsonComments(clean)) as unknown;
-  if (!isRecord(parsed)) {
+  const parsed = parseLosslessJson(stripJsonComments(clean)) as unknown;
+  if (!isRecord(parsed) || parsed instanceof JsonNumber) {
     throw new Error('GraphQL variables must be a JSON object');
   }
   return parsed;
@@ -208,17 +209,17 @@ export function serializeGraphQLPayload(payload: GraphQLPayload): string {
   let connectionPayload: unknown;
   if (connection) {
     try {
-      connectionPayload = JSON.parse(stripJsonComments(connection));
+      connectionPayload = parseLosslessJson(stripJsonComments(connection));
     } catch {
       connectionPayload = payload.connectionPayload;
     }
   }
-  return JSON.stringify({
+  return stringifyLosslessJson({
     query: payload.query,
     variables,
     ...(payload.operationName.trim() ? { operationName: payload.operationName.trim() } : {}),
     ...(connection ? { connectionPayload } : {}),
-  }, null, 2);
+  }, 2);
 }
 
 export function parseGraphQLConnectionPayload(source: string): string {
@@ -226,12 +227,12 @@ export function parseGraphQLConnectionPayload(source: string): string {
   if (!clean) return '';
   let parsed: unknown;
   try {
-    parsed = JSON.parse(stripJsonComments(clean));
+    parsed = parseLosslessJson(stripJsonComments(clean));
   } catch {
     throw new Error('GraphQL connection payload must be a JSON object');
   }
-  if (!isRecord(parsed)) throw new Error('GraphQL connection payload must be a JSON object');
-  return JSON.stringify(parsed);
+  if (!isRecord(parsed) || parsed instanceof JsonNumber) throw new Error('GraphQL connection payload must be a JSON object');
+  return stringifyLosslessJson(parsed);
 }
 
 export function graphQLOperationType(payload: Pick<GraphQLPayload, 'query' | 'operationName'>): GraphQLOperationType | '' {
@@ -263,7 +264,7 @@ export function buildGraphQLRequestBody(payload: GraphQLPayload): string {
   };
   const operationName = payload.operationName.trim();
   if (operationName) body.operationName = operationName;
-  return JSON.stringify(body);
+  return stringifyLosslessJson(body);
 }
 
 function compactWhitespace(source: string) {
