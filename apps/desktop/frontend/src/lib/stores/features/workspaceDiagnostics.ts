@@ -40,14 +40,13 @@ type WorkspaceDiagnosticsHost = {
   clearExternalWorkspaceChangePending: () => void;
   closeWorkspaceYAMLEditor: () => void;
   externalWorkspacePendingMessage: (action?: string) => string;
-  hasUnsavedDrafts: () => boolean;
   hasUnsavedRequestChanges: () => boolean;
   hasUnsavedWorkspaceEdits: () => boolean;
   snapshotActiveRequest: (options?: { forPersistence?: boolean }) => SavedRequest;
   draftRequestIds: Set<string>;
   requests: SavedRequest[];
   handleExternalWorkspaceChange: (reason: string) => Promise<void>;
-  reloadKeepingDrafts: (reason: string) => Promise<void>;
+  reloadKeepingDrafts: (reason: string, quiet?: boolean) => Promise<void>;
   openRequestIds: string[];
   switchRequest: (id: string) => Promise<void>;
   loadRequestWorkspace: (rawOverride?: string, diagnosticsOverride?: WorkspaceDiagnostic[]) => Promise<void>;
@@ -333,10 +332,10 @@ export const workspaceDiagnosticsFeature = {
   async refreshPendingExternalWorkspaceChangeIfClean(this: WorkspaceDiagnosticsHost) {
     if (!this.externalWorkspaceChangePending) return false;
     if (this.gitLoading || this.gitAction) return false;
-    if (this.hasUnsavedDrafts() || this.hasUnsavedRequestChanges() || this.hasUnsavedWorkspaceEdits()) return false;
+    if (this.hasUnsavedRequestChanges() || this.hasUnsavedWorkspaceEdits()) return false;
     const reason = this.externalWorkspaceChangeReason;
     this.clearExternalWorkspaceChangePending();
-    await this.reloadWorkspaceAfterExternalChange(reason);
+    await this.reloadKeepingDrafts(reason);
     return true;
   },
 
@@ -360,36 +359,37 @@ export const workspaceDiagnosticsFeature = {
     }
   },
 
-  async reloadKeepingDrafts(this: WorkspaceDiagnosticsHost, reason: string) {
+  async reloadKeepingDrafts(this: WorkspaceDiagnosticsHost, reason: string, quiet = false) {
     const activeId = this.activeRequestId;
+    const topView = this.topView;
     const openIds = [...this.openRequestIds];
     const drafts = this.requests
       .filter(request => request.isDraft || this.draftRequestIds.has(request.id))
       .map(request => request.id === activeId ? this.snapshotActiveRequest({ forPersistence: true }) : request);
-    await this.reloadWorkspaceAfterExternalChange(reason, true);
-    const known = new Set(this.requests.map(request => request.id));
-    const kept = drafts.filter(draft => !known.has(draft.id));
+    await this.reloadWorkspaceAfterExternalChange(reason, quiet);
+    const saved = this.requests.filter(request => !request.isDraft);
+    const savedIds = new Set(saved.map(request => request.id));
+    const kept = drafts.filter(draft => !savedIds.has(draft.id));
     if (!kept.length) return;
-    this.requests = [...this.requests, ...kept];
-    this.draftRequestIds = new Set([...this.draftRequestIds, ...kept.map(draft => draft.id)]);
+    this.requests = [...saved, ...kept];
+    this.draftRequestIds = new Set(kept.map(draft => draft.id));
     const ids = new Set(this.requests.map(request => request.id));
-    this.openRequestIds = [...new Set([...openIds.filter(id => ids.has(id)), ...this.openRequestIds])];
-    if (kept.some(draft => draft.id === activeId)) await this.switchRequest(activeId);
+    this.openRequestIds = [...new Set([...openIds, ...this.openRequestIds])].filter(id => ids.has(id));
+    if (kept.some(draft => draft.id === activeId)) {
+      this.activeRequestId = '';
+      await this.switchRequest(activeId);
+      if (this.activeRequestId === activeId) this.topView = topView;
+    }
   },
 
   async handleExternalWorkspaceChange(this: WorkspaceDiagnosticsHost, reason: string) {
     if (this.gitLoading || this.gitAction) return;
-    if (reason === AGENT_WORKSPACE_CHANGE && !this.hasUnsavedRequestChanges() && !this.hasUnsavedWorkspaceEdits()) {
-      this.clearExternalWorkspaceChangePending();
-      await this.reloadKeepingDrafts(reason);
-      return;
-    }
-    if (this.hasUnsavedDrafts() || this.hasUnsavedRequestChanges() || this.hasUnsavedWorkspaceEdits()) {
+    if (this.hasUnsavedRequestChanges() || this.hasUnsavedWorkspaceEdits()) {
       if (this.requestFiles?.active?.ready) void this.requestFiles.active.open();
       this.markExternalWorkspaceChangePending(reason);
       return;
     }
     this.clearExternalWorkspaceChangePending();
-    await this.reloadWorkspaceAfterExternalChange(reason);
+    await this.reloadKeepingDrafts(reason, reason === AGENT_WORKSPACE_CHANGE);
   },
 };

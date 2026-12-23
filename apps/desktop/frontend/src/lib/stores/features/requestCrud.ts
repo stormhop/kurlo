@@ -153,6 +153,8 @@ type RequestCrudHost = {
   discardRequestChanges: (id: string) => Promise<void | boolean>;
   disposeRealtimeSession: (id: string) => void;
   graphQLBodyContentForStore: () => string;
+  externalWorkspaceChangePending: boolean;
+  workspaceBlocked: boolean;
   guardWorkspaceWritable: (action?: string) => boolean;
   hasUnsavedRequestChanges: () => boolean;
   isRequestDirty: (id: string) => boolean;
@@ -584,6 +586,11 @@ export const requestCrudFeature = {
   async settleDraft(this: RequestCrudHost, draftId: string): Promise<'saved' | 'discarded' | 'cancelled'> {
     const draft = this.requestsById.get(draftId);
     if (!draft || !this.draftWasEdited(draft)) return 'discarded';
+    if (this.externalWorkspaceChangePending || this.workspaceBlocked) {
+      const reason = this.workspaceBlocked ? 'workspace files need fixing' : 'the workspace changed on disk and other edits are still unsaved';
+      const discard = await this.openConfirmDialog('Discard unsaved request?', `“${requestTabLabel(draft)}” cannot be saved now: ${reason}. Discard it, or cancel and keep it open.`, 'Discard', true);
+      return discard ? 'discarded' : 'cancelled';
+    }
     if (this.draftTarget(draftId)) {
       const choice = await this.openSaveChangesDialog(requestTabLabel(draft));
       if (choice === 'cancel') return 'cancelled';

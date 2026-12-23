@@ -521,6 +521,36 @@ test.describe('External workspace changes', () => {
   });
 });
 
+test.describe('External changes with an unsaved request open', () => {
+  test('load the files and let the draft close', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.addInitScript(() => {
+      const store = window.__kurloE2E.store as Record<string, unknown>;
+      store.collections = [{ id: 'collection-ext', workspaceId: 'workspace-e2e', name: 'Orders', filesystemName: 'Orders' }];
+      store.requests = [{ id: 'req-ext', name: 'Create order', collectionId: 'collection-ext', collection: 'Orders', folderPath: [], requestType: 'http', method: 'POST', url: 'https://api.example.test/orders' }];
+      store.activeId = 'req-ext';
+      store.openIds = ['req-ext'];
+    });
+    await page.goto('/');
+    await page.getByLabel('New unsaved request').click();
+    await chooseRequestType(page, 'HTTP Request');
+    await page.getByLabel('Request URL').fill('https://api.example.test/draft-in-progress');
+    await page.evaluate(() => {
+      const store = window.__kurloE2E.store as { requests: Array<Record<string, unknown>> };
+      store.requests.find(request => request.id === 'req-ext')!.name = 'Pulled order';
+      window.__kurloE2E.emit('kurlo:workspace-changed', 'git pull');
+    });
+    await expect(page.locator('.sidebar')).toContainText('Pulled order');
+    await expect(page.getByLabel('Request URL')).toHaveValue('https://api.example.test/draft-in-progress');
+    await expect(page.getByText(/is paused/)).toHaveCount(0);
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-external-change-with-draft.png') });
+    await clickTabClose(page.getByRole('button', { name: 'Close tab' }).last());
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(page.locator('.saved-request-tab-btn').filter({ hasText: 'New Request' })).toHaveCount(0);
+    await expect(page.getByLabel('Request URL')).toHaveValue('https://api.example.test/orders');
+  });
+});
+
 test.describe('Agent workspace changes', () => {
   test('load quietly and keep an unsaved draft', async ({ page }) => {
     await installKurloBridge(page);
