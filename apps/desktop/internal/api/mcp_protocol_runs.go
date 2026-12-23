@@ -23,7 +23,7 @@ type mcpProtocolArgs struct {
 
 func (s *mcpServer) protocolHTTP(run *mcpRunContext, req cliSavedRequest, values map[string]string) (model.HttpRequest, error) {
 	req = cliRequestCollectionScope(req, run.sm)
-	run.secrets = append(run.secrets, cliRequestSecretValues(req, values, nil)...)
+	run.addSecrets(cliRequestSecretValues(req, values, nil)...)
 	prepared := buildHTTPRequest(req, values, run.secrets, s.opts.timeoutMs)
 	prepared.Name = req.Name
 	prepared.ScriptTimeoutMs = req.Settings.ScriptTimeoutMs
@@ -42,10 +42,10 @@ func (s *mcpServer) protocolHTTP(run *mcpRunContext, req cliSavedRequest, values
 	if err := auth.PrepareJWTBearer(cfg); err != nil {
 		return prepared, fmt.Errorf("%s", redactSecrets(err.Error(), run.secrets))
 	}
-	run.secrets = append(run.secrets, cfg.JWTSecret, cfg.JWTPrivateKey, cfg.NatsSeed, cfg.Token, cfg.Password, cfg.KeyValue, cfg.OAuth2Secret, cfg.OAuth2Password, cfg.OAuth2RefreshToken, cfg.OAuth2AssertionPrivateKey, cfg.OAuth1ConsumerSecret, cfg.OAuth1Token, cfg.OAuth1TokenSecret, cfg.OAuth1PrivateKey, cfg.AWSSecretKey, cfg.AWSSessionToken)
+	run.addSecrets(cfg.JWTSecret, cfg.JWTPrivateKey, cfg.NatsSeed, cfg.Token, cfg.Password, cfg.KeyValue, cfg.OAuth2Secret, cfg.OAuth2Password, cfg.OAuth2RefreshToken, cfg.OAuth2AssertionPrivateKey, cfg.OAuth1ConsumerSecret, cfg.OAuth1Token, cfg.OAuth1TokenSecret, cfg.OAuth1PrivateKey, cfg.AWSSecretKey, cfg.AWSSessionToken)
 	for _, header := range prepared.Headers {
 		if mcpSensitiveRequestHeaders[strings.ToLower(header.Key)] {
-			run.secrets = append(run.secrets, header.Value)
+			run.addSecrets(header.Value)
 		}
 	}
 	prepared.SecretEnvironmentValues = run.secrets
@@ -77,7 +77,7 @@ func (s *mcpServer) protocolGRPC(run *mcpRunContext, req cliSavedRequest, values
 			value := resolveTemplateValue(row.Value, values)
 			metadata = append(metadata, model.KeyValue{Key: key, Value: value, Enabled: true})
 			if mcpSensitiveRequestHeaders[strings.ToLower(key)] {
-				run.secrets = append(run.secrets, value)
+				run.addSecrets(value)
 			}
 		}
 	}
@@ -294,7 +294,7 @@ func (s *mcpServer) runSavedAI(ctx context.Context, ws mcpWorkspace, run *mcpRun
 		if err != nil {
 			return model.AiResponse{}, err
 		}
-		run.secrets = append(run.secrets, key)
+		run.addSecrets(key)
 	}
 	for _, id := range req.AiToolRequestIds {
 		server, err := mcpFindRequest(ws.requests, id)

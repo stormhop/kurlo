@@ -1363,11 +1363,28 @@ func (s *mcpServer) execute(ctx context.Context, run *mcpRunContext, req cliSave
 
 func (s *mcpServer) executeIteration(ctx context.Context, run *mcpRunContext, req cliSavedRequest, iteration int, data map[string]string, opts cliOptions) (cliRunResult, model.HttpResponse) {
 	result, resp := executeCLIRequest(ctx, run.sm, s.jars, s.cache, s.tokens, req, iteration, data, opts, run.secrets)
-	run.secrets = append(run.secrets, result.secrets...)
+	run.addSecrets(result.secrets...)
 	for i, line := range result.Logs {
 		result.Logs[i] = redactSecrets(line, run.secrets)
 	}
 	return result, resp
+}
+
+func (run *mcpRunContext) addSecrets(values ...string) {
+	known := make(map[string]struct{}, len(run.secrets))
+	for _, value := range run.secrets {
+		known[value] = struct{}{}
+	}
+	for _, value := range values {
+		if value == "" {
+			continue
+		}
+		if _, exists := known[value]; exists {
+			continue
+		}
+		known[value] = struct{}{}
+		run.secrets = append(run.secrets, value)
+	}
 }
 
 func (s *mcpServer) applyCollectionUpdates(run *mcpRunContext, req cliSavedRequest, updates map[string]string, removed []string) {
