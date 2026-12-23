@@ -16,7 +16,7 @@ shorter.
 
 ### Added
 
-- [Insomnia v5 import](/docs/getting-started/migrating/insomnia/): bring over the YAML files current Insomnia versions export, with folders, inherited auth and scripts, and environments.
+- [Insomnia v5 import](/docs/getting-started/migrating/insomnia/): bring over the YAML files current Insomnia versions export, with folders, inherited auth and scripts, and environments, in the app and through the MCP server.
 - [Ask for a value on send](/docs/guides/environments/ask-on-send/): write `{{?One-time code}}` in a request and Kurlo asks for it when you press **Send**, or once per collection run.
 - [Run a saved request from a script](/docs/reference/scripting-api/context/#pmexecutionrunrequestnameorid-options) with `pm.execution.runRequest("Auth/Login")` in the app, the Collection Runner, `kurlo run` and the MCP server.
 - [Timers, promises and `async` / `await` in scripts](/docs/reference/scripting-api/async/): wait, poll, send several `pm.sendRequest` calls at once and write tests that wait. A request script waits for the async work of its collection and folder scripts.
@@ -25,7 +25,7 @@ shorter.
 - [Set as variable](/docs/guides/environments/scopes/#turn-a-value-into-a-variable): right-click a selected value in a request to save it as a variable and put `{{name}}` in its place.
 - [Variables without a value](/docs/guides/environments/scopes/#variables-without-a-value) are marked in the body, and the response warns when a request was sent with an unset or empty one.
 - [Compress request bodies](/docs/guides/request-settings/http-transport/#compress-the-request-body) with gzip, and [connect a host to another address](/docs/guides/request-settings/http-transport/#connect-to-another-address) without changing DNS. Pasted cURL commands keep `--resolve` and `--connect-to`.
-- Send `QUERY` and [any method you type](/docs/guides/request-types/http/), such as `PURGE`.
+- Send `QUERY` and [any method you type](/docs/guides/request-types/http/), such as `PURGE`. OpenAPI and Bruno imports keep them.
 - [View a binary response as hex](/docs/guides/response-viewer/preview/#binary-responses), page by page.
 - [gRPC and AsyncAPI in Specs](/docs/guides/openapi-sync/proto-asyncapi/): add `.proto` and AsyncAPI files from Git, a folder, a file or a URL next to OpenAPI, read them as a reference and create collections from them. gRPC, Kafka and NATS requests take the schema from the pinned version, also in the MCP server and, for Kafka and NATS, in `kurlo run`, and **Review** shows what a new version changes.
 - [NATS requests](/docs/guides/request-types/nats/): call services, publish to a subject or JetStream, and read live subjects or stored streams, with JSON or Protobuf messages. Import the connection from a `nats` CLI context. They work with scripts, the Collection Runner, `kurlo run` and [AsyncAPI import](/docs/guides/import-export/asyncapi/#nats-requests).
@@ -39,7 +39,7 @@ shorter.
 
 ### Changed
 
-- API specs moved from the bottom of the sidebar to a [**Specs** tab](/docs/guides/openapi-sync/api-specs/) next to **Collections**. Each tab uses the full height and keeps its scroll position and its own filter. Sources and specs have their own **•••** menu, and an icon on hover jumps between a collection and its spec. **Starred** scrolls with the collections, and **Recently deleted** is in the **•••** menu next to the tabs.
+- API specs moved from the bottom of the sidebar to a [**Specs** tab](/docs/guides/openapi-sync/api-specs/) next to **Collections**. Each tab uses the full height and keeps its scroll position and its own filter. Sources and specs have their own **•••** menu, and an icon on hover jumps between a collection and its spec. **Starred** scrolls with the collections, and **Recently deleted** and the new **Collapse all** are in the **•••** menu next to the tabs.
 - A [folder](/docs/guides/workspaces/folders/) holds up to 100 requests instead of 50.
 - The [request picker](/docs/guides/request-types/choose/) shows HTTP methods in one row and groups the other protocols by purpose. It works with the arrow keys and scrolls in small windows.
 - **Save as example**, **Save to file**, **Fold all** and **Wrap lines** are now in the **•••** menu of the response, which leaves room for the status in narrow panes.
@@ -47,6 +47,12 @@ shorter.
 
 ### Fixed
 
+- `run_collection` in the MCP server, and collection runs of the built-in agent, no longer run out of memory on collections of about 18 requests or more.
+- [Response checks from Postman](/docs/reference/scripting-api/assertions/), such as `pm.response.to.be.ok`, now test the response instead of always passing, and a typo in a check fails the test. Expect some tests to start failing.
+- `kurlo run` and the MCP server respect a setting that a request returns to its default when its collection sets something else. **Preserve Authorization header** and **Remove referer header on redirect** work there too.
+- Files changed on disk, for example by `git pull`, load while an unsaved new request is open. It used to block saving, closing the tab and quitting.
+- Large IDs and decimals such as `1.10` keep all their digits in exports, GraphQL variables and JSON data files of the Collection Runner.
+- Bruno imports keep form URL-encoded and multipart bodies.
 - A `pm.test` with an `async` function no longer passes before its checks run, and a rejected promise that nothing handles fails the script instead of being ignored.
 - A new request starts with your [saved default settings](/docs/guides/request-settings/) instead of copying the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate no longer carries over. **Export all data** saves the defaults too.
 - A gRPC server that refuses the connection or has an unknown host is reported at once instead of after the request timeout.

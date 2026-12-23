@@ -9,61 +9,40 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
-- **Insomnia v5 import.** Import the YAML files current Insomnia versions export, with folders and their headers, auth and scripts, environments with inheritance, and gRPC, WebSocket and Socket.IO requests. `{{ _.name }}` references and the `{% uuid %}`, `{% now %}` and `{% prompt %}` tags are converted. The MCP server imports them too.
-- **Ask for a value on send.** Write `{{?One-time code}}` anywhere in a request and Kurlo asks for it when you press **Send**. Add a suggestion with `{{?Page size=20}}`. The Collection Runner asks once per run, and `kurlo run` takes the value from `--var`.
-- **Run a saved request from a script.** `pm.execution.runRequest("Auth/Login")` runs another request with its own auth and scripts and returns the response. The token it saves is ready for the request that called it. It works in the app, the Collection Runner, `kurlo run` and the MCP server, and needs **Allow pm.sendRequest**.
-- **Timers and `async` / `await` in scripts.** `setTimeout`, `setInterval`, promises and top-level `await` work as in Postman, so scripts can wait and poll. `await pm.sendRequest(…)` and `Promise.all` send several calls at once, and `pm.test` accepts async functions and `done`. A request script waits for the async work of its collection and folder scripts. It works in the app, the Collection Runner, `kurlo run` and the MCP server.
-- **Rerun only what failed.** **Select failed** in the Collection Runner selects the requests that failed, and a checkbox on each folder selects or clears everything in it.
-- **Ask before sending changes.** Turn it on for an environment, such as production, and Kurlo asks before it sends a request that can change data. A collection run asks once.
-- **Set as variable.** Select a value in a request, right-click it and save it as an environment, collection or global variable. `{{name}}` takes its place.
-- **Variables without a value.** The body marks variables nothing defines, and the response warns when a request was sent with an unset or empty variable.
-- **Compressed request bodies.** Turn on **Compress request body** in **Settings** to send any body, including files, with gzip.
-- **Host overrides.** Connect to another address for a host, like `curl --resolve`, while the URL, the `Host` header and the certificate check stay the same. Set it for a request or a whole collection. Pasted cURL commands keep `--resolve` and `--connect-to`.
-- **QUERY and your own methods.** `QUERY` joins the method list, and the field below it takes any other method, such as `PURGE` or `PROPFIND`. OpenAPI and Bruno imports keep them.
-- **Hex view.** Open **View hex** on a binary response to see its bytes page by page.
-- **gRPC and AsyncAPI in Specs.** Add `.proto` and AsyncAPI files from your contracts repository, a folder, a file or a URL next to OpenAPI, and read them as a reference. Kurlo builds gRPC, Kafka, NATS, RabbitMQ and MQTT collections from them, finds `.proto` imports by itself, and pins each spec to a version. gRPC, Kafka and NATS requests take the schema straight from the pinned spec, so there are no `.proto` files to copy. The MCP server reads the same specs, and so does `kurlo run` for Kafka and NATS; it still skips gRPC requests. **Review** shows what a new version removes, changes and adds, and which requests it touches.
-- **NATS requests.** Call a service and see its reply like an HTTP response, publish to a subject or JetStream with an acknowledgement, and read live subjects or stored streams without acknowledging or removing messages. **Test connection** suggests service subjects and streams. Encode and decode Protobuf messages with a `.proto` file. Sign in with a password, token, NKey or `.creds` file, or fill in the connection from a `nats` CLI context. Write tests, run requests in the Collection Runner and `kurlo run`, and build them from an AsyncAPI document.
-- **RabbitMQ requests.** Publish over AMQP 0-9-1 with message properties and learn at once when no queue receives the message, call RPC services and see the reply like an HTTP response, watch an exchange without taking messages from your services, and browse or take messages from a queue. Sign in with a password, access token or client certificate. Write tests, run requests in the Collection Runner and `kurlo run`, and build them from an AsyncAPI document.
-- **Wait for one message.** Kafka, NATS and RabbitMQ requests can stop at the message with a given field value, such as `value.orderId` equal to `{{orderId}}`, and skip everything else. If it does not arrive within the request timeout, the request fails and says how many other messages it read.
-- **Avro, Protobuf and JSON Schema in Kafka.** Connect a Schema Registry in the request or collection settings and consumed keys and values appear as JSON, with the schema type and version beside each record. To produce, choose the format, subject and version, insert an example message and edit the JSON; a message that breaks the schema is not sent. Topics without a registry can use local `.avsc` and `.proto` files. Records that cannot be decoded stay in the list with the reason. It also works in scripts, the Collection Runner and `kurlo run`.
-- **Duplicate as…** Open **Duplicate as…** on an HTTP request from the sidebar menu, tab menu, command palette, or `Shift+Cmd/Ctrl+D` to set a new name and HTTP method before creating the copy, then press Enter. Regular **Duplicate** (`Cmd/Ctrl+D`) remains instant in one click.
-- **Full OAuth 2.0 on collections and folders.** Collection and folder settings have the same OAuth 2.0 form as a request: every grant type, client authentication, audience and PKCE. Get the token there once, and every request set to **Inherit auth** uses it. When the provider returns a refresh token, Kurlo renews the access token for all of them. Before, the form offered only client credentials and had no button to get a token.
-- **OAuth 2.0 profiles.** Save OAuth 2.0 settings under a name, such as *Admin* or *Customer*, and pick the profile on a request, folder or collection. Every environment keeps its own token, so a *dev* token is never sent to *prod*. Client credentials and password tokens are fetched on send, and expired tokens are renewed. The settings are shared through Git without tokens, and `kurlo run` and the MCP server use them too.
-- **SameSite cookie checks in CORS emulation.** Browser and CORS emulation now enforces `SameSite` rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) using schemeful same-site matching when sending cookies from the jar, storing `Set-Cookie` responses, and previewing auto-generated `Cookie` headers, with response warnings for each blocked cookie.
+- **NATS and RabbitMQ requests.** Publish messages, call services and see the reply like an HTTP response, and read subjects, streams and queues. Kafka, NATS and RabbitMQ requests can also wait for the one message with a given field value.
+- **Avro, Protobuf and JSON Schema in Kafka.** Connect a Schema Registry or local `.avsc` and `.proto` files to read and produce records as JSON.
+- **gRPC and AsyncAPI in Specs.** Add `.proto` and AsyncAPI files next to OpenAPI, read them as a reference and build collections from them. Requests take the schema straight from the pinned spec.
+- **OAuth 2.0 for a whole collection.** Get a token once in the collection or folder settings and share it between requests. Save profiles, such as *Admin* and *Customer*, to switch users; every environment keeps its own token.
+- **Async scripts.** Timers, promises and `async` / `await` work as in Postman, and `pm.execution.runRequest("Auth/Login")` runs a saved request from a script.
+- **Variables.** Write `{{?One-time code}}` to be asked for a value on send, right-click a selected value to save it as a variable, and see which variables have no value.
+- **Ask before sending changes.** In an environment such as production, Kurlo can ask before it sends a request that changes data.
+- **Insomnia v5 import** with folders, auth, scripts and environments.
+- **Rerun only what failed.** **Select failed** in the Collection Runner selects the requests that failed.
+- **More control over HTTP.** Compress request bodies with gzip, connect a host to another address like `curl --resolve`, and send `QUERY` or any method you type.
+- **Duplicate as…** (`Shift+Cmd/Ctrl+D`) sets a new name and HTTP method before it copies a request.
+- **Hex view** shows the bytes of a binary response.
+- **SameSite cookies** are checked in browser and CORS emulation, with a warning for each blocked cookie.
 
 ### Changed
 
-- **Collections and Specs tabs.** API specs moved from the bottom of the sidebar to a **Specs** tab next to **Collections**. Each tab uses the full height and keeps its scroll position and its own filter. Sources and specs have a **•••** and right-click menu with fetch, review, copy path and remove, and an icon on hover jumps between a collection and its spec. **Starred** now scrolls with the collections. **Recently deleted** and the new **Collapse all** are in the **•••** menu next to the tabs.
+- **Specs tab.** API specs moved from the bottom of the sidebar to their own tab next to **Collections**.
 - **Bigger folders.** A folder holds up to 100 requests instead of 50.
-- **Compact request picker.** HTTP methods and SSE now sit in one row, with the other protocols grouped below as **API**, **Realtime**, **Messaging** and **AI & tools**. Arrow keys move through the picker, and it scrolls when a small window cannot fit it.
-- **Shorter response toolbar.** **Save as example**, **Save to file**, **Fold all** and **Wrap lines** moved to the **•••** menu of the response. Search, filter and copy stay one click away, and the status code still fits in a narrow pane.
-- **Adaptive workspace tool tabs.** Utility tabs such as **Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, and **History** now size to their label instead of using the full minimum width of request tabs, while keeping the close button clear of the title.
+- **Request picker.** HTTP methods sit in one row, with the other protocols grouped below.
+- **Shorter response toolbar.** **Save as example**, **Save to file**, **Fold all** and **Wrap lines** moved to the **•••** menu.
 
 ### Fixed
 
-- **Async tests.** A `pm.test` with an `async` function no longer passes before its checks run.
-- **Settings of new requests.** A new request starts with your saved defaults. It used to copy the settings of the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate carried over to the next requests. **Export all data** also saves the defaults instead of the open tab's settings.
-- **gRPC servers that are down.** A refused connection or an unknown host is reported at once with the reason instead of after the request timeout.
-- **Proxy errors.** When the proxy itself is down, the error names the proxy instead of the API address. On Windows, a refused connection shows `ECONNREFUSED` and the address, as on macOS and Linux.
-- **`Sec-Fetch-Site` in browser emulation.** Requests to another port or subdomain of the same site send `same-site`, as a browser does. Only a different site gets `cross-site`.
-- **Kafka schema errors.** A message that breaks its JSON Schema gets a short reason, such as `missing property 'currency'`, without internal schema addresses.
-- **Retry in agent chats.** Retrying a message the agent never answered replaces it instead of adding another copy.
-- **Arrow keys in Kafka records.** The arrow keys, `Page Up`, `Page Down`, `Home` and `End` move through the records. They used to switch to another request in the sidebar, and `Backspace` offered to delete the current one.
-- **Flags in pasted cURL commands.** `-k`, `-L`, `-m` and `-x` apply to the request even when its collection has its own settings.
-- **Resending after a failed send.** The error stays on screen, dimmed, until the new response arrives instead of briefly turning into an empty response with status `0`.
-- **Large numbers in Kafka records.** Integers above 2^53 keep all their digits in the record view.
-- **Large Kafka results.** Messages no longer disappear when a finished run returns more than 4 MB, and a run too large for history keeps as many whole messages as fit.
-- **Kafka and MQTT under load.** A fast Kafka topic reaches the window in batches, and an overloaded MQTT log stays quick and limits its memory. A very large Kafka message no longer freezes the list: the details show its first 256 KB and **Copy** takes all of it.
-- **Agent and Kafka.** The agent asks before it runs a saved request that produces Kafka records, also as part of a collection.
-- **Kafka in `kurlo run` reports.** The terminal and JUnit reports show the name of a Kafka request instead of only the broker address, so you can tell which one failed.
-- **Expected errors in the Collection Runner.** A request that gets a 4xx or 5xx status passes when it has tests or assertions and all of them pass, as in `kurlo run`. Without tests, such a status still fails the request here, while `kurlo run` fails it only when a test checks the status.
-- **Small windows and large zoom.** **Tools** of an AI request no longer draws a line through its text, and **Save to file** of a binary response can be scrolled to. **Browser sync**, the variable matrix toolbar, API reference and the response format menu stay inside the window. Collection and load test tabs that do not fit fade at the edge and scroll with the mouse wheel.
-- **Script editor.** Code completion no longer adds hidden space below the window that the whole app could scroll into.
-- **Small display fixes.** A failed Kafka produce keeps its title after you switch to **Consume**, gRPC errors show the right time, the MQTT log lists connecting and subscribing in order, and the last button of the response toolbar shows its whole focus ring.
-- **Focus ring in the request bar.** Picking a protocol, a Kafka, NATS or RabbitMQ operation, an MQTT version or an MCP transport with the mouse no longer leaves the control and the whole bar outlined. Keyboard focus stays visible.
-- **Arrow keys in dropdown lists on macOS.** After you open a list with the mouse, the arrow keys move through its options and the current one is highlighted. They used to switch to another request in the sidebar.
-- **Secrets missing in `kurlo run`.** When a password, token or key in **Auth** was typed in the app and is not in the workspace, the request stops with an error that names the field. It used to send the internal `{{kurloSecret:…}}` placeholder to the server.
-- **Bearer token set by a pre-request script in `kurlo run`.** A script that changes the variable used as the bearer token now affects the same request, not only the next ones.
+- **Response checks in tests.** `pm.response.to.be.ok` and similar checks used to pass on any response, and so did typos such as `to.be.tru`. Now they fail when they should, so expect some tests to turn red. An async `pm.test` also waits for its checks.
+- **Collection runs in the MCP server** and the built-in agent no longer run out of memory on collections of about 18 requests or more.
+- **Files changed on disk**, for example by `git pull`, load while an unsaved new request is open. It used to block saving, closing the tab and quitting.
+- **Settings in `kurlo run` and the MCP server.** A setting that a request returns to its default wins over the collection, as in the app.
+- **Secrets missing in `kurlo run`.** The request stops and names the missing **Auth** field instead of sending an internal placeholder to the server.
+- **Large numbers** keep all their digits in exports, GraphQL variables, runner data files and Kafka records.
+- **Bruno import** keeps form URL-encoded and multipart bodies.
+- **New requests** start with your saved defaults instead of the settings of the open tab, such as SSL verification turned off.
+- **Expected errors in the Collection Runner.** A request with a 4xx or 5xx status passes when it has tests and all of them pass.
+- **Kafka and MQTT under load.** Fast topics and very large messages no longer slow the window down, and large Kafka results no longer disappear.
+- **Arrow keys** move through Kafka records and dropdown lists instead of switching to another request.
 
 ## [3.3.4] - 2026-12-20
 
