@@ -115,6 +115,7 @@ type RequestPersistenceHost = {
   requestFiles: import('../requestFiles.svelte').RequestFiles;
   starredRequestIds: Set<string>;
   activeEnvironmentId: string;
+  workspaceEnvironments?: Record<string, string>;
   activeRequestId: string;
   activeWorkspaceId: string;
   applyingSavedRequest: boolean;
@@ -271,6 +272,10 @@ export const requestPersistenceFeature = {
       activeId: storeActiveId,
       activeWorkspaceId: storeWorkspaceId,
       activeEnvironmentId: storeActiveEnvId,
+      workspaceEnvironments: Object.fromEntries(
+        Object.entries({ ...this.workspaceEnvironments, [storeWorkspaceId]: storeActiveEnvId })
+          .filter(([id, environmentId]) => storeEnvironments.some(environment => environment.id === environmentId && environment.workspaceId === id)),
+      ),
       openIds: storeOpenIds,
       folderCollapsed: this.folderCollapseState,
       starredRequestIds: [...this.starredRequestIds].filter(id => nextRequests.some(request => request.id === id && !request.isDraft)),

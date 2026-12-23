@@ -52,6 +52,11 @@ export function environmentMenuGroups(collection: CollectionEnvironmentPins | un
   };
 }
 
+export function rememberedEnvironmentId(remembered: Record<string, string>, environments: Environment[], workspaceId: string): string {
+  const environmentId = remembered[workspaceId];
+  return environments.some(environment => environment.id === environmentId && environment.workspaceId === workspaceId) ? environmentId : '';
+}
+
 export function environmentForCollectionEntry(collection: CollectionEnvironmentPins | undefined, environments: Environment[], activeEnvironmentId: string): string | null {
   const pinned = pinnedEnvironments(collection, environments);
   if (!pinned.length) return null;

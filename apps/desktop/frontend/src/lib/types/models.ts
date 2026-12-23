@@ -492,6 +492,7 @@ export type RequestHistoryEntry = {
 };
 export type RequestStore = {
   version: number; activeId: string; activeWorkspaceId: string; activeEnvironmentId?: string;
+  workspaceEnvironments?: Record<string, string>;
   openIds: string[]; folderCollapsed?: Record<string, boolean>; starredRequestIds?: string[];
   workspaces: Workspace[]; collections: Collection[]; environments?: Environment[];
   requests: SavedRequest[]; history?: RequestHistoryEntry[]; globals?: KVRow[];

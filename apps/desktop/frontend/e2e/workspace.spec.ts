@@ -623,6 +623,33 @@ test.describe('Real workspace round trip', () => {
   });
 });
 
+test('brings back the environment of each workspace', async ({ page }) => {
+  await installKurloBridge(page);
+  await page.addInitScript(() => {
+    const store = window.__kurloE2E.store as Record<string, unknown>;
+    store.workspaces = [{ id: 'workspace-e2e', name: 'E2E Workspace' }, { id: 'workspace-other', name: 'Other Workspace' }];
+    store.collections = [
+      { id: 'collection-a', workspaceId: 'workspace-e2e', name: 'Orders', filesystemName: 'Orders' },
+      { id: 'collection-b', workspaceId: 'workspace-other', name: 'Billing', filesystemName: 'Billing' },
+    ];
+    store.environments = [{ id: 'env-local', workspaceId: 'workspace-e2e', name: 'Local', values: [] }];
+    store.activeEnvironmentId = 'env-local';
+  });
+  await page.goto('/');
+  const environment = page.locator('.environment-select');
+  const switchTo = async (name: string) => {
+    await page.getByLabel('Workspace switcher').click();
+    await page.locator('.workspace-switcher button').filter({ hasText: name }).last().click();
+  };
+  await expect(environment).toContainText('Local');
+  await switchTo('Other Workspace');
+  await expect(page.locator('.sidebar')).toContainText('Billing');
+  await expect(environment).not.toContainText('Local');
+  await switchTo('E2E Workspace');
+  await expect(page.locator('.sidebar')).toContainText('Orders');
+  await expect(environment).toContainText('Local');
+});
+
 test('undoes a deletion and restores items from Recently deleted', async ({ page }, testInfo) => {
   await installKurloBridge(page, '', undefined);
   await page.goto('/');

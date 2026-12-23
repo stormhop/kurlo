@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { readSidebarTab } from '../sidebarTab';
 import type { PostmanReport, PostmanTarget } from '../postmanReport';
 import { kafkaConfig } from '../kafka';
@@ -104,7 +105,7 @@ import { normalizeOAuth2Tokens } from '../oauth2Profiles';
 import { apiSpecsFeature, type ApiSpecStatus, type ApiSpecView } from './features/apiSpecs';
 import { dialogFeature } from './features/dialogs';
 import { environmentFeature, readEnvironmentView, type EnvironmentView } from './features/environments';
-import { environmentMenuGroups, type EnvironmentMenuGroups } from '../collectionEnvironments';
+import { environmentMenuGroups, rememberedEnvironmentId, type EnvironmentMenuGroups } from '../collectionEnvironments';
 import { globalsFeature, withTrailingRow as withTrailingGlobalRow } from './features/globals';
 import { historyFeature } from './features/history';
 import { normalizeCollectionRuns, type CollectionRunRecord } from '../collectionRuns';
@@ -1520,8 +1521,20 @@ class AppVM {
   collections = $state<Collection[]>([]);
   environments = $state<Environment[]>([]);
   activeRequestId = $state('');
-  activeWorkspaceId = $state('');
+  private currentWorkspaceId = $state('');
   activeEnvironmentId = $state('');
+  workspaceEnvironments: Record<string, string> = {};
+  get activeWorkspaceId() {
+    return this.currentWorkspaceId;
+  }
+  set activeWorkspaceId(workspaceId: string) {
+    untrack(() => {
+      if (workspaceId === this.currentWorkspaceId) return;
+      this.workspaceEnvironments = { ...this.workspaceEnvironments, [this.currentWorkspaceId]: this.activeEnvironmentId };
+      this.currentWorkspaceId = workspaceId;
+      this.activeEnvironmentId = rememberedEnvironmentId(this.workspaceEnvironments, this.environments, workspaceId);
+    });
+  }
   environmentScopeKey = '';
   environmentScopePinnedIds: string[] = [];
   environmentOutsideScopeId: string | null = null;
@@ -2030,6 +2043,7 @@ class AppVM {
     let lReqs: SavedRequest[] = [], lWs: Workspace[] = [], lCols: Collection[] = [], lEnvs: Environment[] = [];
     let lActiveId = '', lWsId = '', lEnvId = '', lOpenIds: string[] = [], lFolderCollapsed: Record<string, boolean> = {}, lStarredIds: string[] = [], lHistory: RequestHistoryEntry[] = [];
     let lCollectionRuns: Record<string, CollectionRunRecord> = {};
+    let lWorkspaceEnvironments: Record<string, string> = {};
     let lWorkspaceCookies: Record<string, CookieJarEntry[]> = {};
     let lGlobals: KVRow[] = withTrailingGlobalRow([]);
     let requestStoreRaw = '';
@@ -2051,6 +2065,7 @@ class AppVM {
         migrateRequestSectionPreferences(this.requestFiles.root, lWsId, lCols, parsed.requests ?? []);
         lEnvs = (parsed.environments ?? []).map(e => normalizeEnvironment(e, lWsId));
         lEnvId = parsed.activeEnvironmentId ?? '';
+        lWorkspaceEnvironments = parsed.workspaceEnvironments ?? {};
         lActiveId = parsed.activeId ?? ''; lOpenIds = parsed.openIds ?? []; lFolderCollapsed = parsed.folderCollapsed ?? {};
         lStarredIds = starredRequestIdsFromStore(parsed);
       }
@@ -2063,7 +2078,7 @@ class AppVM {
     if (!lWs.length) lWs = [makeWorkspace(DEFAULT_WORKSPACE)];
     if (!lWsId || !lWs.some(w => w.id === lWsId)) lWsId = lWs.find(workspace => !workspace.isInvalid)?.id ?? lWs[0].id;
     if (!lCols.length && !this.workspaceDiagnostics.length && !lWs.find(workspace => workspace.id === lWsId)?.isInvalid) lCols = [makeCollection(lWsId, DEFAULT_COLLECTION)];
-    if (lEnvId && !lEnvs.some(e => e.id === lEnvId && e.workspaceId === lWsId)) lEnvId = '';
+    if (!lEnvs.some(e => e.id === lEnvId && e.workspaceId === lWsId)) lEnvId = rememberedEnvironmentId(lWorkspaceEnvironments, lEnvs, lWsId);
     this.workspaces = lWs; this.collections = lCols; this.environments = lEnvs;
     this.environmentBaselines = new Map(); this.globalsBaseline = null; this.workspaceReadmeDrafts = {};
     this.environmentSaveState = 'idle'; this.globalsSaveState = 'idle';
@@ -2104,7 +2119,7 @@ class AppVM {
     this.savedRequestSnapshots = new Map(lReqs.filter(r => !r.isDraft).map(r => [r.id, r]));
     this.syncDirtyRequestIds(new Set());
     this.unsavedRequestSnapshots = new Map();
-    this.folderCollapseState = lFolderCollapsed; this.starredRequestIds = new Set(lStarredIds); this.activeWorkspaceId = lWsId; this.activeEnvironmentId = lEnvId;
+    this.folderCollapseState = lFolderCollapsed; this.starredRequestIds = new Set(lStarredIds); this.activeWorkspaceId = lWsId; this.activeEnvironmentId = lEnvId; this.workspaceEnvironments = lWorkspaceEnvironments;
     this.workspaceCookies = lWorkspaceCookies;
     this.oauth2ProfileTokens = normalizeOAuth2Tokens(requestStoreParsed?.oauth2Tokens);
     this.globalVariables = lGlobals;
