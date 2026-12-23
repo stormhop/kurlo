@@ -47,9 +47,10 @@ shorter.
 
 ### Fixed
 
+- A [redirect to another host](/docs/guides/request-settings/http-transport/#redirect-policy) or from HTTPS to HTTP no longer receives the API key or the AWS session token from **Auth**. Turn on **Follow Authorization header** to keep them for hosts you trust.
 - `run_collection` in the MCP server, and collection runs of the built-in agent, no longer run out of memory on collections of about 18 requests or more.
 - [Response checks from Postman](/docs/reference/scripting-api/assertions/), such as `pm.response.to.be.ok`, now test the response instead of always passing, and a typo in a check fails the test. Expect some tests to start failing.
-- `kurlo run` and the MCP server respect a setting that a request returns to its default when its collection sets something else. **Preserve Authorization header** and **Remove referer header on redirect** work there too.
+- `kurlo run` and the MCP server respect a setting that a request returns to its default when its collection sets something else. **Follow Authorization header** and **Remove referer header on redirect** work there too.
 - Files changed on disk, for example by `git pull`, load while an unsaved new request is open. It used to block saving, closing the tab and quitting.
 - Large IDs and decimals such as `1.10` keep all their digits in exports, GraphQL variables and JSON data files of the Collection Runner.
 - Bruno imports keep form URL-encoded and multipart bodies.

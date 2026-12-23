@@ -77,7 +77,7 @@
     {/if}
 
     {#if redirects}
-    <SettingRow title="Follow Authorization header" description="Retain Authorization when a redirect happens to a different hostname." note={vm.collectionSettingDefaultNote('followAuthorizationHeader')} noteMuted={!vm.collectionSettingIsInherited('followAuthorizationHeader')}>
+    <SettingRow title="Follow Authorization header" description="Keep Authorization and the API key when a redirect goes to another host." note={vm.collectionSettingDefaultNote('followAuthorizationHeader')} noteMuted={!vm.collectionSettingIsInherited('followAuthorizationHeader')}>
       <Switch bind:checked={vm.followAuthorizationHeader} disabled={!vm.followRedirects} onchange={() => vm.markRequestSettingOverride('followAuthorizationHeader')} />
     </SettingRow>
     {/if}

@@ -32,6 +32,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **API keys and redirects.** A redirect to another host no longer receives the API key or AWS session token from **Auth**. Turn on **Follow Authorization header** if you need it.
 - **Response checks in tests.** `pm.response.to.be.ok` and similar checks used to pass on any response, and so did typos such as `to.be.tru`. Now they fail when they should, so expect some tests to turn red. An async `pm.test` also waits for its checks.
 - **Collection runs in the MCP server** and the built-in agent no longer run out of memory on collections of about 18 requests or more.
 - **Files changed on disk**, for example by `git pull`, load while an unsaved new request is open. It used to block saving, closing the tab and quitting.

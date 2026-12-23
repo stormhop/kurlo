@@ -1317,11 +1317,37 @@ func buildRedirectPolicy(req model.HttpRequest, maxRedirects int, browserCtx *br
 		} else {
 			next.Header.Del("Authorization")
 		}
+		dropAuthCredentials(req, prev, next)
 		if req.RemoveRefererHeader {
 			next.Header.Del("Referer")
 		}
 		return browserCtx.followRedirect(req, next, via, preflight)
 	}
+}
+
+func dropAuthCredentials(req model.HttpRequest, prev, next *http.Request) {
+	header := ""
+	switch req.Auth.Type {
+	case "aws":
+		header = "X-Amz-Security-Token"
+	case "apikey":
+		if req.Auth.KeyIn == "header" {
+			header = req.Auth.KeyName
+		}
+	}
+	keeps := redirectKeepsAuthorization(prev.URL, next.URL, req.FollowAuthorizationHeader)
+	if header != "" && (!keeps || prev.Header.Get(header) == "") {
+		next.Header.Del(header)
+	}
+	if keeps || req.Auth.Type != "apikey" || req.Auth.KeyIn != "query" || req.Auth.KeyName == "" {
+		return
+	}
+	referer, err := url.Parse(next.Header.Get("Referer"))
+	if err != nil || referer.RawQuery == "" {
+		return
+	}
+	referer.RawQuery = ""
+	next.Header.Set("Referer", referer.String())
 }
 
 func redirectKeepsAuthorization(prev, next *url.URL, followAcrossHosts bool) bool {

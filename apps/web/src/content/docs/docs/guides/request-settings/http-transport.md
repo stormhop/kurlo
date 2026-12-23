@@ -24,7 +24,7 @@ By default Kurlo follows up to **10 redirects**. You can change this and decide 
 - **Follow redirects** — toggle. Off means a 3xx returns the redirect response itself, with the `Location` header visible in the Headers tab.
 - **Max redirects** — integer cap. Set to `0` to behave like *Follow off*.
 - **Preserve original method** — when on, a 301/302 redirect from `POST` stays `POST` instead of becoming `GET`. RFC 7231 allows the agent to switch the method; this toggle forces the safer "preserve" behaviour.
-- **Preserve Authorization header** — by default, redirecting to a different host **drops** the `Authorization` header to avoid leaking credentials. Turn this on if you're following redirects within a trusted multi-host system. Same-host redirects always keep the header.
+- **Follow Authorization header** — by default, redirecting to a different host **drops** the `Authorization` header, the API key header set in **Auth** and the AWS session token to avoid leaking credentials. An API key sent in the query is also left out of the `Referer` header. Turn this on if you're following redirects within a trusted multi-host system. Same-host redirects keep them, and a redirect from `https://` to `http://` always drops them. Secrets you type into the **Headers** tab yourself, other than `Authorization`, are sent to every host.
 - **Remove Referer when downgrading** — drop the `Referer` header when redirecting from `https://` to `http://`. Matches browser behaviour.
 
 ## Compress the request body
