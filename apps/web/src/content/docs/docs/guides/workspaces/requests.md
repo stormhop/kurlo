@@ -23,6 +23,7 @@ Right-click (or click the `⋯` button on hover) on any request to reveal:
 
 - **Rename** — inline rename; double-click the title also works. The new name is saved at once, also with manual save; other unsaved edits of the request still wait for **Save**
 - **Duplicate** — clones the request, including auth/headers/body/scripts
+- **Duplicate as…** — asks for a new name and HTTP method first, for example to turn `Get user` into `Update user` with `PUT`. It is offered for HTTP requests and also opens with `Shift+Cmd/Ctrl+D`.
 - **Star** / **Unstar** — adds the request to the *Starred* group at the top of the sidebar, or removes it.
 - **Copy as cURL** — copies a `curl` command for a supported request. Review the command before sharing it.
 - **Show in Finder** / **Show in Explorer** — opens the folder that holds the request's YAML file with the file selected. On Linux it is **Show in file manager**: file managers that support it, such as Files (Nautilus), Dolphin, Thunar, Nemo and Caja, select the file too, and others open its folder. Unsaved drafts have no file yet, so they do not offer it.
@@ -47,7 +48,7 @@ Select requests in the collection tree without opening them:
 - **Cmd/Ctrl+A** with the focus in the tree selects every visible request. Requests inside collapsed folders are left out.
 - **Escape**, a plain click or the `×` in the *N selected* bar clears the selection. The bar takes the place of the **Collections** header while requests are selected.
 
-Drag any selected request to move the whole selection. Dropping onto a folder header, an empty folder or a collection header moves every selected request there, from any folders and collections of the workspace. With **Manual** order, dropping onto another request places them above or below it, in their current order, in that request's folder. With **By name**, the drop moves them into that folder. A folder holds at most 50 requests, so a move that would overflow it is refused. Dragging a request that is not selected moves only that request and keeps the selection. After a selection moves, it is cleared.
+Drag any selected request to move the whole selection. Dropping onto a folder header, an empty folder or a collection header moves every selected request there, from any folders and collections of the workspace. With **Manual** order, dropping onto another request places them above or below it, in their current order, in that request's folder. With **By name**, the drop moves them into that folder. A folder holds at most 100 requests, so a move that would overflow it is refused. Dragging a request that is not selected moves only that request and keeps the selection. After a selection moves, it is cleared.
 
 Right-click a selected request to **Duplicate**, **Star** or **Unstar**, **Load test selected** (requests of one collection) or **Delete** the whole selection. **Backspace** and the duplicate shortcut work on the selection too. Kurlo asks once before deleting, and **Recently deleted** keeps the requests as one entry that restores them in place.
 

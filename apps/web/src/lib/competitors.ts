@@ -32,7 +32,7 @@ const kurlo = {
   cors: { mark: 'yes', text: 'Built in' },
   cookies: { mark: 'yes', text: 'Extension for Chromium and Firefox' },
   secrets: { mark: 'yes', text: 'Free, thirteen providers', note: 'Vault, 1Password, AWS, Google Cloud, Azure, Passwork and more' },
-  protocols: { mark: 'yes', text: 'Kafka, MQTT and SOAP too', note: 'Plus HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MCP and AI' },
+  protocols: { mark: 'yes', text: 'Kafka, NATS, RabbitMQ, MQTT and SOAP too', note: 'Plus HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MCP and AI' },
   agent: { mark: 'yes', text: 'Any model, Claude Code or Codex', note: 'Your key, a local model or the plan you have' },
   capture: { mark: 'yes', text: 'Built in, with Map local and Rewrite' },
 } satisfies Record<string, Cell>;

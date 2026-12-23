@@ -18,7 +18,7 @@ const site = Astro.site ? new URL(base, Astro.site).toString() : base;
 const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
 
 const title = 'Kurlo — free, open-source API client and Postman alternative';
-const description = 'A free, open-source desktop API client for HTTP, GraphQL, gRPC streams, Kafka, MQTT, SOAP, WebSocket, Socket.IO, SSE, MCP and AI requests. Capture browser traffic, browse the OpenAPI specs you depend on, link variables to Vault, 1Password, AWS, Google Cloud, Azure or Passwork, and let the Kurlo agent with any model, Claude Code or Codex run your requests, explain failures and write tests, asking before every change. Saved as YAML in your repo. No account, no cloud, no telemetry.';
+const description = 'A free, open-source desktop API client for HTTP, GraphQL, gRPC streams, Kafka, NATS, RabbitMQ, MQTT, SOAP, WebSocket, Socket.IO, SSE, MCP and AI requests. Capture browser traffic, browse the API specs you depend on, link variables to Vault, 1Password, AWS, Google Cloud, Azure or Passwork, and let the Kurlo agent with any model, Claude Code or Codex run your requests, explain failures and write tests, asking before every change. Saved as YAML in your repo. No account, no cloud, no telemetry.';
 const smaller = Math.floor(Math.min(...platforms.map(platform => timesSmaller(platform.id))));
 
 const ldJson = structuredData({
@@ -35,7 +35,7 @@ const ldJson = structuredData({
     <p class="k-hint" data-hint aria-hidden="true">Click the sky <svg width="38" height="22" viewBox="0 0 38 22" fill="none"><path d="M2 4c10 0 22 2 32 14m0 0-1-8m1 8-8-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
     <div class="k-hero-copy">
       <h1 id="hero-title"><span>Send</span><span>it.</span></h1>
-      <p class="k-lead">The fast, free API client. HTTP, GraphQL, gRPC, Kafka, MQTT and SOAP, saved as YAML in your repo.</p>
+      <p class="k-lead">The fast, free API client. HTTP, GraphQL, gRPC, Kafka, NATS, RabbitMQ, MQTT and SOAP, saved as YAML in your repo.</p>
       <div class="k-cta"><DownloadButton /><a class="k-source" href={GITHUB_SOURCE}>Read the source</a></div>
       <ul class="quick">
         <li><b>{bench[0].start.toFixed(1)} s</b>to open</li>
