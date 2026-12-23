@@ -16,6 +16,7 @@ pm.test("has id", () => pm.expect(pm.response.json()).to.have.property("id"))
 | `.to.eql(v)` (`.eqls`, `.deep.equal`) | Deep equality for objects and arrays |
 | `.to.be.a(type)` / `.an(type)` | Type check (`"string"`, `"number"`, `"array"`, `"object"`, …) |
 | `.to.be.ok` / `.true` / `.false` / `.null` / `.undefined` / `.exist` / `.empty` | Truthiness, exact primitives, existence, and emptiness checks |
+| `.to.be.NaN` / `.finite` | Not a number, or a finite number |
 | `.to.include(v)` (`.includes`, `.contain`, `.contains`) | Substring, array membership, or object subset |
 | `.to.have.property(k, v?)` | Object has property (and optional value) |
 | `.to.have.all.keys(...k)` | Object has exactly these keys; `.keys` / `.key` alone means the same |
@@ -28,11 +29,17 @@ pm.test("has id", () => pm.expect(pm.response.json()).to.have.property("id"))
 | `.to.match(regex)` | String matches a regular expression |
 | `.to.be.oneOf(list)` | Value is in `list` |
 | `pm.response.to.have.status(code)` | Response status code check |
+| `pm.response.to.be.ok` / `.accepted` / `.badRequest` / `.unauthorized` / `.forbidden` / `.notFound` / `.rateLimited` | Status is 200, 202, 400, 401, 403, 404 or 429 |
+| `pm.response.to.be.info` / `.success` / `.redirection` / `.clientError` / `.serverError` | Status is 1xx, 2xx, 3xx, 4xx or 5xx |
+| `pm.response.to.be.error` | Status is 4xx or 5xx |
+| `pm.response.to.be.json` / `.html` / `.withBody` | Body is valid JSON, `Content-Type` is HTML, or the body is not empty |
 | `pm.response.to.have.header(name)` | Response carries the header |
 | `pm.response.to.have.jsonBody(path?, value?)` | Body is JSON; optionally check a dotted path, optionally its value |
 | `pm.response.to.have.jsonSchema(schema)` | Body matches a JSON Schema |
 
-Prefix any assertion with `.not` to invert it.
+Prefix any assertion with `.not` to invert it. A name that is not in the table, such as a typo in `.to.be.tru`, fails the test.
+
+Kafka, NATS and RabbitMQ responses have no HTTP status. There, `.ok` and `.success` mean the operation finished without an error, and `.error` means it failed.
 
 ## JSON Schema
 

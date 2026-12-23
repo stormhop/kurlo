@@ -167,8 +167,11 @@ const assertion = group('assertion', 'pm.expect(value)');
 for (const name of 'to be been is that which and has have with of same but does still at not deep all any'.split(' ')) {
   assertion.property(name, 'Assertion', `pm.expect(value).${name}.equal(expected)`, 'assertion');
 }
-for (const name of 'ok true false null undefined exist empty'.split(' ')) {
+for (const name of 'ok true false null undefined exist empty NaN finite'.split(' ')) {
   assertion.property(name, 'Assertion', `pm.expect(value).to.be.${name}`, 'assertion');
+}
+for (const name of 'info success redirection clientError serverError error accepted badRequest unauthorized forbidden notFound rateLimited withBody json html'.split(' ')) {
+  assertion.property(name, 'Assertion', `pm.response.to.be.${name}`, 'assertion');
 }
 assertion.method('equal equals eq eql eqls', 'expected', 'Assertion', 'expected', 'assertion');
 assertion.method('a an', 'type', 'Assertion', '"string"', 'assertion');

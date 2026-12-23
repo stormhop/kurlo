@@ -640,7 +640,17 @@ var __kurloAPI = (function (host) {
     return false;
   }
 
-  function Assertion(obj) { this._obj = obj; this._neg = false; this._deep = false; }
+  function Assertion(obj) { this._obj = obj; this._neg = false; this._deep = false; this._any = false; }
+  var assertionProbes = ['then', 'catch', 'inspect', 'toJSON'];
+  var assertionHandler = {
+    get: function (target, name, receiver) {
+      if (typeof name === 'string' && !(name in target) && assertionProbes.indexOf(name) === -1) {
+        throw new Error('Invalid assertion: "' + name + '" is not supported by pm.expect or pm.response.to');
+      }
+      return Reflect.get(target, name, receiver);
+    }
+  };
+  function expect(obj) { return new Proxy(new Assertion(obj), assertionHandler); }
   function check(self, pass, msg, negMsg) {
     var ok = self._neg ? !pass : pass;
     if (!ok) throw new Error(self._neg ? negMsg : msg);
@@ -662,7 +672,59 @@ var __kurloAPI = (function (host) {
   function getAssert(name, fn) {
     Object.defineProperty(Assertion.prototype, name, { get: function () { return fn.call(this); }, configurable: true });
   }
-  getAssert('ok', function () { return check(this, !!this._obj, 'expected ' + fmt(this._obj) + ' to be truthy', 'expected ' + fmt(this._obj) + ' to be falsy'); });
+  function isResponse(obj) {
+    return obj !== null && typeof obj === 'object' && 'code' in obj && 'headers' in obj && typeof obj.json === 'function';
+  }
+  var BROKER_OUTCOMES = { '200': true, '2xx': true, '4xx or 5xx': false };
+  function statusAssert(self, wording, accepts) {
+    if (!isResponse(self._obj)) throw new Error('expected a response to check for ' + wording);
+    var code = self._obj.code;
+    if (host.brokerRequest && self._obj === pm.response && BROKER_OUTCOMES.hasOwnProperty(wording)) {
+      var failure = host.brokerError;
+      var outcome = failure ? 'expected no error but got ' + failure : 'expected an error';
+      return check(self, BROKER_OUTCOMES[wording] === !failure, outcome, outcome);
+    }
+    return check(self, accepts(code), 'expected status ' + fmt(code) + ' to be ' + wording, 'expected status ' + fmt(code) + ' to not be ' + wording);
+  }
+  function between(min, max) { return function (code) { return code >= min && code <= max; }; }
+  function exactly(expected) { return function (code) { return code === expected; }; }
+  [
+    ['info', '1xx', between(100, 199)],
+    ['success', '2xx', between(200, 299)],
+    ['redirection', '3xx', between(300, 399)],
+    ['clientError', '4xx', between(400, 499)],
+    ['serverError', '5xx', between(500, 599)],
+    ['error', '4xx or 5xx', function (code) { return code === 0 || (code >= 400 && code <= 599); }],
+    ['accepted', '202', exactly(202)],
+    ['badRequest', '400', exactly(400)],
+    ['unauthorized', '401', exactly(401)],
+    ['forbidden', '403', exactly(403)],
+    ['notFound', '404', exactly(404)],
+    ['rateLimited', '429', exactly(429)]
+  ].forEach(function (entry) {
+    getAssert(entry[0], function () { return statusAssert(this, entry[1], entry[2]); });
+  });
+  getAssert('ok', function () {
+    if (isResponse(this._obj)) return statusAssert(this, '200', exactly(200));
+    return check(this, !!this._obj, 'expected ' + fmt(this._obj) + ' to be truthy', 'expected ' + fmt(this._obj) + ' to be falsy');
+  });
+  getAssert('withBody', function () {
+    if (!isResponse(this._obj)) throw new Error('expected a response to check for a body');
+    return check(this, !!this._obj.text(), 'expected response to have a body', 'expected response to not have a body');
+  });
+  getAssert('json', function () {
+    if (!isResponse(this._obj)) throw new Error('expected a response to check for JSON');
+    var valid = true;
+    try { this._obj.json(); } catch (e) { valid = false; }
+    return check(this, valid, 'expected response body to be valid JSON', 'expected response body to not be valid JSON');
+  });
+  getAssert('html', function () {
+    if (!isResponse(this._obj)) throw new Error('expected a response to check for HTML');
+    var type = String(this._obj.headers.get('Content-Type') || '');
+    return check(this, /html/i.test(type), 'expected response Content-Type ' + fmt(type) + ' to be HTML', 'expected response Content-Type ' + fmt(type) + ' to not be HTML');
+  });
+  getAssert('NaN', function () { return check(this, this._obj !== this._obj, 'expected ' + fmt(this._obj) + ' to be NaN', 'expected ' + String(this._obj) + ' to not be NaN'); });
+  getAssert('finite', function () { return check(this, typeof this._obj === 'number' && isFinite(this._obj), 'expected ' + String(this._obj) + ' to be a finite number', 'expected ' + String(this._obj) + ' to not be a finite number'); });
   getAssert('true', function () { return check(this, this._obj === true, 'expected ' + fmt(this._obj) + ' to be true', 'expected ' + fmt(this._obj) + ' to not be true'); });
   getAssert('false', function () { return check(this, this._obj === false, 'expected ' + fmt(this._obj) + ' to be false', 'expected ' + fmt(this._obj) + ' to not be false'); });
   getAssert('null', function () { return check(this, this._obj === null, 'expected ' + fmt(this._obj) + ' to be null', 'expected ' + fmt(this._obj) + ' to not be null'); });
@@ -779,8 +841,6 @@ var __kurloAPI = (function (host) {
   };
   Assertion.prototype.status = function (n) { var code = (this._obj && typeof this._obj === 'object' && 'code' in this._obj) ? this._obj.code : this._obj; return check(this, code === n, 'expected status ' + fmt(code) + ' to equal ' + fmt(n), 'expected status ' + fmt(code) + ' to not equal ' + fmt(n)); };
   Assertion.prototype.header = function (name) { var o = this._obj; var val = (o && o.headers && o.headers.get) ? o.headers.get(name) : undefined; return check(this, val !== undefined && val !== null, 'expected response to have header ' + fmt(name), 'expected response to not have header ' + fmt(name)); };
-
-  function expect(obj) { return new Assertion(obj); }
 
   function kv(getName, setName, unsetName, clearName) {
     return {
@@ -1140,7 +1200,7 @@ var __kurloAPI = (function (host) {
         }
       }
     };
-    Object.defineProperty(res, 'to', { get: function () { return new Assertion(res); }, configurable: true });
+    Object.defineProperty(res, 'to', { get: function () { return expect(res); }, configurable: true });
     return res;
   }
 
@@ -1303,7 +1363,7 @@ var __kurloAPI = (function (host) {
     Object.defineProperty(resp, 'responseTime', { get: function () { return host.resTime(); }, configurable: true });
     Object.defineProperty(resp, 'time', { get: function () { return host.resTime(); }, configurable: true });
     Object.defineProperty(resp, 'size', { get: function () { return host.resSize(); }, configurable: true });
-    Object.defineProperty(resp, 'to', { get: function () { return new Assertion(resp); }, configurable: true });
+    Object.defineProperty(resp, 'to', { get: function () { return expect(resp); }, configurable: true });
     if (host.brokerRequest) {
       if (host.brokerError) resp.error = host.brokerError;
       if (host.brokerMessages) {
