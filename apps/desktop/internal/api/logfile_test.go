@@ -1,7 +1,9 @@
 package api
 
 import (
+	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -121,4 +123,48 @@ func readFileString(t *testing.T, path string) string {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return string(data)
+}
+
+func TestCrashingProcess(t *testing.T) {
+	path := os.Getenv("KURLO_TEST_CRASH_LOG")
+	if path == "" {
+		t.Skip("runs as a child of TestCrashReachesTheLog")
+	}
+	writer, err := newRotatingLogWriter(path, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.enableCrashes(); err != nil {
+		t.Fatal(err)
+	}
+	log.SetOutput(writer)
+	for range 6 {
+		log.Print("a line that makes the log rotate")
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		panic("crash in a background goroutine")
+	}()
+	<-done
+	select {}
+}
+
+func TestCrashReachesTheLog(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "kurlo.log")
+	child := exec.Command(os.Args[0], "-test.run=^TestCrashingProcess$")
+	child.Env = append(os.Environ(), "KURLO_TEST_CRASH_LOG="+path)
+	if output, err := child.CombinedOutput(); err == nil {
+		t.Fatalf("the child did not crash:\n%s", output)
+	}
+	body := readFileString(t, path)
+	for _, want := range []string{"crash in a background goroutine", "TestCrashingProcess"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q in the log:\n%s", want, body)
+		}
+	}
+	if _, err := os.Stat(path + logRotatedSuffix); err != nil {
+		t.Errorf("the log did not rotate before the crash: %v", err)
+	}
 }

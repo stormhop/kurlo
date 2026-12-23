@@ -58,6 +58,7 @@ shorter.
 - Bruno imports keep form URL-encoded and multipart bodies.
 - A `pm.test` with an `async` function no longer passes before its checks run, and a rejected promise that nothing handles fails the script instead of being ignored.
 - A new request starts with your [saved default settings](/docs/guides/request-settings/) instead of copying the open tab, so SSL verification turned off by a pasted `curl -k`, a proxy or a client certificate no longer carries over. **Export all data** saves the defaults too.
+- `kurlo.log` records the reason when Kurlo crashes, and an unexpected failure while reading NATS or RabbitMQ messages ends the request instead of closing the app.
 - A gRPC server that refuses the connection or has an unknown host is reported at once instead of after the request timeout.
 - When a [proxy](/docs/guides/proxy/) is down, the error names the proxy instead of the API address.
 - On Windows, a refused connection shows `ECONNREFUSED` and the address, as on macOS and Linux.

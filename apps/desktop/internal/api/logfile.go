@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sync"
 )
 
@@ -28,6 +29,7 @@ type rotatingLogWriter struct {
 	maxBytes int64
 	file     *os.File
 	size     int64
+	crashes  bool
 }
 
 func newRotatingLogWriter(path string, maxBytes int64) (*rotatingLogWriter, error) {
@@ -52,10 +54,31 @@ func (w *rotatingLogWriter) open() error {
 	}
 	w.file = file
 	w.size = size
-	return nil
+	return w.captureCrashes()
+}
+
+func (w *rotatingLogWriter) enableCrashes() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.crashes = true
+	return w.captureCrashes()
+}
+
+func (w *rotatingLogWriter) captureCrashes() error {
+	if !w.crashes {
+		return nil
+	}
+	return debug.SetCrashOutput(w.file, debug.CrashOptions{})
+}
+
+func (w *rotatingLogWriter) releaseCrashes() {
+	if w.crashes {
+		_ = debug.SetCrashOutput(nil, debug.CrashOptions{})
+	}
 }
 
 func (w *rotatingLogWriter) rotate() error {
+	w.releaseCrashes()
 	if w.file != nil {
 		_ = w.file.Close()
 		w.file = nil
@@ -89,6 +112,7 @@ func (w *rotatingLogWriter) Close() error {
 	if w.file == nil {
 		return nil
 	}
+	w.releaseCrashes()
 	err := w.file.Close()
 	w.file = nil
 	return err
@@ -113,10 +137,14 @@ func InstallLogFile() (string, error) {
 	if previous != nil {
 		_ = previous.Close()
 	}
+	crashErr := writer.enableCrashes()
 
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
 	log.SetOutput(io.MultiWriter(os.Stderr, writer))
 	log.Printf("kurlo: %s starting", VersionLine())
+	if crashErr != nil {
+		log.Printf("kurlo: crashes will not reach the log: %v", crashErr)
+	}
 	return path, nil
 }
 

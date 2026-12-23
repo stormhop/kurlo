@@ -45,6 +45,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **New requests** start with your saved defaults instead of the settings of the open tab, such as SSL verification turned off.
 - **Expected errors in the Collection Runner.** A request with a 4xx or 5xx status passes when it has tests and all of them pass.
 - **Kafka and MQTT under load.** Fast topics and very large messages no longer slow the window down, and large Kafka results no longer disappear.
+- **Crashes** leave their reason in `kurlo.log`, and an unexpected failure while reading NATS or RabbitMQ messages no longer closes the app.
 - **Arrow keys** move through Kafka records and dropdown lists instead of switching to another request.
 
 ## [3.3.4] - 2026-12-20

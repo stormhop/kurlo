@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -233,6 +235,7 @@ func natsReadStream(session *natsSession, req model.HttpRequest, subjects []stri
 		go sendItem(session.ctx, items, natsItem{empty: true, last: true})
 	}
 	consuming, err := consumer.Consume(func(msg jetstream.Msg) {
+		defer recoverItems(session.ctx, items)
 		view := natsMessageView(msg.Subject(), "", msg.Headers(), msg.Data())
 		view.Stream = name
 		last := false
@@ -257,6 +260,7 @@ func natsReadStream(session *natsSession, req model.HttpRequest, subjects []stri
 }
 
 func natsWalkStream(ctx context.Context, stream jetstream.Stream, name string, subjects []string, next uint64, since time.Time, items chan<- natsItem) {
+	defer recoverItems(ctx, items)
 	filters := subjects
 	if len(filters) == 0 {
 		filters = []string{">"}
@@ -342,7 +346,17 @@ func discoverNats(ctx context.Context, req model.HttpRequest) (model.NatsDiscove
 	defer session.close()
 	found.Server, found.Version = session.ConnectedServerName(), session.ConnectedServerVersion()
 	streams := make(chan []model.NatsStream, 1)
-	go func() { streams <- natsStreams(session) }()
+	go func() {
+		var listed []model.NatsStream
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("kurlo: listing NATS streams panicked: %v\n%s", r, debug.Stack())
+				listed = []model.NatsStream{}
+			}
+			streams <- listed
+		}()
+		listed = natsStreams(session)
+	}()
 	found.Endpoints = natsEndpoints(session)
 	found.Streams = <-streams
 	return found, nil

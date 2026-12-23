@@ -158,6 +158,7 @@ func amqpListen(session *amqpSession, wait context.Context, ready func(), ch *am
 }
 
 func amqpPump(ctx context.Context, deliveries <-chan amqp.Delivery, items chan<- amqpItem, taken func(tag uint64) error) {
+	defer recoverItems(ctx, items)
 	for delivery := range deliveries {
 		sendItem(ctx, items, amqpItem{message: amqpMessageView(delivery), taken: func() error { return taken(delivery.DeliveryTag) }})
 	}

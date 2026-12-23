@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"runtime/debug"
 	"time"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
@@ -18,6 +20,8 @@ const (
 	brokerPendingMax   = 1 << 16
 	brokerPendingBytes = 64 << 20
 )
+
+var errBrokerReader = errors.New("Kurlo could not read a message; see kurlo.log in Settings → Help & support")
 
 type brokerItem[T any] struct {
 	message T
@@ -179,6 +183,7 @@ func holdsBrokerMessages(resp model.HttpResponse) bool {
 }
 
 func bufferItems[M, T any](ctx context.Context, incoming <-chan M, items chan<- brokerItem[T], view func(M) (brokerItem[T], int), slow, closed error) {
+	defer recoverItems(ctx, items)
 	type entry struct {
 		item brokerItem[T]
 		size int
@@ -214,6 +219,13 @@ func bufferItems[M, T any](ctx context.Context, incoming <-chan M, items chan<- 
 			queue[0] = entry{}
 			queue = queue[1:]
 		}
+	}
+}
+
+func recoverItems[T any](ctx context.Context, items chan<- brokerItem[T]) {
+	if r := recover(); r != nil {
+		log.Printf("kurlo: message reader panicked: %v\n%s", r, debug.Stack())
+		sendItem(ctx, items, brokerItem[T]{err: errBrokerReader})
 	}
 }
 
