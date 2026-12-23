@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -96,5 +98,37 @@ func TestMCPRunCollectionFailsOnAnErrorStatusWithoutTests(t *testing.T) {
 	out := result.(mcpCollectionRun)
 	if out.Summary["ok"] != false || out.Summary["failed"] != 1 || out.Results[0].Error != "404 Not Found" {
 		t.Fatalf("outcome = %+v", out)
+	}
+}
+
+func TestRunCLIJSONReportNamesTheRequestFile(t *testing.T) {
+	server := statusServer(t)
+	root := writeYAMLWorkspace(t, server.URL)
+	requests := filepath.Join(root, "workspaces", "Demo", "collections", "Smoke", "requests")
+	if err := os.MkdirAll(filepath.Join(requests, "moved"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(requests, "GET-2-chain.yml"), filepath.Join(requests, "moved", "renamed.yml")); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	runCLI(cliOptions{workspace: root, env: "Local", reporters: []string{"json"}, iterations: 1, stdout: &out, stderr: &out})
+	var report struct {
+		Results []struct{ RequestID, File string } `json:"results"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	want := map[string]string{
+		"req-ok":   "workspaces/Demo/collections/Smoke/requests/GET-1-ok.yml",
+		"req-fail": "workspaces/Demo/collections/Smoke/requests/moved/renamed.yml",
+	}
+	if len(report.Results) != len(want) {
+		t.Fatalf("results = %+v", report.Results)
+	}
+	for _, result := range report.Results {
+		if result.File != want[result.RequestID] {
+			t.Errorf("%s: file = %q, want %q", result.RequestID, result.File, want[result.RequestID])
+		}
 	}
 }

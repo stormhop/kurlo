@@ -348,7 +348,7 @@ func grpcRunError(resp model.GrpcResponse) string {
 }
 
 func (s *mcpServer) executeGrpcIteration(ctx context.Context, run *mcpRunContext, req cliSavedRequest, iteration grpcRunIteration) cliRunResult {
-	result := cliRunResult{Name: mcpRequestLabel(req), Method: "GRPC", URL: req.URL, Iteration: iteration.index}
+	result := cliRunResult{RequestID: req.ID, Name: mcpRequestLabel(req), Method: "GRPC", URL: req.URL, Iteration: iteration.index}
 	values := cliRequestValues(req, run.sm, iteration.data)
 	prepared, err := s.protocolGRPC(run, req, values)
 	if err != nil {

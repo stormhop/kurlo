@@ -205,6 +205,7 @@ type cliSavedRequest struct {
 
 	ID                 string            `json:"id"`
 	Name               string            `json:"name"`
+	FilesystemName     string            `json:"filesystemName,omitempty"`
 	RequestType        string            `json:"requestType"`
 	CollectionID       string            `json:"collectionId"`
 	Collection         string            `json:"collection"`

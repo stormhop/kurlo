@@ -36,6 +36,7 @@ shorter.
 - [OAuth 2.0 on a collection or folder](/docs/guides/authentication/oauth2/#share-one-token-between-requests) has every grant type and gets the token right in the settings. All requests set to **Inherit auth** share it.
 - [OAuth 2.0 profiles](/docs/guides/authentication/oauth2/#oauth-20-profiles): save OAuth 2.0 settings under a name and switch between users on a request, folder or collection. Every environment keeps its own token.
 - [CORS and browser emulation](/docs/guides/browser-security/cors/#samesite-cookies) now checks `SameSite` cookie rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) when sending and storing cookies and reports blocked cookies as response warnings.
+- The [JSON report](/docs/guides/cli-runner/reports/) of `kurlo run` names the saved request and its `.yml` file for every result.
 
 ### Changed
 

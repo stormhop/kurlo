@@ -22,6 +22,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Duplicate as…** (`Shift+Cmd/Ctrl+D`) sets a new name and HTTP method before it copies a request.
 - **Hex view** shows the bytes of a binary response.
 - **SameSite cookies** are checked in browser and CORS emulation, with a warning for each blocked cookie.
+- **Request files in the JSON report.** Every result of `kurlo run` names the saved request and its `.yml` file.
 
 ### Changed
 

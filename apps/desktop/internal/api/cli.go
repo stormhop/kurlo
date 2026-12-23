@@ -66,6 +66,8 @@ type cliRunResult struct {
 	next        *string
 	statusText  string
 	checked     bool
+	RequestID   string          `json:"requestId,omitempty"`
+	File        string          `json:"file,omitempty"`
 	Name        string          `json:"name"`
 	Method      string          `json:"method"`
 	URL         string          `json:"url"`
@@ -278,7 +280,7 @@ func (m *multiFlag) Set(v string) error {
 }
 
 func runCLI(opts cliOptions) int {
-	_, collections, requests, environments, err := loadCLIWorkspace(opts.workspace)
+	workspaces, collections, requests, environments, err := loadCLIWorkspace(opts.workspace)
 	if err != nil {
 		fmt.Fprintln(opts.stderr, "kurlo run:", err)
 		return 2
@@ -397,6 +399,9 @@ runLoop:
 	}
 
 	elapsed := time.Since(start)
+	if slices.Contains(opts.reporters, "json") {
+		attachRequestFiles(opts.workspace, workspaces, collections, selected, results)
+	}
 	if err := runReporters(opts, results, elapsed); err != nil {
 		fmt.Fprintln(opts.stderr, "kurlo run:", err)
 		return 2
@@ -424,7 +429,7 @@ func executeCLIRequest(ctx context.Context, sm *state.Manager, jars *cookieJarRe
 	if label == "" {
 		label = req.URL
 	}
-	base := cliRunResult{Name: label, Method: strings.ToUpper(req.Method), URL: req.URL, Iteration: iteration}
+	base := cliRunResult{RequestID: req.ID, Name: label, Method: strings.ToUpper(req.Method), URL: req.URL, Iteration: iteration}
 
 	req = cliRequestCollectionScope(req, sm)
 	values := cliRequestValues(req, sm, dataRow)

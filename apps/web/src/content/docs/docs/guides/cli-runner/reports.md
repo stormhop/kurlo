@@ -22,6 +22,8 @@ kurlo run . --env CI --reporters cli,json,junit \
   --reporter-junit-export report.xml
 ```
 
+In the JSON report, `requestId` and `file` name the saved request behind each result. `file` is the path of its `.yml` relative to the workspace folder, so a script can link a failure to the file.
+
 `--reporter <one>` is a shorthand for a single reporter. Naming an export file implies its reporter, so `--reporter-junit-export report.xml` alone is enough.
 
 ## Exporting variables
