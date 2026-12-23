@@ -963,6 +963,25 @@ function parseBruBlocks(source: string) {
   return blocks;
 }
 
+function bruMultipartRows(row: KVRow): KVRow[] {
+  const typed = row.value.match(/^(.*?)\s*@contentType\(([^)]*)\)$/);
+  const value = typed ? typed[1] : row.value;
+  const contentType = typed?.[2].trim();
+  const base = { ...row, value, ...(contentType ? { contentType } : {}) };
+  const files = value.match(/^@file\((.*)\)$/)?.[1];
+  if (files === undefined) return [base];
+  return files.split('|').map(path => ({
+    ...base, id: mkRow().id, value: path.trim(), fileName: basename(path.trim()), isFile: true,
+  }));
+}
+
+function bruBodyMode(value: string) {
+  const mode = value.toLowerCase();
+  if (mode === 'formurlencoded') return 'form-urlencoded';
+  if (mode === 'multipartform') return 'multipart-form';
+  return mode;
+}
+
 function parseBruKeyValues(block = '') {
   const values: Record<string, string> = {};
   for (const line of block.split(/\r?\n/)) {
@@ -989,7 +1008,7 @@ function requestFromBruFile(file: CollectionTextFile, collectionId: string, coll
   const requestBlock = typedBlock ?? methodBlock;
   const methodConfig = parseBruKeyValues(requestBlock?.body ?? byName.get('http'));
   const method = methodBlock?.name.toUpperCase() ?? (customMethod || undefined) ?? (requestType === 'grpc' || requestType === 'graphql' ? 'POST' : 'GET');
-  const bodyMode = (methodConfig.body
+  const bodyMode = bruBodyMode(methodConfig.body
     || (byName.has('body:graphql') ? 'graphql' : '')
     || (byName.has('body:json') ? 'json' : '')
     || (byName.has('body:text') ? 'text' : '')
@@ -997,7 +1016,7 @@ function requestFromBruFile(file: CollectionTextFile, collectionId: string, coll
     || (byName.has('body:html') ? 'html' : '')
     || (byName.has('body:form-urlencoded') ? 'form-urlencoded' : '')
     || (byName.has('body:multipart-form') ? 'multipart-form' : '')
-    || (byName.has('body') ? 'json' : 'none')).toLowerCase();
+    || (byName.has('body') ? 'json' : 'none'));
   let bodyContent = byName.get(`body:${bodyMode}`) ?? (bodyMode === 'json' ? byName.get('body') ?? '' : '');
   let bodyType: BodyType = 'none';
   let rawBodyType: RawBodyType = 'json';
@@ -1010,7 +1029,7 @@ function requestFromBruFile(file: CollectionTextFile, collectionId: string, coll
     formRows = rowsFromBruBlock(bodyContent);
   } else if (bodyMode === 'multipart-form') {
     bodyType = 'form';
-    formRows = rowsFromBruBlock(bodyContent);
+    formRows = rowsFromBruBlock(bodyContent).flatMap(bruMultipartRows);
   } else if (bodyMode === 'graphql') {
     bodyType = 'graphql';
     rawBodyType = 'json';

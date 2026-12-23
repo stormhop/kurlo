@@ -4,6 +4,7 @@ import { buildGraphQLRequestBody, parseGraphQLPayload, serializeGraphQLPayload }
 import { JsonNumber, parseLosslessJson, stringifyLosslessJson } from '../lib/losslessJson';
 import { makeCollection, normalizeSavedRequest } from '../lib/normalizers';
 import { buildOpenApiExport } from '../lib/openapi';
+import { openCollectionBundleFromFiles } from '../lib/opencollection';
 import { postmanBodyFromKurlo } from '../lib/postman';
 import { parseRunnerDataFile } from '../lib/runnerData';
 
@@ -69,5 +70,35 @@ describe('large numbers in requests', () => {
       { id: BIG, price: '1.10', nested: `{"id":${BIG}}` },
     ]);
     expect(() => parseRunnerDataFile(`[${BIG}]`, 'rows.json')).toThrow('Runner data row 1 must be an object.');
+  });
+});
+
+describe('Bruno form bodies', () => {
+  const load = (body: string) => openCollectionBundleFromFiles([
+    { path: 'bruno.json', content: '{"name":"Forms"}' },
+    { path: 'Login.bru', content: `meta {\n  name: Login\n  type: http\n}\n\npost {\n  url: https://api.example.test/login\n  ${body}` },
+  ], 'collection', 'Fallback', 'workspace').requests[0];
+
+  it.each([
+    ['formUrlEncoded', 'form-urlencoded', 'urlencoded'],
+    ['multipartForm', 'multipart-form', 'form'],
+  ])('keeps the fields of body: %s', (mode, block, bodyType) => {
+    const imported = load(`body: ${mode}\n  auth: none\n}\n\nbody:${block} {\n  user: ada\n  ~debug: 1\n}\n`);
+    expect(imported.bodyType).toBe(bodyType);
+    expect(imported.formRows.filter(row => row.key).map(row => [row.key, row.value, row.enabled])).toEqual([['user', 'ada', true], ['debug', '1', false]]);
+  });
+
+  it('keeps files and content types of multipart fields', () => {
+    const imported = load(`body: multipartForm\n  auth: none\n}\n\nbody:multipart-form {\n  photo: @file(img/a.png|b.png) @contentType(image/png)\n  meta: {"a":1} @contentType(application/json)\n}\n`);
+    expect(imported.formRows.filter(row => row.key).map(row => [row.key, row.value, Boolean(row.isFile), row.contentType])).toEqual([
+      ['photo', 'img/a.png', true, 'image/png'],
+      ['photo', 'b.png', true, 'image/png'],
+      ['meta', '{"a":1}', false, 'application/json'],
+    ]);
+  });
+
+  it('keeps large numbers in GraphQL variables', () => {
+    const imported = load(`body: graphql\n  auth: none\n}\n\nbody:graphql {\n  query A { a }\n}\n\nbody:graphql:vars {\n  {"id":${BIG}}\n}\n`);
+    expect(imported.bodyContent).toContain(BIG);
   });
 });
