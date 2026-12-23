@@ -40,7 +40,7 @@ func applyCollectionDefaults(req cliSavedRequest, collection *cliCollection) cli
 	req.Headers = mergeDefaultRows(headers, req.Headers)
 	req.PreRequestScriptJs = script.JoinLevels(append(pre, req.PreRequestScriptJs)...)
 	req.TestScriptJs = script.JoinLevels(append(tests, req.TestScriptJs)...)
-	req.Settings = mergeCollectionSettings(defaults.Settings, req.Settings)
+	req.Settings = mergeCollectionSettings(defaults.Settings, req.Settings, req.SettingsOverrides)
 	if req.RequestType == "kafka" {
 		req.Settings = mergeRegistrySettings(defaults.Settings, req.Settings, req.SettingsOverrides)
 	}
@@ -86,30 +86,12 @@ func sameFolderPath(left, right []string) bool {
 }
 
 func mergeBrowserSettings(defaults, req cliSettings, overrides map[string]bool) cliSettings {
-	ownValue := func(key string, differsFromDefault bool) bool {
-		if overrides != nil {
-			return overrides[key]
-		}
-		return differsFromDefault
-	}
-	if !ownValue("browserEmulation", req.BrowserEmulation) {
-		req.BrowserEmulation = defaults.BrowserEmulation
-	}
-	if !ownValue("browserOrigin", req.BrowserOrigin != "") {
-		req.BrowserOrigin = defaults.BrowserOrigin
-	}
-	if !ownValue("browserWithCredentials", req.BrowserWithCredentials) {
-		req.BrowserWithCredentials = defaults.BrowserWithCredentials
-	}
-	if !ownValue("browserEnforceCORS", req.BrowserEnforceCORS) {
-		req.BrowserEnforceCORS = defaults.BrowserEnforceCORS
-	}
-	if !ownValue("browserEnforceCSP", req.BrowserEnforceCSP) {
-		req.BrowserEnforceCSP = defaults.BrowserEnforceCSP
-	}
-	if !ownValue("browserCSP", req.BrowserCSP != "") {
-		req.BrowserCSP = defaults.BrowserCSP
-	}
+	inheritSetting(&req.BrowserEmulation, defaults.BrowserEmulation, overrides, "browserEmulation", req.BrowserEmulation)
+	inheritSetting(&req.BrowserOrigin, defaults.BrowserOrigin, overrides, "browserOrigin", req.BrowserOrigin != "")
+	inheritSetting(&req.BrowserWithCredentials, defaults.BrowserWithCredentials, overrides, "browserWithCredentials", req.BrowserWithCredentials)
+	inheritSetting(&req.BrowserEnforceCORS, defaults.BrowserEnforceCORS, overrides, "browserEnforceCORS", req.BrowserEnforceCORS)
+	inheritSetting(&req.BrowserEnforceCSP, defaults.BrowserEnforceCSP, overrides, "browserEnforceCSP", req.BrowserEnforceCSP)
+	inheritSetting(&req.BrowserCSP, defaults.BrowserCSP, overrides, "browserCSP", req.BrowserCSP != "")
 	return req
 }
 
@@ -144,55 +126,34 @@ func mergeDefaultRows(defaultRows, requestRows []cliKV) []cliKV {
 	return append(merged, requestRows...)
 }
 
-func mergeCollectionSettings(defaults, req cliSettings) cliSettings {
-	if req.HTTPVersion == "" {
-		req.HTTPVersion = defaults.HTTPVersion
+func inheritSetting[T any](value *T, inherited T, overrides map[string]bool, key string, isSet bool) {
+	if overrides != nil {
+		isSet = overrides[key]
 	}
-	if req.EnableSSLVerification == nil {
-		req.EnableSSLVerification = defaults.EnableSSLVerification
+	if !isSet {
+		*value = inherited
 	}
-	if req.FollowRedirects == nil {
-		req.FollowRedirects = defaults.FollowRedirects
-	}
-	if !req.FollowOriginalMethod {
-		req.FollowOriginalMethod = defaults.FollowOriginalMethod
-	}
-	if req.EncodeURLAutomatically == nil {
-		req.EncodeURLAutomatically = defaults.EncodeURLAutomatically
-	}
-	if !req.DisableCookieJar {
-		req.DisableCookieJar = defaults.DisableCookieJar
-	}
-	if req.MaxRedirects == 0 {
-		req.MaxRedirects = defaults.MaxRedirects
-	}
-	if req.TimeoutMs == nil {
-		req.TimeoutMs = defaults.TimeoutMs
-	}
-	if req.ScriptTimeoutMs == 0 {
-		req.ScriptTimeoutMs = defaults.ScriptTimeoutMs
-	}
-	if !req.AllowSendRequest {
-		req.AllowSendRequest = defaults.AllowSendRequest
-	}
-	if !req.CompressRequestBody {
-		req.CompressRequestBody = defaults.CompressRequestBody
-	}
-	if req.HostOverrides == "" {
-		req.HostOverrides = defaults.HostOverrides
-	}
-	if req.ProxyURL == "" {
-		req.ProxyURL = defaults.ProxyURL
-	}
-	if req.ClientCertPath == "" {
-		req.ClientCertPath = defaults.ClientCertPath
-	}
-	if req.ClientKeyPath == "" {
-		req.ClientKeyPath = defaults.ClientKeyPath
-	}
-	if req.ClientKeyPassword == "" {
-		req.ClientKeyPassword = defaults.ClientKeyPassword
-	}
+}
+
+func mergeCollectionSettings(defaults, req cliSettings, overrides map[string]bool) cliSettings {
+	inheritSetting(&req.HTTPVersion, defaults.HTTPVersion, overrides, "httpVersion", req.HTTPVersion != "")
+	inheritSetting(&req.EnableSSLVerification, defaults.EnableSSLVerification, overrides, "enableSSLVerification", req.EnableSSLVerification != nil)
+	inheritSetting(&req.FollowRedirects, defaults.FollowRedirects, overrides, "followRedirects", req.FollowRedirects != nil)
+	inheritSetting(&req.FollowOriginalMethod, defaults.FollowOriginalMethod, overrides, "followOriginalMethod", req.FollowOriginalMethod)
+	inheritSetting(&req.FollowAuthorizationHeader, defaults.FollowAuthorizationHeader, overrides, "followAuthorizationHeader", req.FollowAuthorizationHeader)
+	inheritSetting(&req.RemoveRefererHeader, defaults.RemoveRefererHeader, overrides, "removeRefererHeader", req.RemoveRefererHeader)
+	inheritSetting(&req.EncodeURLAutomatically, defaults.EncodeURLAutomatically, overrides, "encodeUrlAutomatically", req.EncodeURLAutomatically != nil)
+	inheritSetting(&req.DisableCookieJar, defaults.DisableCookieJar, overrides, "disableCookieJar", req.DisableCookieJar)
+	inheritSetting(&req.MaxRedirects, defaults.MaxRedirects, overrides, "maxRedirects", req.MaxRedirects != 0)
+	inheritSetting(&req.TimeoutMs, defaults.TimeoutMs, overrides, "timeoutMs", req.TimeoutMs != nil)
+	inheritSetting(&req.ScriptTimeoutMs, defaults.ScriptTimeoutMs, overrides, "scriptTimeoutMs", req.ScriptTimeoutMs != 0)
+	inheritSetting(&req.AllowSendRequest, defaults.AllowSendRequest, overrides, "allowSendRequest", req.AllowSendRequest)
+	inheritSetting(&req.CompressRequestBody, defaults.CompressRequestBody, overrides, "compressRequestBody", req.CompressRequestBody)
+	inheritSetting(&req.HostOverrides, defaults.HostOverrides, overrides, "hostOverrides", req.HostOverrides != "")
+	inheritSetting(&req.ProxyURL, defaults.ProxyURL, overrides, "proxyUrl", req.ProxyURL != "")
+	inheritSetting(&req.ClientCertPath, defaults.ClientCertPath, overrides, "clientCertPath", req.ClientCertPath != "")
+	inheritSetting(&req.ClientKeyPath, defaults.ClientKeyPath, overrides, "clientKeyPath", req.ClientKeyPath != "")
+	inheritSetting(&req.ClientKeyPassword, defaults.ClientKeyPassword, overrides, "clientKeyPassword", req.ClientKeyPassword != "")
 	return req
 }
 

@@ -107,32 +107,34 @@ type cliSettings struct {
 	SIOPath                      string `json:"sioPath"`
 	SIONamespace                 string `json:"sioNamespace"`
 
-	HTTPVersion            string `json:"httpVersion"`
-	EnableSSLVerification  *bool  `json:"enableSSLVerification"`
-	FollowRedirects        *bool  `json:"followRedirects"`
-	FollowOriginalMethod   bool   `json:"followOriginalMethod"`
-	EncodeURLAutomatically *bool  `json:"encodeUrlAutomatically"`
-	DisableCookieJar       bool   `json:"disableCookieJar"`
-	MaxRedirects           int    `json:"maxRedirects"`
-	TimeoutMs              *int   `json:"timeoutMs"`
-	ScriptTimeoutMs        int    `json:"scriptTimeoutMs"`
-	AllowSendRequest       bool   `json:"allowSendRequest"`
-	CompressRequestBody    bool   `json:"compressRequestBody"`
-	HostOverrides          string `json:"hostOverrides"`
-	ProxyURL               string `json:"proxyUrl"`
-	ClientCertPath         string `json:"clientCertPath"`
-	ClientKeyPath          string `json:"clientKeyPath"`
-	ClientKeyPassword      string `json:"clientKeyPassword"`
-	SchemaRegistryURL      string `json:"schemaRegistryUrl"`
-	SchemaRegistryAuth     string `json:"schemaRegistryAuth"`
-	SchemaRegistryUser     string `json:"schemaRegistryUser"`
-	SchemaRegistryPassword string `json:"schemaRegistryPassword"`
-	BrowserEmulation       bool   `json:"browserEmulation"`
-	BrowserOrigin          string `json:"browserOrigin"`
-	BrowserWithCredentials bool   `json:"browserWithCredentials"`
-	BrowserEnforceCORS     bool   `json:"browserEnforceCORS"`
-	BrowserEnforceCSP      bool   `json:"browserEnforceCSP"`
-	BrowserCSP             string `json:"browserCSP"`
+	HTTPVersion               string `json:"httpVersion"`
+	EnableSSLVerification     *bool  `json:"enableSSLVerification"`
+	FollowRedirects           *bool  `json:"followRedirects"`
+	FollowOriginalMethod      bool   `json:"followOriginalMethod"`
+	FollowAuthorizationHeader bool   `json:"followAuthorizationHeader"`
+	RemoveRefererHeader       bool   `json:"removeRefererHeader"`
+	EncodeURLAutomatically    *bool  `json:"encodeUrlAutomatically"`
+	DisableCookieJar          bool   `json:"disableCookieJar"`
+	MaxRedirects              int    `json:"maxRedirects"`
+	TimeoutMs                 *int   `json:"timeoutMs"`
+	ScriptTimeoutMs           int    `json:"scriptTimeoutMs"`
+	AllowSendRequest          bool   `json:"allowSendRequest"`
+	CompressRequestBody       bool   `json:"compressRequestBody"`
+	HostOverrides             string `json:"hostOverrides"`
+	ProxyURL                  string `json:"proxyUrl"`
+	ClientCertPath            string `json:"clientCertPath"`
+	ClientKeyPath             string `json:"clientKeyPath"`
+	ClientKeyPassword         string `json:"clientKeyPassword"`
+	SchemaRegistryURL         string `json:"schemaRegistryUrl"`
+	SchemaRegistryAuth        string `json:"schemaRegistryAuth"`
+	SchemaRegistryUser        string `json:"schemaRegistryUser"`
+	SchemaRegistryPassword    string `json:"schemaRegistryPassword"`
+	BrowserEmulation          bool   `json:"browserEmulation"`
+	BrowserOrigin             string `json:"browserOrigin"`
+	BrowserWithCredentials    bool   `json:"browserWithCredentials"`
+	BrowserEnforceCORS        bool   `json:"browserEnforceCORS"`
+	BrowserEnforceCSP         bool   `json:"browserEnforceCSP"`
+	BrowserCSP                string `json:"browserCSP"`
 }
 
 type cliExampleResponse struct {
@@ -492,39 +494,41 @@ func buildHTTPRequest(req cliSavedRequest, values map[string]string, secretValue
 			JWTHeaderPrefix:           req.Auth.JWTHeaderPrefix,
 			JWTQueryParam:             req.Auth.JWTQueryParam,
 		},
-		BodyType:                bodyType,
-		Body:                    body,
-		BodyFilePath:            req.BodyFilePath,
-		FormData:                formData,
-		PreRequestScript:        req.PreRequestScriptJs,
-		TestScript:              req.TestScriptJs,
-		Assertions:              req.Assertions,
-		FollowRedirects:         boolOr(req.Settings.FollowRedirects, true),
-		TimeoutMs:               timeoutMs,
-		HTTPVersion:             defaultString(req.Settings.HTTPVersion, "auto"),
-		EnableSSLVerification:   boolOr(req.Settings.EnableSSLVerification, true),
-		FollowOriginalMethod:    req.Settings.FollowOriginalMethod,
-		EncodeURLAutomatically:  boolOr(req.Settings.EncodeURLAutomatically, true),
-		DisableCookieJar:        req.Settings.DisableCookieJar,
-		MaxRedirects:            req.Settings.MaxRedirects,
-		CompressRequestBody:     req.Settings.CompressRequestBody,
-		HostOverrides:           req.Settings.HostOverrides,
-		ProxyURL:                req.Settings.ProxyURL,
-		ClientCertPath:          req.Settings.ClientCertPath,
-		ClientKeyPath:           req.Settings.ClientKeyPath,
-		ClientKeyPassword:       req.Settings.ClientKeyPassword,
-		BrowserEmulation:        req.Settings.BrowserEmulation,
-		BrowserOrigin:           strings.TrimSpace(req.Settings.BrowserOrigin),
-		BrowserWithCredentials:  req.Settings.BrowserWithCredentials,
-		BrowserEnforceCORS:      req.Settings.BrowserEnforceCORS,
-		BrowserEnforceCSP:       req.Settings.BrowserEnforceCSP,
-		BrowserCSP:              req.Settings.BrowserCSP,
-		SecretEnvironmentValues: cliRequestSecretValues(req, values, secretValues),
-		ResolveTemplates:        true,
-		TemplateValues:          values,
-		CollectionVariables:     req.CollectionVariables,
-		RequestVariables:        cliRequestVariablesForSend(req.Vars, values),
-		PostResponseVars:        cliPostResponseVars(req.PostResponseVars),
+		BodyType:                  bodyType,
+		Body:                      body,
+		BodyFilePath:              req.BodyFilePath,
+		FormData:                  formData,
+		PreRequestScript:          req.PreRequestScriptJs,
+		TestScript:                req.TestScriptJs,
+		Assertions:                req.Assertions,
+		FollowRedirects:           boolOr(req.Settings.FollowRedirects, true),
+		TimeoutMs:                 timeoutMs,
+		HTTPVersion:               defaultString(req.Settings.HTTPVersion, "auto"),
+		EnableSSLVerification:     boolOr(req.Settings.EnableSSLVerification, true),
+		FollowOriginalMethod:      req.Settings.FollowOriginalMethod,
+		FollowAuthorizationHeader: req.Settings.FollowAuthorizationHeader,
+		RemoveRefererHeader:       req.Settings.RemoveRefererHeader,
+		EncodeURLAutomatically:    boolOr(req.Settings.EncodeURLAutomatically, true),
+		DisableCookieJar:          req.Settings.DisableCookieJar,
+		MaxRedirects:              req.Settings.MaxRedirects,
+		CompressRequestBody:       req.Settings.CompressRequestBody,
+		HostOverrides:             req.Settings.HostOverrides,
+		ProxyURL:                  req.Settings.ProxyURL,
+		ClientCertPath:            req.Settings.ClientCertPath,
+		ClientKeyPath:             req.Settings.ClientKeyPath,
+		ClientKeyPassword:         req.Settings.ClientKeyPassword,
+		BrowserEmulation:          req.Settings.BrowserEmulation,
+		BrowserOrigin:             strings.TrimSpace(req.Settings.BrowserOrigin),
+		BrowserWithCredentials:    req.Settings.BrowserWithCredentials,
+		BrowserEnforceCORS:        req.Settings.BrowserEnforceCORS,
+		BrowserEnforceCSP:         req.Settings.BrowserEnforceCSP,
+		BrowserCSP:                req.Settings.BrowserCSP,
+		SecretEnvironmentValues:   cliRequestSecretValues(req, values, secretValues),
+		ResolveTemplates:          true,
+		TemplateValues:            values,
+		CollectionVariables:       req.CollectionVariables,
+		RequestVariables:          cliRequestVariablesForSend(req.Vars, values),
+		PostResponseVars:          cliPostResponseVars(req.PostResponseVars),
 	}
 }
 

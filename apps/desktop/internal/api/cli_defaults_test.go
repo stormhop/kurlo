@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -366,7 +367,7 @@ func TestMergeCollectionSettingsFillsOnlyUnset(t *testing.T) {
 	defaults := cliSettings{HTTPVersion: "2", TimeoutMs: intPointer(5000), EnableSSLVerification: &yes, MaxRedirects: 3}
 	req := cliSettings{TimeoutMs: intPointer(1000), EnableSSLVerification: &no}
 
-	merged := mergeCollectionSettings(defaults, req)
+	merged := mergeCollectionSettings(defaults, req, nil)
 	if merged.TimeoutMs == nil || *merged.TimeoutMs != 1000 {
 		t.Errorf("request timeout should win, got %v", merged.TimeoutMs)
 	}
@@ -391,6 +392,61 @@ func TestApplyCollectionDefaultsWithoutCollection(t *testing.T) {
 
 func intPointer(value int) *int {
 	return &value
+}
+
+func TestCLIRequestOptsOutOfCollectionSettings(t *testing.T) {
+	collection := strings.Join([]string{
+		"    settings:",
+		"      httpVersion: \"1.1\"",
+		"      enableSSLVerification: false",
+		"      followRedirects: false",
+		"      followOriginalMethod: true",
+		"      followAuthorizationHeader: true",
+		"      removeRefererHeader: true",
+		"      encodeUrlAutomatically: false",
+		"      disableCookieJar: true",
+		"      maxRedirects: 3",
+		"      timeoutMs: 5000",
+		"      scriptTimeoutMs: 9000",
+		"      allowSendRequest: true",
+		"      compressRequestBody: true",
+		"      hostOverrides: api.example.test:443:127.0.0.1",
+		"      proxyUrl: http://127.0.0.1:9999",
+		"      clientCertPath: client.pem",
+		"      clientKeyPath: client.key",
+	}, "\n")
+	keys := []string{"httpVersion", "enableSSLVerification", "followRedirects", "followOriginalMethod", "followAuthorizationHeader", "removeRefererHeader", "encodeUrlAutomatically", "disableCookieJar", "maxRedirects", "timeoutMs", "scriptTimeoutMs", "allowSendRequest", "compressRequestBody", "hostOverrides", "proxyUrl", "clientCertPath", "clientKeyPath"}
+	settingsFor := func(t *testing.T, overrides string) cliSettings {
+		t.Helper()
+		root := writeDefaultsWorkspace(t, "http://127.0.0.1:1", collection, "  auth:\n    type: none\n  bodyType: none\n  bodyContent: \"\"\n  settings: {}"+overrides)
+		_, collections, requests, _, err := loadCLIWorkspace(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return applyCollectionDefaults(requests[0], &collections[0]).Settings
+	}
+
+	inherited := settingsFor(t, "")
+	if !inherited.FollowAuthorizationHeader || !inherited.RemoveRefererHeader || !inherited.CompressRequestBody || inherited.HostOverrides == "" || inherited.MaxRedirects != 3 {
+		t.Errorf("a request without overrides should use the collection settings: %+v", inherited)
+	}
+	built := buildHTTPRequest(cliSavedRequest{Method: "GET", URL: "http://127.0.0.1:1", Settings: inherited}, nil, nil, 0)
+	if !built.FollowAuthorizationHeader || !built.RemoveRefererHeader {
+		t.Errorf("redirect header settings did not reach the request: %+v", built)
+	}
+
+	overrides := "\n  settingsOverrides:"
+	for _, key := range keys {
+		overrides += "\n    " + key + ": true"
+	}
+	if own := settingsFor(t, overrides); !reflect.DeepEqual(own, cliSettings{}) {
+		t.Errorf("settings the request returned to their defaults came from the collection: %+v", own)
+	}
+
+	partial := settingsFor(t, "\n  settingsOverrides:\n    hostOverrides: true")
+	if partial.HostOverrides != "" || !partial.CompressRequestBody {
+		t.Errorf("only the overridden setting should leave the collection: %+v", partial)
+	}
 }
 
 func TestCLIRequestTimeoutFromSavedFiles(t *testing.T) {
