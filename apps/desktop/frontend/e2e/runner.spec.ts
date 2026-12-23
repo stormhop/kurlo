@@ -120,7 +120,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'runner-scrolled-to-end.png'), animations: 'disabled' });
   });
 
-  test('keeps a running collection on its original environment after switching to production', async ({ page }) => {
+  test('keeps a running collection on its original environment after switching to production', { tag: '@smoke' }, async ({ page }) => {
     await installKurloBridge(page, '', 'browser/e2e', false, {
       activeEnvironmentId: 'dev',
       collections: [{ id: 'col-owned', workspaceId: 'workspace-e2e', name: 'Owned scopes' }],

@@ -7,8 +7,6 @@ WAILS_VERSION := v2.16.0
 WAILS_CMD   := $(shell command -v wails 2>/dev/null || printf '%s' 'go run github.com/wailsapp/wails/v2/cmd/wails@$(WAILS_VERSION)')
 GO_ENV      := GOCACHE=$(ROOT_DIR)/.cache/go-build
 DEV_ENV     := $(GO_ENV) KURLO_DISABLE_KEYCHAIN=1
-GO_TEST_PARALLEL ?= 4
-GO_TEST_FLAGS ?=
 
 VERSION     := $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//')
 ifeq ($(VERSION),)
@@ -44,7 +42,7 @@ help:
 	@printf '  %-18s %s\n' 'make dev' 'Run Wails dev mode'
 	@printf '  %-18s %s\n' 'make frontend' 'Run only Svelte/Vite frontend'
 	@printf '  %-18s %s\n' 'make install' 'Install npm deps and tidy Go deps'
-	@printf '  %-18s %s\n' 'make check' 'Run frontend typecheck and Go tests'
+	@printf '  %-18s %s\n' 'make check' 'Run make check from the repository root'
 	@printf '  %-18s %s\n' 'make build' 'Build desktop app for the current platform'
 	@printf '  %-18s %s\n' 'make build-macos-dmg' 'Build universal macOS app and branded DMG (requires create-dmg)'
 	@printf '  %-18s %s\n' 'make build-windows' 'Build Windows NSIS installer and MSIX package (WIN_ARCH=amd64|arm64)'
@@ -70,12 +68,8 @@ install:
 tidy:
 	cd $(DESKTOP_DIR) && $(GO_ENV) go mod tidy
 
-check:
-	cd $(ROOT_DIR) && npm run frontend:check
-	cd $(ROOT_DIR) && $(GO_ENV) go test -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS) ./apps/desktop/...
-
-test:
-	cd $(ROOT_DIR) && $(GO_ENV) go test -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS) ./apps/desktop/...
+check test:
+	$(MAKE) -C $(ROOT_DIR) $@
 
 build: build-desktop
 

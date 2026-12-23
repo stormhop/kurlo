@@ -15,7 +15,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 test.describe("Kurlo desktop browser E2E", () => {
-  test('full click-through flow: environment, collection, requests, send, history, runner, report', async ({ page }) => {
+  test('full click-through flow: environment, collection, requests, send, history, runner, report', { tag: '@smoke' }, async ({ page }) => {
     if (docsScreenshotDir) {
       await mkdir(docsScreenshotDir, { recursive: true });
       await page.setViewportSize(DOCS_VIEWPORT);

@@ -257,7 +257,7 @@ test.describe("Agent", () => {
     });
   }
 
-  test('runs turns in two chats at once and keeps each chat its own controls', async ({ page }) => {
+  test('runs turns in two chats at once and keeps each chat its own controls', { tag: '@smoke' }, async ({ page }) => {
     await installKurloBridge(page, '', 'browser/e2e', false, agentStore);
     await installAgentBridge(page, [connection]);
     await page.addInitScript(() => {

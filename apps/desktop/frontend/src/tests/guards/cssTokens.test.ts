@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const srcRoot = fileURLToPath(new URL('..', import.meta.url));
+const srcRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 function collectFiles(dir: string, extensions: string[]): string[] {
   const out: string[] = [];

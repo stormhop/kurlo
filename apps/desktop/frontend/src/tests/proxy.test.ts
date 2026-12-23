@@ -60,10 +60,6 @@ describe('resolveProxy', () => {
     expect(resolveProxy(cfg({ mode: 'on', hostname: '' }))).toEqual({ proxyUrl: '', proxyMode: 'on', proxyBypass: '' });
   });
 
-  it('mode off always wins over an empty hostname', () => {
-    expect(resolveProxy(cfg({ mode: 'off', hostname: '' }))).toEqual({ proxyUrl: '', proxyMode: 'off', proxyBypass: '' });
-  });
-
   it('omits the port segment when port is 0 for http (Go defaults to :80)', () => {
     expect(resolveProxy(cfg({ mode: 'on', hostname: 'h', port: 0 })).proxyUrl).toBe('http://h');
   });

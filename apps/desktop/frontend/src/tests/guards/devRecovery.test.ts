@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEV_HMR_ERROR_WINDOW_MS, DEV_RELOAD_LIMIT, DEV_RELOAD_WINDOW_MS, allowReload, isHmrBreakage, shouldReloadAfterError } from '../lib/devRecovery';
+import { DEV_HMR_ERROR_WINDOW_MS, DEV_RELOAD_LIMIT, DEV_RELOAD_WINDOW_MS, allowReload, isHmrBreakage, shouldReloadAfterError } from '../../lib/devRecovery';
 
 describe('dev recovery', () => {
   it('treats the errors a half-applied hot update leaves behind as breakage', () => {
@@ -34,7 +34,7 @@ describe('dev recovery', () => {
   });
 
   it('is only loaded by the dev server', () => {
-    const main = readFileSync(resolve(import.meta.dirname, '../main.ts'), 'utf8');
+    const main = readFileSync(resolve(import.meta.dirname, '../../main.ts'), 'utf8');
     expect(main).toMatch(/if \(import\.meta\.env\.DEV\) \{\s*void import\('\.\/lib\/devRecovery'\)/);
   });
 });

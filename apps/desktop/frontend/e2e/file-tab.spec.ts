@@ -311,7 +311,7 @@ test('saves a newly created request file from the File tab and updates the reque
   await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), `file-tab-created-${testInfo.project.name}.png`), animations: 'disabled' });
 });
 
-test('saves the file with Cmd+S and synchronizes its request fields', async ({ page }) => {
+test('saves the file with Cmd+S and synchronizes its request fields', { tag: '@smoke' }, async ({ page }) => {
   await openSeededFileTab(page);
   await fillCodeEditor(page, 'request-file-editor', 'version: 1\nrequest:\n  id: file-one\n  name: "One"\n  method: GET\n  url: https://edited.kurlo.test\n');
   await page.keyboard.press('Meta+S');

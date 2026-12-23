@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 
 describe('editor startup', () => {
   it('keeps CodeMirror out of the first load and warms it in the background', () => {

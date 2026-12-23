@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 const E2E = join(SRC, '..', 'e2e');
 
 function walk(dir: string, pattern: RegExp): string[] {
@@ -52,5 +52,12 @@ describe('source guards', () => {
     const files = walk(SRC, /\.(svelte|ts)$/);
     expect(find(files, /[A-Za-z0-9)}]\.\.\.(?=['"`<\s]|$)/gm)).toEqual([]);
     expect(find(files, /(?:placeholder|searchPlaceholder|aria-label|title|label)=["'][^"']*\.\.\.[^"']*["']/g)).toEqual([]);
+  });
+
+  it('keeps every test that reads project files in guards, which a changed-only run always includes', () => {
+    const tests = join(SRC, 'tests');
+    const outside = readdirSync(tests)
+      .filter(name => name.endsWith('.test.ts') && /['"](?:node:)?fs(?:\/promises)?['"]/.test(readFileSync(join(tests, name), 'utf8')));
+    expect(outside).toEqual([]);
   });
 });

@@ -46,7 +46,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await reviewShot(page.locator('.status-bar'), { path: join(tmpdir(), 'kurlo-status-git-dark.png'), animations: 'disabled' });
   });
 
-  test('Git panel commits Kurlo changes, and writes the pending edit first', async ({ page }) => {
+  test('Git panel commits Kurlo changes, and writes the pending edit first', { tag: '@smoke' }, async ({ page }) => {
     await installKurloBridge(page);
     await page.addInitScript(() => {
       localStorage.setItem('kurlo.autosave.v1', 'true');

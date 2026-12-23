@@ -5,7 +5,7 @@ DESKTOP_DIR   := $(ROOT_DIR)/apps/desktop
 APP_NAME      := Kurlo
 WAILS_VERSION := v2.16.0
 WAILS_CMD     := $(shell command -v wails 2>/dev/null || printf '%s' 'go run github.com/wailsapp/wails/v2/cmd/wails@$(WAILS_VERSION)')
-GO_ENV        := GOCACHE=$(ROOT_DIR)/.cache/go-build
+GO_ENV        := $(if $(GITHUB_ACTIONS),,GOCACHE=$(ROOT_DIR)/.cache/go-build)
 DEV_ENV       := $(GO_ENV) KURLO_DISABLE_KEYCHAIN=1
 
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//')
@@ -47,7 +47,7 @@ _NEXT_MAJOR := $(shell printf '%d' $$(( $(_V_MAJOR) + 1 )))
 
 GITHUB_REPO := $(shell git remote get-url origin 2>/dev/null | sed 's|.*github.com[:/]\(.*\)\.git|\1|;s|.*github.com[:/]\(.*\)$$|\1|')
 
-.PHONY: help version dev dev-go dev-run frontend install tidy check check-fast check-changed check-soft check-full-soft test test-fast test-changed check-full check-lint check-types test-unit test-scripts test-race test-e2e test-e2e-all test-watch \
+.PHONY: help version dev dev-go dev-run frontend install tidy check check-fast check-changed check-soft check-full-soft test test-fast test-changed check-full check-static check-lint check-types check-format check-vet check-web check-bindings check-deadcode test-unit test-guards test-smoke test-scripts test-race test-e2e test-e2e-all test-watch \
         build build-desktop build-macos build-windows build-windows-msix build-linux build-all build-frontend \
         open clean wails-install bindings screenshots readme-screenshot readme-agent-gif test-extension mcp-schemas \
         release release-patch release-minor release-major _do-release _guard-clean \
@@ -59,22 +59,34 @@ help:
 	@printf '  %-24s %s\n' 'make dev' 'Run Wails dev mode'
 	@printf '  %-24s %s\n' 'make frontend' 'Run only Svelte/Vite frontend'
 	@printf '  %-24s %s\n' 'make install' 'Install npm deps and tidy Go deps'
-	@printf '  %-24s %s\n' 'make check' 'Run lint, types, frontend, Python and Go tests in parallel'
-	@printf '  %-24s %s\n' 'make check-fast' 'Like make check, with Go in -short mode (no Git, k6, scale or crash runs)'
-	@printf '  %-24s %s\n' 'make check-full' 'Run lint, types, unit, Go with -race and both browsers'
-	@printf '  %-24s %s\n' 'make check-changed' 'Check only what differs from origin/main (BASE=HEAD for uncommitted work)'
+	@printf '%s\n' ''
+	@printf '%s\n' 'Checks, from quick to complete:'
+	@printf '  %-24s %s\n' 'make check-changed' 'After a change: static checks, guards and the tests it can affect (BASE=HEAD for uncommitted work)'
+	@printf '  %-24s %s\n' 'make check-fast' 'Static checks, unit and script tests, Go in -short mode'
+	@printf '  %-24s %s\n' 'make check' 'Like check-fast with every Go test: Git, k6, scale and crash runs'
+	@printf '  %-24s %s\n' 'make check-full' 'Everything CI runs here: check, race detector, site, bindings, dead code, both browsers'
 	@printf '  %-24s %s\n' 'make check-soft' 'Like make check, one step at a time with low priority'
 	@printf '  %-24s %s\n' 'make check-full-soft' 'Like make check-full, one step at a time with low priority'
-	@printf '  %-24s %s\n' 'make test-changed' 'Run the Go tests that reach changed code (BASE=...)'
-	@printf '  %-24s %s\n' 'make test' 'Run Go tests (GO_TEST_FLAGS=...)'
-	@printf '  %-24s %s\n' 'make test-fast' 'Run Go tests in -short mode'
-	@printf '  %-24s %s\n' 'make test-race' 'Run Go tests with the race detector'
-	@printf '  %-24s %s\n' 'make test-unit' 'Run frontend unit tests (UNIT_ARGS=...)'
-	@printf '  %-24s %s\n' 'make test-scripts' 'Run Python release script tests'
-	@printf '  %-24s %s\n' 'make test-e2e' 'Run Chromium tests (E2E_ARGS=...)'
-	@printf '  %-24s %s\n' 'make test-e2e-all' 'Run Chromium and WebKit tests (E2E_ARGS=...)'
-	@printf '  %-24s %s\n' 'make test-watch' 'Watch frontend unit tests'
+	@printf '%s\n' ''
+	@printf '%s\n' 'One level at a time:'
+	@printf '  %-24s %s\n' 'make check-static' 'ESLint, types, gofmt and go vet'
+	@printf '  %-24s %s\n' 'make test-guards' 'Frontend tests that read project files: design tokens, themes, contracts'
+	@printf '  %-24s %s\n' 'make test-unit' 'All frontend unit tests, guards included (UNIT_ARGS=...)'
+	@printf '  %-24s %s\n' 'make test-scripts' 'Python release script tests'
+	@printf '  %-24s %s\n' 'make test-fast' 'Go tests in -short mode'
+	@printf '  %-24s %s\n' 'make test' 'All Go tests (GO_TEST_FLAGS=...)'
+	@printf '  %-24s %s\n' 'make test-changed' 'Go tests that reach changed code (BASE=...)'
+	@printf '  %-24s %s\n' 'make test-race' 'Go tests with the race detector'
+	@printf '  %-24s %s\n' 'make test-smoke' 'The @smoke browser scenarios in Chromium'
+	@printf '  %-24s %s\n' 'make test-e2e' 'Chromium tests (E2E_ARGS=...)'
+	@printf '  %-24s %s\n' 'make test-e2e-all' 'Chromium and WebKit tests (E2E_ARGS=...)'
 	@printf '  %-24s %s\n' 'make test-extension' 'Drive the cookie sync extension in a real browser'
+	@printf '  %-24s %s\n' 'make test-watch' 'Watch frontend unit tests'
+	@printf '  %-24s %s\n' 'make check-web' 'Build the site and check its docs and download links'
+	@printf '  %-24s %s\n' 'make check-bindings' 'Regenerate the Wails bindings and fail if they changed'
+	@printf '  %-24s %s\n' 'make check-deadcode' 'Fail on unreachable Go code'
+	@printf '%s\n' ''
+	@printf '%s\n' 'Build and maintenance:'
 	@printf '  %-24s %s\n' 'make mcp-schemas' 'Refresh the MCP spec schemas the server is checked against'
 	@printf '  %-24s %s\n' 'make build' 'Build desktop app for the current platform'
 	@printf '  %-24s %s\n' 'make build-windows' 'Build Windows NSIS installer and MSIX package (WIN_ARCH=amd64|arm64)'
@@ -377,8 +389,11 @@ tidy:
 	cd $(DESKTOP_DIR) && $(GO_ENV) go mod tidy
 
 CHECK_JOBS ?= 3
+CHECK_ERROR := $(if $(GITHUB_ACTIONS),::error::,)
 GO_TEST_PARALLEL ?= 4
 GO_TEST_FLAGS ?=
+GO_RACE_TIMEOUT ?= 10m
+DEADCODE_VERSION := v0.45.0
 UNIT_ARGS ?=
 E2E_ARGS ?=
 BASE ?= origin/main
@@ -386,7 +401,7 @@ SOFT_RUN := $(if $(filter Darwin,$(HOST_OS)),taskpolicy -b,nice -n 19) env GOMAX
 
 check-changed:
 	cd $(ROOT_DIR) && npx eslint . --cache --cache-location .cache/eslint/
-	$(MAKE) check-types
+	$(MAKE) check-types check-format check-vet test-guards
 	cd $(ROOT_DIR) && npm run test:changed -- $(BASE) --passWithNoTests
 	$(MAKE) test-changed
 
@@ -394,13 +409,15 @@ check-soft:
 	$(SOFT_RUN) $(MAKE) check CHECK_JOBS=1 GO_TEST_PARALLEL=2 GO_ENV="$(GO_ENV) CI=1"
 
 check-full-soft:
-	$(SOFT_RUN) $(MAKE) check-full CHECK_JOBS=1 GO_TEST_PARALLEL=2 E2E_ARGS="--workers=2 $(E2E_ARGS)"
+	$(SOFT_RUN) $(MAKE) check-full CHECK_JOBS=1 GO_TEST_PARALLEL=2 GO_RACE_TIMEOUT=40m E2E_ARGS="--workers=2 $(E2E_ARGS)"
 
 check:
-	$(MAKE) -j$(CHECK_JOBS) check-lint check-types test-unit test-scripts test
+	$(MAKE) -j$(CHECK_JOBS) check-static test-unit test-scripts test
 
 check-fast:
-	$(MAKE) -j$(CHECK_JOBS) check-lint check-types test-unit test-scripts test-fast
+	$(MAKE) -j$(CHECK_JOBS) check-static test-unit test-scripts test-fast
+
+check-static: check-lint check-types check-format check-vet
 
 check-lint:
 	cd $(ROOT_DIR) && npm run lint
@@ -408,8 +425,44 @@ check-lint:
 check-types:
 	cd $(ROOT_DIR) && npm run frontend:check
 
+check-format:
+	@unformatted=$$(gofmt -l $(DESKTOP_DIR)) || exit 1; \
+	if [ -n "$$unformatted" ]; then \
+		printf '%s\n' "$(CHECK_ERROR)These files need 'gofmt -w':" "$$unformatted"; \
+		exit 1; \
+	fi
+
+check-vet:
+	cd $(ROOT_DIR) && $(GO_ENV) go vet ./apps/desktop/...
+
+check-web:
+	cd $(ROOT_DIR) && npm run web:build
+	cd $(ROOT_DIR) && npm run web:check-docs
+	cd $(ROOT_DIR) && npm run web:check-downloads
+
+BINDINGS_HASH = find $(DESKTOP_DIR)/frontend/wailsjs -type f | LC_ALL=C sort | git hash-object --stdin-paths
+
+check-bindings:
+	@before=$$($(BINDINGS_HASH)) && $(MAKE) bindings && after=$$($(BINDINGS_HASH)) || exit 1; \
+	if [ "$$before" != "$$after" ]; then \
+		printf '%s\n' "$(CHECK_ERROR)The Wails bindings were out of date. They are regenerated now, commit apps/desktop/frontend/wailsjs."; \
+		git -C $(ROOT_DIR) -c core.fileMode=false --no-pager diff -- apps/desktop/frontend/wailsjs; \
+		exit 1; \
+	fi
+
+check-deadcode:
+	@cd $(ROOT_DIR) && $(GO_ENV) GOBIN=$(ROOT_DIR)/.cache/bin go install golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION)
+	@output=$$(cd $(ROOT_DIR) && $(GO_ENV) GOOS=linux CGO_ENABLED=0 .cache/bin/deadcode -test ./apps/desktop/...) || exit 1; \
+	if [ -n "$$output" ]; then \
+		printf '%s\n' "$(CHECK_ERROR)Unreachable Go code, remove it or wire it up:" "$$output"; \
+		exit 1; \
+	fi
+
 test-unit:
 	cd $(ROOT_DIR) && npm run test:unit -- $(UNIT_ARGS)
+
+test-guards:
+	cd $(ROOT_DIR) && npm run test:guards
 
 test-scripts:
 	cd $(ROOT_DIR) && python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -427,7 +480,10 @@ test-changed:
 	cd $(DESKTOP_DIR) && $(GO_ENV) go run ./cmd/affected-tests -base $(BASE) -- -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS)
 
 test-race:
-	cd $(ROOT_DIR) && $(GO_ENV) go test -race -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS) ./apps/desktop/...
+	cd $(ROOT_DIR) && $(GO_ENV) go test -race -timeout=$(GO_RACE_TIMEOUT) -parallel=$(GO_TEST_PARALLEL) $(GO_TEST_FLAGS) ./apps/desktop/...
+
+test-smoke:
+	cd $(ROOT_DIR) && npm run test:smoke -- $(E2E_ARGS)
 
 test-e2e:
 	cd $(ROOT_DIR) && npm run test:e2e -- $(E2E_ARGS)
@@ -436,7 +492,9 @@ test-e2e-all:
 	cd $(ROOT_DIR) && npm run test:e2e:all -- $(E2E_ARGS)
 
 check-full:
-	$(MAKE) -j$(CHECK_JOBS) check-lint check-types test-unit test-scripts
+	$(MAKE) -j$(CHECK_JOBS) check-static test-unit test-scripts check-web
+	$(MAKE) check-bindings
+	$(MAKE) check-deadcode
 	$(MAKE) test-race
 	$(MAKE) test-e2e-all
 
@@ -503,6 +561,7 @@ wails-install:
 
 bindings:
 	cd $(DESKTOP_DIR) && $(GO_ENV) go run github.com/wailsapp/wails/v2/cmd/wails@$(WAILS_VERSION) generate module
+	@find $(DESKTOP_DIR)/frontend/wailsjs/runtime -type f -exec chmod 644 {} +
 	@printf '\n\033[32m✓\033[0m Bindings regenerated in apps/desktop/frontend/wailsjs.\n'
 
 screenshots:

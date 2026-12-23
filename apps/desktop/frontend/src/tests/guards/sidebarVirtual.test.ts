@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { anchorOffset, canGrowWindow, createRowMeasurer, createWindowGrower, GROWN_ROW_LIMIT, keptRowCount, rowAnchor, virtualOverscan, virtualizeRows, windowScrollTop, type VirtualRow } from '../lib/sidebarVirtual';
+import { anchorOffset, canGrowWindow, createRowMeasurer, createWindowGrower, GROWN_ROW_LIMIT, keptRowCount, rowAnchor, virtualOverscan, virtualizeRows, windowScrollTop, type VirtualRow } from '../../lib/sidebarVirtual';
 
 const OVERSCAN = 60;
 const MIN = 30;
@@ -210,14 +210,14 @@ describe('createRowMeasurer', () => {
 describe('sidebar scrolling', () => {
   it('leaves wheel and trackpad scrolling to the browser', async () => {
     const { readFileSync } = await import('node:fs');
-    const source = readFileSync(new URL('../lib/components/Sidebar.svelte', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../../lib/components/Sidebar.svelte', import.meta.url), 'utf8');
     expect(source).not.toMatch(/wheel/i);
     expect(source).not.toMatch(/flushSync/);
   });
 
   it('gives every sidebar scroller its own stacking context so WebKit paints the rows in one layer', async () => {
     const { readFileSync } = await import('node:fs');
-    const css = readFileSync(new URL('../styles/shell-sidebar.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../styles/shell-sidebar.css', import.meta.url), 'utf8');
     const rule = css.match(/\.collection-list,\s*\.history-list,\s*\.environment-list\s*\{([^}]*)\}/);
     expect(rule?.[1]).toMatch(/position:\s*relative/);
     expect(rule?.[1]).toMatch(/z-index:\s*0/);

@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { NAME_MAX_LENGTH, clampName, mkRow, shortName } from '../lib/constants';
-import { dialogFeature } from '../lib/stores/features/dialogs';
-import { environmentFeature } from '../lib/stores/features/environments';
-import type { AppDialogState } from '../lib/types/dialog';
-import type { Environment } from '../lib/types/models';
+import { NAME_MAX_LENGTH, clampName, mkRow, shortName } from '../../lib/constants';
+import { dialogFeature } from '../../lib/stores/features/dialogs';
+import { environmentFeature } from '../../lib/stores/features/environments';
+import type { AppDialogState } from '../../lib/types/dialog';
+import type { Environment } from '../../lib/types/models';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {

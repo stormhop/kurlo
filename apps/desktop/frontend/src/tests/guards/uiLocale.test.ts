@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatJwtNumericDate } from '../lib/jwt';
+import { formatJwtNumericDate } from '../../lib/jwt';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {

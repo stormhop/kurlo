@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { THEME_VARIANTS, type ThemeVariantId } from '../lib/theme';
+import { THEME_VARIANTS, type ThemeVariantId } from '../../lib/theme';
 
-const tokens = readFileSync(join(import.meta.dirname, '..', 'styles', 'tokens.css'), 'utf8');
+const tokens = readFileSync(join(import.meta.dirname, '..', '..', 'styles', 'tokens.css'), 'utf8');
 
 const HIGH_CONTRAST: ThemeVariantId[] = ['high-contrast-light', 'high-contrast-dark'];
 

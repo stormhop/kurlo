@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RETIRED_THEME_VARIANTS, THEME_VARIANTS } from '../lib/theme';
+import { RETIRED_THEME_VARIANTS, THEME_VARIANTS } from '../../lib/theme';
 
-const root = join(import.meta.dirname, '..', '..');
+const root = join(import.meta.dirname, '..', '..', '..');
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
 const tokens = readFileSync(join(root, 'src', 'styles', 'tokens.css'), 'utf8');
 

@@ -124,7 +124,7 @@ test.describe('Import destination and save errors', () => {
 });
 
 test.describe("Kurlo desktop browser E2E", () => {
-  test('imports a Postman collection into the sidebar', async ({ page }) => {
+  test('imports a Postman collection into the sidebar', { tag: '@smoke' }, async ({ page }) => {
     await installKurloBridge(page);
     await page.addInitScript(() => {
       const saved = sessionStorage.getItem('import-collapse-store');

@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { showAllOffered, showMoreLabel } from '../lib/showMore';
-import { hideCleared, matchesStreamFilter, responseIdleState, streamCountLabel, streamEmptyLabel, streamFilterOptions, type ResponseIdleKind } from '../lib/streamPanel';
+import { showAllOffered, showMoreLabel } from '../../lib/showMore';
+import { hideCleared, matchesStreamFilter, responseIdleState, streamCountLabel, streamEmptyLabel, streamFilterOptions, type ResponseIdleKind } from '../../lib/streamPanel';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 
 function walk(dir: string, pattern: RegExp): string[] {
   return readdirSync(dir).flatMap(name => {

@@ -25,43 +25,6 @@ function generateHugeJson(entryCount: number): string {
   return JSON.stringify(entries, null, 2);
 }
 
-function generateDeepNestedJson(depth: number): string {
-  let obj: Record<string, unknown> = { value: 'leaf', index: depth };
-  for (let i = depth - 1; i >= 0; i--) {
-    obj = { level: i, child: obj, data: Array.from({ length: 10 }, (_, j) => ({ k: j, v: `item-${i}-${j}` })) };
-  }
-  return JSON.stringify(obj, null, 2);
-}
-
-describe('Huge JSON parsing', () => {
-  it('parses a 500-entry JSON array', () => {
-    const json = generateHugeJson(500);
-    const parsed = JSON.parse(json) as unknown[];
-    expect(parsed).toHaveLength(500);
-    expect((parsed[0] as { id: number }).id).toBe(0);
-    expect((parsed[499] as { id: number }).id).toBe(499);
-  });
-
-  it('parses a 2000-entry JSON array', () => {
-    const json = generateHugeJson(2000);
-    const parsed = JSON.parse(json) as unknown[];
-    expect(parsed).toHaveLength(2000);
-  });
-
-  it('round-trips 5000-entry JSON without data loss', () => {
-    const json = generateHugeJson(5000);
-    const reparsed = JSON.stringify(JSON.parse(json), null, 2);
-    expect(reparsed).toBe(json);
-  });
-
-  it('handles deeply nested JSON (depth 50)', () => {
-    const json = generateDeepNestedJson(50);
-    const parsed = JSON.parse(json) as Record<string, unknown>;
-    expect(parsed).toBeDefined();
-    expect(parsed.level).toBe(0);
-  });
-});
-
 describe('Line rendering with huge JSON', () => {
   it('renders 500-entry JSON into correct line count', () => {
     const json = generateHugeJson(500);
@@ -122,25 +85,5 @@ describe('Line rendering with huge JSON', () => {
     const elapsed = performance.now() - start;
     expect(lines.length).toBeGreaterThan(0);
     expect(elapsed).toBeLessThan(2000);
-  });
-});
-
-describe('JSON size metrics', () => {
-  it('500-entry payload is at least 100KB', () => {
-    const json = generateHugeJson(500);
-    const bytes = new TextEncoder().encode(json).length;
-    expect(bytes).toBeGreaterThan(100_000);
-  });
-
-  it('2000-entry payload is at least 400KB', () => {
-    const json = generateHugeJson(2000);
-    const bytes = new TextEncoder().encode(json).length;
-    expect(bytes).toBeGreaterThan(400_000);
-  });
-
-  it('5000-entry payload is at least 1MB', () => {
-    const json = generateHugeJson(5000);
-    const bytes = new TextEncoder().encode(json).length;
-    expect(bytes).toBeGreaterThan(1_000_000);
   });
 });

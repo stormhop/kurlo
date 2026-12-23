@@ -362,7 +362,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(values.nth(1)).toHaveValue('abc');
   });
 
-  test('compares and edits variables across environments in the matrix', async ({ page }) => {
+  test('compares and edits variables across environments in the matrix', { tag: '@smoke' }, async ({ page }) => {
     if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
     await installKurloBridge(page);
     await page.goto('/');

@@ -68,7 +68,36 @@ schemas/                    Public Git/YAML workspace JSON Schema
 perf/                       Generated performance fixtures (ignored by Git)
 ```
 
-## What CI enforces
+## Tests
+
+Every check is a `make` target, and the Linux jobs in CI call the same targets. Each level
+answers a different question, so put a test at the lowest level that can fail for the right reason:
+
+| Level | What belongs there | Where | Command |
+|-------|--------------------|-------|---------|
+| Static | Lint, types, formatting, vet | whole repository | `make check-static` |
+| Guards | Rules about the source itself: design tokens, themes, contracts with Go and the YAML schema | `frontend/src/tests/guards` | `make test-guards` |
+| Unit | Frontend logic and stores with a mocked backend; Go code without outside programs | `frontend/src/tests`, `*_test.go` | `make test-unit`, `make test-fast` |
+| Integration | Real Git, k6, files, sockets, crashes and scale; these Go tests skip themselves in `-short` mode | `*_test.go` | `make test` |
+| Browser smoke | The few `@smoke` scenarios that must never break | `frontend/e2e` | `make test-smoke` |
+| Browser | Everything the user sees, in Chromium and WebKit | `frontend/e2e` | `make test-e2e`, `make test-e2e-all` |
+
+A frontend test that reads project files goes into `guards`. Vitest selects changed tests by
+their imports and cannot see such a dependency, so `make check-changed` always runs the guards.
+A guard fails when a test outside that folder reads files.
+
+Some tests need something the machine may not have and skip themselves without it:
+
+| Tests | Turn on with |
+|-------|--------------|
+| RabbitMQ (always on in CI) | `KURLO_TEST_AMQP_URL`, `KURLO_TEST_AMQP_API` |
+| Kafka against a real broker | `KURLO_TEST_KAFKA_BROKER`, `KURLO_TEST_KAFKA_TOPIC` |
+| Public network | `KURLO_NETWORK_INTEGRATION=1` |
+| Collection reference in Chromium | `KURLO_DOCS_BROWSER_TEST=1` |
+| Cookie Sync extension | `make test-extension` |
+| Git flow on a real workspace or remote | `KURLO_GIT_E2E_SOURCE`, `KURLO_GIT_E2E_REMOTE` |
+
+### Running them
 
 After a change and before pushing, run the checks that the change can affect:
 
@@ -77,11 +106,13 @@ make check-changed
 ```
 
 It compares your work with `origin/main` (`BASE=HEAD` takes only uncommitted work),
-lints and checks types, runs the frontend tests that import changed files, and runs
+runs the static checks and the guards, then the frontend tests that import changed files and
 the Go tests whose calls reach changed code. Calls through an interface are not
 followed, and browser tests are not selected; CI always runs the full suite.
 
-`make check` runs everything except the browser tests and the race detector.
+`make check` runs the static checks and every unit, script and Go test. `make check-full`
+adds the site, generated bindings, dead code, the race detector and both browsers. CI also
+builds the npm CLI and repeats the Go tests on macOS and Windows.
 `make check-fast` does the same with Go in `-short` mode: it skips the tests that run
 git, k6 or the native file watcher, the scale and crash runs, the 100 MB body tests
 and other long waits, and takes about 70 seconds instead of two minutes.
@@ -155,24 +186,24 @@ sequential within a package. Go caches successful runs; add `GO_TEST_FLAGS='-cou
 
 See `make help` for every available target.
 
+## What CI enforces
+
 The full pipeline in [`ci.yml`](.github/workflows/ci.yml) runs:
 
 | Check | Command |
 |-------|---------|
-| Lint | `npm run lint` |
-| Frontend types | `npm run frontend:check` |
-| Frontend unit tests | `npm --workspace @kurlo/desktop-frontend run test` |
+| Lint | `make check-lint` |
+| Frontend types | `make check-types` |
+| Frontend unit tests and guards | `make test-unit` |
 | Release script tests | `make test-scripts` (Python 3 standard library) |
 | Frontend build | `npm run frontend:build` |
-| Docs site build | `npm run web:build` |
-| Docs consistency | `npm run web:check-docs` |
-| Download links | `npm run web:check-downloads` |
-| Go formatting | `gofmt -l apps/desktop/` must be empty |
-| Go vet | `go vet ./apps/desktop/...` |
-| Go tests | `go test -race ./apps/desktop/...` on Linux, repeated on macOS (with `-race`) and Windows (without) |
-| Generated bindings | `make bindings` must produce no diff |
-| Dead code | `golang.org/x/tools/cmd/deadcode` must report nothing |
-| End-to-end | `npm run test:e2e:all` (Playwright, Chromium and WebKit) |
+| Docs site build, docs consistency, download links | `make check-web` |
+| Go formatting | `make check-format` |
+| Go vet | `make check-vet` |
+| Go tests | `make test-race` on Linux, repeated on macOS (with `-race`) and Windows (without) |
+| Generated bindings | `make check-bindings` |
+| Dead code | `make check-deadcode` |
+| End-to-end | `make test-e2e-all` (Playwright, Chromium and WebKit) |
 
 For changes limited to the root `README.md`, `CONTRIBUTING.md`, or Markdown (`.md`) under
 `apps/web/src/content/docs/`, CI builds the site and checks the documentation and download links.
@@ -181,11 +212,11 @@ A change to an MDX page or the root `CHANGELOG.md` runs the full pipeline. The d
 On a full run, `Build & Test` requires the web checks, desktop checks and npm CLI build to pass.
 The CLI build covers macOS, Linux and Windows on x64 and arm64.
 
-CI runs Chromium in one job and splits WebKit across two parallel jobs, with two
-workers per job. A fourth job runs the `@scale` tests in both browsers with one worker.
+CI splits Chromium across two parallel jobs and WebKit across three, with two
+workers per job. A sixth job runs the `@scale` tests in both browsers with one worker.
 The jobs use the Playwright image matching `package-lock.json`. When a test fails, open the
 `playwright-report-<suite>` artifact for a screenshot of the failure and a trace and video of the first retry.
-All four jobs run to completion even if one fails. The required `E2E (Playwright)` check passes when all four succeed.
+All six jobs run to completion even if one fails. The required `E2E (Playwright)` check passes when all six succeed.
 
 `make test-extension` is not in that list: it drives the real Cookie Sync extension in a
 headless Chromium against a Go-hosted bridge, and it is run locally when `apps/desktop/extension`

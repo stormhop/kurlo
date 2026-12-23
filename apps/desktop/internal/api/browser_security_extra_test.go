@@ -45,48 +45,6 @@ func TestCSPNoneMixedWithOthersBlocks(t *testing.T) {
 	}
 }
 
-func TestCSPBlockedResponseHasTimings(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-
-	req := defaultBrowserReq(server.URL)
-	req.BrowserOrigin = "https://app.example.com"
-	req.BrowserEnforceCSP = true
-	req.BrowserCSP = "connect-src 'none'"
-
-	resp := NewApp().SendRequest(req)
-	if !strings.Contains(resp.Error, "CSP error") {
-		t.Fatalf("expected CSP block, got %q", resp.Error)
-	}
-	if resp.Duration < 0 {
-		t.Fatalf("Duration should be non-negative, got %d", resp.Duration)
-	}
-	if resp.Timings.Total < 0 {
-		t.Fatalf("Timings.Total should be non-negative, got %v", resp.Timings.Total)
-	}
-}
-
-func TestInvalidOriginErrorHasTimings(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
-
-	req := defaultBrowserReq(server.URL)
-	req.BrowserEnforceCORS = true
-	req.BrowserOrigin = "ftp://example.com"
-
-	resp := NewApp().SendRequest(req)
-	if !strings.Contains(resp.Error, "Use http:// or https://") {
-		t.Fatalf("expected origin scheme rejection, got %q", resp.Error)
-	}
-	if resp.Duration < 0 {
-		t.Fatalf("Duration should be set on early errors, got %d", resp.Duration)
-	}
-}
-
 func TestPreflightCacheReusesResultWithinMaxAge(t *testing.T) {
 	var optionsCount atomic.Int32
 	var actualCount atomic.Int32

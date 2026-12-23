@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 const LOADING_TEXT = /(^|[>'"`{}]\s*)(Loading|Checking|Reading|Fetching|Opening|Generating|Searching|Sending|Invoking)\b[^<>'"`{}]*(…|&hellip;|\.\.\.)/;
 
 function walk(dir: string, pattern: RegExp): string[] {

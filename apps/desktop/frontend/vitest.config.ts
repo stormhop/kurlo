@@ -8,6 +8,9 @@ export default defineConfig({
   resolve: { conditions: ['browser'] },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    projects: [
+      { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'], exclude: ['src/tests/guards/**'] } },
+      { extends: true, test: { name: 'guards', include: ['src/tests/guards/*.test.ts'] } },
+    ],
   },
 });

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { openApiImportFromSpec } from '../lib/openapi';
-import { valuesWithBrunoPriority } from '../lib/collectionDefaults';
-import { environmentFeature } from '../lib/stores/features/environments';
-import { emptyCollectionDefaults } from '../lib/collectionDefaults';
-import type { Collection, KVRow, SavedRequest } from '../lib/types/models';
+import { openApiImportFromSpec } from '../../lib/openapi';
+import { valuesWithBrunoPriority } from '../../lib/collectionDefaults';
+import { environmentFeature } from '../../lib/stores/features/environments';
+import { emptyCollectionDefaults } from '../../lib/collectionDefaults';
+import type { Collection, KVRow, SavedRequest } from '../../lib/types/models';
 
 type ServerRow = { key: string; value: string; enabled: boolean };
 
@@ -18,7 +18,7 @@ type ServerCase = {
   urlsByPath?: boolean;
 };
 
-const cases: ServerCase[] = JSON.parse(readFileSync(new URL('../../../internal/api/testdata/openapi-servers.json', import.meta.url), 'utf8'));
+const cases: ServerCase[] = JSON.parse(readFileSync(new URL('../../../../internal/api/testdata/openapi-servers.json', import.meta.url), 'utf8'));
 
 function label(entry: ServerCase, request: SavedRequest) {
   return entry.urlsByPath ? `${request.method} ${request.url.replace(/^\{\{[^}]+\}\}/, '')}` : request.name;

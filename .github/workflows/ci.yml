@@ -55,19 +55,11 @@ jobs:
       - name: Lint the site
         run: npx eslint apps/web
 
-      - name: Build web docs
+      - name: Build and check the site
         env:
           KURLO_SITE_URL: ${{ vars.KURLO_SITE_URL }}
           KURLO_SITE_BASE: ${{ vars.KURLO_SITE_BASE }}
-        run: npm run web:build
-
-      - name: Check web docs
-        env:
-          KURLO_SITE_BASE: ${{ vars.KURLO_SITE_BASE }}
-        run: npm run web:check-docs
-
-      - name: Check download links
-        run: npm run web:check-downloads
+        run: make check-web
 
   test:
     name: Desktop checks
@@ -109,16 +101,16 @@ jobs:
         run: npm install
 
       - name: Lint
-        run: npm run lint
+        run: make check-lint
 
       - name: Check frontend
-        run: npm run frontend:check
+        run: make check-types
 
       - name: Test frontend
-        run: npm --workspace @kurlo/desktop-frontend run test
+        run: make test-unit
 
       - name: Test release scripts
-        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+        run: make test-scripts
 
       - name: Build frontend
         run: npm run frontend:build
@@ -129,45 +121,22 @@ jobs:
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config
 
       - name: Check Go formatting
-        run: |
-          unformatted=$(gofmt -l apps/desktop/)
-          if [ -n "$unformatted" ]; then
-            echo "::error::These files need 'gofmt -w':"
-            echo "$unformatted"
-            exit 1
-          fi
-          echo "All Go files are formatted."
+        run: make check-format
 
       - name: Check generated Wails bindings are current
-        working-directory: apps/desktop
-        run: |
-          go run github.com/wailsapp/wails/v2/cmd/wails@v2.16.0 generate module
-          if ! git -c core.fileMode=false diff --quiet -- frontend/wailsjs; then
-            echo "::error::wailsjs bindings are out of date. Run 'make bindings' and commit the result:"
-            git -c core.fileMode=false diff --stat -- frontend/wailsjs
-            git -c core.fileMode=false diff -- frontend/wailsjs
-            exit 1
-          fi
-          echo "Generated bindings match the Go source."
+        run: make check-bindings
 
       - name: Vet Go
-        run: go vet ./apps/desktop/...
+        run: make check-vet
 
       - name: Test Go (race detector)
         env:
           KURLO_TEST_AMQP_URL: amqp://guest:guest@localhost:5672/
           KURLO_TEST_AMQP_API: http://localhost:15672
-        run: go test -race ./apps/desktop/...
+        run: make test-race
 
       - name: Dead code check
-        run: |
-          output=$(go run golang.org/x/tools/cmd/deadcode@v0.45.0 -test ./apps/desktop/...)
-          if [ -n "$output" ]; then
-            echo "::error::Unreachable (dead) code detected — remove it or wire it up:"
-            echo "$output"
-            exit 1
-          fi
-          echo "No dead code."
+        run: make check-deadcode
 
   npm-cli:
     name: Build npm CLI

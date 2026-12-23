@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeEnvironment } from '../lib/normalizers';
-import { ENVIRONMENT_COLORS, environmentColorLabel, environmentColorVar, normalizeEnvironmentColor } from '../lib/environmentColors';
+import { normalizeEnvironment } from '../../lib/normalizers';
+import { ENVIRONMENT_COLORS, environmentColorLabel, environmentColorVar, normalizeEnvironmentColor } from '../../lib/environmentColors';
 
 describe('environment colors', () => {
   it('keeps a known color and drops anything else when loading', () => {
@@ -24,7 +24,7 @@ describe('environment colors', () => {
   it('matches the colors the workspace YAML schema accepts', async () => {
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
-    const schema = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', '..', 'schemas', 'kurlo-workspace-yaml-v1.schema.json'), 'utf8'));
+    const schema = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', '..', '..', 'schemas', 'kurlo-workspace-yaml-v1.schema.json'), 'utf8'));
     const text = JSON.stringify(schema);
     expect(text).toContain(JSON.stringify(ENVIRONMENT_COLORS.map(color => color.value)));
   });

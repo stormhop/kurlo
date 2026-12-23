@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { chooseRequestType, fillCodeEditor } from './support/actions';
 import { installKurloBridge, type E2EWindow } from './support/bridge';
+import { reviewShot } from './support/reviewShot';
 import { captureDocsScreenshot } from './support/screenshots';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 test('produces and consumes Kafka records and saves the subscription', async ({ page }) => {
   await installKurloBridge(page);
@@ -138,7 +141,7 @@ test('lays out Kafka broker settings like other request settings', async ({ page
   await timeout.fill('5000');
   await page.locator('.btn-send').click();
   await expect.poll(() => page.evaluate(() => window.__kurloE2E.sentRequests.at(-1)?.timeoutMs)).toBe(5000);
-  await page.screenshot({ path: process.env.KURLO_SHOT ?? 'test-results/kafka-settings.png' });
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-kafka-settings.png') });
 });
 
 test('names the failed Kafka operation like other request errors', async ({ page }) => {

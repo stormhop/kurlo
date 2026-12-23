@@ -4,9 +4,9 @@ import { CompletionContext } from '@codemirror/autocomplete';
 import { javascript } from '@codemirror/lang-javascript';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { SCRIPT_LEVEL_SEPARATOR } from '../lib/collectionDefaults';
-import { scriptMembers, scriptRoots } from '../lib/scriptApi';
-import { completeScript, type ScriptScope } from '../lib/scriptCompletion';
+import { SCRIPT_LEVEL_SEPARATOR } from '../../lib/collectionDefaults';
+import { scriptMembers, scriptRoots } from '../../lib/scriptApi';
+import { completeScript, type ScriptScope } from '../../lib/scriptCompletion';
 
 const requestTargets = () => [
   { id: 'req-login', name: 'Login', folderPath: ['Auth'] },
@@ -35,7 +35,7 @@ function labels(source: string, tests = true) {
 
 describe('script completions', () => {
   it('matches the members exposed by the embedded JavaScript runtime', () => {
-    const source = readFileSync(new URL('../../../internal/script/engine_javascript.go', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../../../../internal/script/engine_javascript.go', import.meta.url), 'utf8');
     const prelude = source.split('const jsPrelude = `')[1].split('\n`')[0];
     const host = {
       hasResponse: true, resHeadersJSON: () => '{}', resBody: () => '', resCode: () => 200,
@@ -66,8 +66,8 @@ describe('script completions', () => {
   });
 
   it('lists timers the sandbox defines and joins scripts with the separator it expects', () => {
-    const source = readFileSync(new URL('../../../internal/script/engine_javascript.go', import.meta.url), 'utf8');
-    const loop = readFileSync(new URL('../../../internal/script/event_loop.go', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../../../../internal/script/engine_javascript.go', import.meta.url), 'utf8');
+    const loop = readFileSync(new URL('../../../../internal/script/event_loop.go', import.meta.url), 'utf8');
     for (const name of ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']) {
       expect(source).toContain(`    ${name}: `);
       expect(scriptRoots.map(root => root.name)).toContain(name);

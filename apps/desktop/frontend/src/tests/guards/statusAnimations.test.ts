@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 
 const cases: Array<[file: string, selector: string, animation: RegExp]> = [
   ['styles/mock.css', '.mock-pulse', /animation:\s*mock-pulse[^;]*\s3;/],

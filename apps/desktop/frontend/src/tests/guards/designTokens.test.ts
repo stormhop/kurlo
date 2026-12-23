@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const SRC = join(import.meta.dirname, '..');
+const SRC = join(import.meta.dirname, '..', '..');
 const PX_ALLOWED_PROPERTY = /^(border(-(top|right|bottom|left))?(-width)?|outline(-offset|-width)?|box-shadow|text-shadow|filter|stroke-width|-webkit-text-stroke|--titlebar-h|--mac-traffic-w|--shadow-[a-z]+|--focus-[a-z]+|--radius-full)$/;
 
 function walk(dir: string): string[] {

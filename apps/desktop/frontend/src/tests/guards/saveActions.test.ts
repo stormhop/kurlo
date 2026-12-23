@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const COMPONENTS = join(import.meta.dirname, '..', 'lib', 'components');
+const COMPONENTS = join(import.meta.dirname, '..', '..', 'lib', 'components');
 const SCREENS = ['RequestBar', 'LoadTestWorkspace', 'EnvironmentWorkspace', 'GlobalsWorkspace', 'CollectionWorkspace', 'WorkspaceOverview'];
 
 describe('save and revert buttons', () => {
