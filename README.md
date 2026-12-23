@@ -8,7 +8,7 @@
 # Kurlo
 
 **The fast, free, open-source API client.**<br>
-HTTP, GraphQL, gRPC, Kafka, NATS, RabbitMQ, MQTT and SOAP, saved as YAML in your repo.<br>
+HTTP, GraphQL, gRPC, Kafka, MQTT and SOAP, saved as YAML in your repo.<br>
 No account, no paid plan, no telemetry.
 
 [![Latest release](https://img.shields.io/github/v/release/stormhop/kurlo)](https://github.com/stormhop/kurlo/releases/latest)
@@ -17,7 +17,7 @@ No account, no paid plan, no telemetry.
 
 **[Download](https://kurlo.dev/download/)** · [Website](https://kurlo.dev/) · [Docs](https://kurlo.dev/docs/) · [All features](https://kurlo.dev/features/) · [Changelog](https://kurlo.dev/changelog/)
 
-<img src="apps/web/src/assets/screenshots/request-editor.png" alt="A POST request in Kurlo with its JSON body, the 200 response and a passing test" width="900">
+<img src="https://raw.githubusercontent.com/stormhop/kurlo/v3.3.4/apps/web/src/assets/screenshots/request-editor.png" alt="A POST request in Kurlo with its JSON body, the 200 response and a passing test" width="900">
 
 </div>
 
@@ -42,7 +42,7 @@ Compare Kurlo with [Postman](https://kurlo.dev/vs/postman/), [Insomnia](https://
 ## What you get
 
 - **[Git workspaces](https://kurlo.dev/docs/guides/git-workspaces/).** Every request is a readable YAML file, reviewed in the same pull request as the API change.
-- **[Every protocol](https://kurlo.dev/docs/guides/request-types/).** HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, Kafka, NATS, RabbitMQ, MQTT, SOAP, MCP and AI requests share the same environments.
+- **[Every protocol](https://kurlo.dev/docs/guides/request-types/).** HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, Kafka, MQTT, SOAP, MCP and AI requests share the same environments.
 - **[Import](https://kurlo.dev/docs/guides/import-export/).** Bring collections from Postman, Insomnia, Bruno, OpenAPI, HAR or cURL. Postman `pm.*` scripts [keep working](https://kurlo.dev/docs/reference/scripting-api/compatibility/).
 - **[Secret managers](https://kurlo.dev/docs/guides/environments/secret-managers/).** Link variables to Vault, 1Password, AWS, Google Cloud, Azure and others. Git keeps only the reference.
 - **[Mock server](https://kurlo.dev/docs/guides/mock-server/).** Serve saved examples on localhost before the real endpoint exists.
