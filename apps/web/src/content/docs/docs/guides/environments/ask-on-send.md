@@ -11,6 +11,8 @@ Some values are different on every send, such as a one-time code or an order num
 2. Press **Send**. Kurlo opens a form with one field per name.
 3. Fill it in and press `Enter`. **Cancel** or `Esc` sends nothing.
 
+![The Enter values form with an order number and a suggested page size](../../../../../assets/screenshots/ask-on-send.png)
+
 To start with a suggested value, add it after `=`:
 
 ```

@@ -4,6 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { chooseRequestSection } from './support/actions';
 import { installKurloBridge } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
+import { DOCS_VIEWPORT } from './support/config';
+import { captureDocsScreenshot } from './support/screenshots';
 
 const shot = (name: string) => ({ path: join(tmpdir(), `kurlo-send-${name}.png`), animations: 'disabled' as const });
 const sent = (page: Page) => page.evaluate(() => window.__kurloE2E.sentRequests);
@@ -16,6 +18,7 @@ async function newRequest(page: Page, url: string) {
 }
 
 test('asks for values before sending and offers the last answers', async ({ page }) => {
+  await page.setViewportSize(DOCS_VIEWPORT);
   await newRequest(page, 'https://api.shop.test/orders/{{?Order number}}?size={{?Page size=20}}');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Enter values' });
@@ -23,6 +26,7 @@ test('asks for values before sending and offers the last answers', async ({ page
   await expect(dialog.getByLabel('Page size')).toHaveValue('20');
   await dialog.getByLabel('Order number').fill('1042');
   await reviewShot(page, shot('prompt'));
+  await captureDocsScreenshot(page, 'ask-on-send');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await sent(page)).length).toBe(1);
   expect((await sent(page))[0].url).toBe('https://api.shop.test/orders/1042?size=20');
