@@ -20,6 +20,7 @@
     showCollection: (collectionId: string) => void | Promise<void>;
   } = $props();
 
+  const TIP_DELAY_MS = 600;
   const allApiSpecs = $derived(vm.workspaceApiSpecs());
   const filtering = $derived(Boolean(filter.trim()));
   const apiSpecs = $derived(filterApiSpecs(allApiSpecs, filter));
@@ -56,12 +57,11 @@
 
   function attentionLabel(spec: ApiSpec) {
     const status = vm.apiSpecStatusOf(spec.id);
-    if (status.state === 'error') return `${spec.name}: ${status.message}`;
-    const parts = [
+    if (status.state === 'error') return status.message;
+    return [
       status.newer ? `version ${apiSpecVersionText(spec, status.newer)} is available` : '',
       status.silent ? `the contract of ${status.silent} changed, the version did not` : '',
-    ].filter(Boolean);
-    return parts.length ? `${spec.name}: ${parts.join('; ')}` : '';
+    ].filter(Boolean).join('; ');
   }
 
   function kindLabel(spec: ApiSpec) {
@@ -128,11 +128,15 @@
             <button class="collection-collapse" type="button" aria-expanded={!collapsed} aria-label={collapsed ? `Show specs of ${apiSpecSourceLabel(source)}` : `Hide specs of ${apiSpecSourceLabel(source)}`} disabled={filtering} onclick={() => specsTree.set([source.id], !collapsed)}>
               <Chevron {collapsed} />
             </button>
-            <button class="apispec-sidebar-row apispec-sidebar-source" type="button" onclick={() => vm.openApiSpecSource(source.id)}>
+            <button class="apispec-sidebar-row apispec-sidebar-source" type="button" use:fixedPopover={{ delay: TIP_DELAY_MS }} onclick={() => vm.openApiSpecSource(source.id)}>
               {#if source.git}<GitIcon name="branch" size={13} />{:else}<MenuIcon name={source.url ? 'link' : 'docs'} />{/if}
               <span class="apispec-sidebar-name">{apiSpecSourceLabel(source)}</span>
               {#if collapsed && attention}<span class="apispec-sidebar-dot" data-kind={attention} role="img" aria-label="Some specs of this source need attention"></span>{/if}
               <span class="apispec-sidebar-meta">{collapsed ? `${specs.length} spec${specs.length === 1 ? '' : 's'}` : sourceMeta(source)}</span>
+              <span class="resp-info-popover apispec-path-tip" role="tooltip" aria-hidden="true">
+                <span class="apispec-tip-name">{apiSpecSourceLabel(source)}</span>
+                <span class="apispec-tip-path">{apiSpecSourceAddress(source)}</span>
+              </span>
             </button>
             <button class="btn btn-ghost btn-icon btn-sm collection-menu-btn" type="button" aria-label="Source menu" onclick={event => openMenu(sourceKey, event)} disabled={workspaceBlocked}>•••</button>
             {#if vm.openSpecMenuKey === sourceKey}
@@ -151,15 +155,17 @@
               {@const linked = vm.collectionsForApiSpec(spec.id)}
               {@const specKey = `spec:${spec.id}`}
               <div class="apispec-sidebar-line" class:active={view?.kind === 'reference' && view.specId === spec.id} class:menu-open={vm.openSpecMenuKey === specKey} data-spec-id={spec.id} oncontextmenu={event => openMenu(specKey, event)} role="presentation">
-                <button class="apispec-sidebar-row apispec-sidebar-spec" type="button" use:fixedPopover onclick={() => vm.openApiReference({ specId: spec.id })}>
+                <button class="apispec-sidebar-row apispec-sidebar-spec" type="button" use:fixedPopover={{ delay: TIP_DELAY_MS }} onclick={() => vm.openApiReference({ specId: spec.id })}>
                   <span class="apispec-sidebar-kind" aria-hidden="true">{kindLabel(spec)}</span>
                   <span class="apispec-sidebar-name apispec-sidebar-titled"><span class="apispec-sidebar-title">{shortName(spec)}</span>{#if nameHints[spec.id] || packageName(spec)}<span class="apispec-sidebar-hint" aria-hidden="true">{nameHints[spec.id] || packageName(spec)}</span>{/if}</span>
-                  {#if spec.path}
-                    <span class="sr-only">{` ${spec.path}`}</span>
-                    <span class="resp-info-popover apispec-path-tip" role="tooltip" aria-hidden="true">{spec.path}</span>
-                  {/if}
+                  {#if spec.path}<span class="sr-only">{` ${spec.path}`}</span>{/if}
+                  <span class="resp-info-popover apispec-path-tip" role="tooltip" aria-hidden="true">
+                    <span class="apispec-tip-name">{spec.name}</span>
+                    {#if spec.path}<span class="apispec-tip-path">{spec.path}</span>{/if}
+                    {#if specAttention(spec)}<span class="apispec-tip-note" data-kind={specAttention(spec)}>{attentionLabel(spec)}</span>{/if}
+                  </span>
                   {#if specAttention(spec)}
-                    <span class="apispec-sidebar-dot" data-kind={specAttention(spec)} role="img" aria-label={attentionLabel(spec)}></span>
+                    <span class="apispec-sidebar-dot" data-kind={specAttention(spec)} role="img" aria-label={`${spec.name}: ${attentionLabel(spec)}`}></span>
                   {/if}
                   <span class="apispec-sidebar-meta apispec-sidebar-version">{specBadge(source, spec)}</span>
                 </button>

@@ -94,7 +94,7 @@
 
   function fitMenu() {
     if (!wrap || !menu) return;
-    const trigger = wrap.getBoundingClientRect();
+    const trigger = (floating && triggerButton ? triggerButton : wrap).getBoundingClientRect();
     const bounds = clipBounds(wrap);
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const cap = MENU_MAX_REM * rem;
@@ -112,7 +112,7 @@
       const above = trigger.top - gap - topEdge;
       const below = bottomEdge - trigger.bottom - gap;
       const width = Math.min(Math.max(trigger.width, searchable ? 15 * rem : 0, menu.getBoundingClientRect().width), rightEdge - leftEdge);
-      const left = Math.max(leftEdge, trigger.left + width <= rightEdge ? trigger.left : trigger.right - width);
+      const left = Math.max(leftEdge, Math.min(trigger.left, rightEdge - width));
       const downward = Math.min(menu.scrollHeight, cap) <= below || below >= above;
       const edges = downward ? `top:${trigger.bottom + gap}px;bottom:auto` : `top:auto;bottom:${window.innerHeight - trigger.top + gap}px`;
       const height = Math.max(0, Math.floor(Math.min(downward ? below : above, cap)));

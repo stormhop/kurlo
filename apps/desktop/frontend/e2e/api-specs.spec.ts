@@ -666,7 +666,8 @@ test('names specs by info.title, groups files without operations and ignores tem
   const path = ordersSpec.locator('[role="tooltip"]');
   await ordersSpec.hover();
   await expect(path).toBeInViewport({ ratio: 1 });
-  await expect(path).toHaveText('orders/public/api/api.yaml');
+  await expect(path.locator('.apispec-tip-name')).toHaveText('Profile API');
+  await expect(path.locator('.apispec-tip-path')).toHaveText('orders/public/api/api.yaml');
   await reviewShot(page, { path: test.info().outputPath('api-specs-path-tip.png') });
   await page.mouse.move(0, 0);
   await expect(path).toBeHidden();
@@ -950,4 +951,94 @@ test('finds every spec in a chosen or dropped folder and adds the picked ones as
   await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.sources?.map(source => source.file)).toEqual(['contracts/orders.yaml', 'contracts/billing/openapi.yaml']);
+});
+
+test('shows the path of a spec only after a pause and never while scrolling the list', async ({ page }) => {
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 2 specs' }).click();
+  await expect(dialog).toBeHidden();
+  const rows = page.locator('.apispec-sidebar-spec');
+  const tips = page.locator('.apispec-sidebar [role="tooltip"]');
+  const visible = () => tips.evaluateAll(items => items.filter(item => getComputedStyle(item).display !== 'none').length);
+  await page.evaluate(() => {
+    const seen = window as unknown as { __tipsSeen: number };
+    seen.__tipsSeen = 0;
+    new MutationObserver(records => { seen.__tipsSeen += records.filter(record => (record.target as HTMLElement).dataset.tipOpen !== undefined).length; })
+      .observe(document.querySelector('.apispec-sidebar')!, { subtree: true, attributes: true, attributeFilter: ['data-tip-open'] });
+  });
+  await rows.nth(0).hover();
+  await rows.nth(1).hover();
+  expect(await visible()).toBe(0);
+  await expect.poll(visible).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __tipsSeen: number }).__tipsSeen)).toBe(1);
+  const tip = rows.nth(1).locator('[role="tooltip"]');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect(tip).toContainText('orders/openapi.yaml');
+  await page.locator('.apispec-sidebar').evaluate(element => element.dispatchEvent(new Event('scroll')));
+  expect(await visible()).toBe(0);
+});
+
+test('keeps Specs menus above the page, sized to their options and closed by Escape or a click outside', async ({ page }) => {
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  const branch = dialog.getByRole('button', { name: 'Branch' });
+  await branch.click();
+  const menu = dialog.getByRole('listbox', { name: 'Branch' });
+  const [menuBox, triggerBox, rem] = [await menu.boundingBox(), await branch.boundingBox(), await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))];
+  expect(menuBox!.width).toBeLessThanOrEqual(15 * rem + 1);
+  expect(Math.abs(menuBox!.x - triggerBox!.x)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+
+  await dialog.getByRole('radio', { name: 'URL' }).click();
+  await dialog.getByLabel('Spec URL').fill('https://partner.kurlo.test/openapi.json');
+  await dialog.getByRole('radio', { name: 'File system' }).click();
+  await expect(dialog.getByLabel('Spec file or folder')).toHaveValue('');
+  await dialog.getByRole('radio', { name: 'URL' }).click();
+  await expect(dialog.getByLabel('Spec URL')).toHaveValue('https://partner.kurlo.test/openapi.json');
+  await dialog.getByRole('radio', { name: 'Git repository' }).click();
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 2 specs' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.locator('.apispec-sidebar-spec').first().click();
+  const reference = page.getByLabel('API reference');
+  const version = reference.getByRole('button', { name: 'Version', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Choose a version' });
+  await version.click();
+  await expect(picker.getByRole('option').first()).toBeVisible();
+  const covered = await picker.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    let outside = 0;
+    for (let x = box.left + 4; x < box.right - 4; x += 8) for (let y = box.top + 4; y < box.bottom - 4; y += 8) if (!element.contains(document.elementFromPoint(x, y))) outside++;
+    return outside;
+  });
+  expect(covered).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await version.click();
+  await expect(picker).toBeVisible();
+  await reference.getByRole('heading').first().click();
+  await expect(picker).toBeHidden();
+});
+
+test('keeps the branch and version lists on the source page while it fetches', async ({ page }) => {
+  await installApiSpecBridge(page);
+  const dialog = await addContracts(page);
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 2 specs' }).click();
+  const source = page.locator('.apispec-source');
+  const pinned = source.getByRole('button', { name: /^Pinned version of Billing API/ });
+  await expect(pinned).toBeVisible();
+  await page.evaluate(() => {
+    const app = (window as unknown as { go: { api: { App: Record<string, (...args: unknown[]) => Promise<unknown>> } } }).go.api.App;
+    const fetch = app.FetchAPISpecRepo;
+    app.FetchAPISpecRepo = async (...args) => { await new Promise(resolve => setTimeout(resolve, 500)); return fetch(...args); };
+  });
+  await source.getByRole('button', { name: 'Fetch now' }).click();
+  await expect(source.getByRole('button', { name: 'Fetch now' })).toBeDisabled();
+  await expect(pinned).toBeVisible();
+  await expect(source.getByRole('button', { name: 'Branch: main (default)' })).toBeVisible();
+  await expect(source.getByRole('button', { name: 'Fetch now' })).toBeEnabled();
 });

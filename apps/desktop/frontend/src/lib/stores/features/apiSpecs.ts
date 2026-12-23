@@ -130,6 +130,7 @@ type ApiSpecsHost = {
   refreshApiSpecSource: (sourceId: string, options?: { force?: boolean; workspaceId?: string }) => Promise<boolean>;
   checkApiSpecSource: (sourceId: string, options?: { fetch?: boolean; workspaceId?: string }) => Promise<void>;
   checkApiSpec: (specId: string, workspaceId?: string) => Promise<void>;
+  apiSpecStatusOf: (specId: string) => ApiSpecStatus;
   setApiSpecStatus: (specId: string, patch: Partial<ApiSpecStatus>) => void;
   collectionsForApiSpec: (specId: string, workspaceId?: string) => Collection[];
   requestsForApiSpec: (specId: string, workspaceId?: string) => SavedRequest[];
@@ -282,7 +283,9 @@ export const apiSpecsFeature = {
         await this.importSpecCollection(spec, loadedSpec);
         created++;
       } catch (err) {
-        failures.push(`${spec.name}: ${err instanceof Error ? err.message : String(err)}`);
+        const message = err instanceof Error ? err.message : String(err);
+        if (this.apiSpecStatusOf(spec.id).state !== 'ok') this.setApiSpecStatus(spec.id, { state: 'error', message, checkedAt: Date.now() });
+        failures.push(`${spec.name}: ${message}`);
       }
     }
     if (failures.length) await this.openAlertDialog('Some specs could not be read', failures.join('\n'));

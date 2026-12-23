@@ -10,8 +10,9 @@ export function placeFixedPopover(anchor: { left: number; top: number; bottom: n
   return { left, top };
 }
 
-export function fixedPopover(node: HTMLElement) {
+export function fixedPopover(node: HTMLElement, { delay = 0 }: { delay?: number } = {}) {
   let frame = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const place = () => {
     const popover = node.querySelector<HTMLElement>(':scope > [role="tooltip"]');
     if (!popover) return;
@@ -25,13 +26,38 @@ export function fixedPopover(node: HTMLElement) {
       popover.style.top = `${top}px`;
     });
   };
-  node.addEventListener('pointerenter', place);
-  node.addEventListener('focusin', place);
+  const hide = () => {
+    clearTimeout(timer);
+    window.removeEventListener('scroll', hide, true);
+    delete node.dataset.tipOpen;
+  };
+  const show = () => {
+    if (!delay) {
+      place();
+      return;
+    }
+    if (node.dataset.tipOpen !== undefined) return;
+    clearTimeout(timer);
+    window.addEventListener('scroll', hide, true);
+    timer = setTimeout(() => {
+      node.dataset.tipOpen = '';
+      place();
+    }, delay);
+  };
+  node.addEventListener('pointerenter', show);
+  node.addEventListener('focusin', show);
+  if (delay) {
+    node.addEventListener('pointermove', show);
+    for (const type of ['pointerleave', 'pointerdown', 'focusout'] as const) node.addEventListener(type, hide);
+  }
   return {
     destroy() {
+      hide();
       cancelAnimationFrame(frame);
-      node.removeEventListener('pointerenter', place);
-      node.removeEventListener('focusin', place);
+      node.removeEventListener('pointerenter', show);
+      node.removeEventListener('focusin', show);
+      node.removeEventListener('pointermove', show);
+      for (const type of ['pointerleave', 'pointerdown', 'focusout'] as const) node.removeEventListener(type, hide);
     },
   };
 }

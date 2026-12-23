@@ -37,11 +37,14 @@
   let filter = $state('');
   let schemaFilter = $state('');
   let pickerOpen = $state(false);
+  let pickerWrap = $state<HTMLDivElement | null>(null);
   let pickerTab = $state<'versions' | 'branches'>('versions');
   let versions = $state.raw<ApiSpecVersion[]>([]);
   let versionsError = $state('');
   let versionsLoading = $state(false);
+  let versionFilter = $state('');
   let loadSeq = 0;
+  let versionsSeq = 0;
   let loadedSpecKey = '';
   let contentEl = $state<HTMLDivElement | null>(null);
 
@@ -58,6 +61,9 @@
       pickerOpen = false;
       versions = [];
       versionsError = '';
+      versionFilter = '';
+      model = null;
+      rawSpec = null;
     });
   });
 
@@ -174,7 +180,6 @@
     return rows;
   });
   const schemaRows = $derived(filteredSchemas.map(name => ({ key: name, height: 28 })));
-  let versionFilter = $state('');
   const shownVersions = $derived(versionFilter.trim() ? versions.filter(version => `${version.version} ${version.note ?? ''}`.toLowerCase().includes(versionFilter.trim().toLowerCase())) : versions);
   const requestsForCurrent = $derived(current ? coverage.get(current.key) ?? [] : []);
   const title = $derived(model?.title || spec?.name || collection?.name || 'API reference');
@@ -207,11 +212,34 @@
     await loadVersions();
   }
 
+  $effect(() => {
+    if (!pickerOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !pickerWrap?.contains(event.target)) pickerOpen = false;
+    };
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      pickerOpen = false;
+      pickerWrap?.querySelector('button')?.focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeydown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeydown, true);
+    };
+  });
+
   async function loadVersions() {
     if (!spec) return;
+    const seq = ++versionsSeq;
+    versionFilter = '';
     versionsLoading = true;
     versionsError = '';
     const result = await vm.listApiSpecVersionsFor(spec.id, pickerTab === 'branches' ? 'branch' : follow === 'branch' ? 'version' : follow);
+    if (seq !== versionsSeq) return;
     versionsLoading = false;
     versions = result.versions;
     versionsError = result.error ?? '';
@@ -261,7 +289,7 @@
     <h1 class="apiref-title">{title}</h1>
     {#if model?.formatVersion}<span class="apiref-chip">{model.kind === 'proto' ? 'gRPC' : model.kind === 'asyncapi' ? 'AsyncAPI' : model.formatVersion.startsWith('2') ? 'Swagger' : 'OpenAPI'} {model.formatVersion}</span>{/if}
     {#if spec && source?.git}
-      <div class="apiref-version-wrap">
+      <div class="apiref-version-wrap" bind:this={pickerWrap}>
         <button class="btn btn-secondary btn-sm apiref-version" type="button" aria-haspopup="listbox" aria-expanded={pickerOpen} aria-label="Version" onclick={openPicker}>
           <span class="apiref-mono">{shown(chipLabel())}</span><Chevron />
         </button>
@@ -285,6 +313,8 @@
                     <span class="apiref-mono">{shown(version.version)}</span>
                     <span class="apiref-picker-meta">{versionNote(version)}</span>
                   </button>
+                {:else}
+                  <div class="apiref-picker-note">{versions.length ? 'No matches' : pickerTab === 'branches' ? 'No branches' : follow === 'tag' ? 'No tags yet' : 'No versions yet'}</div>
                 {/each}
               </div>
             {/if}

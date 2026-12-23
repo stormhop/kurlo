@@ -10,7 +10,7 @@
   scrollbar-gutter: stable;
 }
 
-.apispec-sidebar:has(.menu) {
+.apispec-sidebar:has(.menu, [data-tip-open]) {
   z-index: auto;
 }
 
@@ -77,12 +77,28 @@
   font-weight: var(--weight-medium);
 }
 
-.apispec-sidebar-line:not(.menu-open) > .apispec-sidebar-spec:is(:hover, :focus-visible) > .apispec-path-tip {
-  display: block;
+.apispec-sidebar-line:not(.menu-open) > .apispec-sidebar-row[data-tip-open] > .apispec-path-tip {
+  display: flex;
+  gap: var(--space-0-5);
   padding: var(--space-1-5) var(--space-2);
-  font-family: var(--font-mono);
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+
+.apispec-tip-name {
+  color: var(--text);
+}
+
+.apispec-tip-path {
+  font-family: var(--font-mono);
+}
+
+.apispec-tip-note {
+  color: var(--warning-text);
+}
+
+.apispec-tip-note[data-kind="error"] {
+  color: var(--danger-text);
 }
 
 .apispec-sidebar-name {
@@ -398,6 +414,7 @@
 }
 
 .apiref-picker {
+  z-index: 140;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -415,8 +432,22 @@
 
 .apiref-picker-item {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   gap: var(--space-3);
+  height: auto;
+  min-height: var(--control-md);
+  white-space: normal;
+}
+
+.apiref-picker-item > .apiref-mono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.apiref-picker-item > .apiref-picker-meta {
+  flex-shrink: 0;
+  max-width: 60%;
 }
 
 .apiref-picker-meta,
@@ -943,6 +974,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 2.75rem;
+  padding-block: var(--space-1-5);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -953,6 +985,7 @@
 
 .apispec-table-head {
   min-height: 2rem;
+  padding-block: 0;
   color: var(--text-3);
   font-size: var(--text-label);
 }

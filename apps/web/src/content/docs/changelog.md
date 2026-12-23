@@ -55,6 +55,7 @@ shorter.
 - `run_collection` in the MCP server, and collection runs of the built-in agent, no longer run out of memory on collections of about 18 requests or more.
 - [Response checks from Postman](/docs/reference/scripting-api/assertions/), such as `pm.response.to.be.ok`, now test the response instead of always passing, and a typo in a check fails the test. Expect some tests to start failing.
 - `kurlo run` and the MCP server respect a setting that a request returns to its default when its collection sets something else. **Follow Authorization header** and **Remove referer header on redirect** work there too.
+- In [Specs](/docs/guides/openapi-sync/api-specs/), the path of a spec appears after a pause, with its full name and any error, instead of covering the list while you scroll. The branch list fits its options, the version list stays above the page and closes with `Esc`, and neither disappears while Kurlo fetches. A spec that could not be read is marked as soon as you add it.
 - Files changed on disk, for example by `git pull`, load while an unsaved new request is open. It used to block saving, closing the tab and quitting.
 - Large IDs and decimals such as `1.10` keep all their digits in exports, GraphQL variables and JSON data files of the Collection Runner.
 - Bruno imports keep form URL-encoded and multipart bodies.

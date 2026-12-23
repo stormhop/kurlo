@@ -61,18 +61,19 @@ test('builds documentation from both collection menus and reports export errors'
   const folderSearch = dialog.getByRole('searchbox', { name: 'Filter folders' });
   const layout = await dialog.locator('.app-select').evaluateHandle(picker => {
     const body = picker.closest('.docs-body')!;
-    const bounds = picker.getBoundingClientRect;
+    const trigger = picker.querySelector<HTMLElement>('.app-select-trigger')!;
+    const bounds = trigger.getBoundingClientRect;
     const measure = () => [body.scrollWidth, body.scrollHeight, body.scrollTop, body.scrollLeft];
     const before = measure();
     const samples: number[][] = [];
-    picker.getBoundingClientRect = () => {
-      const rect = bounds.call(picker);
+    trigger.getBoundingClientRect = () => {
+      const rect = bounds.call(trigger);
       if (picker.querySelector('[role="listbox"]')) samples.push(measure());
       return rect;
     };
     return {
       finish() {
-        picker.getBoundingClientRect = bounds;
+        trigger.getBoundingClientRect = bounds;
         return { before, samples, after: measure() };
       },
     };

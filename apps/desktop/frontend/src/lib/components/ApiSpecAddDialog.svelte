@@ -21,6 +21,7 @@
   let mode = $state<Mode>(initialFile ? 'file' : 'git');
   let repo = $state('');
   let address = $state(initialFile);
+  const addresses = { url: '', file: '' };
   let dialogEl = $state<HTMLElement>();
   let name = $state('');
   let follow = $state<ApiSpecFollow>('version');
@@ -43,6 +44,20 @@
   let fileSeq = 0;
   let folder = $state.raw<ApiSpecFolderInfo | null>(null);
   let folderLoading = $state(false);
+
+  function setMode(next: Mode) {
+    if (next === mode) return;
+    if (mode !== 'git') addresses[mode] = address;
+    if (next !== 'git') address = addresses[next];
+    filter = '';
+    mode = next;
+  }
+
+  function submitOnEnter(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    void add();
+  }
 
   function resolvedFileAddress(value: string) {
     return vm.resolveTemplate(value, vm.activeEnvironmentValues()).trim();
@@ -355,7 +370,7 @@
         {#each kinds as kind (kind)}<button class="segmented-item" type="button" role="radio" aria-checked={kindFilter === kind} onclick={() => (kindFilter = kind)}>{kind === 'asyncapi' ? 'Events' : API_SPEC_KIND_LABELS[kind]}</button>{/each}
       </div>
     {/if}
-    {#if candidates.length >= FILTER_FROM}
+    {#if candidates.length >= FILTER_FROM || filter}
       <input class="field field-sm apispec-add-filter" placeholder="Filter by path or title" aria-label="Filter specs" bind:value={filter} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
     {/if}
     {#if !candidates.length}
@@ -388,9 +403,9 @@
       <p class="apispec-add-lead">Specs are read only. Kurlo fetches them and never pushes; the list is saved in the workspace, so the whole team sees the same specs.</p>
       {#if !existingSource}
         <div class="segmented apispec-add-modes" role="radiogroup" aria-label="Source">
-          <button class="segmented-item" type="button" role="radio" aria-checked={mode === 'git'} onclick={() => (mode = 'git')}>Git repository</button>
-          <button class="segmented-item" type="button" role="radio" aria-checked={mode === 'url'} onclick={() => (mode = 'url')}>URL</button>
-          <button class="segmented-item" type="button" role="radio" aria-checked={mode === 'file'} onclick={() => (mode = 'file')}>File system</button>
+          <button class="segmented-item" type="button" role="radio" aria-checked={mode === 'git'} onclick={() => setMode('git')}>Git repository</button>
+          <button class="segmented-item" type="button" role="radio" aria-checked={mode === 'url'} onclick={() => setMode('url')}>URL</button>
+          <button class="segmented-item" type="button" role="radio" aria-checked={mode === 'file'} onclick={() => setMode('file')}>File system</button>
         </div>
       {/if}
       {#if mode === 'git'}
@@ -432,7 +447,7 @@
               <div class="apispec-add-field apispec-add-grow">
                 <span>Tag</span>
                 {#if info.tags.length}
-                  <Select value={tag} options={info.tags.map((item, index) => ({ value: item, label: index === 0 ? `${item} (latest)` : item }))} ariaLabel="Tag" searchable floating onChange={setTag} />
+                  <Select value={tag} options={info.tags.map((item, index) => ({ value: item, label: index === 0 ? `${item} (latest)` : item }))} ariaLabel="Tag" size="md" searchable floating onChange={setTag} />
                 {:else}
                   <span class="apispec-add-hint">The repository has no tags yet.</span>
                 {/if}
@@ -440,7 +455,7 @@
             {:else}
               <div class="apispec-add-field apispec-add-grow">
                 <span>Branch</span>
-                <Select value={branch} options={info.branches.map(item => ({ value: item, label: item === info?.defaultBranch ? `${item} (default)` : item }))} ariaLabel="Branch" searchable floating disabled={Boolean(existingSource)} onChange={value => { branch = value; void inspect(value, false); }} />
+                <Select value={branch} options={info.branches.map(item => ({ value: item, label: item === info?.defaultBranch ? `${item} (default)` : item }))} ariaLabel="Branch" size="md" searchable floating disabled={Boolean(existingSource)} onChange={value => { branch = value; void inspect(value, false); }} />
               </div>
             {/if}
           </div>
@@ -466,6 +481,7 @@
               class="field field-mono"
               placeholder={mode === 'url' ? 'https://partner.example.com/openapi.json' : 'contracts/payments.yaml'}
               bind:value={address}
+              onkeydown={submitOnEnter}
               autocomplete="off"
               autocorrect="off"
               autocapitalize="none"
@@ -500,7 +516,7 @@
         {#if !folderMode}
           <label class="apispec-add-field">
             <span>Name</span>
-            <input class="field" placeholder={mode === 'file' && filePath?.title ? filePath.title : 'Payments API'} bind:value={name} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
+            <input class="field" placeholder={mode === 'file' && filePath?.title ? filePath.title : 'Payments API'} bind:value={name} onkeydown={submitOnEnter} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
           </label>
         {/if}
       {/if}

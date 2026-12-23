@@ -21,6 +21,7 @@
   let defaultBranch = $state('');
   let versionLists = $state.raw<Record<string, ApiSpecVersion[]>>({});
   let loadSeq = 0;
+  let listsKey = '';
 
   $effect(() => {
     const currentSourceId = sourceId;
@@ -28,13 +29,15 @@
     const ids = specs.map(spec => spec.id).join('|');
     const mode = follow;
     const checked = checking;
-    void currentSourceId;
     void ids;
-    void mode;
     const seq = ++loadSeq;
-    branches = [];
-    defaultBranch = '';
-    versionLists = {};
+    const key = JSON.stringify([currentSourceId, repo, mode]);
+    if (key !== listsKey) {
+      listsKey = key;
+      branches = [];
+      defaultBranch = '';
+      versionLists = {};
+    }
     if (checked) return;
     if (!repo) return;
     void (async () => {
@@ -68,7 +71,7 @@
     const status = vm.apiSpecStatusOf(spec.id);
     if (status.state === 'checking') return 'Checking…';
     if (status.state === 'error') return status.message;
-    if (status.newer && status.silent) return `${status.newer} available · ${status.silent} changed without a new version`;
+    if (status.newer && status.silent) return `${apiSpecVersionText(spec, status.newer)} available · ${status.silent} changed without a new version`;
     if (status.newer) return `${apiSpecVersionText(spec, status.newer)} available`;
     if (status.silent) return `${status.silent} changed without a new version`;
     if (status.state === 'idle') return '';
@@ -86,7 +89,10 @@
     const times = specs.map(spec => vm.apiSpecStatusOf(spec.id).checkedAt).filter(Boolean);
     if (!times.length) return 'Not checked yet';
     const minutes = Math.round((Date.now() - Math.max(...times)) / 60_000);
-    return minutes < 1 ? 'Checked just now' : `Checked ${minutes} min ago`;
+    if (minutes < 1) return 'Checked just now';
+    if (minutes < 60) return `Checked ${minutes} min ago`;
+    const hours = Math.round(minutes / 60);
+    return hours < 24 ? `Checked ${hours} h ago` : `Checked ${Math.round(hours / 24)} d ago`;
   }
 
   function yamlPreview() {
@@ -151,7 +157,7 @@
                 {/each}
               </div>
               {#if follow !== 'tag' && branches.length}
-                <Select value={source.branch || defaultBranch} options={branches.map(item => ({ value: item, label: item === defaultBranch ? `${item} (default)` : item }))} ariaLabel="Branch" searchable floating disabled={vm.workspaceBlocked} onChange={setBranch} />
+                <Select value={source.branch || defaultBranch} options={branches.map(item => ({ value: item, label: item === defaultBranch ? `${item} (default)` : item }))} ariaLabel="Branch" size="md" searchable floating disabled={vm.workspaceBlocked} onChange={setBranch} />
               {/if}
               <span class="apiref-muted">{checkedLabel()}</span>
             </div>
