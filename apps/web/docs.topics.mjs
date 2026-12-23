@@ -11,6 +11,7 @@ export const DOCS_TOPICS = {
     ['postman', 'From Postman'],
     ['insomnia', 'From Insomnia'],
     ['bruno', 'From Bruno'],
+    ['newman', 'From Newman'],
     ['verify', 'Verifying the import'],
   ],
   '/docs/getting-started/tutorials/': [

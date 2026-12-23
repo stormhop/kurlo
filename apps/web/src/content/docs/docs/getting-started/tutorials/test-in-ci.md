@@ -79,25 +79,26 @@ Add the token as a repository secret named `API_TOKEN` in GitHub (**Settings →
 name: API tests
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   api:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: stormhop/kurlo-action@v1
         with:
-          node-version: 20
-      - name: Run API tests
-        run: >
-          npx -y @kurlo/cli run . --env CI
-          --var bearerToken="${{ secrets.API_TOKEN }}"
-          --reporters cli,junit --reporter-junit-export results.xml
+          environment: CI
+          secrets: |
+            bearerToken=${{ secrets.API_TOKEN }}
 ```
 
-The log shows the same summary as your terminal, with the token masked as `[secret]`, and `results.xml` can feed any JUnit test-report action.
+Open the run in the **Actions** tab. The log shows the same lines as your terminal, with the token masked, and the job summary lists each failed request with its reason. If the workspace is not at the root of the repository, add `workspace: ./path`.
 
 ## Next steps
 
+- [Post the result to the pull request](/docs/guides/cli-runner/ci/#comment-on-pull-requests).
 - [Fail the build when the spec changes](/docs/guides/cli-runner/openapi/) with `kurlo openapi check`.
 - [Run each request once per row](/docs/guides/cli-runner/data/#data-driven-runs) of a CSV or JSON file.
 - [Read the token from Vault, AWS or 1Password](/docs/guides/environments/secret-managers/ci-and-automation/#in-the-cli-and-ci) instead of a repository secret.

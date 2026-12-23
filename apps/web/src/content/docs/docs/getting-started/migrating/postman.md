@@ -66,6 +66,8 @@ Most simple Postman scripts import with minimal edits:
 
 After import, open the *Scripts* tab on a request and run a smoke request. If a script fails, the response panel shows a script-error block with the line number.
 
+If you run the collection with Newman in CI, see [From Newman](/docs/getting-started/migrating/newman/).
+
 ## What doesn't import
 
 - **Postman monitors** — a server-side feature with no direct equivalent; the [CLI runner](/docs/guides/cli-runner/) on a schedule covers the same ground.

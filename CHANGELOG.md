@@ -23,6 +23,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Hex view** shows the bytes of a binary response.
 - **SameSite cookies** are checked in browser and CORS emulation, with a warning for each blocked cookie.
 - **Request files in the JSON report.** Every result of `kurlo run` names the saved request and its `.yml` file.
+- **GitHub Action.** `stormhop/kurlo-action` runs your collections in a workflow, lists failures in the job summary, marks the request files and can comment on the pull request.
 
 ### Changed
 

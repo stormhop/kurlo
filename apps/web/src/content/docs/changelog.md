@@ -37,6 +37,7 @@ shorter.
 - [OAuth 2.0 profiles](/docs/guides/authentication/oauth2/#oauth-20-profiles): save OAuth 2.0 settings under a name and switch between users on a request, folder or collection. Every environment keeps its own token.
 - [CORS and browser emulation](/docs/guides/browser-security/cors/#samesite-cookies) now checks `SameSite` cookie rules (`Strict`, `Lax`, default-Lax, and `SameSite=None; Secure`) when sending and storing cookies and reports blocked cookies as response warnings.
 - The [JSON report](/docs/guides/cli-runner/reports/) of `kurlo run` names the saved request and its `.yml` file for every result.
+- [GitHub action](/docs/guides/cli-runner/ci/): run collections in a workflow with a job summary, marks on failed request files and a pull request comment. Moving from Newman? See [which flags to use](/docs/getting-started/migrating/newman/).
 
 ### Changed
 
