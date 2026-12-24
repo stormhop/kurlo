@@ -71,6 +71,8 @@ The CLI works without the desktop app. Run a workspace's requests and tests in y
 npx -y @kurlo/cli run ./workspace --env CI
 ```
 
+In GitHub Actions, use [`stormhop/kurlo-action`](https://github.com/marketplace/actions/kurlo-api-tests). It adds a job summary, marks the failed request files and can comment on the pull request.
+
 Give Claude Code, Codex and Cursor your saved requests, with secrets masked:
 
 ```bash
