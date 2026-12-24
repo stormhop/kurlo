@@ -43,7 +43,7 @@ const top = plans[0][1];
   ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 1.1rem; }
   li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.4rem; font-size: 1.1rem; }
   b { font: 400 2.2rem/1 var(--display); font-variant-numeric: tabular-nums; }
-  i { grid-column: 1 / -1; height: 0.7rem; border-radius: 4px; background: linear-gradient(90deg, #7c75c9, #f4b7a0); width: calc(var(--w) * (0.12 + 0.88 * var(--n))); }
+  i { grid-column: 1 / -1; height: 0.7rem; border-radius: 4px; background: color-mix(in srgb, var(--ink) 30%, transparent); width: calc(var(--w) * (0.12 + 0.88 * var(--n))); }
   .us b { font-size: 4rem; color: var(--accent-text); }
   .us span { font-weight: 700; }
   @media (max-width: 860px) { .bill { grid-template-columns: minmax(0, 1fr); } }

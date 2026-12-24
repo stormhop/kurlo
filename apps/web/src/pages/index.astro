@@ -3,14 +3,13 @@ import SiteLayout from '../components/SiteLayout.astro';
 import Scene from '../components/Scene.astro';
 import DownloadButton from '../components/site/DownloadButton.astro';
 import EndCta from '../components/site/EndCta.astro';
-import FeatureVisual from '../components/site/FeatureVisual.astro';
+import Showcase from '../components/site/Showcase.astro';
 import StartRace from '../components/site/StartRace.astro';
 import TeamBill from '../components/site/TeamBill.astro';
 import requestEditor from '../assets/screenshots/request-editor.png';
 import { structuredData } from '../../site.schema.mjs';
 import { GITHUB_SOURCE } from '../../site.constants.mjs';
 import { bench } from '../lib/bench';
-import { features } from '../lib/features';
 import { platforms, timesSmaller } from '../lib/receipts';
 
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
@@ -35,14 +34,16 @@ const ldJson = structuredData({
     <p class="k-hint" data-hint aria-hidden="true">Click the sky <svg width="38" height="22" viewBox="0 0 38 22" fill="none"><path d="M2 4c10 0 22 2 32 14m0 0-1-8m1 8-8-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></p>
     <div class="k-hero-copy">
       <h1 id="hero-title"><span>Send</span><span>it.</span></h1>
-      <p class="k-lead">The fast, free API client. HTTP, GraphQL, gRPC, Kafka, NATS, RabbitMQ, MQTT and SOAP, saved as YAML in your repo.</p>
-      <div class="k-cta"><DownloadButton /><a class="k-source" href={GITHUB_SOURCE}>Read the source</a></div>
-      <ul class="quick">
-        <li><b>{bench[0].start.toFixed(1)} s</b>to open</li>
-        <li><b>{smaller}×</b>smaller than the rest</li>
-        <li><b>$0</b>for any team</li>
-        <li><b>0</b>accounts</li>
-      </ul>
+      <div class="under">
+        <p class="k-lead">The fast, free API client. HTTP, GraphQL, gRPC, Kafka, NATS, RabbitMQ, MQTT and SOAP, saved as YAML in your repo.</p>
+        <div class="k-cta"><DownloadButton /><a class="k-source" href={GITHUB_SOURCE}>Read the source</a></div>
+        <ul class="quick">
+          <li><b>{bench[0].start.toFixed(1)} s</b>to open</li>
+          <li><b>{smaller}×</b>smaller than the rest</li>
+          <li><b>$0</b>for any team</li>
+          <li><b>0</b>accounts</li>
+        </ul>
+      </div>
     </div>
     <p class="k-counter" data-counter hidden>Delivered <b data-count>0</b></p>
   </section>
@@ -50,44 +51,23 @@ const ldJson = structuredData({
   <StartRace />
   <TeamBill />
 
-  <section class="ten" id="features" aria-labelledby="ten-title">
-    <h2 class="k-display" id="ten-title">Not just Send.</h2>
-    <div class="board">
-      {features.map(item => (
-        <article class:list={['tile', { wide: item.wide }]}>
-          <div class="copy"><h3>{item.title}</h3><p>{item.text} <a href={href(item.link)} aria-label={`${item.name} guide`}>Guide</a></p></div>
-          <div class={`art k-plate k-plate-${item.plate}`}><FeatureVisual visual={item.visual} /></div>
-        </article>
-      ))}
-    </div>
-    <p class="all"><a href={href('features/')}>Everything in Kurlo, with the full list and FAQ</a></p>
-  </section>
+  <Showcase />
 
   <EndCta />
 </SiteLayout>
 
 <style>
-  .ten { scroll-margin-top: 6rem; }
-  .hero { min-height: max(34rem, 100svh); }
-  .hero .k-hero-copy { display: flex; flex-direction: column; min-height: max(34rem, 100svh); padding-top: clamp(5.5rem, 13svh, 8rem); padding-bottom: 5.5rem; }
+  .hero { --wire: calc(0.39 * max(62.5vw, 34rem, 100svh)); min-height: max(34rem, 100svh); }
+  .hero .k-hero-copy { display: flex; flex-direction: column; min-height: max(34rem, 100svh); padding-top: clamp(5.5rem, 13svh, 8rem); padding-bottom: 0; }
   .hero h1 { font-size: min(clamp(5rem, 2rem + 14vw, 13rem), 21svh); }
-  .hero .k-lead { margin: clamp(0.9rem, 2.5svh, 1.75rem) 0 clamp(1rem, 2.5svh, 1.75rem); }
+  .under { display: flex; flex-direction: column; min-height: var(--wire); margin-top: auto; padding-bottom: 4rem; }
+  .hero .k-lead { margin: 0 0 clamp(1rem, 2.5svh, 1.75rem); }
   .quick { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 1rem; margin: auto 0 0; padding: 0; list-style: none; font-size: 1.1rem; text-shadow: 0 1px 12px rgba(16, 14, 50, 0.9); }
   .quick b { display: block; font: 400 clamp(2.4rem, 8svh, 4.2rem)/1.05 var(--display); }
-  @media (max-width: 640px) { .quick { grid-template-columns: 1fr 1fr; margin-top: 2rem; } .hero .k-hint { display: none; } }
-  .ten { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
-  .ten .k-display { font-size: clamp(3rem, 1.5rem + 5vw, 5.5rem); }
-  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2rem; }
-  .tile { display: flex; flex-direction: column; border-radius: 14px; background: var(--card); overflow: hidden; }
-  .wide { grid-column: span 2; }
-  .copy { padding: 1.4rem 1.4rem 1.2rem; }
-  h3 { margin: 0; font-size: 1.4rem; line-height: 1.15; letter-spacing: -0.025em; }
-  .copy p { max-width: 38rem; margin: 0.5rem 0 0; color: var(--ink-2); font-size: 1rem; line-height: 1.45; }
-  .copy a { color: var(--accent-text); }
-  .art { flex: 1; min-height: 17rem; padding: 1.1rem; border-radius: 0; grid-template-columns: minmax(0, 1fr); justify-items: center; }
-  .art :global(.k-card pre) { font-size: 0.74rem; }
-  @media (max-width: 1000px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .all { margin: 2rem 0 clamp(3.5rem, 7vw, 6rem); }
-  .all a { color: var(--accent-text); font-size: 1.15rem; font-weight: 600; text-underline-offset: 4px; }
-  @media (max-width: 680px) { .board { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; } .wide { grid-column: auto; } .art { min-height: 0; } .tile:nth-child(n + 4) .art { display: none; } .copy { padding: 1.1rem; } }
+  @media (max-width: 640px) {
+    .under { display: contents; }
+    .hero .k-lead { margin-top: 1.25rem; }
+    .quick { order: 4; grid-template-columns: 1fr 1fr; align-content: start; width: 100%; min-height: var(--wire); margin-top: auto; padding: 1rem 0; }
+    .hero .k-hint { display: none; }
+  }
 </style>

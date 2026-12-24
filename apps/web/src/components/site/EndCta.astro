@@ -10,7 +10,7 @@ interface Props {
 }
 
 const {
-  label = 'Free · MIT · No account',
+  label,
   title = 'Ship it.',
   lead = 'One download. Your collections stay in your repo, your secrets stay on your machine.',
 } = Astro.props;
@@ -20,13 +20,22 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
 <section class="k-end" aria-labelledby="end-title">
   <Scene variant="night" />
   <div class="k-end-copy">
-    <p class="k-label">{label}</p>
+    {label && <p class="k-label">{label}</p>}
     <h2 class="k-display" id="end-title">{title}</h2>
     <p class="k-lead">{lead}</p>
-    <div class="k-cta">
-      <DownloadButton label={SOFTWARE_VERSION ? `Download ${SOFTWARE_VERSION}` : 'Download'} keepLabel />
-      <a class="k-source" href={`${base}changelog/`}>What’s new{SOFTWARE_VERSION ? ` in ${SOFTWARE_VERSION}` : ''}</a>
+    <div class="under">
+      <div class="k-cta">
+        <DownloadButton label={SOFTWARE_VERSION ? `Download ${SOFTWARE_VERSION}` : 'Download'} keepLabel />
+        <a class="k-source" href={`${base}changelog/`}>What’s new{SOFTWARE_VERSION ? ` in ${SOFTWARE_VERSION}` : ''}</a>
+      </div>
+      <p class="k-req">macOS 15+ · Windows 10+ · Ubuntu 22.04+ · x64 and Arm64</p>
     </div>
-    <p class="k-req">macOS 15+ · Windows 10+ · Ubuntu 22.04+ · x64 and Arm64</p>
   </div>
 </section>
+
+<style>
+  .k-end { --height: max(38rem, 92svh); }
+  .k-end-copy { display: flex; flex-direction: column; min-height: var(--height); padding-bottom: 0; }
+  .k-end .k-lead { margin-bottom: 1.5rem; }
+  .under { min-height: calc(0.385 * max(62.5vw, var(--height))); margin-top: auto; padding-bottom: 2rem; }
+</style>

@@ -68,6 +68,7 @@ Each guide page benefits from at least one screenshot. To take the doc site from
 | `code-snippets.png`            | Code generation guide                        | Side panel with `curl` selected                              |
 | `settings-general.png`         | (optional) generic Settings reference        | Saving, startup, and storage in the General settings tab       |
 | `settings-shortcuts.png`       | Keyboard shortcuts reference                 | Settings → Shortcuts list                                    |
+| `landing-*.png`                | Landing page, "What else it does"            | Window of the released macOS app, dark theme at 125% zoom, with demo data. Taken by hand, not by `make screenshots` |
 
 ## Capturing tips
 
