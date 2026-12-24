@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import Select from './Select.svelte';
@@ -170,7 +171,7 @@
     </div>
 
     {#if vm.grpcServiceError}
-      <div class="grpc-service-alert error">{vm.grpcServiceError}</div>
+      <Notice>{vm.grpcServiceError}</Notice>
     {:else if vm.grpcServiceStatus}
       <span class="graphql-schema-status graphql-schema-status--standalone">
         {vm.grpcServiceStatus}{#if vm.grpcServiceDefinition.source} · {vm.grpcServiceDefinition.source}{/if}
@@ -264,13 +265,4 @@
   }
 
 
-  .grpc-service-alert {
-    padding: var(--space-2-5) var(--space-3);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--danger-border);
-    background: var(--danger-bg);
-    color: var(--danger-text);
-    font-size: var(--text-label);
-    line-height: var(--leading-tight);
-  }
 </style>

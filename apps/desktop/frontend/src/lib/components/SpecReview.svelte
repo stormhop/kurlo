@@ -1,4 +1,6 @@
 <script lang="ts">
+  import BirdLoader from './BirdLoader.svelte';
+  import ErrorState from './ErrorState.svelte';
   import { vm } from '../stores/app.svelte';
   import type { SpecChange } from '../specRequests';
   import type { ApiSpecView } from '../stores/features/apiSpecs';
@@ -75,9 +77,9 @@
     </header>
     <div class="apispec-source-body"><div class="spec-review-inner">
       {#if error}
-        <EmptyState icon="warning" title="Could not compare the versions" text={error} />
+        <ErrorState title="Could not compare the versions" message={error} />
       {:else if !changes}
-        <div class="apiref-loading"><BirdSpinner label="Comparing the versions" /></div>
+        <BirdLoader label="Comparing the versions" />
       {:else}
         <p class="apiref-muted">
           {#if !changes.length}The {apiSpecKindOf(spec.kind) === 'proto' ? 'methods and their messages' : 'operations and their messages'} are the same in both versions.

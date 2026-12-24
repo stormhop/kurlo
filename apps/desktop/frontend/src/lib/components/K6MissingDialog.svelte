@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { trapFocus } from '../a11y';
   import type { K6Info } from '../wire';
@@ -54,7 +55,7 @@
     <div class="k6-missing-body">
       <p class="loadtest-hint">Kurlo builds the load test and Grafana k6 runs it. k6 is free and open source; install it once, then run the test again.</p>
       {#if info?.path && info.error}
-        <p class="k6-export-error" role="alert">{info.path}: {info.error}</p>
+        <Notice>{info.path}: {info.error}</Notice>
       {/if}
       <ul class="k6-missing-list">
         {#each INSTALLS as install (install.os)}

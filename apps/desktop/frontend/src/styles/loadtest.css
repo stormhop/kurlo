@@ -613,13 +613,7 @@
 .sidebar-loadtest-status.running {
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-dim);
-  animation: sidebar-loadtest-pulse 1.4s ease-in-out 3;
-}
-
-@keyframes sidebar-loadtest-pulse {
-  50% {
-    opacity: 0.45;
-  }
+  animation: status-pulse 1.2s ease-in-out 3;
 }
 
 .loadtest-workspace .app-select > .app-select-trigger {
@@ -693,12 +687,6 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-}
-
-.k6-export-error {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--text-label);
 }
 
 .k6-export-code {

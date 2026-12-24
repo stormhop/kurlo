@@ -47,9 +47,11 @@ shorter.
 - **Save as example**, **Save to file**, **Fold all** and **Wrap lines** are now in the **•••** menu of the response, which leaves room for the status in narrow panes.
 - `kurlo run` and `run_collection` in the MCP server [fail a request with a 4xx or 5xx status](/docs/guides/cli-runner/run/#error-statuses) when it has no tests, as the Collection Runner does. A CI job that used to pass may start to fail: add a test for the status you expect.
 - Workspace tool tabs (**Git**, **Mock**, **Capture**, **Cookies**, **Runner**, **Agent**, **History**) now fit their labels instead of reserving the minimum width of request tabs.
+- Loading, errors and empty screens look the same across the app. A screen that failed to load shows its error in one card, warnings and errors above content share one style, and the loading bird appears only when loading takes longer than a moment.
 
 ### Fixed
 
+- A [spec](/docs/guides/openapi-sync/api-specs/) that cannot be read no longer blinks when you switch between **Operations** and **Schemas**, and **Try again** reads it once more.
 - A [redirect to another host](/docs/guides/request-settings/http-transport/#redirect-policy) or from HTTPS to HTTP no longer receives the API key or the AWS session token from **Auth**. Turn on **Follow Authorization header** to keep them for hosts you trust.
 - Switching workspaces brings back the [environment](/docs/guides/environments/manage/) each one used last, also after a restart. It used to reset to **No environment**.
 - `run_collection` in the MCP server, and collection runs of the built-in agent, no longer run out of memory on collections of about 18 requests or more.

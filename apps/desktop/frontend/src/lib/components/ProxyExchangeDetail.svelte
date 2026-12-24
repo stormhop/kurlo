@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
+  import BirdLoader from './BirdLoader.svelte';
   import ResponseBodyViewer from './ResponseBodyViewer.svelte';
   import ResponseTimeTooltip from './ResponseTimeTooltip.svelte';
   import type { ProxyEntry, ProxyExchange } from '../wire';
@@ -93,7 +95,7 @@
   </header>
 
   {#if entry.rewritten}<p class="mock-hint capture-detail-error">Sent to <code>{entry.rewritten}</code> by {entry.rule}.</p>{/if}
-  {#if entry.error}<p class="mock-error capture-detail-error" role="alert">{entry.error}</p>{/if}
+  {#if entry.error}<Notice className="capture-detail-error">{entry.error}</Notice>{/if}
 
   {#if tunnel}
     <div class="capture-detail-body capture-tunnel">
@@ -121,7 +123,7 @@
     </div>
     <div class="capture-detail-body" bind:this={detailBodyEl}>
       {#if !exchange || !message}
-        <div class="capture-detail-pending" aria-busy="true"></div>
+        <BirdLoader label="Loading the exchange" />
       {:else if activePane === 'frames'}
         <p class="history-detail-note">First 16 KiB in each direction{entry.inProgress ? ', updating while the stream is open' : ''}.</p>
         {#each exchange.frames || [] as frame, index (index)}

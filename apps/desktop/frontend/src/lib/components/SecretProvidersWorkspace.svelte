@@ -1,4 +1,6 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
+  import Notice from './Notice.svelte';
   import PageHeader from './PageHeader.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
@@ -81,7 +83,7 @@
       {#snippet subtitle()}Variables can take their values from Vault, 1Password, Passwork and cloud secret stores. Provider settings live in <code>workspace.yml</code> and are shared through Git. Credentials and trust stay on this device.{/snippet}
     </PageHeader>
     {#if secretProviders.error}
-      <div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{secretProviders.error}</span></div>
+      <Notice>{secretProviders.error}</Notice>
     {/if}
     {#if secretProviders.providers.length}
       <div class="secret-provider-list">
@@ -125,12 +127,9 @@
         </div>
       </div>
     {:else if secretProviders.loaded}
-      <div class="empty-state secret-empty">
-        <MenuIcon name="key" />
-        <span class="empty-state-title">No secret providers yet</span>
-        <small class="empty-state-text">Link variables to Vault, 1Password, Passwork, AWS, Google Cloud, Azure and more. Only references go into Git, values stay in memory.</small>
+      <EmptyState icon="key" title="No secret providers yet" text="Link variables to Vault, 1Password, Passwork, AWS, Google Cloud, Azure and more. Only references go into Git, values stay in memory." className="secret-empty">
         <button class="btn btn-primary" type="button" onclick={() => (secretProviders.addOpen = true)}><AddCloseIcon add /> Add provider</button>
-      </div>
+      </EmptyState>
     {/if}
   {/if}
 </section>

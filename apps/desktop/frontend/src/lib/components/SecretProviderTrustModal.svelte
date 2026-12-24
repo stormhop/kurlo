@@ -1,6 +1,6 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import MenuIcon from './MenuIcon.svelte';
   import { trapFocus } from '../a11y';
   import { portal } from '../portal';
   import { commandList, joinCommand, passworkConnection, secretProviderTypeInfo } from '../secretProviderTypes';
@@ -81,10 +81,7 @@
         {/if}
       </p>
       {#if passwork && provider.trustChanged}
-        <div class="secret-banner secret-banner-warn" role="alert">
-          <MenuIcon name="warning" />
-          <span><strong>Passwork settings changed.</strong> Previously saved credentials will not be used for this destination. Enter them again after you grant trust.</span>
-        </div>
+        <Notice kind="warning" role="alert"><span><strong>Passwork settings changed.</strong> Previously saved credentials will not be used for this destination. Enter them again after you grant trust.</span></Notice>
       {/if}
       <div class="secret-trust-config">
         <div class="secret-trust-config-head">workspace.yml · {secretProviderTypeInfo(provider.type)?.name ?? provider.type} · id {provider.id}</div>
@@ -92,15 +89,12 @@
           <div class="secret-trust-config-row"><span>{row.key}</span><span>{row.value}</span></div>
         {/each}
       </div>
-      <div class="secret-banner secret-banner-warn">
-        <MenuIcon name="warning" />
-        {#if passwork}
+      <Notice kind="warning">{#if passwork}
           <span>Kurlo will send {destination.what} to <strong>{destination.where}</strong>. The master key itself is never sent. Only trust this server if you recognize it.</span>
         {:else}
           <span>If you trust it, Kurlo will use {destination.what} for <strong>{destination.where}</strong>. Trust it only if you expected these settings.</span>
-        {/if}
-      </div>
-      {#if error}<div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{error}</span></div>{/if}
+        {/if}</Notice>
+      {#if error}<Notice>{error}</Notice>{/if}
     </div>
     <div class="modal-foot dialog-actions">
       <button class="btn btn-secondary btn-lg" type="button" onclick={onDismiss} disabled={busy}>Don't trust</button>

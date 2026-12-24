@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import { overflowFade } from '../overflowFade';
   import { selectName } from '../selectName';
   import KvTable from './KvTable.svelte';
@@ -1084,9 +1085,6 @@
       </div>
     </div>
   {:else}
-    <div class="empty-state environment-empty-main">
-      <span class="empty-state-title">No collection selected</span>
-      <small class="empty-state-text">Open a collection from the sidebar to edit its defaults.</small>
-    </div>
+    <EmptyState title="No collection selected" text="Open a collection from the sidebar to edit its defaults." className="environment-empty-main" />
   {/if}
 </section>

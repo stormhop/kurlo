@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
+  import BirdLoader from './BirdLoader.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import LoadValidationMessages from './LoadValidationMessages.svelte';
   import { formatDuration, parseDuration } from '../loadPresets';
@@ -124,8 +126,8 @@
     <button class="btn btn-secondary" type="button" disabled={disabled || choosing} onclick={choose}>{#if choosing}<BirdSpinner />{/if}Choose file…</button>
     </div>
     <LoadValidationMessages problems={problems.filter(problem => !problem.includes('timeout'))} />
-    {#if loading}<BirdSpinner size="1.5rem" label="Reading test data" />{/if}
-    {#if selectionError || preview?.error}<p class="k6-export-error" role="alert">{selectionError || preview?.error}</p>{/if}
+    {#if loading}<BirdLoader label="Reading test data" />{/if}
+    {#if selectionError || preview?.error}<Notice>{selectionError || preview?.error}</Notice>{/if}
     {#if preview && !preview.error}
       <p class="loadtest-hint" role="status">{preview.total} rows · showing first {preview.rows.length}</p>
       <div class="loadrun-table-wrap loadtest-data-preview">

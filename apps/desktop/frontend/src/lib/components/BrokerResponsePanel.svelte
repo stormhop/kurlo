@@ -6,6 +6,9 @@
 </script>
 
 <script lang="ts" generics="Message extends BrokerMessage">
+  import BirdLoader from './BirdLoader.svelte';
+  import Notice from './Notice.svelte';
+  import ErrorState from './ErrorState.svelte';
   import { untrack } from 'svelte';
   import { tabListKeyboard } from '../a11y';
   import type { ResponseIdleKind } from '../streamPanel';
@@ -13,7 +16,6 @@
   import { hideCleared, messagePreview, MESSAGE_SHOWN_CHARS } from '../streamPanel';
   import { byteLength, clipboardCopy, prettyJson } from '../utils';
   import EmptyState from './EmptyState.svelte';
-  import KurloBird from './KurloBird.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import ScriptResults from './ScriptResults.svelte';
   import StreamHeader from './StreamHeader.svelte';
@@ -125,18 +127,7 @@
   {#if !vm.loading && !vm.response && !error}
     <ResponseIdleState kind={idleKind} />
   {:else if error && !all.length && !vm.loading}
-    <div class="response-placeholder error" role="textbox" aria-readonly="true" tabindex="0">
-      <div class="request-error-shell">
-        <div class="request-error-title">{ranListening ?? listening ? 'Could not read messages' : 'Could not send request'}</div>
-        <div class="request-error-card">
-          <svg width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-            <path d="M10 7v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          <span>{error}</span>
-        </div>
-      </div>
-    </div>
+    <ErrorState role="textbox" title={ranListening ?? listening ? 'Could not read messages' : 'Could not send request'} message={error} />
   {:else}
     <StreamHeader
       count={shown.length}
@@ -157,20 +148,17 @@
       meta={brokerMeta}
     />
 
-    {#if error}<div class="stream-error" role="status">{error}</div>{/if}
-    {#if !vm.loading}{#each vm.response?.warnings ?? [] as warning (warning)}<p class="message-cut" role="status">{warning}</p>{/each}{/if}
+    {#if error}<Notice bar>{error}</Notice>{/if}
+    {#if !vm.loading}{#each vm.response?.warnings ?? [] as warning (warning)}<Notice kind="info" bar>{warning}</Notice>{/each}{/if}
 
     {#if tab === 'scripts'}
       <div class="response-tab-panel test-results-panel" role="tabpanel" bind:this={testResultsPanel}><ScriptResults preRequestResult={vm.response?.preRequestResult} testResult={vm.response?.testResult} stateKey={vm.activeRequestId} scrollEl={testResultsPanel} /></div>
     {:else if !shown.length}
-      <div class="response-placeholder response-loading-state" role="status">
-        {#if vm.loading}
-          <span class="response-waiting-bird"><KurloBird mode="flying" envelope size="3.25rem" /></span>
-          <span class="response-placeholder-text">Waiting for messages…</span>
-        {:else}
-          <EmptyState title="No messages received" />
-        {/if}
-      </div>
+      {#if vm.loading}
+        <BirdLoader label="Waiting for messages" envelope className="response-loading-state"><span class="response-placeholder-text">Waiting for messages…</span></BirdLoader>
+      {:else}
+        <EmptyState title="No messages received" />
+      {/if}
     {:else}
       <div class="stream-columns" role="tabpanel">
         <section class="message-list" class:stored aria-label={`${broker} messages`}>
@@ -217,8 +205,7 @@
   .broker-status { display: inline-flex; align-items: center; gap: var(--space-1-5); color: var(--success); font-size: var(--text-label); font-weight: var(--weight-medium); }
   .broker-status.live { color: var(--accent-text); }
   .broker-status.stopped { color: var(--text-2); }
-  .live-dot { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: currentColor; animation: broker-pulse 1.2s ease-in-out infinite; }
-  @keyframes broker-pulse { 50% { opacity: 0.3; } }
+  .live-dot { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: currentColor; animation: status-pulse 1.2s ease-in-out 3; }
   .stream-columns { flex: 1; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); min-height: 0; }
   section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .message-detail { border-inline-start: 0.0625rem solid var(--border); }
@@ -242,7 +229,6 @@
   .detail-meta { color: var(--text-3); font-size: var(--text-caption); }
   .copy { flex: none; margin-inline-start: auto; }
   pre { flex: 1; margin: 0; overflow: auto; padding: var(--space-2) var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font: var(--text-code) / var(--leading-normal) var(--font-mono); -webkit-user-select: text; user-select: text; }
-  .stream-error { padding: var(--space-2) var(--space-3); color: var(--danger); font-size: var(--text-label); overflow-wrap: anywhere; }
   @container (max-width: 46rem) {
     .stream-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
     .message-detail { border-inline-start: none; border-top: 0.0625rem solid var(--border); }

@@ -610,7 +610,7 @@ test('surfaces script errors, console levels and pm.sendRequest calls', async ({
   await page.getByLabel('Request URL').fill('https://api.kurlo.test/me');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
 
-  const banner = page.locator('.script-error-banner');
+  const banner = page.locator('.response-warning[data-kind="danger"]');
   await expect(banner).toContainText('Pre-request script failed: TypeError');
   const scriptsTab = page.locator('.tab-script');
   await expect(scriptsTab.locator('.badge')).toHaveText('2');

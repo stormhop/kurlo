@@ -1,4 +1,6 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
+  import Notice from './Notice.svelte';
   import Select from './Select.svelte';
   import VirtualList from './VirtualList.svelte';
   import { vm } from '../stores/app.svelte';
@@ -45,7 +47,7 @@
   </div>
 </div>
 
-{#if activity.error}<div class="agent-activity-error" role="alert">{activity.error}</div>{/if}
+{#if activity.error}<Notice>{activity.error}</Notice>{/if}
 
 {#if rows.length}
   <VirtualList
@@ -76,15 +78,11 @@
     {/snippet}
   </VirtualList>
 {:else if filtered}
-  <div class="empty-state history-empty">
-    <span class="empty-state-title">Nothing matches these filters</span>
+  <EmptyState size="sidebar" title="Nothing matches these filters" className="history-empty">
     <button class="btn btn-secondary" type="button" onclick={clearFilters}>Clear filters</button>
-  </div>
+  </EmptyState>
 {:else if activity.loaded}
-  <div class="empty-state history-empty">
-    <span class="empty-state-title">No activity yet</span>
-    <small class="empty-state-text">{activity.allWorkspaces ? 'Tool calls from the Kurlo agent, Codex, Claude Code and MCP clients show up here, with the files they changed.' : 'Nothing was recorded in this workspace yet. Choose All workspaces to see the rest.'}</small>
-  </div>
+  <EmptyState size="sidebar" icon="bird" title="No activity yet" text={activity.allWorkspaces ? 'Tool calls from the Kurlo agent, Codex, Claude Code and MCP clients show up here, with the files they changed.' : 'Nothing was recorded in this workspace yet. Choose All workspaces to see the rest.'} className="history-empty" />
 {/if}
 
 <style>
@@ -108,11 +106,6 @@
     height: var(--control-md);
     padding: 0 var(--space-2);
     border-radius: var(--radius-md);
-  }
-  .agent-activity-error {
-    padding: 0 var(--space-1-5);
-    color: var(--danger);
-    font-size: var(--text-caption);
   }
   .agent-activity-group {
     padding: var(--space-3) var(--space-2) var(--space-1);

@@ -244,7 +244,7 @@ test('warns about a silent change on the branch head while an older version is p
   await expect(source.getByText('Billing API changed, version did not.')).toBeVisible();
   await expect(sidebar.locator('.apispec-sidebar-dot[data-kind="warning"]')).toHaveCount(1);
   await reviewShot(page, { path: test.info().outputPath('api-specs-silent.png') });
-  await expect(page.locator('.apiref-banner[data-kind="danger"]')).toHaveCount(0);
+  await expect(page.locator('.notice[data-kind="danger"]')).toHaveCount(0);
   await source.getByRole('button', { name: 'Mark as seen' }).click();
   await expect(source.getByText('Billing API changed, version did not.')).toBeHidden();
   await expect(source.getByText('1.5.0 available', { exact: true })).toBeVisible();
@@ -260,6 +260,50 @@ test('warns about a silent change on the branch head while an older version is p
   await expect(specList).toHaveAttribute('aria-expanded', 'false');
   await expect(sidebar).toHaveCount(0);
   await expect(specList.getByRole('img', { name: 'Some specs need attention' })).toBeVisible();
+});
+
+test('keeps the error of a broken spec still while it is read again and recovers with Try again', async ({ page }) => {
+  await installApiSpecBridge(page);
+  await page.addInitScript(() => {
+    const win = window as unknown as { go: { api: { App: Record<string, (...args: unknown[]) => Promise<unknown>> } }; __specBroken: boolean; __specReads: number };
+    win.__specBroken = true;
+    win.__specReads = 0;
+    const read = win.go.api.App.ReadAPISpec;
+    win.go.api.App.ReadAPISpec = async (...args) => {
+      win.__specReads++;
+      await new Promise(resolve => setTimeout(resolve, 60));
+      return win.__specBroken ? { content: '', title: '', version: '', ref: '', commit: '', date: '', files: [], fetchedAt: 0, error: 'yaml: line 8: mapping values are not allowed in this context' } : read(...args);
+    };
+  });
+  const dialog = await addContracts(page);
+  await dialog.getByRole('checkbox', { name: /orders\/openapi\.yaml/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Create a collection for each spec' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add 1 spec' }).click();
+  await page.getByRole('dialog', { name: 'Some specs could not be read' }).getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+  await page.locator('.apispec-sidebar').getByRole('button', { name: /^Billing API/ }).click();
+  const reference = page.getByLabel('API reference');
+  const alert = reference.getByRole('alert');
+  await expect(alert).toContainText('Could not read the spec');
+  await expect(alert).toContainText('yaml: line 8');
+  await expect(reference.getByRole('tablist', { name: 'Reference view' })).toHaveCount(0);
+  await reviewShot(page, { path: join(process.env.KURLO_E2E_ARTIFACT_DIR ?? tmpdir(), 'kurlo-spec-error.png') });
+
+  const reads = await page.evaluate(() => {
+    const win = window as unknown as { __specReads: number; __specFlashes: number };
+    win.__specFlashes = 0;
+    new MutationObserver(records => { win.__specFlashes += records.filter(record => record.removedNodes.length || record.addedNodes.length).length; }).observe(document.querySelector('.apiref')!, { childList: true, subtree: true });
+    return win.__specReads;
+  });
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __specReads: number }).__specReads)).toBeGreaterThan(reads);
+  await expect(alert.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  expect(await page.evaluate(() => (window as unknown as { __specFlashes: number }).__specFlashes)).toBe(0);
+
+  await page.evaluate(() => { (window as unknown as { __specBroken: boolean }).__specBroken = false; });
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(reference.getByRole('button', { name: /Create invoice/ }).first()).toBeVisible();
+  await expect(alert).toHaveCount(0);
 });
 
 test('keeps the dialog in place while another branch loads, and stays smooth on a large spec', async ({ page }) => {

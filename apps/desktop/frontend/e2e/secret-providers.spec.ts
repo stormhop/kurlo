@@ -722,7 +722,7 @@ const passworkChecks = (page: Page) => page.evaluate(() => window.__kurloSecrets
 const passworkForm = (page: Page) => page.locator('.secret-provider-form');
 const formStatus = (page: Page) => passworkForm(page).locator('.secret-status');
 const saveConfig = (page: Page) => passworkForm(page).locator('.secret-page-head').getByRole('button', { name: 'Save', exact: true });
-const checkFormWidth = (page: Page) => expectNoOverflow(page.locator('.secret-workspace, .secret-provider-form, .secret-provider-form :is(.settings-row, .settings-row-control, .segmented, .secret-banner)'));
+const checkFormWidth = (page: Page) => expectNoOverflow(page.locator('.secret-workspace, .secret-provider-form, .secret-provider-form :is(.settings-row, .settings-row-control, .segmented, .notice)'));
 
 async function savePassworkCredential(page: Page, label: 'Access token' | 'Master key') {
   const input = page.getByLabel(label, { exact: true });
@@ -883,7 +883,7 @@ test.describe('Passwork', () => {
       await expect(trust.getByText(address, { exact: true })).toHaveCount(2);
       await expect(trust.getByRole('alert')).toContainText('Previously saved credentials will not be used');
       await expect(trust).toContainText('token-master-key');
-      await expectNoOverflow(trust.locator('.secret-trust-body, .secret-trust-config-row, .secret-banner'));
+      await expectNoOverflow(trust.locator('.secret-trust-body, .secret-trust-config-row, .notice'));
       const confirm = trust.getByRole('button', { name: 'Trust on this device' });
       await expectUnobstructed(confirm);
       await shot(page, `passwork-${browserName}-trust-${theme}-125`);
@@ -1168,7 +1168,7 @@ test.describe('secret provider UI stability', () => {
     await page.locator('.secret-provider-open').filter({ hasText: 'Vault prod' }).click();
 
     const form = page.locator('.secret-provider-form');
-    const banner = form.locator('.secret-banner');
+    const banner = form.locator('.notice');
     const block = form.locator('.settings-block').first();
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Connected.');

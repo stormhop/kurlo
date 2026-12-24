@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import ShowMore from './ShowMore.svelte';
   import CookieDomainList from './CookieDomainList.svelte';
   import PageHeader from './PageHeader.svelte';
@@ -377,7 +378,7 @@
 
       <div class="cookie-sync-panel">
         {#if vm.cookieSyncError}
-          <div class="cookie-error" role="alert">{vm.cookieSyncError}</div>
+          <Notice>{vm.cookieSyncError}</Notice>
         {/if}
 
         {#if syncPending}
@@ -460,7 +461,7 @@
             <h3 class="settings-group-label">Browser extension</h3>
             <div class="settings-group">
               {#if extensionSetup?.error}
-                <div class="settings-row"><div class="cookie-error" role="alert">{extensionSetup.error}</div></div>
+                <div class="settings-row"><Notice>{extensionSetup.error}</Notice></div>
               {/if}
               <div class="settings-row">
                 <div class="settings-row-text">
@@ -575,7 +576,7 @@
       <PageHeader title="Cookies" subtitle="Kurlo keeps cookies per workspace and sends them with matching requests." />
       <EmptyState icon="bird" title="No cookies yet" text="They appear here after a response sets one. You can also add one by hand or pull them in from your browser." className="cookie-empty-state">
         {#if visibleError}
-          <div class="cookie-error" role="alert">{visibleError}</div>
+          <Notice>{visibleError}</Notice>
         {/if}
         <div class="cookie-empty-actions">
           {#if openRequestDomain}
@@ -607,7 +608,7 @@
       </PageHeader>
 
       {#if visibleError && !editorOpen}
-        <div class="cookie-error cookie-main-error" role="alert">{visibleError}</div>
+        <Notice className="cookie-main-error">{visibleError}</Notice>
       {/if}
 
       {#if currentGroup.cookies.length}
@@ -715,7 +716,7 @@
           {/if}
 
           {#if visibleError}
-            <div class="cookie-error" role="alert">{visibleError}</div>
+            <Notice>{visibleError}</Notice>
           {/if}
 
           <div class="cookie-editor-actions">

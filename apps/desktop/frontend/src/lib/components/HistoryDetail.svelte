@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import PageHeader from './PageHeader.svelte';
   import type { HttpResponse } from '../backend';
@@ -153,7 +154,7 @@
         {#if loading}
           <BirdLoader label="Loading the stored response" />
         {:else if error}
-          <p class="history-detail-note history-detail-error">{error}</p>
+          <Notice>{error}</Notice>
         {:else if response}
           <h3>Headers <span>{responseHeaders.length}</span></h3>
           {#if responseHeaders.length}

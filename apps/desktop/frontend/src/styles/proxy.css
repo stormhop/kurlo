@@ -884,11 +884,6 @@
   color: var(--accent-text);
 }
 
-.capture-detail-pending {
-  flex: 1 0 auto;
-  min-height: 6rem;
-}
-
 .capture-status-pending {
   min-width: 4.5rem;
   min-height: 1rem;

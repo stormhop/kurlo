@@ -617,17 +617,6 @@
   flex: 1 1 auto;
 }
 
-.cookie-error {
-  padding: var(--space-2) var(--space-2-5);
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-lg);
-  background: var(--danger-bg-subtle);
-  color: var(--text);
-  font-size: var(--text-label);
-  line-height: var(--leading-normal);
-  text-align: left;
-}
-
 .cookie-table {
   --cookie-cols: minmax(0, 1.1fr) minmax(0, 1.6fr) minmax(0, 0.6fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
   display: flex;

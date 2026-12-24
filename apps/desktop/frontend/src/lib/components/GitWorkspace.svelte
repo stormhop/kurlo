@@ -1,4 +1,7 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
+  import ErrorState from './ErrorState.svelte';
+  import Notice from './Notice.svelte';
   import { untrack } from 'svelte';
   import VirtualList from './VirtualList.svelte';
   import BirdLoader from './BirdLoader.svelte';
@@ -1078,21 +1081,21 @@
         {/if}
       </div>
     {:else if workspaceBlocked}
-      <div class="git-banner warning">Workspace files are invalid. Editing is paused until this workspace loads again; pull a commit that fixes them.</div>
+      <Notice kind="warning" className="git-notice">Workspace files are invalid. Editing is paused until this workspace loads again; pull a commit that fixes them.</Notice>
     {/if}
     {#if pullRequestError}
-      <div class="git-banner error git-banner-row" role="alert">
-        <span>{pullRequestError}</span>
-        <button class="btn btn-ghost btn-sm git-action-btn" type="button" onclick={() => (pullRequestError = '')}>Dismiss</button>
-      </div>
+      <Notice className="git-notice">
+        {pullRequestError}
+        {#snippet actions()}<button class="btn btn-ghost btn-sm git-action-btn" type="button" onclick={() => (pullRequestError = '')}>Dismiss</button>{/snippet}
+      </Notice>
     {/if}
     {#if error || status.error}
-      <div class="git-banner error git-banner-row">
-        <span>{error || status.error}</span>
-        {#if output}
+      <Notice className="git-notice">
+        {error || status.error}
+        {#snippet actions()}{#if output}
           <button class="btn btn-ghost btn-sm git-action-btn" type="button" onclick={() => (expandedPanel = 'output')}>Show output</button>
-        {/if}
-      </div>
+        {/if}{/snippet}
+      </Notice>
     {/if}
 
     {#if status.operation || conflictedFiles.length}
@@ -1223,7 +1226,7 @@
         </div>
         {#if sideTab === 'history'}
           {#if commits.error}
-            <div class="git-empty error">{commits.error}</div>
+            <ErrorState title="Could not load the history" message={commits.error} />
           {:else if commitRows.length}
             <VirtualList
               rows={commitListRows}
@@ -1252,13 +1255,13 @@
                 {#if commits.hasMore && olderCommitsFailedFor === commits}
                   <div class="git-list-more error" role="alert">
                     <span>Older commits could not be loaded.</span>
-                    <button class="btn btn-ghost btn-sm" type="button" onclick={loadOlderCommits}>Retry</button>
+                    <button class="btn btn-ghost btn-sm" type="button" onclick={loadOlderCommits}>Try again</button>
                   </div>
                 {/if}
               {/snippet}
             </VirtualList>
           {:else}
-            <div class="empty-state git-empty">No commits yet</div>
+            <EmptyState title="No commits yet" className="git-empty" />
           {/if}
         {:else}
           {#if selectedFileCount}
@@ -1321,7 +1324,7 @@
             </div>
           {/if}
           {#if !changeCount}
-            <div class="empty-state git-empty"><span class="empty-state-title">No changed files</span></div>
+            <EmptyState title="No changed files" className="git-empty" />
             {#if otherChangeCount}<p class="git-other-changes">{otherChangeCount} other {otherChangeCount === 1 ? 'change' : 'changes'} in this repository {otherChangeCount === 1 ? "isn't a Kurlo file" : "aren't Kurlo files"}. Commit {otherChangeCount === 1 ? 'it' : 'them'} with your usual Git tool.</p>{/if}
           {:else}
             <VirtualList rows={fileRows} rowHeight={FILE_ROW_HEIGHT} className="git-file-list virtual" role="list" growLimit={600}>
@@ -1412,7 +1415,7 @@
             </div>
           </div>
           {#if conflict.binary}
-            <div class="empty-state git-empty">Binary conflict. Use ours/theirs or resolve in an external editor.</div>
+            <EmptyState title="Binary conflict" text="Use ours or theirs, or resolve it in an external editor." className="git-empty" />
           {:else}
             <div class="git-conflict-review">
               <div class="git-conflict-side">
@@ -1436,15 +1439,15 @@
         {#if diffLoading}
           <BirdLoader label="Loading diff" />
         {:else if diff.error}
-          <div class="git-empty error">{diff.error}</div>
+          <ErrorState title="Could not load the diff" message={diff.error} />
         {:else if diff.binary}
-          <div class="empty-state git-empty">Binary file</div>
+          <EmptyState title="Binary file" className="git-empty" />
         {:else if diff.diff && hasSplitDiff}
           <GitDiffView sections={[{ label: 'Staged', rows: stagedDiffRows }, { label: 'Unstaged', rows: unstagedDiffRows }]} ariaLabel="Git diff" />
         {:else if diff.diff}
           <GitDiffView sections={[{ label: '', rows: visibleDiffRows }]} ariaLabel="Git diff" />
         {:else}
-          <div class="empty-state git-empty">{selectedPath ? 'No text diff' : sideTab === 'history' ? 'Select a commit' : 'Select a file'}</div>
+          <EmptyState title={selectedPath ? 'No text diff' : sideTab === 'history' ? 'Select a commit' : 'Select a file'} className="git-empty" />
         {/if}
       </div>
 
@@ -1480,21 +1483,21 @@
             {#if diffLoading}
               <BirdLoader label="Loading diff" />
             {:else if diff.error}
-              <div class="git-empty error">{diff.error}</div>
+              <ErrorState title="Could not load the diff" message={diff.error} />
             {:else if diff.binary}
-              <div class="empty-state git-empty">Binary file</div>
+              <EmptyState title="Binary file" className="git-empty" />
             {:else if diff.diff && hasSplitDiff}
               <GitDiffView sections={[{ label: 'Staged', rows: stagedDiffRows }, { label: 'Unstaged', rows: unstagedDiffRows }]} expanded ariaLabel="Expanded Git diff" />
             {:else if diff.diff}
               <GitDiffView sections={[{ label: '', rows: visibleDiffRows }]} expanded ariaLabel="Expanded Git diff" />
             {:else}
-              <div class="empty-state git-empty">{selectedPath ? 'No text diff' : sideTab === 'history' ? 'Select a commit' : 'Select a file'}</div>
+              <EmptyState title={selectedPath ? 'No text diff' : sideTab === 'history' ? 'Select a commit' : 'Select a file'} className="git-empty" />
             {/if}
           </div>
         {:else if expandedPanel === 'conflict'}
           <div class="git-review-body conflict">
             {#if conflict.binary}
-              <div class="empty-state git-empty">Binary conflict. Use ours/theirs or resolve in an external editor.</div>
+              <EmptyState title="Binary conflict" text="Use ours or theirs, or resolve it in an external editor." className="git-empty" />
             {:else}
               <div class="git-conflict-workbench">
                 <aside class="git-conflict-file-rail" aria-label="Conflicted files">

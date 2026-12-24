@@ -5,10 +5,10 @@
 </script>
 
 <script lang="ts">
+  import BirdLoader from './BirdLoader.svelte';
   import AiProviderIcon from './AiProviderIcon.svelte';
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
-  import BirdSpinner from './BirdSpinner.svelte';
   import { tick } from 'svelte';
   import { editorVm } from '../stores/editorVm';
   import type { RequestFileDraft } from '../requestFileDraft.svelte';
@@ -175,7 +175,7 @@
       <p class="ai-model-hint">The model's name at {preset.id === 'custom' ? 'your server' : preset.label}. Pick one from the list or type it.</p>
 
       {#if canLoadModels && vm.aiModelsLoading}
-        <div class="grpc-method-empty"><BirdSpinner size="1.5rem" label="Loading the provider's models" /></div>
+        <BirdLoader label="Loading the provider's models" />
       {:else if canLoadModels && vm.aiModelsError}
         <div class="ai-model-problem" role="alert">
           <svg class="ai-model-problem-icon" width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import { overflowFade } from '../overflowFade';
   import { DEFAULT_AUTOSAVE_DELAY_MS } from '../autosaveDelay';
   import { NAME_MAX_LENGTH } from '../constants';
@@ -429,9 +430,6 @@
       />
     {/if}
   {:else}
-    <div class="empty-state">
-      <p class="empty-state-title">This load test is gone</p>
-      <p class="empty-state-text">It was deleted or its collection was removed. Pick another load test in the sidebar.</p>
-    </div>
+    <EmptyState title="This load test is gone" text="It was deleted or its collection was removed. Pick another load test in the sidebar." />
   {/if}
 </section>

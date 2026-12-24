@@ -1,4 +1,7 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
+  import ErrorState from './ErrorState.svelte';
+  import Notice from './Notice.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import PageHeader from './PageHeader.svelte';
   import { onMount, tick } from 'svelte';
@@ -104,7 +107,7 @@
         <button class="btn btn-ghost btn-icon" type="button" aria-label="Back to overview" onclick={() => activity.deselect()}><AddCloseIcon /></button>
       {/snippet}
     </PageHeader>
-    <div class="history-detail-body"><div class="agent-activity-alert" role="alert">{activity.detailError}</div></div>
+    <ErrorState title="Could not open this call" message={activity.detailError} />
   {:else if entry && status}
     <PageHeader titleLabel={entry.tool} subtitle={[place, entry.client, agentActivityFullTime(entry.time)].filter(Boolean).join(' · ')} className="history-detail-head agent-activity-head">
       {#snippet title()}
@@ -123,8 +126,8 @@
     </PageHeader>
 
     <div class="history-detail-body agent-activity-body">
-      {#if activity.actionError}<div class="agent-activity-alert" role="alert">{activity.actionError}</div>{/if}
-      {#if entry.error}<div class="agent-activity-error" class:agent-activity-error-muted={status.tone === 'muted'}>{entry.error}</div>{/if}
+      {#if activity.actionError}<Notice>{activity.actionError}</Notice>{/if}
+      {#if entry.error}<Notice kind={status.tone === 'muted' ? 'neutral' : 'danger'} role="status">{entry.error}</Notice>{/if}
       {#if chatMode && !entry.here}
         <p class="history-detail-note">The chat is in {entry.workspaceName ? `the workspace ${entry.workspaceName}` : 'another workspace or folder'}. Switch to it in the top bar to open the chat.</p>
       {/if}
@@ -197,7 +200,7 @@
     </PageHeader>
 
     <div class="history-detail-body agent-activity-body">
-      {#if activity.actionError}<div class="agent-activity-alert" role="alert">{activity.actionError}</div>{/if}
+      {#if activity.actionError}<Notice>{activity.actionError}</Notice>{/if}
       {#if !activity.enabled}
         <div class="agent-activity-paused">
           <span>Recording is off. New tool calls are not logged and cannot be restored from here.</span>
@@ -249,14 +252,12 @@
           </section>
         </div>
       {:else if activity.loaded}
-        <div class="empty-state agent-activity-empty">
-          <svg width="1.75rem" height="1.75rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
-          <span class="empty-state-title">No agent activity yet</span>
-          <p class="empty-state-text">Tool calls from the Kurlo agent, Codex, Claude Code and MCP clients show up here with the files they changed. Any change can be put back to the version before the call.</p>
+        <EmptyState title="No agent activity yet" text="Tool calls from the Kurlo agent, Codex, Claude Code and MCP clients show up here with the files they changed. Any change can be put back to the version before the call." className="agent-activity-empty">
+          {#snippet icon()}<svg width="1.75rem" height="1.75rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>{/snippet}
           {#if !activity.allWorkspaces}
             <button class="btn btn-secondary" type="button" onclick={() => activity.setAllWorkspaces(true)}>Show all workspaces</button>
           {/if}
-        </div>
+        </EmptyState>
       {/if}
     </div>
   {/if}
@@ -286,28 +287,6 @@
   }
   .agent-activity-body > .agent-activity-columns {
     margin-top: 0;
-  }
-  .agent-activity-alert {
-    color: var(--danger);
-    font-size: var(--text-body);
-    overflow-wrap: anywhere;
-  }
-  .agent-activity-error {
-    padding: var(--space-2-5) var(--space-3);
-    border: 1px solid var(--danger-border);
-    border-radius: var(--radius-lg);
-    background: var(--danger-bg-subtle);
-    color: var(--text);
-    font-size: var(--text-body);
-    line-height: var(--leading-normal);
-    overflow-wrap: anywhere;
-    -webkit-user-select: text;
-    user-select: text;
-  }
-  .agent-activity-error-muted {
-    border-color: var(--border-subtle);
-    background: var(--surface);
-    color: var(--text-2);
   }
   .agent-activity-facts {
     display: flex;
@@ -423,11 +402,11 @@
   .agent-activity-dot-ok {
     background: var(--text-3);
   }
-  .agent-activity-empty {
+  :global(.agent-activity-empty) {
     flex: 1 1 auto;
     padding-bottom: var(--space-12);
   }
-  .agent-activity-empty .empty-state-text {
+  :global(.agent-activity-empty .empty-state-text) {
     max-width: 26rem;
   }
 </style>

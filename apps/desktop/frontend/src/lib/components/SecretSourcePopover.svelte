@@ -1,6 +1,6 @@
 <script lang="ts">
+  import BirdSpinner from './BirdSpinner.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
-  import BirdLoader from './BirdLoader.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import Select from './Select.svelte';
   import SecretBrowser from './SecretBrowser.svelte';
@@ -200,7 +200,7 @@
     </div>
     <div class="secret-popover-foot">
       <span class="spacer"></span>
-      <button class="btn btn-secondary btn-sm" type="button" onclick={loadKeys} disabled={!canLoad || loading} aria-busy={loading}>{#if loading}<BirdLoader label="Loading keys" size="1rem" />{:else}<MenuIcon name="refresh" />{/if}Load keys</button>
+      <button class="btn btn-secondary btn-sm" type="button" onclick={loadKeys} disabled={!canLoad || loading} aria-busy={loading}>{#if loading}<BirdSpinner size="1rem" />{:else}<MenuIcon name="refresh" />{/if}Load keys</button>
       <button class="btn btn-secondary btn-sm" type="button" onclick={onClose}>Cancel</button>
       <button class="btn btn-primary btn-sm" type="button" onclick={() => onImport(source)} disabled={!provider || !path.trim() || duplicate || (result !== null && !result.ok)}><MenuIcon name="import" />Import</button>
     </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import PageHeader from './PageHeader.svelte';
   import VirtualList from './VirtualList.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -450,11 +451,11 @@
       </div>
       <div class="runner-request-list">
         {#if !collections.length}
-          <div class="empty-state runner-empty"><span class="empty-state-title">No collections in this workspace</span></div>
+          <EmptyState title="No collections in this workspace" className="runner-empty" />
         {:else if !filteredRequests.length && !includeTags.trim() && !excludeTags.trim()}
-          <div class="empty-state runner-empty"><span class="empty-state-title">No requests in this collection</span></div>
+          <EmptyState title="No requests in this collection" className="runner-empty" />
         {:else if !filteredRequests.length}
-          <div class="empty-state runner-empty"><span class="empty-state-title">No requests match the current filters</span></div>
+          <EmptyState title="No requests match the current filters" className="runner-empty" />
         {:else}
           <VirtualList rows={requestRows} rowHeight={52} scroller={pageBody}>
             {#snippet row(item)}

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import BirdLoader from './BirdLoader.svelte';
+  import ErrorState from './ErrorState.svelte';
+  import Notice from './Notice.svelte';
   import { vm } from '../stores/app.svelte';
   import type { ApiSpecView } from '../stores/features/apiSpecs';
   import { readOpenApiBaseSpec, type ApiSpecVersion } from '../backend';
@@ -64,6 +67,7 @@
       versionFilter = '';
       model = null;
       rawSpec = null;
+      loadError = '';
     });
   });
 
@@ -117,7 +121,6 @@
   async function load() {
     const seq = ++loadSeq;
     loading = true;
-    loadError = '';
     try {
       let parsed: unknown;
       if (view.specId) {
@@ -139,8 +142,9 @@
       } else {
         throw new Error('Pick a spec in the sidebar.');
       }
+      loadError = '';
+      if (!model || parsed !== rawSpec) model = buildApiReference(parsed);
       rawSpec = parsed;
-      model = buildApiReference(parsed);
       if (!view.operation && view.tab === 'operations') {
         const first = model.operations[0] ?? model.webhooks[0];
         if (first) vm.setApiReferenceView({ operation: first.key });
@@ -334,41 +338,49 @@
       <span class="apiref-source">{collection.name} · last synced spec</span>
     {/if}
     <div class="apiref-head-actions">
-      <div class="segmented" role="tablist" aria-label="Reference view">
+      {#if !loadError}<div class="segmented" role="tablist" aria-label="Reference view">
         <button class="segmented-item" type="button" role="tab" aria-selected={view.tab === 'operations'} onclick={() => vm.setApiReferenceView({ tab: 'operations' })}>Operations</button>
         <button class="segmented-item" type="button" role="tab" aria-selected={view.tab === 'schemas'} onclick={() => vm.setApiReferenceView({ tab: 'schemas' })}>Schemas</button>
-      </div>
+      </div>{/if}
     </div>
   </header>
 
   {#if spec && viewingOther}
-    <div class="apiref-banner" data-kind="info" role="status">
-      <span>You are reading {shown(view.version)}. The workspace is pinned to {shown(pinned) || 'the newest version'}.</span>
+    <Notice kind="info">
+      You are reading {shown(view.version)}. The workspace is pinned to {shown(pinned) || 'the newest version'}.
+      {#snippet actions()}
       <button class="btn btn-secondary btn-sm" type="button" onclick={() => vm.setApiReferenceView({ version: '' })}>Back to {shown(pinned) || 'pinned'}</button>
       <button class="btn btn-primary btn-sm" type="button" onclick={() => spec && vm.pinApiSpecVersion(spec.id, view.version)} disabled={vm.workspaceBlocked}>Pin {shown(view.version)}</button>
-    </div>
+      {/snippet}
+    </Notice>
   {/if}
   {#if spec && !viewingOther && status?.newer}
-    <div class="apiref-banner" data-kind="warning" role="status">
-      <span>{shown(status.newer)} is available on {source?.branch || 'the default branch'}. {linkedCollections.length ? 'The collection stays on ' + shown(pinned || readVersion) + ' until you review.' : ''}</span>
+    <Notice kind="warning">
+      {shown(status.newer)} is available on {source?.branch || 'the default branch'}. {linkedCollections.length ? 'The collection stays on ' + shown(pinned || readVersion) + ' until you review.' : ''}
+      {#snippet actions()}
       <button class="btn btn-secondary btn-sm" type="button" onclick={() => status && vm.setApiReferenceView({ version: status.newer })}>Read {shown(status.newer)}</button>
       <button class="btn btn-primary btn-sm" type="button" onclick={() => spec && status && vm.reviewApiSpecVersion(spec.id, status.newer)} disabled={vm.workspaceBlocked}>Review {shown(status.newer)}</button>
-    </div>
+      {/snippet}
+    </Notice>
   {/if}
   {#if spec && status?.silent}
-    <div class="apiref-banner" data-kind="warning" role="status">
-      <span>The contract of {status.silent} changed, but <code>info.version</code> was not raised.</span>
+    <Notice kind="warning">
+      The contract of {status.silent} changed, but <code>info.version</code> was not raised.
+      {#snippet actions()}
       <button class="btn btn-primary btn-sm" type="button" onclick={() => spec && vm.acknowledgeApiSpecChange(spec.id)} disabled={vm.workspaceBlocked}>{linkedCollections.length ? 'Review changes' : 'Mark as seen'}</button>
-    </div>
+      {/snippet}
+    </Notice>
   {/if}
   {#if warnings.length}
-    <div class="apiref-banner" data-kind="info" role="status"><span>{warnings.join(' ')}</span></div>
+    <Notice kind="info">
+      {warnings.join(' ')}
+    </Notice>
   {/if}
 
-  {#if loading && !model}
-    <div class="apiref-loading"><BirdSpinner label="Reading the spec" /></div>
+  {#if loading && !model && !loadError}
+    <BirdLoader label="Reading the spec" />
   {:else if loadError}
-    <EmptyState icon="warning" title="Could not read the spec" text={loadError} />
+    <ErrorState title="Could not read the spec" message={loadError} onRetry={load} retrying={loading} />
   {:else if model}
     <div class="apiref-body" class:apiref-resizing={navResizing || asideResizing} style:--apiref-nav-width={`${navWidth}rem`} style:--apiref-aside-width={`${asideWidth}rem`}>
       {#if view.tab === 'operations'}

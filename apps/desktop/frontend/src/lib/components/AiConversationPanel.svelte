@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorState from './ErrorState.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import Chevron from './Chevron.svelte';
   import CheckIcon from './CheckIcon.svelte';
@@ -264,18 +265,7 @@
 <div class="response-area ai-panel">
   {#if !turns.length}
     {#if vm.requestError}
-      <div class="response-placeholder error" role="textbox" aria-readonly="true" tabindex="0">
-        <div class="request-error-shell">
-          <div class="request-error-title">Could not send the prompt</div>
-          <div class="request-error-card">
-            <svg width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-              <path d="M10 7v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-            <span>{vm.requestError}</span>
-          </div>
-        </div>
-      </div>
+      <ErrorState role="textbox" title="Could not send the prompt" message={vm.requestError} />
     {:else}
       <ResponseIdleState kind="ai" />
     {/if}
@@ -525,7 +515,7 @@
     height: 0.375rem;
     border-radius: var(--radius-full);
     background: var(--accent);
-    animation: ai-pulse 1.2s ease-in-out 3;
+    animation: status-pulse 1.2s ease-in-out 3;
   }
   .ai-metrics {
     display: inline-flex;
@@ -937,9 +927,6 @@
   }
   @keyframes ai-blink {
     50% { opacity: 0; }
-  }
-  @keyframes ai-pulse {
-    50% { opacity: 0.35; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ai-caret,

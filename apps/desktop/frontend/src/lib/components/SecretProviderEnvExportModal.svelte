@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import MenuIcon from './MenuIcon.svelte';
   import { trapFocus } from '../a11y';
@@ -87,16 +88,13 @@
           {/each}
         </div>
         {#if saved.length}
-          <div class="secret-banner secret-banner-warn">
-            <MenuIcon name="warning" />
-            <span>The file holds {saved.length === 1 ? 'this credential' : 'these credentials'} in plain text. Keep it out of Git and delete it once the CI secrets are set.</span>
-          </div>
+          <Notice kind="warning"><span>The file holds {saved.length === 1 ? 'this credential' : 'these credentials'} in plain text. Keep it out of Git and delete it once the CI secrets are set.</span></Notice>
         {/if}
         {#if missing.length}
           <p class="secret-env-note">Fill in {missing.map(variable => variable.name).join(', ')} yourself: {missing.length === 1 ? 'it is' : 'they are'} not saved in Kurlo on this device.</p>
         {/if}
       {/if}
-      {#if error}<div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{error}</span></div>{/if}
+      {#if error}<Notice>{error}</Notice>{/if}
     </div>
     <div class="modal-foot dialog-actions">
       {#if passwork}

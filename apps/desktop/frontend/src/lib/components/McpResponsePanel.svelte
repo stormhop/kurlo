@@ -1,6 +1,8 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
+  import BirdLoader from './BirdLoader.svelte';
+  import ErrorState from './ErrorState.svelte';
   import { untrack } from 'svelte';
-  import KurloBird from './KurloBird.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import { tabListKeyboard } from '../a11y';
   import { editorVm } from '../stores/editorVm';
@@ -76,23 +78,10 @@
 
 <div class="response-area ws-panel mcp-response-area">
   {#if vm.loading && !response}
-    <div class="response-placeholder response-loading-state" role="status" aria-label="Sending the call">
-      <span class="response-waiting-bird"><KurloBird mode="flying" envelope size="3.25rem" /></span>
-    </div>
+    <BirdLoader label="Sending the call" envelope className="response-loading-state" />
 
   {:else if vm.requestError && !response}
-    <div class="response-placeholder error" role="textbox" aria-readonly="true" tabindex="0">
-      <div class="request-error-shell">
-        <div class="request-error-title">Could not send the call</div>
-        <div class="request-error-card">
-          <svg width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none">
-            <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-            <path d="M10 7v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          <span>{vm.requestError}</span>
-        </div>
-      </div>
-    </div>
+    <ErrorState role="textbox" title="Could not send the call" message={vm.requestError} />
 
   {:else if response}
     <div class="response-status-bar">
@@ -244,9 +233,7 @@
         {/if}
 
         {#if !hasResult && !response.rpcErrorMessage && !response.error}
-          <div class="response-placeholder response-empty-state" role="status">
-            <span class="response-placeholder-text">The server answered with an empty result</span>
-          </div>
+          <EmptyState title="The server answered with an empty result" className="response-placeholder response-empty-state" />
         {/if}
       </div>
 
@@ -255,9 +242,7 @@
         {#if http?.body}
           <pre class="mcp-code mcp-code-raw">{http.body}</pre>
         {:else}
-          <div class="response-placeholder response-empty-state" role="status">
-            <span class="response-placeholder-text">The server sent no body</span>
-          </div>
+          <EmptyState title="The server sent no body" className="response-placeholder response-empty-state" />
         {/if}
       </div>
 

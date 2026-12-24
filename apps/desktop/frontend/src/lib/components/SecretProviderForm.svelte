@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import { tick } from 'svelte';
   import Switch from './Switch.svelte';
   import Chevron from './Chevron.svelte';
@@ -449,32 +450,28 @@
   </div>
 
   {#if error}
-    <div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{error}</span></div>
+    <Notice>{error}</Notice>
   {/if}
   {#if provider && !provider.valid}
-    <div class="secret-banner secret-banner-error" role="alert"><MenuIcon name="warning" /><span>{provider.problem}</span></div>
+    <Notice>{provider.problem}</Notice>
   {:else if destinationChanged && provider?.savedCredentials.length}
-    <div class="secret-banner secret-banner-warn" role="alert">
-      <MenuIcon name="warning" />
-      <span>Saving a different Passwork address or authentication method will clear the credentials saved on this device. Enter them again after saving.</span>
-    </div>
+    <Notice kind="warning" role="alert">Saving a different Passwork address or authentication method will clear the credentials saved on this device. Enter them again after saving.</Notice>
   {:else if displayedStatus && !destinationChanged}
-    <div class="secret-banner" class:secret-banner-ok={displayedStatus.ok} class:secret-banner-error={!displayedStatus.ok} class:secret-banner-checking={status === 'checking'} aria-busy={status === 'checking'} role="status">
-      <MenuIcon name={displayedStatus.ok ? 'shield' : 'warning'} />
-      <span>
+    <Notice kind={displayedStatus.ok ? 'success' : 'danger'} role="status" busy={status === 'checking'}>
         {#if displayedStatus.ok}
           <strong>Connected.</strong>
           {type === 'passwork' ? `Account verified in ${displayedStatus.durationMs} ms. Test a link to check access to an item.` : connectedDetail(displayedStatus)}
         {:else}
           <strong>{displayedStatus.kind === 'not_authenticated' ? (type === 'keepassxc' ? 'Not connected.' : 'Sign in required.') : displayedStatus.kind === 'tool_missing' ? 'CLI not installed.' : 'Not connected.'}</strong> {sentence(displayedStatus.message ?? '')}
         {/if}
-      </span>
+      {#snippet actions()}
       {#if certificateError}
         <button class="btn btn-secondary btn-sm" type="button" onclick={showCertificateHelp} disabled={dirty || status === 'checking'}>How to fix</button>
       {:else if displayedStatus.kind === 'tool_missing' && SECRET_TOOL_INSTALL_URLS[type]}
         <button class="btn btn-ghost btn-sm" type="button" onclick={() => openExternalURL(SECRET_TOOL_INSTALL_URLS[type])} disabled={status === 'checking'}>How to install</button>
       {/if}
-    </div>
+      {/snippet}
+    </Notice>
   {/if}
 
   <section class="settings-block">

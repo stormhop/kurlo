@@ -91,7 +91,7 @@
   }
   :global(.disclosure-chevron) {
     flex: 0 0 auto;
-    transition: transform 0.12s ease;
+    transition: transform var(--dur-fast) ease;
   }
   .open :global(.disclosure-chevron) {
     transform: rotate(90deg);

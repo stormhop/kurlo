@@ -32,6 +32,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Request picker.** HTTP methods sit in one row, with the other protocols grouped below.
 - **Error statuses in `kurlo run`.** A 4xx or 5xx status now fails a request without tests in `kurlo run` and the MCP server, as in the Collection Runner. A CI job that used to pass may start to fail: add a test for the status you expect.
 - **Shorter response toolbar.** **Save as example**, **Save to file**, **Fold all** and **Wrap lines** moved to the **•••** menu.
+- **One look for loading, errors and empty screens.** Failed screens, warnings and loaders look and move the same way everywhere.
 
 ### Fixed
 
@@ -48,7 +49,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Expected errors in the Collection Runner.** A request with a 4xx or 5xx status passes when it has tests and all of them pass.
 - **Kafka and MQTT under load.** Fast topics and very large messages no longer slow the window down, and large Kafka results no longer disappear.
 - **Crashes** leave their reason in `kurlo.log`, and an unexpected failure while reading NATS or RabbitMQ messages no longer closes the app.
-- **Specs.** The path of a spec appears after a pause instead of covering the list while you scroll, and the branch and version lists fit their options and stay above the page.
+- **Specs.** The path of a spec appears after a pause instead of covering the list while you scroll, and the branch and version lists fit their options and stay above the page. A spec that cannot be read no longer blinks when you switch tabs, and has **Try again**.
 - **Arrow keys** move through Kafka records and dropdown lists instead of switching to another request.
 
 ## [3.3.4] - 2026-12-20

@@ -29,6 +29,7 @@
 </script>
 
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import { onMount, untrack } from 'svelte';
   import { vm } from '../stores/app.svelte';
   import type { ProxyCertificateInfo, ProxyPaused, ProxyConfig, ProxyEntry, ProxyExchange, ProxyPlatformSupport, ProxyRule, ProxyStatus } from '../wire';
@@ -743,7 +744,7 @@
         onChooseFile={chooseFile}
         onCopyPAC={copyPAC} />
     {/if}
-    {#if error && !saving}<p class="mock-error" role="alert">{error}</p>{/if}
+    {#if error && !saving}<Notice>{error}</Notice>{/if}
     {#if paused.length}
       <div class="mock-hint capture-paused" role="region" aria-label="Paused responses">
         <strong>{paused.length} {paused.length === 1 ? 'response is' : 'responses are'} waiting</strong>
@@ -889,7 +890,7 @@
       <Select bind:value={saving.collection} options={[...collections.map(item => ({ value: item.id, label: item.name })), { value: '', label: 'New Captured collection' }]} ariaLabel="Collection" className="capture-dialog-select" />
     </div>
     <label class="capture-dialog-field"><span>Folder</span><input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} class="field field-md" bind:value={saving.folder}></label>
-    {#if error}<p class="mock-error" role="alert">{error}</p>{/if}
+    {#if error}<Notice>{error}</Notice>{/if}
   </ProxyDialog>
 {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import Select from './Select.svelte';
@@ -128,9 +129,9 @@
   </div>
 
   {#if vm.mcpCatalogError}
-    <p class="mcp-notice mcp-notice-bad" role="alert">{vm.mcpCatalogError}</p>
+    <Notice>{vm.mcpCatalogError}</Notice>
   {:else if needsName && rejection}
-    <p class="mcp-notice mcp-notice-bad" role="alert">Kurlo will not call this tool: {rejection}</p>
+    <Notice>Kurlo will not call this tool: {rejection}</Notice>
   {:else if catalog}
     <p class="mcp-server">
       <span class="mcp-server-name">{catalog.serverName || 'This server'}</span>
@@ -267,9 +268,6 @@
     overflow: hidden;
   }
 
-  .mcp-notice-bad {
-    color: var(--s4xx);
-  }
 
   .mcp-arguments {
     display: flex;

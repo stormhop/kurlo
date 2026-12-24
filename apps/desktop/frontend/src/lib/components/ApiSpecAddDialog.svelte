@@ -1,4 +1,6 @@
 <script lang="ts">
+  import BirdLoader from './BirdLoader.svelte';
+  import Notice from './Notice.svelte';
   import { vm } from '../stores/app.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
@@ -427,9 +429,9 @@
           </span>
         </label>
         {#if loading}
-          <div class="apispec-add-status"><BirdSpinner label="Fetching the repository" /></div>
+          <BirdLoader label="Fetching the repository" />
         {:else if info?.error}
-          <div class="apispec-add-status apispec-add-error" role="alert">{info.error}</div>
+          <Notice>{info.error}</Notice>
         {:else if info && repoChanged}
           <div class="apispec-add-status" role="status">The repository address changed. Click <strong>Find specs</strong> to list the specs in it.</div>
         {:else if info}
@@ -501,9 +503,9 @@
             <p class="apispec-add-hint apispec-add-path" data-state="missing">A variable in this path is not set in the active environment.</p>
           {:else if folderMode}
             {#if folderLoading}
-              <div class="apispec-add-status"><BirdSpinner label="Reading the folder" /></div>
+              <BirdLoader label="Reading the folder" />
             {:else if folder?.error}
-              <div class="apispec-add-status apispec-add-error" role="alert">{folder.error}</div>
+              <Notice>{folder.error}</Notice>
             {:else if folder}
               {@render candidateList(`Specs found in ${folder.path}`, 'No OpenAPI, .proto or AsyncAPI files in this folder.', 'The folder is large: Kurlo looked at the first 400 YAML and JSON files and 5,000 .proto files only. Specs in the other files are not listed.')}
             {/if}

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
+  import Notice from './Notice.svelte';
+  import BirdLoader from './BirdLoader.svelte';
+  import ErrorState from './ErrorState.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import ScriptResults from './ScriptResults.svelte';
   import LinkedSecretFailurePanel from './LinkedSecretFailurePanel.svelte';
@@ -10,7 +14,6 @@
   import type { HttpResponse } from '../backend';
   import ResponseBodyViewer from './ResponseBodyViewer.svelte';
   import ResponseHexView from './ResponseHexView.svelte';
-  import KurloBird from './KurloBird.svelte';
   import ResponseTimeTooltip from './ResponseTimeTooltip.svelte';
   import ResponseTimelinePanel from './ResponseTimelinePanel.svelte';
   import ResponseDiffPanel from './ResponseDiffPanel.svelte';
@@ -371,33 +374,22 @@
   {/if}
 
   {#if loading && !response}
-    <div class="response-placeholder response-loading-state" role="status" aria-label="Sending request">
-      <span class="response-waiting-bird"><KurloBird mode="flying" envelope size="3.25rem" /></span>
+    <BirdLoader label="Sending request" envelope className="response-loading-state">
       {#if waitingSeconds >= 1}<span class="response-placeholder-hint response-waiting-time">{waitingSeconds.toFixed(1)} s</span>{/if}
-    </div>
+    </BirdLoader>
 
   {:else if response?.linkedSecretFailures?.length}
     <div class="secret-failure-host">
       <LinkedSecretFailurePanel failures={response.linkedSecretFailures} onRetry={() => vm.runActiveRequest()} />
     </div>
   {:else if failedSendError}
-    <div class="response-placeholder error" class:has-script-output={hasScriptOutput} role="textbox" aria-readonly="true" tabindex="0">
-      <div class="request-error-shell">
-        <div class="request-error-title">Could not send request</div>
-        <div class="request-error-card">
-          <svg width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none">
-            <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-            <path d="M10 7v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          <span>{failedSendError}</span>
+    <ErrorState role="textbox" title="Could not send request" message={failedSendError} className={hasScriptOutput ? 'has-script-output' : ''}>
+      {#if hasScriptOutput}
+        <div class="request-error-scripts" aria-label="Script output">
+          <ScriptResults preRequestResult={response?.preRequestResult} testResult={response?.testResult} stateKey={vm.activeRequestId} />
         </div>
-        {#if hasScriptOutput}
-          <div class="request-error-scripts" aria-label="Script output">
-            <ScriptResults preRequestResult={response?.preRequestResult} testResult={response?.testResult} stateKey={vm.activeRequestId} />
-          </div>
-        {/if}
-      </div>
-    </div>
+      {/if}
+    </ErrorState>
 
   {:else if response}
     <div class="response-status-bar">
@@ -565,25 +557,23 @@
       {#if responseTab === 'body'}
         <div class="response-tab-panel" id="response-panel-body" role="tabpanel">
         {#each response.warnings ?? [] as warning, eachIndex (eachIndex)}
-          <div class="response-warning" role="status">{warning}</div>
+          <Notice kind="info" bar className="response-warning">{warning}</Notice>
         {/each}
         {#if scriptErrorMessage}
-          <div class="response-warning script-error-banner" role="alert">
-            <span>{scriptErrorMessage}</span>
-            <button class="btn btn-ghost btn-xs" type="button" onclick={() => setResponseTab('test-results')}>Open Scripts</button>
-          </div>
+          <Notice bar className="response-warning">
+            {scriptErrorMessage}
+            {#snippet actions()}<button class="btn btn-ghost btn-xs" type="button" onclick={() => setResponseTab('test-results')}>Open Scripts</button>{/snippet}
+          </Notice>
         {/if}
         {#if resolvedFormat.fallback && !response.error}
-          <div class="response-warning response-format-fallback" role="status">
+          <Notice kind="info" bar className="response-warning response-format-fallback">
             This response is not valid {RESPONSE_FORMAT_LABELS[vm.responseFormatChoice]}, so it is shown as text.
-          </div>
+          </Notice>
         {/if}
         {#if response.error}
           <div class="response-error" role="textbox" aria-readonly="true" tabindex="0">{response.error}</div>
       {:else if !response.body && !response.bodyIsBinary}
-        <div class="response-placeholder response-empty-state" role="status">
-          <span class="response-placeholder-text">Response body is empty</span>
-        </div>
+        <EmptyState title="Response body is empty" className="response-placeholder response-empty-state" />
       {:else if response.bodyIsBinary && hexResponse === response}
         {#key response}<ResponseHexView requestId={vm.activeRequestId} {response} onclose={() => (hexResponse = null)} />{/key}
       {:else if response.bodyIsBinary}
@@ -634,9 +624,7 @@
           </div>
         {/if}
         {#if filterResult?.ok && filterResult.matches.length === 0}
-          <div class="response-placeholder response-empty-state" role="status">
-            <span class="response-placeholder-text">Nothing matches this filter</span>
-          </div>
+          <EmptyState title="Nothing matches this filter" className="response-placeholder response-empty-state" />
         {:else}
         {#if responseBodyIsPaged && !filterResult?.ok}
           <div class="response-page-bar">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import { messagePlaceholder } from '../bodyTemplates';
   import CodeEditor from '../CodeEditor.svelte';
   import { FormatFlash } from '../formatFlash.svelte';
@@ -118,15 +119,13 @@
 
 {#snippet importNotice()}
   {#if natsImport.requestId === vm.activeRequestId && (natsImport.error || natsImport.notes.length)}
-    <div class="import-notice" class:failed={natsImport.error} role="status">
-      <div class="import-text">
+    <Notice bar kind={natsImport.error ? 'danger' : 'info'} role="status">
         {#if natsImport.error}<p>{natsImport.error}</p>{:else}
           <strong>Imported “{natsImport.name}”. Check these settings:</strong>
           {#each natsImport.notes as note (note)}<p>{note}</p>{/each}
         {/if}
-      </div>
-      <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Dismiss" onclick={() => { natsImport.requestId = ''; }}><AddCloseIcon /></button>
-    </div>
+      {#snippet actions()}<button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Dismiss" onclick={() => { natsImport.requestId = ''; }}><AddCloseIcon /></button>{/snippet}
+    </Notice>
   {/if}
 {/snippet}
 
@@ -256,10 +255,6 @@
   .nats-hint { margin: 0; color: var(--text-3); font-size: var(--text-label); }
   .nats-hint code { font-family: var(--font-mono); }
   .nats-warning { color: var(--warning); }
-  .import-notice { display: flex; align-items: start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 0.0625rem solid var(--border-subtle); background: var(--surface); color: var(--text-2); font-size: var(--text-label); }
-  .import-notice.failed { color: var(--danger); }
-  .import-text { display: grid; flex: 1; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
-  .import-text p { margin: 0; }
   .inbox-prefix { width: 14rem; max-width: 100%; }
   .message-tools { justify-content: flex-start; gap: var(--space-2); }
   .message-actions { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-inline-start: auto; }

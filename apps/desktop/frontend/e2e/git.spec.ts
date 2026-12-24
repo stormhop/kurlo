@@ -476,7 +476,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await page.waitForTimeout(300);
     expect((await calls()).length).toBe(afterFailure);
     await reviewShot(list, { path: join(tmpdir(), 'kurlo-git-history-failed.png'), animations: 'disabled' });
-    await failure.getByRole('button', { name: 'Retry' }).click();
+    await failure.getByRole('button', { name: 'Try again' }).click();
     await expect(failure).toHaveCount(0);
     await expect.poll(async () => (await calls()).length).toBeGreaterThan(afterFailure);
     await expect(list.locator('.git-commit-row').filter({ hasText: `Commit ${(filled + 1) * 10}` })).toHaveCount(1, { timeout: 5000 }).catch(() => {});

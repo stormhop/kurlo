@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import EmptyState from './EmptyState.svelte';
   import PageHeader from './PageHeader.svelte';
   import BirdLoader from './BirdLoader.svelte';
@@ -214,7 +215,7 @@
       <span class="mock-settings-note">Edits to examples reload the server automatically.</span>
     </div>
     {#if error}
-      <p class="mock-error" role="alert">{error}</p>
+      <Notice>{error}</Notice>
     {/if}
     {#if servedElsewhere}
       <p class="mock-hint">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import { editorVm } from '../stores/editorVm';
   import { aiSettingErrors } from '../stores/features/ai';
 
@@ -37,11 +38,9 @@
       {/each}
     </div>
   {:else}
-    <div class="empty-state">
-      <p class="empty-state-title">No MCP servers yet</p>
-      <p class="empty-state-text">Save an MCP request with the server's URL and auth, then pick it here.</p>
+    <EmptyState title="No MCP servers yet" text="Save an MCP request with the server's URL and auth, then pick it here." className="ai-tools-empty">
       <button class="btn btn-secondary" type="button" onclick={() => vm.createDraftRequest('mcp')}>New MCP request</button>
-    </div>
+    </EmptyState>
   {/if}
 
   {#if missing.length}
@@ -57,6 +56,10 @@
 </div>
 
 <style>
+  :global(.empty-state.ai-tools-empty) {
+    flex-shrink: 0;
+    min-height: auto;
+  }
   .ai-tools {
     display: flex;
     flex-direction: column;

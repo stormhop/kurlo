@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import { untrack } from 'svelte';
   import ProxyDialog from './ProxyDialog.svelte';
   import Disclosure from './Disclosure.svelte';
@@ -183,5 +184,5 @@
       <label class="capture-dialog-field"><span>Remove</span><input autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} class="field field-mono field-md" placeholder="Content-Security-Policy" bind:value={removeResponse}></label>
     </section>
   {/if}
-  {#if problem || error}<p class="mock-error" role="alert">{problem || error}</p>{:else if warning}<p class="capture-warn" role="status">{warning}</p>{/if}
+  {#if problem || error}<Notice>{problem || error}</Notice>{:else if warning}<p class="capture-warn" role="status">{warning}</p>{/if}
 </ProxyDialog>

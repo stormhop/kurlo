@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import { readResponseBytes, type HttpResponse } from '../backend';
   import { HEX_PAGE_BYTES, bytesFromBase64, hexDumpText, hexRows } from '../hexDump';
   import { clipboardCopy } from '../utils';
@@ -56,7 +57,7 @@
     <button class="btn btn-ghost btn-xs" type="button" onclick={onclose}>Close</button>
   </div>
   {#if error}
-    <div class="response-warning" role="alert">{error}</div>
+    <Notice bar>{error}</Notice>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <pre class="hex-dump" aria-label="Response bytes" tabindex="0">{#each rows as row (row.offset)}<span class="hex-offset">{row.offset}</span>{'  '}{row.hex}{'  '}<span class="hex-text">{row.text}</span>{'\n'}{/each}</pre>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { tabListKeyboard, trapFocus } from '../a11y';
@@ -128,7 +129,7 @@
         <section class="loadtest-field">
           <span class="loadtest-label">What does not carry over</span>
           {#if result?.error}
-            <p class="k6-export-error" role="alert">{result.error}</p>
+            <Notice>{result.error}</Notice>
           {:else if warnings.length}
             <ul class="k6-export-warnings">
               {#each warnings as warning (`${warning.step}|${warning.message}`)}

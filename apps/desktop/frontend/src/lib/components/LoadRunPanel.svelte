@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import { untrack } from 'svelte';
   import { loadTestViews } from '../workspaceViewState';
   import { executorModel, executorPoints, formatDuration } from '../loadPresets';
@@ -308,11 +309,9 @@
       </section>
     {/if}
   {:else}
-    <div class="empty-state loadtest-empty">
-      <p class="empty-state-title">No runs yet</p>
-      <p class="empty-state-text">Run the test with k6 on this computer. The summary of the last run shows up here.</p>
+    <EmptyState title="No runs yet" text="Run the test with k6 on this computer. The summary of the last run shows up here." className="loadtest-empty">
       <button class="btn btn-primary" type="button" disabled={disabled || otherRunning} onclick={onRun}>Run with k6</button>
-    </div>
+    </EmptyState>
   {/if}
   {#if running || logLines.length}
     <section class="loadrun-log-panel" aria-label="k6 output">

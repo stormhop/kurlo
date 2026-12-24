@@ -1924,11 +1924,6 @@
   text-align: center;
 }
 
-.graphql-explorer-empty > .graphql-schema-error-card {
-  margin: var(--space-3) var(--space-3) 0;
-  text-align: left;
-}
-
 .graphql-explorer-empty-main {
   display: flex;
   flex: 1;
@@ -2176,47 +2171,6 @@
   content: '';
   height: 1px;
   background: var(--border-subtle);
-}
-
-.graphql-schema-error-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-  padding: var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-}
-
-.graphql-schema-error-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.graphql-schema-error-icon {
-  flex-shrink: 0;
-  color: var(--danger);
-}
-
-.graphql-schema-error-title {
-  color: var(--text);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-}
-
-.graphql-schema-error-detail {
-  margin: 0 0 0 calc(1.125rem + var(--space-2));
-  color: var(--danger);
-  font-size: var(--text-caption);
-  line-height: var(--leading-tight);
-  word-break: break-all;
-}
-
-.graphql-schema-error-retry {
-  align-self: flex-start;
-  margin-left: calc(1.125rem + var(--space-2));
-  display: inline-flex;
 }
 
 .graphql-introspection-row {

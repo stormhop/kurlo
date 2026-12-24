@@ -6,11 +6,13 @@ const SRC = join(import.meta.dirname, '..', '..');
 
 const cases: Array<[file: string, selector: string, animation: RegExp]> = [
   ['styles/mock.css', '.mock-pulse', /animation:\s*mock-pulse[^;]*\s3;/],
-  ['styles/sse.css', '.sse-dot-live', /animation:\s*sse-pulse[^;]*\s3;/],
-  ['styles/loadtest.css', '.sidebar-loadtest-status.running', /animation:\s*sidebar-loadtest-pulse[^;]*\s3;/],
-  ['styles/request-extras.css', '.save-status-dot', /animation:\s*save-status-pulse[^;]*\s4;/],
-  ['lib/components/AiConversationPanel.svelte', '.ai-live-dot', /animation:\s*ai-pulse[^;]*\s3;/],
+  ['styles/sse.css', '.sse-dot-live', /animation:\s*status-pulse[^;]*\s3;/],
+  ['styles/loadtest.css', '.sidebar-loadtest-status.running', /animation:\s*status-pulse[^;]*\s3;/],
+  ['styles/request-extras.css', '.save-status-dot', /animation:\s*status-pulse[^;]*\s3;/],
+  ['lib/components/AiConversationPanel.svelte', '.ai-live-dot', /animation:\s*status-pulse[^;]*\s3;/],
   ['lib/components/AiConversationPanel.svelte', '.ai-caret', /animation:\s*ai-blink[^;]*\s6;/],
+  ['lib/components/KafkaResponsePanel.svelte', '.live-dot', /animation:\s*status-pulse[^;]*\s3;/],
+  ['lib/components/BrokerResponsePanel.svelte', '.live-dot', /animation:\s*status-pulse[^;]*\s3;/],
   ['lib/components/AboutNight.svelte', '.about-night-eye', /animation:\s*about-night-blink[^;]*\s2;/],
   ['lib/components/AboutNight.svelte', '.about-night-bird', /animation:\s*about-night-breathe[^;]*\s3;/],
 ];

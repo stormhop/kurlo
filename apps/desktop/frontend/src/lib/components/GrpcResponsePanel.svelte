@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
+  import BirdLoader from './BirdLoader.svelte';
+  import ErrorState from './ErrorState.svelte';
   import { untrack } from 'svelte';
   import { chainWheel } from '../chainWheel';
   import { droppedSummary } from '../streamRetention';
@@ -6,7 +9,6 @@
   import Chevron from './Chevron.svelte';
   import ScriptResults from './ScriptResults.svelte';
   import { scriptProblemCount } from '../scriptLogs';
-  import KurloBird from './KurloBird.svelte';
   import EmptyState from './EmptyState.svelte';
   import ResponseIdleState from './ResponseIdleState.svelte';
   import ShowMore from './ShowMore.svelte';
@@ -375,23 +377,10 @@
 
 <div class="response-area ws-panel grpc-response-area">
   {#if vm.loading && !response}
-    <div class="response-placeholder response-loading-state" role="status" aria-label="Invoking gRPC method">
-      <span class="response-waiting-bird"><KurloBird mode="flying" envelope size="3.25rem" /></span>
-    </div>
+    <BirdLoader label="Invoking gRPC method" envelope className="response-loading-state" />
 
   {:else if vm.requestError && !response}
-    <div class="response-placeholder error" role="textbox" aria-readonly="true" tabindex="0">
-      <div class="request-error-shell">
-        <div class="request-error-title">Could not invoke method</div>
-        <div class="request-error-card">
-          <svg width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none">
-            <path d="M10 2l8 14H2L10 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-            <path d="M10 7v4M10 14v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          <span>{vm.requestError}</span>
-        </div>
-      </div>
-    </div>
+    <ErrorState role="textbox" title="Could not invoke method" message={vm.requestError} />
 
   {:else if response}
     <StreamHeader
@@ -432,10 +421,10 @@
     {#if vm.grpcResponseTab === 'messages'}
       <div class="response-tab-panel" id="grpc-response-messages" role="tabpanel">
         {#if scriptErrorMessage}
-          <div class="response-warning script-error-banner" role="alert">
-            <span>{scriptErrorMessage}</span>
-            <button class="btn btn-ghost btn-xs" type="button" onclick={() => vm.setActiveGrpcResponseTab('scripts')}>Open Scripts</button>
-          </div>
+          <Notice bar className="response-warning">
+            {scriptErrorMessage}
+            {#snippet actions()}<button class="btn btn-ghost btn-xs" type="button" onclick={() => vm.setActiveGrpcResponseTab('scripts')}>Open Scripts</button>{/snippet}
+          </Notice>
         {/if}
         {#if grpcRows.length === 0}
           <EmptyState title={response.skipped ? 'Request skipped before sending' : 'No response messages'} className="response-placeholder response-empty-state" />

@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import { onDestroy, untrack } from 'svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
@@ -142,16 +143,13 @@
   </div>
 
   {#if draft.conflicted}
-    <div class="file-tab-notice file-tab-conflict" role="alert">
-      <div>
-        <strong>This file changed on disk.</strong>
-        <span>Your edits are still here. Choose which version to keep.</span>
-      </div>
-      <div class="file-tab-notice-actions">
+    <Notice kind="warning" role="alert" bar title="This file changed on disk." className="file-tab-conflict">
+      Your edits are still here. Choose which version to keep.
+      {#snippet actions()}
         <button class="btn btn-secondary btn-xs" type="button" onclick={() => draft.reloadRemote()} disabled={draft.loading || draft.saving}>Reload from disk</button>
         <button class="btn btn-secondary btn-xs" type="button" onclick={() => draft.keepLocalChanges()} disabled={draft.loading || draft.saving || draft.remoteRevision === undefined}>Keep my edits</button>
-      </div>
-    </div>
+      {/snippet}
+    </Notice>
     <details class="file-tab-disk-version">
       <summary>View version on disk</summary>
       <pre>{draft.remoteContent ?? 'Read the current disk version before choosing which changes to keep.'}</pre>
@@ -165,15 +163,12 @@
       {#if draft.barIssue}<div class="file-tab-managed-hint" role="alert">{draft.barIssue}</div>{/if}
       {#if managedHint}<div class="file-tab-managed-hint" role="status">{managedHint}</div>{/if}
       {#if formatError || fileError}
-        <div class="file-tab-notice file-tab-error" role="alert">
-          <div>
-            <strong>{formatError?.message ?? fileError}</strong>
-            {#if formatError?.line ?? draft.errorLine}<span>Line {formatError?.line ?? draft.errorLine}</span>{/if}
-          </div>
-          {#if draft.readFailed}
-            <button class="btn btn-secondary btn-xs" type="button" onclick={() => draft.open()} disabled={draft.loading}>Retry</button>
-          {/if}
-        </div>
+        <Notice bar title={formatError?.message ?? fileError}>
+          {#if formatError?.line ?? draft.errorLine}<span>Line {formatError?.line ?? draft.errorLine}</span>{/if}
+          {#snippet actions()}{#if draft.readFailed}
+            <button class="btn btn-secondary btn-xs" type="button" onclick={() => draft.open()} disabled={draft.loading}>Try again</button>
+          {/if}{/snippet}
+        </Notice>
       {/if}
     </div>
   {/if}
@@ -229,8 +224,7 @@
   }
 
   .file-tab-location,
-  .file-tab-actions,
-  .file-tab-notice-actions {
+  .file-tab-actions {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -324,10 +318,6 @@
     pointer-events: auto;
   }
 
-  .file-tab-feedback.over-editor .file-tab-notice {
-    border-bottom: 0;
-  }
-
   .file-tab-editor-state {
     display: grid;
     flex: 1;
@@ -361,35 +351,6 @@
     -webkit-user-select: text;
   }
 
-  .file-tab-notice {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border);
-    font-size: var(--text-caption);
-  }
-
-  .file-tab-notice > div:first-child {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .file-tab-notice span {
-    color: var(--text-2);
-  }
-
-  .file-tab-conflict {
-    background: var(--warning-bg);
-  }
-
-  .file-tab-error {
-    background: var(--danger-bg);
-    color: var(--danger-text);
-  }
-
   @container (max-width: 34rem) {
     .file-tab-toolbar {
       align-items: flex-start;
@@ -400,11 +361,6 @@
     .file-tab-actions {
       width: 100%;
       justify-content: flex-end;
-    }
-
-    .file-tab-notice {
-      align-items: flex-start;
-      flex-direction: column;
     }
   }
 </style>

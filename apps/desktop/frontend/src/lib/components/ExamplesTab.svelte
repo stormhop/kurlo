@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from './EmptyState.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import { editorVm } from '../stores/editorVm';
@@ -14,13 +15,12 @@
   {#if !vm.requestExamplesLoaded}
     <BirdLoader label="Loading examples" />
   {:else if vm.requestExamples.length === 0}
-    <div class="empty-state examples-empty">
-      <p class="empty-state-title examples-empty-title">No saved examples</p>
-      <p class="empty-state-text examples-empty-hint">
+    <EmptyState title="No saved examples" className="examples-empty">
+      {#snippet text()}
         Send the request, then choose <strong>Save as example</strong> in the ••• menu of the response to keep what
         came back. Examples travel with the workspace, so a saved response is reviewable in Git.
-      </p>
-    </div>
+      {/snippet}
+    </EmptyState>
   {:else}
     <div class="examples-layout">
       <div class="examples-list" role="listbox" aria-label="Saved examples" tabindex="-1">

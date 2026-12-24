@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ErrorState from './ErrorState.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import { onMount } from 'svelte';
   import { trapFocus } from '../a11y';
@@ -65,7 +66,7 @@
         <button class="btn btn-ghost btn-icon dialog-close" type="button" aria-label="Close attachment" data-autofocus onclick={onClose}><AddCloseIcon /></button>
       </div>
     </div>
-    {#if error}<p class="attachment-status" role="alert">{error}</p>{/if}
+    {#if error}<ErrorState title="Could not open the attachment" message={error} />{/if}
     {#if source === undefined && !error}
       <BirdLoader label="Opening attachment" />
     {:else if source !== undefined && image}
@@ -140,9 +141,5 @@
     font-size: var(--text-code);
     -webkit-user-select: text;
     user-select: text;
-  }
-  .attachment-status {
-    padding: var(--space-3);
-    color: var(--text-2);
   }
 </style>

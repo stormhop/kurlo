@@ -334,19 +334,15 @@
 .realtime-progress span {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 42%;
+  width: 34%;
+  min-width: 7.5rem;
   background: linear-gradient(
     90deg,
     transparent,
     var(--accent-text),
     transparent
   );
-  animation: realtime-progress-slide 1.05s ease-in-out infinite;
-}
-
-@keyframes realtime-progress-slide {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(260%); }
+  animation: progress-slide 1s ease-in-out infinite;
 }
 
 .sio-new-top-wrap {
@@ -574,12 +570,7 @@
   border-radius: 50%;
   background: var(--s2xx);
   flex-shrink: 0;
-  animation: sse-pulse 1.2s ease-in-out 3;
-}
-
-@keyframes sse-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  animation: status-pulse 1.2s ease-in-out 3;
 }
 
 .sse-event-row {

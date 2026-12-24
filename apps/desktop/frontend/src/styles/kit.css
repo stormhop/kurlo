@@ -870,3 +870,109 @@
   margin-right: var(--space-1);
   font-variant-numeric: tabular-nums;
 }
+
+.notice {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2-5);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-lg);
+  background: var(--info-bg-subtle);
+  color: var(--text);
+  font-size: var(--text-label);
+  line-height: var(--leading-normal);
+  text-align: left;
+  transition: opacity var(--dur-fast) ease;
+}
+
+.notice[aria-busy="true"] {
+  opacity: 0.72;
+}
+
+.notice > .menu-icon {
+  flex: none;
+}
+
+.notice[data-kind="danger"] {
+  border-color: var(--danger-border);
+  background: var(--danger-bg-subtle);
+}
+
+.notice[data-kind="danger"] > .menu-icon {
+  color: var(--danger);
+}
+
+.notice[data-kind="warning"] {
+  border-color: var(--warning-border);
+  background: var(--warning-bg-subtle);
+}
+
+.notice[data-kind="warning"] > .menu-icon {
+  color: var(--warning);
+}
+
+.notice[data-kind="success"] {
+  border-color: var(--success-border);
+  background: var(--success-bg-subtle);
+}
+
+.notice[data-kind="success"] > .menu-icon {
+  color: var(--success);
+}
+
+.notice[data-kind="neutral"] {
+  border-color: var(--border-subtle);
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+.notice.notice-bar {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.notice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.notice-text > strong {
+  font-weight: var(--weight-semibold);
+}
+
+.notice-text > strong:first-child:not(:last-child) {
+  margin-right: var(--space-1);
+}
+
+.notice-text > p {
+  margin: 0;
+}
+
+.notice-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@keyframes status-pulse {
+  50% { opacity: 0.35; }
+}
+
+@keyframes progress-slide {
+  0% { transform: translateX(-115%); }
+  100% { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    transition: none;
+  }
+}

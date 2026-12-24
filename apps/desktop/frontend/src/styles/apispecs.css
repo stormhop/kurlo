@@ -209,12 +209,6 @@
   color: var(--text);
 }
 
-.apispec-add-error {
-  border-color: var(--danger-border);
-  background: var(--danger-bg-subtle);
-  color: var(--danger-text);
-}
-
 .apispec-add-version {
   display: flex;
   align-items: flex-end;
@@ -467,41 +461,6 @@
   align-items: center;
   gap: var(--space-2);
   margin-left: auto;
-}
-
-.apiref-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-3) var(--space-5) 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--info-border);
-  border-radius: var(--radius-lg);
-  background: var(--info-bg-subtle);
-  color: var(--text);
-}
-
-.apiref-banner > span {
-  flex: 1;
-  min-width: 0;
-}
-
-.apiref-banner[data-kind="warning"] {
-  border-color: var(--warning-border);
-  background: var(--warning-bg-subtle);
-}
-
-.apiref-banner[data-kind="danger"] {
-  border-color: var(--danger-border);
-  background: var(--danger-bg-subtle);
-}
-
-.apiref-loading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-5);
-  color: var(--text-2);
 }
 
 .apiref-body,
@@ -992,10 +951,6 @@
   color: var(--danger-text);
 }
 
-.apispec-source-main .apiref-banner {
-  margin: 0;
-}
-
 .apispec-yaml {
   overflow: visible;
   white-space: normal;
@@ -1107,4 +1062,9 @@
 
 .dialog-backdrop.wails-drop-target-active .apispec-add {
   outline: 2px solid var(--accent);
+}
+
+.apiref > .notice,
+.apispec-source > .notice {
+  margin: var(--space-3) var(--space-5) 0;
 }

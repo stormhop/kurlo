@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import BirdSpinner from './BirdSpinner.svelte';
   import { editorVm } from '../stores/editorVm';
   import CodeEditor from '../CodeEditor.svelte';
@@ -89,17 +90,7 @@
       </div>
     </div>
     {#if vm.graphqlSchemaError}
-      <div class="graphql-schema-error-card" role="alert">
-        <div class="graphql-schema-error-header">
-          <svg class="graphql-schema-error-icon" width="1.125rem" height="1.125rem" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <path d="M9 1L17 9L9 17L1 9L9 1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-            <path d="M9 6v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="9" cy="12.5" r="0.9" fill="currentColor"/>
-          </svg>
-          <span class="graphql-schema-error-title">Could not load GraphQL schema.</span>
-        </div>
-        <p class="graphql-schema-error-detail">{vm.graphqlSchemaError}</p>
-      </div>
+      <Notice title="Could not load the GraphQL schema" className="graphql-schema-error">{vm.graphqlSchemaError}</Notice>
     {/if}
     <CodeEditor
       bind:value={vm.graphqlSchema}
@@ -118,26 +109,18 @@
 
 
       {#if vm.graphqlSchemaError}
-        <div class="graphql-schema-error-card" role="alert">
-          <div class="graphql-schema-error-header">
-            <svg class="graphql-schema-error-icon" width="1.125rem" height="1.125rem" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <path d="M9 1L17 9L9 17L1 9L9 1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-              <path d="M9 6v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              <circle cx="9" cy="12.5" r="0.9" fill="currentColor"/>
-            </svg>
-            <span class="graphql-schema-error-title">Could not load GraphQL schema.</span>
-          </div>
-          <p class="graphql-schema-error-detail">{vm.graphqlSchemaError}</p>
-          <button
-            class="btn btn-secondary btn-danger btn-sm graphql-schema-error-retry"
+        <Notice title="Could not load the GraphQL schema" className="graphql-schema-error">
+          {vm.graphqlSchemaError}
+          {#snippet actions()}<button
+            class="btn btn-secondary btn-sm"
             type="button"
             onclick={() => vm.fetchGraphQLSchema()}
             disabled={vm.graphqlSchemaLoading}
           >
             {#if vm.graphqlSchemaLoading}<BirdSpinner />{/if}
             Try again
-          </button>
-        </div>
+          </button>{/snippet}
+        </Notice>
       {/if}
 
 

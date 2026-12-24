@@ -100,7 +100,7 @@
   {/if}
   <div class="secret-browser-list">
     {#if loading}
-      <div class="secret-browser-empty"><BirdLoader label="Loading" size="1rem" /></div>
+      <BirdLoader label="Loading secrets" />
     {:else if result && !result.ok}
       <div class="secret-browser-empty error" role="status"><MenuIcon name="warning" /><span>{result.message}</span></div>
     {:else if !visible.length}

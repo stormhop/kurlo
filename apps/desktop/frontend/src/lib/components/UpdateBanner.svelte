@@ -59,7 +59,7 @@
     border-radius: var(--radius-lg);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 30px rgba(0, 0, 0, 0.35);
     z-index: 300;
-    animation: notif-in 0.18s ease;
+    animation: notif-in var(--dur-base) ease;
   }
 
   @keyframes notif-in {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import { vm } from '../stores/app.svelte';
   import { inspectApiSpecRepo, type ApiSpecVersion } from '../backend';
   import { API_SPEC_FOLLOW_LABELS, API_SPEC_FOLLOWS, API_SPEC_KIND_LABELS, apiSpecFollow, apiSpecKindOf, apiSpecProtoPaths, apiSpecVersionText, apiSpecSourceAddress, apiSpecSourceKind, apiSpecSourceLabel } from '../apiSpecs';
@@ -129,22 +130,28 @@
     <div class="apispec-source-body"><div class="apispec-source-inner">
       <div class="apispec-source-main">
         {#if sourceError}
-          <div class="apiref-banner" data-kind="danger" role="alert"><span>{sourceError}</span></div>
+          <Notice kind="danger">
+      {sourceError}
+    </Notice>
         {/if}
         {#each specs as spec (spec.id)}
           {@const status = vm.apiSpecStatusOf(spec.id)}
           {#if status.newer}
-            <div class="apiref-banner" data-kind="warning" role="status">
-              <span><strong>{spec.name} {apiSpecVersionText(spec, status.newer)}</strong> on {source.branch || defaultBranch || 'the default branch'}. {vm.collectionsForApiSpec(spec.id).length ? `The collection stays on ${apiSpecVersionText(spec, spec.version || status.version)} until you review.` : ''}</span>
-              <button class="btn btn-primary btn-sm" type="button" onclick={() => vm.reviewApiSpecVersion(spec.id, status.newer)} disabled={vm.workspaceBlocked}>Review {apiSpecVersionText(spec, status.newer)}</button>
-            </div>
+            <Notice kind="warning">
+      <strong>{spec.name} {apiSpecVersionText(spec, status.newer)}</strong> on {source.branch || defaultBranch || 'the default branch'}. {vm.collectionsForApiSpec(spec.id).length ? `The collection stays on ${apiSpecVersionText(spec, spec.version || status.version)} until you review.` : ''}
+      {#snippet actions()}
+      <button class="btn btn-primary btn-sm" type="button" onclick={() => vm.reviewApiSpecVersion(spec.id, status.newer)} disabled={vm.workspaceBlocked}>Review {apiSpecVersionText(spec, status.newer)}</button>
+      {/snippet}
+    </Notice>
           {/if}
           {#if status.silent}
-            <div class="apiref-banner" data-kind="warning" role="status">
-              <span><strong>{spec.name} changed, version did not.</strong> The contract changed and <code>info.version</code> is still {status.silent}.</span>
-              <button class="btn btn-secondary btn-sm" type="button" onclick={() => vm.openApiReference({ specId: spec.id, version: status.silent === (spec.version || status.version) ? '' : status.silent })}>Show</button>
+            <Notice kind="warning">
+      <strong>{spec.name} changed, version did not.</strong> The contract changed and <code>info.version</code> is still {status.silent}.
+      {#snippet actions()}
+      <button class="btn btn-secondary btn-sm" type="button" onclick={() => vm.openApiReference({ specId: spec.id, version: status.silent === (spec.version || status.version) ? '' : status.silent })}>Show</button>
               <button class="btn btn-secondary btn-sm" type="button" onclick={() => vm.acknowledgeApiSpecChange(spec.id)} disabled={vm.workspaceBlocked}>Mark as seen</button>
-            </div>
+      {/snippet}
+    </Notice>
           {/if}
         {/each}
         {#if source.git}
