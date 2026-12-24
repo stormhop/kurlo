@@ -8,9 +8,10 @@
   import CollectionTreeMenu from './CollectionTreeMenu.svelte';
   import SpecsTree from './SpecsTree.svelte';
   import SpecsTreeMenu from './SpecsTreeMenu.svelte';
-  import { apiSpecAttention, apiSpecGroupAttention } from '../apiSpecs';
-  import { writeSidebarTab } from '../sidebarTab';
-  import { tabListKeyboard } from '../a11y';
+  import MatchText from './MatchText.svelte';
+  import { apiSpecAttention, apiSpecGroupAttention, filterApiSpecs } from '../apiSpecs';
+  import { addFileDropZone } from '../fileDrop';
+  import { sidebarSections } from '../sidebarSections.svelte';
   import { vm as appVm } from '../stores/app.svelte';
   import { loadRunKey } from '../loadTests';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -49,6 +50,7 @@
   type CollectionSidebarRow =
     | { type: 'onboarding'; key: string; height: number }
     | { type: 'starred-group'; key: string; height: number }
+    | { type: 'collections-head'; key: string; height: number }
     | { type: 'starred'; key: string; height: number; req: SavedRequest }
     | { type: 'request'; key: string; height: number; req: SavedRequest; depth: number; menuKey: string }
     | { type: 'collection'; key: string; height: number; group: CollectionGroup }
@@ -75,6 +77,8 @@
   const HISTORY_DAY_ROW_HEIGHT = 36;
   const ENVIRONMENT_ROW_HEIGHT = 46;
   const ENVIRONMENT_NONE_ROW_HEIGHT = 46;
+  const SECTION_HEAD_HEIGHT = 28;
+  const COLLECTIONS_HEAD_KEY = 'collections-head';
   const STARRED_COLLAPSED_KEY = 'kurlo.sidebar.starredCollapsed.v1';
   const COLLECTION_CHILD_DEPTH = 0;
   const VIRTUAL_OVERSCAN = 8 * ROW_HEIGHT;
@@ -362,15 +366,18 @@
   const collectionRowHeights = new SvelteMap<string, number>();
   const allSpecs = $derived(appVm.workspaceApiSpecs());
   const filtering = $derived(Boolean(sidebarSearch.trim()));
-  const treeFilterLabel = $derived(appVm.sidebarTab === 'specs' ? 'Filter specs' : 'Filter requests');
+  const hasSpecs = $derived(Boolean(allSpecs?.sources.length));
+  const matchedSpecs = $derived(filterApiSpecs(allSpecs, sidebarSearch)?.specs.length ?? 0);
+  const treeFilterLabel = $derived(hasSpecs ? 'Filter requests and specs' : 'Filter requests');
   const specsAttention = $derived(apiSpecGroupAttention((allSpecs?.specs ?? []).map(spec => apiSpecAttention(appVm.apiSpecStatusOf(spec.id)))));
   const anyCollectionOpen = $derived(collectionGroups.some(group => !group.collection.collapsed));
-  $effect(() => {
-    writeSidebarTab(appVm.sidebarTab);
-  });
+  const collectionsCollapsed = $derived(!filtering && sidebarSections.isCollapsed('collections'));
+  const specsCollapsed = $derived(!filtering && sidebarSections.isCollapsed('specs'));
 
   let specsTree = $state<SpecsTree>();
-  let specsScrollTop = $state(0);
+  let specsStartEl = $state<HTMLElement>();
+  let specsHeadEl = $state<HTMLElement>();
+  let specsBelow = $state(false);
   let treeMenuButton = $state<HTMLButtonElement>();
   let recentlyDeletedOpen = $state(false);
   const recentlyDeleted = $derived(appVm.trashForWorkspace(appVm.activeWorkspaceId, ['request', 'folder', 'collection']).length);
@@ -380,17 +387,56 @@
     return allSpecs?.specs.some(spec => spec.id === specId) ? specId : '';
   }
 
-  async function showLinkedSpec(specId: string) {
-    appVm.specsSearch = '';
-    appVm.openApiReference({ specId });
-    appVm.sidebarTab = 'specs';
+  function specsStart() {
+    if (!collectionListEl || !specsStartEl) return 0;
+    return specsStartEl.getBoundingClientRect().bottom - collectionListEl.getBoundingClientRect().top + collectionListEl.scrollTop;
+  }
+
+  function specsHeadPinned() {
+    const list = collectionListEl;
+    if (!list || !specsHeadEl) return false;
+    return specsStart() + specsHeadEl.offsetHeight > list.scrollTop + list.clientHeight + 1;
+  }
+
+  function scrollListTo(top: number) {
+    if (!collectionListEl) return;
+    collectionListEl.scrollTop = Math.max(0, top);
+    syncCollectionViewport();
+  }
+
+  async function toggleSpecs() {
+    const wasCollapsed = specsCollapsed;
+    const pinned = specsHeadPinned();
+    if (!wasCollapsed && !pinned) {
+      sidebarSections.setCollapsed('specs', true);
+      return;
+    }
+    sidebarSections.open('specs');
     await tick();
-    specsTree?.revealSpec(specId);
+    const list = collectionListEl;
+    if (!list) return;
+    const start = specsStart();
+    scrollListTo(pinned ? start : Math.max(list.scrollTop, Math.min(start, list.scrollHeight - list.clientHeight)));
+  }
+
+  async function showLinkedSpec(specId: string) {
+    sidebarSearch = '';
+    appVm.openApiReference({ specId });
+    sidebarSections.open('specs');
+    await tick();
+    const row = specsTree?.specOffset(specId);
+    await tick();
+    const list = collectionListEl;
+    if (!row || !list || !specsHeadEl) return;
+    const head = specsHeadEl.offsetHeight;
+    const top = specsStart() + head + row.top;
+    if (top >= list.scrollTop + head && top + row.height <= list.scrollTop + list.clientHeight && !specsHeadPinned()) return;
+    scrollListTo(top - (list.clientHeight - row.height) / 2);
   }
 
   async function showLinkedCollection(collectionId: string) {
     sidebarSearch = '';
-    appVm.sidebarTab = 'collections';
+    sidebarSections.open('collections');
     await openCollectionSettings(collectionId);
     const collection = collectionsById.get(collectionId);
     if (collection?.collapsed) toggleCollectionCollapsed(collectionId);
@@ -401,6 +447,36 @@
       if (row) scrollToCollectionRow(row);
     });
   }
+
+  $effect(() => {
+    const target = sidebarSections.target;
+    if (!target || !collectionListEl || !collectionViewportHeight) return;
+    untrack(() => {
+      sidebarSections.target = null;
+      void tick().then(() => {
+        if (target === 'specs') scrollListTo(specsStart());
+        else if (collectionListEl && collectionListEl.scrollTop >= collectionRowsHeight) scrollListTo(collectionsHeadTop);
+      });
+    });
+  });
+
+  $effect(() => {
+    const head = specsHeadEl;
+    if (!head || workspaceBlocked) return;
+    return addFileDropZone(head, paths => { void appVm.dropFilesOnApiSpecs(paths); });
+  });
+
+  $effect(() => {
+    const root = collectionListEl;
+    const start = specsStartEl;
+    if (!root || !start) return;
+    const observer = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      specsBelow = !entry.isIntersecting && entry.boundingClientRect.top > root.getBoundingClientRect().top;
+    }, { root });
+    observer.observe(start);
+    return () => observer.disconnect();
+  });
 
   const showCollectionIcons = $derived(activeWorkspaceCollections().some(collection => collectionIcons.has(collection)));
 
@@ -419,6 +495,9 @@
   let collectionOverscan = $derived(virtualOverscan(collectionViewportHeight, VIRTUAL_OVERSCAN * $uiScale));
   const collectionGrowth = new WindowGrowth((): boolean => canGrowWindow(visibleCollectionRows));
   let visibleCollectionRows = $derived(virtualizeRows(collectionRows, collectionScrollTop, collectionViewportHeight, collectionOverscan, ROW_HEIGHT * $uiScale, collectionRowHeights, $uiScale, collectionGrowth.extra));
+  let collectionRowsHeight = $derived(visibleCollectionRows.totalHeight);
+  let collectionsHeadTop = $derived(anchorOffset(collectionRows, { key: COLLECTIONS_HEAD_KEY, delta: 0 }, collectionRowHeights, $uiScale) ?? 0);
+  let collectionsHeadShown = $derived(collectionRows.some(row => row.type === 'collections-head'));
   let historyRows = $derived(buildHistoryRows());
   let treeRequests = $derived(collectionRows.flatMap(row => row.type === 'request' && !row.req.isInvalid ? [row.req] : []));
   let treeRequestOrder = $derived(treeRequests.map(request => request.id));
@@ -498,7 +577,6 @@
     collectionRows.length;
     historyRows.length;
     environmentRows.length;
-    appVm.sidebarTab;
     requestAnimationFrame(() => {
       syncCollectionViewport();
       syncHistoryViewport();
@@ -546,7 +624,7 @@
 
   $effect(() => {
     const target = appVm.sidebarRenameTarget;
-    if (target && appVm.sidebarTab !== 'collections') untrack(() => (appVm.sidebarTab = 'collections'));
+    if (target) untrack(() => sidebarSections.open('collections'));
     if (!target || !collectionListEl) return;
     const row = collectionRows.find(candidate => target.folderPath.length
       ? candidate.type === 'folder' && candidate.collectionId === target.collectionId && candidate.folder.path.join('\u0000') === target.folderPath.join('\u0000')
@@ -573,14 +651,20 @@
     const top = anchorOffset(collectionRows, { key: row.key, delta: 0 }, collectionRowHeights, $uiScale);
     if (!list || top === null) return;
     const height = collectionRowHeights.get(row.key) ?? row.height * $uiScale;
-    if (top >= list.scrollTop && top + height <= list.scrollTop + list.clientHeight) return;
+    const coveredTop = row.type === 'starred' || row.type === 'starred-group' ? 0 : SECTION_HEAD_HEIGHT * $uiScale;
+    const coveredBottom = specsHeadEl?.offsetHeight ?? 0;
+    if (top >= list.scrollTop + coveredTop && top + height <= list.scrollTop + list.clientHeight - coveredBottom) return;
     list.scrollTop = Math.max(0, top - (list.clientHeight - height) / 2);
     syncCollectionViewport();
   }
 
   function onCollectionScroll() {
     if (collectionListEl) collectionRestoreTop = collectionListEl.scrollTop;
-    if (collectionListEl) collectionGrowth.scrolled(collectionListEl.scrollTop, collectionListEl.clientHeight, visibleCollectionRows.before, visibleCollectionRows.totalHeight - visibleCollectionRows.after);
+    if (collectionListEl) {
+      const top = Math.min(collectionListEl.scrollTop, collectionRowsHeight);
+      const height = Math.min(collectionListEl.clientHeight, collectionRowsHeight - top);
+      collectionGrowth.scrolled(top, height, visibleCollectionRows.before, visibleCollectionRows.totalHeight - visibleCollectionRows.after);
+    }
     clearRequestHover();
     syncCollectionViewport(false);
   }
@@ -643,12 +727,15 @@
   function buildCollectionRows(): CollectionSidebarRow[] {
     const rows: CollectionSidebarRow[] = [];
     const hasSearch = Boolean(sidebarSearch.trim());
-    if (!collectionGroups.length && !pinnedRequests.length && !hasSearch) {
-      rows.push({ type: 'onboarding', key: 'onboarding', height: ONBOARDING_ROW_HEIGHT });
-    }
     if (pinnedRequests.length) {
       rows.push({ type: 'starred-group', key: 'starred', height: COLLECTION_ROW_HEIGHT });
       if (starredExpanded) for (const req of pinnedRequests) rows.push({ type: 'starred', key: `pinned:${req.id}`, height: REQUEST_ROW_HEIGHT, req });
+    }
+    if (hasSearch && !collectionGroups.length) return rows;
+    rows.push({ type: 'collections-head', key: COLLECTIONS_HEAD_KEY, height: SECTION_HEAD_HEIGHT });
+    if (collectionsCollapsed) return rows;
+    if (!collectionGroups.length && !pinnedRequests.length) {
+      rows.push({ type: 'onboarding', key: 'onboarding', height: ONBOARDING_ROW_HEIGHT });
     }
     for (const group of collectionGroups) {
       rows.push({ type: 'collection', key: `collection:${group.collection.id}`, height: COLLECTION_ROW_HEIGHT, group });
@@ -1111,46 +1198,40 @@
           <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
           <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
         </svg>
-        <input bind:this={sidebarSearchInput} bind:value={() => appVm.sidebarTab === 'specs' ? appVm.specsSearch : sidebarSearch, value => { if (appVm.sidebarTab === 'specs') appVm.specsSearch = value; else sidebarSearch = value; }} placeholder={`${treeFilterLabel}…`} aria-label={treeFilterLabel} spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
+        <input bind:this={sidebarSearchInput} bind:value={sidebarSearch} placeholder={`${treeFilterLabel}…`} aria-label={treeFilterLabel} spellcheck="false" disabled={workspaceBlocked} autocomplete="off" autocorrect="off" autocapitalize="none" />
       </div>
-      {#if selectionBatch && appVm.sidebarTab === 'collections'}
-        <div class="collections-head sidebar-selection-bar" role="status" aria-label="Request selection">
-          <span class="sidebar-selection-count">{selectionBatch.count} selected</span>
-          <div class="collections-head-actions">
-            <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={selectionBatch.remove} aria-label={`Delete ${selectionBatch.count} requests`} disabled={workspaceBlocked}><MenuIcon name="trash" /></button>
-            <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={clearRequestSelection} aria-label="Clear selection"><AddCloseIcon /></button>
-          </div>
-        </div>
-      {:else}
-        <div class="collections-head sidebar-tree-head">
-          <div class="sidebar-tree-tabs" role="tablist" aria-label="Sidebar tree" use:tabListKeyboard>
-            <button class="btn btn-ghost btn-sm sidebar-tree-tab" type="button" role="tab" id="sidebar-tab-collections" aria-controls="sidebar-tree-panel" aria-selected={appVm.sidebarTab === 'collections'} tabindex={appVm.sidebarTab === 'collections' ? 0 : -1} onclick={() => (appVm.sidebarTab = 'collections')}>
-              Collections
-            </button>
-            <button class="btn btn-ghost btn-sm sidebar-tree-tab" type="button" role="tab" id="sidebar-tab-specs" aria-controls="sidebar-tree-panel" aria-selected={appVm.sidebarTab === 'specs'} tabindex={appVm.sidebarTab === 'specs' ? 0 : -1} onclick={() => (appVm.sidebarTab = 'specs')}>
-              Specs
-              {#if specsAttention}<span class="apispec-sidebar-dot" data-kind={specsAttention} role="img" aria-label="Some specs need attention"></span>{/if}
-            </button>
-          </div>
-          <div class="collections-head-actions">
-            {#if appVm.sidebarTab === 'collections'}
-              <CollectionTreeMenu {requestSortMode} {setRequestSortMode} {openPostmanImport} {openPostmanReport} {workspaceBlocked} anyOpen={anyCollectionOpen} canFold={collectionGroups.length > 0 && !filtering} toggleAll={() => void (anyCollectionOpen ? appVm.collapseAllCollections() : appVm.expandAllCollections())} deletedCount={recentlyDeleted} openRecentlyDeleted={() => (recentlyDeletedOpen = true)} bind:trigger={treeMenuButton} />
-              <RecentlyDeleted kinds={['request', 'folder', 'collection']} disabled={workspaceBlocked} anchor={treeMenuButton} bind:open={recentlyDeletedOpen} />
-              <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={createCollection} aria-label="New collection" disabled={workspaceBlocked}><AddCloseIcon add /></button>
-            {:else}
-              <SpecsTreeMenu {workspaceBlocked} canFold={!appVm.specsSearch.trim()} />
-              <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={() => appVm.openAddApiSpecs()} aria-label="Add specs" disabled={workspaceBlocked}><AddCloseIcon add /></button>
-            {/if}
-          </div>
-        </div>
-      {/if}
-      <div class="sidebar-tree-panel" id="sidebar-tree-panel" role="tabpanel" aria-labelledby={`sidebar-tab-${appVm.sidebarTab}`}>
-      {#if appVm.sidebarTab === 'collections'}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div class="collection-list" role="list" tabindex="-1" bind:this={collectionListEl} use:trackViewport={syncCollectionViewport} onscroll={onCollectionScroll} onkeydown={onCollectionListKeydown}>
-        {#if filtering && !collectionRows.length}
-          <EmptyState size="sidebar" title="No requests match this filter" className="history-empty" />
+        {#if collectionsHeadShown}
+          <div class="sidebar-section-track" style={`top: ${collectionsHeadTop}px; height: ${collectionRowsHeight - collectionsHeadTop}px`}>
+            {#if selectionBatch}
+              <div class="collections-head sidebar-section-head sidebar-selection-bar" role="status" aria-label="Request selection">
+                <span class="sidebar-selection-count">{selectionBatch.count} selected</span>
+                <div class="collections-head-actions">
+                  <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={selectionBatch.remove} aria-label={`Delete ${selectionBatch.count} requests`} disabled={workspaceBlocked}><MenuIcon name="trash" /></button>
+                  <button class="btn btn-ghost btn-icon btn-sm" type="button" onclick={clearRequestSelection} aria-label="Clear selection"><AddCloseIcon /></button>
+                </div>
+              </div>
+            {:else}
+              <div class="collections-head sidebar-section-head">
+                <button class="sidebar-section-toggle" type="button" aria-label="Collection list" aria-expanded={!collectionsCollapsed} disabled={filtering} onclick={() => sidebarSections.setCollapsed('collections', !collectionsCollapsed)}>
+                  <Chevron collapsed={collectionsCollapsed} />
+                  <span>Collections</span>
+                  {#if collectionsCollapsed}<span class="sidebar-section-count">{collectionGroups.length}</span>{/if}
+                </button>
+                <div class="collections-head-actions">
+                  <CollectionTreeMenu {requestSortMode} {setRequestSortMode} {openPostmanImport} {openPostmanReport} {workspaceBlocked} anyOpen={anyCollectionOpen} canFold={collectionGroups.length > 0 && !filtering} toggleAll={() => void (anyCollectionOpen ? appVm.collapseAllCollections() : appVm.expandAllCollections())} deletedCount={recentlyDeleted} openRecentlyDeleted={() => (recentlyDeletedOpen = true)} bind:trigger={treeMenuButton} />
+                  <RecentlyDeleted kinds={['request', 'folder', 'collection']} disabled={workspaceBlocked} anchor={treeMenuButton} bind:open={recentlyDeletedOpen} />
+                  <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={createCollection} aria-label="New collection" disabled={workspaceBlocked}><AddCloseIcon add /></button>
+                </div>
+              </div>
+            {/if}
+          </div>
         {/if}
+        {#if filtering && !collectionRows.length && !matchedSpecs}
+          <EmptyState size="sidebar" title={hasSpecs ? 'Nothing matches this filter' : 'No requests match this filter'} className="history-empty" />
+        {/if}
+        <div role="presentation" style={`min-height: ${collectionRowsHeight}px`}>
         <div class="sidebar-virtual-spacer" style={`height: ${visibleCollectionRows.before}px`}></div>
         {#each visibleCollectionRows.rows as row (row.key)}
           <div class="sidebar-vrow" use:measureRow={row.key}>
@@ -1166,6 +1247,8 @@
                 <button class="btn btn-secondary" type="button" onclick={openPostmanImport} disabled={workspaceBlocked}>Import collection</button>
               </div>
             </div>
+          {:else if row.type === 'collections-head'}
+            <div class="sidebar-section-space"></div>
           {:else if row.type === 'starred-group'}
             <button class="starred-head" type="button" onclick={toggleStarredCollapsed} aria-expanded={starredExpanded} disabled={filtering}>
               <Chevron collapsed={!starredExpanded} />
@@ -1176,6 +1259,7 @@
           {:else if row.type === 'starred'}
             <div class="starred-row" role="listitem">
               <SidebarRequestRow
+                filter={sidebarSearch}
                 req={row.req}
                 depth={COLLECTION_CHILD_DEPTH}
                 menuKey={row.key}
@@ -1202,6 +1286,7 @@
             </div>
           {:else if row.type === 'request'}
             <SidebarRequestRow
+              filter={sidebarSearch}
               req={row.req}
               depth={row.depth}
               menuKey={row.menuKey}
@@ -1297,7 +1382,7 @@
                     onclick={(event) => { event.stopPropagation(); if (row.group.collection.workspaceDiagnostics?.length) openWorkspaceDiagnostic(row.group.collection.workspaceDiagnostics); else void openCollectionSettings(row.group.collection.id); }}
                     disabled={workspaceBlocked}
                     ondblclick={(event) => { if (!workspaceBlocked) startCollectionInlineRename(row.group.collection, event); }}
-                  >{row.group.collection.name}</button>
+                  ><MatchText text={row.group.collection.name} query={sidebarSearch} /></button>
                 {/if}
                 {#if row.group.collection.workspaceDiagnostics?.length}
                   <button
@@ -1386,7 +1471,7 @@
                 disabled={workspaceBlocked}
               >
                 <span class="sidebar-loadtest-icon" aria-hidden="true"><MenuIcon name="load" /></span>
-                <span class="collection-title">{row.loadTest.name}</span>
+                <span class="collection-title"><MatchText text={row.loadTest.name} query={sidebarSearch} /></span>
                 {#if running}
                   <span class="sidebar-loadtest-status running"><span class="sr-only">running</span></span>
                 {:else if loadRunResults[testKey]}
@@ -1451,7 +1536,7 @@
                     autocapitalize="none"
                   />
                 {:else}
-                  <button class="folder-title folder-name" type="button" onclick={(event) => { event.stopPropagation(); void openFolderSettings(row.collectionId, row.folder.path); }} ondblclick={(event) => startFolderInlineRename(row.collectionId, row.folder, event)} disabled={workspaceBlocked}>{row.folder.name}</button>
+                  <button class="folder-title folder-name" type="button" onclick={(event) => { event.stopPropagation(); void openFolderSettings(row.collectionId, row.folder.path); }} ondblclick={(event) => startFolderInlineRename(row.collectionId, row.folder, event)} disabled={workspaceBlocked}><MatchText text={row.folder.name} query={sidebarSearch} /></button>
                 {/if}
                 <span class="collection-count">{row.folder.requestCount}</span>
                 <button class="btn btn-ghost btn-icon btn-sm folder-menu-btn" type="button" onclick={(event) => toggleFolderMenu(row.folder.key, event)} aria-label="Folder menu" disabled={workspaceBlocked}>•••</button>
@@ -1501,10 +1586,31 @@
           </div>
         {/each}
         <div class="sidebar-virtual-spacer" style={`height: ${visibleCollectionRows.after}px`}></div>
-      </div>
-      {:else}
-        <SpecsTree bind:this={specsTree} bind:scrollTop={specsScrollTop} {workspaceBlocked} filter={appVm.specsSearch} showCollection={showLinkedCollection} />
-      {/if}
+        </div>
+        {#if !filtering || matchedSpecs}
+          <div class="sidebar-section-gap" bind:this={specsStartEl}></div>
+          <div class="collections-head sidebar-section-head sidebar-specs-head" bind:this={specsHeadEl} style="--wails-drop-target: drop">
+            {#if hasSpecs}
+              <button class="sidebar-section-toggle" type="button" aria-label="Spec list" aria-expanded={!specsCollapsed} disabled={filtering} onclick={toggleSpecs}>
+                <Chevron collapsed={specsCollapsed} />
+                <span>Specs</span>
+                {#if specsCollapsed || specsBelow}
+                  {#if specsAttention}<span class="apispec-sidebar-dot" data-kind={specsAttention} role="img" aria-label="Some specs need attention"></span>{/if}
+                  <span class="sidebar-section-count">{filtering ? matchedSpecs : allSpecs?.specs.length}</span>
+                {/if}
+              </button>
+            {:else}
+              <span class="sidebar-section-label">Specs</span>
+            {/if}
+            <div class="collections-head-actions">
+              {#if hasSpecs}<SpecsTreeMenu {workspaceBlocked} canFold={!filtering} />{/if}
+              <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={() => appVm.openAddApiSpecs()} aria-label="Add specs" disabled={workspaceBlocked}><AddCloseIcon add /></button>
+            </div>
+          </div>
+          {#if hasSpecs && !specsCollapsed}
+            <SpecsTree bind:this={specsTree} {workspaceBlocked} filter={sidebarSearch} scrollTop={collectionScrollTop - collectionRowsHeight - SECTION_HEAD_HEIGHT * $uiScale} viewportHeight={collectionViewportHeight} overscan={collectionOverscan} showCollection={showLinkedCollection} />
+          {/if}
+        {/if}
       </div>
     </div>
   {:else if sidebarView === 'history'}

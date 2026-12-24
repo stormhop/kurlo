@@ -141,7 +141,6 @@ export type ResponseTab = 'body' | 'preview' | 'headers' | 'cookies' | 'test-res
 export type GrpcResponseTab = 'messages' | 'metadata' | 'trailers' | 'scripts';
 export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'jwt' | 'oauth2' | 'oauth1' | 'aws' | 'digest' | 'ntlm' | 'nkey' | 'natscreds' | 'clientcert';
 export type SidebarView = 'collections' | 'environments' | 'history' | 'agent';
-export type SidebarTab = 'collections' | 'specs';
 export type RequestSortMode = 'manual' | 'name';
 export type ShortcutId =
   | 'close-tab' | 'force-close-tab' | 'next-tab' | 'previous-tab'

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MatchText from './MatchText.svelte';
   import { selectName } from '../selectName';
   import type { DropPlacement } from '../collections';
   import { NAME_MAX_LENGTH } from '../constants';
@@ -18,6 +19,7 @@
     topView,
     openRequestMenuId,
     requestTabLabel,
+    filter = '',
     switchRequest,
     toggleRequestMenu,
     renameRequest,
@@ -53,6 +55,7 @@
     topView: TopView;
     openRequestMenuId: string;
     requestTabLabel: (request: SavedRequest) => string;
+    filter?: string;
     switchRequest: (id: string) => void;
     toggleRequestMenu: (id: string, event: MouseEvent) => void;
     renameRequest: (id: string, name?: string) => void | Promise<void>;
@@ -197,7 +200,7 @@
   {:else}
     <button class="collection-request" type="button" onclick={onRowClick} ondblclick={startRequestInlineRename} oncontextmenu={(event) => { if (disabled || req.isInvalid) return; event.preventDefault(); openRowMenu(event); }} disabled={disabled}>
       <RequestTypeBadge request={req} invalid={req.isInvalid} />
-      <span class="collection-title">{requestTabLabel(req)}</span>
+      <span class="collection-title"><MatchText text={requestTabLabel(req)} query={filter} /></span>
     </button>
   {/if}
   {#if req.workspaceDiagnostics?.length}

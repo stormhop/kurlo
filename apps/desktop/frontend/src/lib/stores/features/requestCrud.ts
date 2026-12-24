@@ -1,3 +1,4 @@
+import { sidebarSections } from '../../sidebarSections.svelte';
 import { cancelQuit, confirmQuit, loadRequestExamples } from '../../backend';
 import { normalizeRequestExamples, requestExamplesPending } from '../../examples';
 import type { HttpResponse, McpResponse } from '../../backend';
@@ -32,7 +33,6 @@ import type {
   ResponseTab,
   RequestType,
   SavedRequest,
-  SidebarTab,
   Workspace,
 } from '../../types/models';
 import { newEntityId, newRequestId, requestKindFor, requestTabLabel } from '../../utils';
@@ -48,7 +48,6 @@ type RequestCrudHost = {
   folderCollapseKey: (collectionId: string, path: string[]) => string;
   scheduleRequestStorePersist: () => void;
   sidebarView: string;
-  sidebarTab: SidebarTab;
   sidebarHidden: boolean;
   sideRequestId: string;
   requestFiles: import('../requestFiles.svelte').RequestFiles;
@@ -785,7 +784,7 @@ export const requestCrudFeature = {
   showActiveRequestInSidebar(this: RequestCrudHost) {
     if (!this.activeRequestId) return;
     this.sidebarView = 'collections';
-    this.sidebarTab = 'collections';
+    sidebarSections.open('collections');
     this.sidebarHidden = false;
     this.sidebarSearch = '';
     this.revealRequestInSidebar(this.activeRequestId);

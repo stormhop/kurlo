@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebarSections } from '../sidebarSections.svelte';
   import { tick, untrack } from 'svelte';
   import { vm } from '../stores/app.svelte';
   import type { PostmanReport, PostmanReportView, PostmanTarget } from '../postmanReport';
@@ -39,7 +40,7 @@
     if (vm.lastPostmanReport !== report || !available(target)) return;
     if (target.kind === 'request') {
       vm.sidebarView = 'collections';
-      vm.sidebarTab = 'collections';
+      sidebarSections.open('collections');
       const current = vm.activeRequestId === target.id && vm.topView === 'request';
       await vm.switchRequest(target.id);
       if (vm.activeRequestId !== target.id || vm.lastPostmanReport !== report) return;

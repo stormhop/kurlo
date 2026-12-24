@@ -173,6 +173,7 @@
   margin-right: calc(var(--space-2) * -1);
   padding-right: var(--space-3);
   overscroll-behavior: none;
+  scroll-padding: 1.75rem 0 2.25rem;
 }
 
 @supports (hanging-punctuation: first) {
@@ -196,6 +197,10 @@
 .environment-list {
   position: relative;
   z-index: 0;
+}
+
+.collection-list:has([data-tip-open]) {
+  z-index: auto;
 }
 
 .collection-list:has(.menu),
@@ -384,11 +389,11 @@
   color: var(--text-3);
 }
 
-.starred-head .chevron {
+:is(.starred-head, .sidebar-section-toggle) .chevron {
   transition: transform var(--dur-fast);
 }
 
-.starred-head .chevron.collapsed {
+:is(.starred-head, .sidebar-section-toggle) .chevron.collapsed {
   transform: rotate(-90deg);
 }
 
@@ -1086,33 +1091,75 @@
   gap: var(--space-0-5);
 }
 
-.sidebar-tree-head {
+.sidebar-section-track {
+  position: absolute;
+  left: 0;
+  right: var(--space-3);
+  pointer-events: none;
+}
+
+.sidebar-section-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
   gap: var(--space-1);
   padding-left: 0;
+  background: var(--surface);
+  pointer-events: auto;
 }
 
-.sidebar-tree-tabs {
+.sidebar-specs-head {
+  bottom: 0.125rem;
+  height: calc(1.75rem + var(--space-1));
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 0.125rem 0 var(--surface);
+}
+
+.sidebar-section-space {
+  height: 1.75rem;
+}
+
+.sidebar-section-gap {
+  height: var(--space-2);
+}
+
+.sidebar-section-toggle,
+.sidebar-section-label {
   display: flex;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-
-.sidebar-tree-tabs > .sidebar-tree-tab {
+  flex: 1;
+  align-items: center;
   gap: var(--space-1-5);
-  padding: 0 var(--space-2);
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0 var(--space-1-5);
   color: var(--text-3);
+  font: inherit;
+  text-align: left;
 }
 
-.sidebar-tree-tabs > .sidebar-tree-tab[aria-selected="true"] {
+.sidebar-section-toggle {
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+
+.sidebar-section-toggle:hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
 }
 
-.sidebar-tree-panel {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
+.sidebar-section-count {
+  margin-left: auto;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.match-text {
+  border-radius: var(--radius-xs);
+  background: var(--warning-bg-strong);
+  color: inherit;
 }
 
 .collection-subfolder > :is(.collection-count, .folder-menu-btn) {

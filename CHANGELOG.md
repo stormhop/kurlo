@@ -27,7 +27,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Changed
 
-- **Specs tab.** API specs moved from the bottom of the sidebar to their own tab next to **Collections**.
+- **Specs in the sidebar.** **Collections** and **Specs** share one scrolling list and one filter, and each group collapses. The **Specs** header stays in reach under a long list of collections.
 - **Bigger folders.** A folder holds up to 100 requests instead of 50.
 - **Request picker.** HTTP methods sit in one row, with the other protocols grouped below.
 - **Error statuses in `kurlo run`.** A 4xx or 5xx status now fails a request without tests in `kurlo run` and the MCP server, as in the Collection Runner. A CI job that used to pass may start to fail: add a test for the status you expect.

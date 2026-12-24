@@ -687,8 +687,9 @@ test.describe('Starred requests', () => {
       await page.goto('/');
       await expect(page.getByRole('button', { name: 'Starred 40' })).toHaveAttribute('aria-expanded', 'true');
       const list = page.locator('.collection-list');
-      const tabs = page.getByRole('tablist', { name: 'Sidebar tree' });
-      const tabsTop = (await tabs.boundingBox())!.y;
+      const filter = page.getByRole('textbox', { name: 'Filter requests' });
+      const filterTop = (await filter.boundingBox())!.y;
+      const collectionList = page.getByRole('button', { name: 'Collection list' });
       const last = list.locator('.starred-row').filter({ hasText: 'Order 40' });
       await list.hover();
       await expect.poll(async () => {
@@ -696,7 +697,8 @@ test.describe('Starred requests', () => {
         await page.mouse.wheel(0, 200);
         return false;
       }).toBe(true);
-      expect((await tabs.boundingBox())!.y).toBe(tabsTop);
+      expect((await filter.boundingBox())!.y).toBe(filterTop);
+      expect((await collectionList.boundingBox())!.y).toBeGreaterThan((await last.boundingBox())!.y);
 
       await last.hover();
       await last.getByRole('button', { name: 'Request menu' }).click();

@@ -1,5 +1,4 @@
 import { untrack } from 'svelte';
-import { readSidebarTab } from '../sidebarTab';
 import type { PostmanReport, PostmanTarget } from '../postmanReport';
 import { kafkaConfig } from '../kafka';
 import { amqpConfig } from '../amqp';
@@ -46,7 +45,7 @@ import {
 } from '../utils';
 import type {
   Method, BodyType, RawBodyType, HttpVersion, RequestTab, ScriptTab, ResponseTab, GrpcResponseTab, GrpcStreamState,
-  AuthType, OAuth2GrantType, OAuth2ClientAuth, SidebarTab, SidebarView, ShortcutId, KVRow,
+  AuthType, OAuth2GrantType, OAuth2ClientAuth, SidebarView, ShortcutId, KVRow,
   Workspace, Collection, Environment,
    RequestSettingsOverrides, ProxyConfig, SavedRequest, BodyVariant, RequestHistoryEntry, RequestStore,
   CollectionGroup, HistoryDayGroup,
@@ -1548,7 +1547,6 @@ class AppVM {
   folderCollapseState = $state<Record<string, boolean>>({});
   starredRequestIds = $state<Set<string>>(new Set());
   sidebarSearch = $state('');
-  specsSearch = $state('');
   sidebarReveal = $state.raw<{ id: string }>({ id: '' });
   requestSortMode = $state(readRequestSortMode());
   workspaceMenuOpen = $state(false);
@@ -1631,7 +1629,6 @@ class AppVM {
   declare openLoadTestReport: typeof loadRunFeature.openLoadTestReport;
   declare saveLoadTestSummary: typeof loadRunFeature.saveLoadTestSummary;
   sidebarView = $state<SidebarView>('collections');
-  sidebarTab = $state<SidebarTab>(readSidebarTab());
   requestHistory = $state.raw<RequestHistoryEntry[]>([]);
   historyHeaderMenuOpen = $state(false);
   openHistoryMenuId = $state('');

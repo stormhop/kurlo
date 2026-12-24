@@ -14,6 +14,25 @@
   let menu = $state<HTMLDivElement>();
   let openAtPointerDown = false;
 
+  function holds(target: EventTarget | null) {
+    return target instanceof Node && (root.contains(target) || Boolean(menu?.contains(target)));
+  }
+
+  function closeOnFocusOut(event: FocusEvent) {
+    if (!holds(event.relatedTarget)) open = false;
+  }
+
+  function placeOverWindow(node: HTMLElement) {
+    const floating = floatingMenu(node, 'end');
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        floating.destroy?.();
+        node.remove();
+      },
+    };
+  }
+
   async function show() {
     open = true;
     await tick();
@@ -33,15 +52,15 @@
   }
 </script>
 
-<svelte:window onpointerdown={event => { if (open && event.target instanceof Node && !root.contains(event.target)) open = false; }} />
+<svelte:window onpointerdown={event => { if (open && !holds(event.target)) open = false; }} />
 
-<div bind:this={root} onfocusout={event => { if (!root.contains(event.relatedTarget as Node | null)) open = false; }}>
+<div bind:this={root} onfocusout={closeOnFocusOut}>
   <button class="btn btn-ghost btn-icon btn-sm" type="button" bind:this={trigger} aria-label={label} aria-haspopup="menu" aria-expanded={open}
     onpointerdown={() => (openAtPointerDown = open)} onclick={toggle} onkeydown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); event.stopPropagation(); void show(); } }}>
     •••
   </button>
   {#if open}
-    <div class="menu request-menu" role="menu" tabindex="-1" aria-label={label} bind:this={menu} use:floatingMenu={'end'} onkeydown={event => handleMenuKeydown(event, close)}>
+    <div class="menu request-menu" role="menu" tabindex="-1" aria-label={label} bind:this={menu} use:placeOverWindow onfocusout={closeOnFocusOut} onkeydown={event => handleMenuKeydown(event, close)}>
       {@render children(close)}
     </div>
   {/if}

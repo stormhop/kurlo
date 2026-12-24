@@ -41,7 +41,7 @@ shorter.
 
 ### Changed
 
-- API specs moved from the bottom of the sidebar to a [**Specs** tab](/docs/guides/openapi-sync/api-specs/) next to **Collections**. Each tab uses the full height and keeps its scroll position and its own filter. Sources and specs have their own **•••** menu, and an icon on hover jumps between a collection and its spec. **Starred** scrolls with the collections, and **Recently deleted** and the new **Collapse all** are in the **•••** menu next to the tabs.
+- [**Specs**](/docs/guides/openapi-sync/api-specs/) follow **Collections** in one scrolling list of the sidebar instead of a separate section with its own scroll. Each group collapses, the **Specs** header stays at the bottom edge while the specs are further down, and one filter finds both requests and specs and marks the match. Sources and specs have their own **•••** menu, and an icon on hover jumps between a collection and its spec. **Starred** scrolls with the collections, and **Recently deleted** and the new **Collapse all** are in the **•••** menu next to **Collections**.
 - A [folder](/docs/guides/workspaces/folders/) holds up to 100 requests instead of 50.
 - The [request picker](/docs/guides/request-types/choose/) shows HTTP methods in one row and groups the other protocols by purpose. It works with the arrow keys and scrolls in small windows.
 - **Save as example**, **Save to file**, **Fold all** and **Wrap lines** are now in the **•••** menu of the response, which leaves room for the status in narrow panes.

@@ -1,3 +1,4 @@
+import { sidebarSections } from '../../sidebarSections.svelte';
 import { clampName, MAX_FOLDER_REQUESTS } from '../../constants';
 import type { WorkspaceDiagnostic } from '../../backend';
 import { collectionDefaultsHaveContent, collectionSettingsFingerprint, emptyCollectionDefaults, folderDefaultsFingerprint, folderDefaultsFor, folderDefaultsHaveContent, normalizeCollectionDefaults, normalizeFolderDefaults, withFolderDefaults } from '../../collectionDefaults';
@@ -16,7 +17,7 @@ import {
 } from '../../collections';
 import { normalizeCollectionEnvironmentPins } from '../../collectionEnvironments';
 import { makeCollection } from '../../normalizers';
-import type { Collection, CollectionGroup, FolderDefaults, FolderGroup, PersistRequestStore, RequestSortMode, RequestType, SavedRequest, SidebarTab, SidebarView } from '../../types/models';
+import type { Collection, CollectionGroup, FolderDefaults, FolderGroup, PersistRequestStore, RequestSortMode, RequestType, SavedRequest, SidebarView } from '../../types/models';
 import { collectionIcons } from '../../collectionIcons.svelte';
 import { newEntityId, requestKindFor, requestTabLabel } from '../../utils';
 import { nextRequestAmbiguityMessage, nextRequestCopyPlan, remapCopiedCollectionDefaults, remapCopiedFolderDefaults, remapCopiedRequests, type NextRequestAmbiguity } from '../../nextRequestRemap';
@@ -59,7 +60,6 @@ type CollectionHost = {
   sidebarRequests: SavedRequest[];
   sidebarSearch: string;
   sidebarView: SidebarView;
-  sidebarTab: SidebarTab;
   topView: TopView;
   workspaceDiagnostics: WorkspaceDiagnostic[];
   workspaces: Array<{ id: string }>;
@@ -208,7 +208,7 @@ export const collectionFeature = {
     this.activeFolderSettingsPath = [];
     this.collectionSettingsTab = 'overview';
     this.sidebarView = 'collections';
-    this.sidebarTab = 'collections';
+    sidebarSections.open('collections');
     this.topView = 'collection';
     await this.persistRequestStore();
   },
@@ -223,7 +223,7 @@ export const collectionFeature = {
     this.activeFolderSettingsPath = [...folderPath];
     this.collectionSettingsTab = 'headers';
     this.sidebarView = 'collections';
-    this.sidebarTab = 'collections';
+    sidebarSections.open('collections');
     this.topView = 'collection';
     await this.persistRequestStore();
   },

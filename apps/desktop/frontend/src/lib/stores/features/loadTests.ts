@@ -1,3 +1,4 @@
+import { sidebarSections } from '../../sidebarSections.svelte';
 import { clampName } from '../../constants';
 import { exportLoadTestK6, openDirectoryDialog, openFileDialog, previewLoadTestData, saveLoadTestK6Folder, validateLoadTest } from '../../backend';
 import { loadTestFingerprint, normalizeLoadTest } from '../../loadTests';
@@ -5,7 +6,7 @@ import { presetExecutor } from '../../loadPresets';
 import { withInlineOAuth2Profiles } from '../../oauth2Profiles';
 import { flattenedEnvironment } from '../../environmentInheritance';
 import { filesystemNameFromName } from '../../normalizers';
-import type { Collection, Environment, KVRow, OAuth2ProfileTokens, PersistRequestStore, SavedRequest, SidebarTab, SidebarView, Workspace } from '../../types/models';
+import type { Collection, Environment, KVRow, OAuth2ProfileTokens, PersistRequestStore, SavedRequest, SidebarView, Workspace } from '../../types/models';
 import { newEntityId, requestTabLabel } from '../../utils';
 import type { K6ExportResult, LoadDataPreview, LoadStep, LoadTest } from '../../wire';
 import type { TopView } from '../ui';
@@ -35,7 +36,6 @@ type LoadTestHost = {
   requests: SavedRequest[];
   requestForEditing: (id: string) => SavedRequest | undefined;
   sidebarView: SidebarView;
-  sidebarTab: SidebarTab;
   topView: TopView;
   closeFloatingMenus: () => void;
   guardWorkspaceWritable: (action?: string) => boolean;
@@ -192,7 +192,7 @@ export const loadTestFeature = {
     this.activeLoadTestCollectionId = collectionId;
     this.activeLoadTestId = loadTestId;
     this.sidebarView = 'collections';
-    this.sidebarTab = 'collections';
+    sidebarSections.open('collections');
     this.topView = 'loadtest';
   },
 
@@ -241,7 +241,7 @@ export const loadTestFeature = {
     this.activeLoadTestCollectionId = collectionId;
     this.activeLoadTestId = test.id;
     this.sidebarView = 'collections';
-    this.sidebarTab = 'collections';
+    sidebarSections.open('collections');
     this.topView = 'loadtest';
   },
 

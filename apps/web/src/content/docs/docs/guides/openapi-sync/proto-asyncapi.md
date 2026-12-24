@@ -7,7 +7,7 @@ When a team keeps its contracts in one Git repository, the `.proto` files of gRP
 
 ## Add the specs
 
-1. In the sidebar, open the **Specs** tab and click **+**.
+1. In the sidebar, click **+** next to **Specs**, under your collections.
 2. Enter the repository address and click **Find specs**. Kurlo lists OpenAPI, `.proto` and AsyncAPI files together. Choose **gRPC** or **Events** above the list to see one kind.
 3. Tick the specs to add. One `.proto` spec is one file with everything it imports. A file with messages but no services is listed under **No operations**: tick it when you need it as a schema for Kafka or NATS.
 4. Leave **Create a collection for each spec** ticked and click **Add**.

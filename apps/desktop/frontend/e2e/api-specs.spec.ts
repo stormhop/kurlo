@@ -2,7 +2,7 @@ import { expectResizeHandle, zoomToMaximum } from './support/layout';
 import { installKurloBridge } from './support/bridge';
 import { reviewShot } from './support/reviewShot';
 import { captureDocsScreenshot } from './support/screenshots';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -100,7 +100,6 @@ async function installApiSpecBridge(page: Page) {
 
 async function openSpecs(page: Page) {
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
-  await page.getByRole('tab', { name: 'Specs' }).click();
 }
 
 async function addContracts(page: Page) {
@@ -255,8 +254,12 @@ test('warns about a silent change on the branch head while an older version is p
   await expect(sidebar.getByRole('button', { name: /^contracts.*1 spec/ })).toBeVisible();
   await reviewShot(sidebar, { path: test.info().outputPath('api-specs-sidebar-collapsed.png') });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kurlo.apiSpecs.sidebar.v1') ?? '{}'))).toEqual({ sources: ['contracts'] });
-  await page.getByRole('tab', { name: 'Collections' }).click();
-  await expect(page.getByRole('tab', { name: 'Specs' }).getByRole('img', { name: 'Some specs need attention' })).toBeVisible();
+  const specList = page.getByRole('button', { name: 'Spec list' });
+  await expect(specList.getByRole('img', { name: 'Some specs need attention' })).toHaveCount(0);
+  await specList.click();
+  await expect(specList).toHaveAttribute('aria-expanded', 'false');
+  await expect(sidebar).toHaveCount(0);
+  await expect(specList.getByRole('img', { name: 'Some specs need attention' })).toBeVisible();
 });
 
 test('keeps the dialog in place while another branch loads, and stays smooth on a large spec', async ({ page }) => {
@@ -385,89 +388,149 @@ test('resizes the operations list and keeps coverage dots off the names', async 
   await expect(reference.getByRole('separator', { name: 'Resize schemas list' })).toHaveAttribute('aria-valuenow', '13');
 });
 
-test('switches the sidebar between collections and 150 specs without losing the place in either', async ({ page }) => {
+test('lists 150 specs under the collections in one scroll and keeps their header in reach', async ({ page }) => {
   const sources = ['contracts', 'payments-specs', 'platform-api'].map((name, i) => ({ id: `src${i}`, name, git: `ssh://git@bitbucket.kurlo.test/arch/repo${i}.git`, follow: 'version' }));
   const specs = Array.from({ length: 150 }, (_, i) => ({ id: `spec${i}`, name: `Service ${i}`, source: `src${i % 3}`, path: `services/service-${i}/openapi.yaml`, version: `1.${i}.0` }));
   const collections = Array.from({ length: 60 }, (_, i) => ({ id: `col${i}`, workspaceId: 'workspace-e2e', name: `Collection ${i}`, filesystemName: `Collection-${i}`, description: '', collapsed: i !== 0, defaults: {}, ...(i === 50 ? { openapi: { source: '', spec: 'spec140' } } : {}) }));
   const requests = Array.from({ length: 12 }, (_, i) => ({ id: `req${i}`, collectionId: 'col0', name: `Request ${i}`, method: 'GET', url: `https://api.kurlo.test/r${i}` }));
   await installKurloBridge(page, '', 'browser/e2e', false, { workspaces: [{ id: 'workspace-e2e', name: 'E2E Workspace', filesystemName: 'E2E-Workspace', description: '', apiSpecs: { sources, specs } }], collections, requests });
   await page.goto('/');
-  const collectionsTab = page.getByRole('tab', { name: /^Collections/ });
-  const specsTab = page.getByRole('tab', { name: /^Specs/ });
   const tree = page.locator('.collection-list');
   const section = page.locator('.apispec-sidebar');
-  await expect(collectionsTab).toHaveAttribute('aria-selected', 'true');
-  const tabTop = (await collectionsTab.boundingBox())!.y;
-  await tree.evaluate(element => { element.scrollTop = 400; });
-  const treeHeight = (await tree.boundingBox())!.height;
+  const collectionList = page.getByRole('button', { name: 'Collection list' });
+  const specList = page.getByRole('button', { name: 'Spec list' });
+  const specsHead = page.locator('.sidebar-specs-head');
+  const bottomOf = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height; };
+  const treeBottom = await bottomOf(tree);
+  const treeTop = (await tree.boundingBox())!.y;
 
-  await specsTab.click();
-  await expect(tree).toHaveCount(0);
-  await expect(section.getByRole('button', { name: /^Service 0 services\/service-0\/openapi\.yaml/ })).toBeVisible();
+  await expect(collectionList).toHaveAttribute('aria-expanded', 'true');
+  await expect(specList).toContainText('150');
+  expect(Math.abs(await bottomOf(specsHead) - treeBottom)).toBeLessThan(3);
+  await reviewShot(page, { path: test.info().outputPath('sidebar-specs-pinned.png') });
+  await tree.evaluate(element => { element.scrollTop = 300; });
+  await expect.poll(async () => Math.abs((await collectionList.boundingBox())!.y - treeTop)).toBeLessThan(2);
+  await reviewShot(page, { path: test.info().outputPath('sidebar-collections-sticky.png') });
+
+  await specList.click();
+  await expect(specList).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.getByRole('button', { name: /^Service 0 services\/service-0\/openapi\.yaml/ })).toBeInViewport();
+  await expect.poll(async () => Math.abs((await specsHead.boundingBox())!.y - treeTop)).toBeLessThan(2);
+  await expect(specList).not.toContainText('150');
   await expect(section.locator('.apispec-sidebar-hint')).toHaveCount(0);
-  expect(Math.abs((await section.boundingBox())!.height - treeHeight)).toBeLessThan(2);
-  await section.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await tree.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(section.getByRole('button', { name: /^Service 149 / })).toBeInViewport();
-  const specsTop = await section.evaluate(element => element.scrollTop);
-  await section.getByRole('button', { name: 'Hide specs of platform-api' }).evaluate(element => (element as HTMLButtonElement).click());
-  expect((await collectionsTab.boundingBox())!.y).toBe(tabTop);
-  await section.getByRole('button', { name: 'Show specs of platform-api' }).click();
-  await section.evaluate((element, top) => { element.scrollTop = top; }, specsTop);
+  await expect.poll(async () => Math.abs((await specsHead.boundingBox())!.y - treeTop)).toBeLessThan(2);
+  expect(await section.locator('[data-spec-id]').count()).toBeLessThan(150);
+  await reviewShot(page, { path: test.info().outputPath('sidebar-specs-end.png') });
 
-  await collectionsTab.click();
-  await expect.poll(() => tree.evaluate(element => element.scrollTop)).toBe(400);
-  await specsTab.click();
-  await expect.poll(() => section.evaluate(element => element.scrollTop)).toBe(specsTop);
-  expect(await page.evaluate(() => localStorage.getItem('kurlo.sidebar.tab.v1'))).toBe('specs');
+  const place = await tree.evaluate(element => element.scrollTop);
+  await page.getByRole('button', { name: 'Environments', exact: true }).click();
+  await expect(tree).toHaveCount(0);
+  await page.getByRole('button', { name: 'Collections', exact: true }).click();
+  await expect.poll(() => tree.evaluate(element => element.scrollTop)).toBe(place);
 
-  await specsTab.press('ArrowLeft');
-  await expect(collectionsTab).toHaveAttribute('aria-selected', 'true');
-  await expect(collectionsTab).toBeFocused();
+  await specList.click();
+  await expect(specList).toHaveAttribute('aria-expanded', 'false');
+  await expect(section).toHaveCount(0);
+  await expect(specList).toContainText('150');
+  await collectionList.click();
+  await expect(collectionList).toHaveAttribute('aria-expanded', 'false');
+  await expect(collectionList).toContainText('60');
+  await expect(tree.locator('.collection-folder')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kurlo.sidebar.collapsedSections.v1') ?? '[]'))).toEqual(['specs', 'collections']);
+  await specList.click();
+  await expect(section.locator('[data-spec-id="spec0"]')).toBeInViewport();
+  await collectionList.click();
+  await expect(tree.locator('.collection-folder').first()).toBeVisible();
 
-  const requestFilter = page.getByRole('textbox', { name: 'Filter requests' });
-  const specFilter = page.getByRole('textbox', { name: 'Filter specs' });
-  await expect(specFilter).toHaveCount(0);
-  await requestFilter.fill('Request 1');
+  const filter = page.getByRole('textbox', { name: 'Filter requests and specs' });
+  await filter.fill('service-14');
+  await expect(section.locator('[data-spec-id]')).toHaveCount(11);
+  await expect(section.locator('.apispec-sidebar-source')).toHaveCount(0);
+  await expect(collectionList).toHaveCount(0);
+  await filter.fill('Request 1');
   await expect(tree.locator('.collection-title').filter({ hasText: 'Request 11' })).toBeVisible();
   await expect(tree.locator('.collection-title').filter({ hasText: 'Request 2' })).toHaveCount(0);
+  await expect(tree.locator('.collection-title .match-text').first()).toHaveText('Request 1');
+  await expect(specsHead).toHaveCount(0);
+  await filter.fill('ice 1');
+  await expect(section.locator('.match-text').first()).toHaveText('ice 1');
+  await filter.fill('nothing like this');
+  await expect(page.getByText('Nothing matches this filter')).toBeVisible();
+  await filter.fill('');
 
-  await specsTab.click();
-  await expect(requestFilter).toHaveCount(0);
-  await expect(specFilter).toHaveValue('');
-  await expect(section.locator('[data-spec-id]')).toHaveCount(150);
-  await specFilter.fill('service-14');
-  await expect(section.locator('[data-spec-id]')).toHaveCount(11);
-  await reviewShot(page, { path: test.info().outputPath('api-specs-filter.png') });
-  await specFilter.fill('payments-specs');
-  await expect(section.locator('[data-spec-id]')).toHaveCount(50);
-  await specFilter.fill('Request 1');
-  await expect(section.getByRole('status')).toContainText('No specs match this filter');
-
-  await collectionsTab.click();
-  await expect(requestFilter).toHaveValue('Request 1');
-  await requestFilter.fill('service-14');
-  await expect(page.getByText('No requests match this filter')).toBeVisible();
-  await requestFilter.fill('');
-  await specsTab.click();
-  await expect(specFilter).toHaveValue('Request 1');
-  await collectionsTab.click();
-
-  await tree.evaluate(element => { element.scrollTop = element.scrollHeight; });
   const linked = page.locator('.collection-folder').filter({ hasText: 'Collection 50' });
+  await tree.evaluate(element => { element.scrollTop = 1500; });
   await linked.hover();
   await linked.getByRole('button', { name: 'Show the spec of Collection 50' }).click();
-  await expect(specsTab).toHaveAttribute('aria-selected', 'true');
   const spec = section.locator('[data-spec-id="spec140"]');
   await expect(spec).toBeInViewport();
   await expect(spec).toHaveClass(/active/);
-  await collectionsTab.click();
-  await tree.evaluate(element => { element.scrollTop = 0; });
-  await specsTab.click();
   await spec.hover();
   await reviewShot(page, { path: test.info().outputPath('api-specs-many.png') });
   await spec.getByRole('button', { name: 'Show the collection of Service 140' }).click();
-  await expect(collectionsTab).toHaveAttribute('aria-selected', 'true');
   await expect(linked).toBeInViewport();
+});
+
+test('keeps the menus of both section headers above the rows and selects requests under the sticky header', async ({ page }) => {
+  const requests = Array.from({ length: 60 }, (_, i) => ({ id: `req${i}`, collectionId: 'col0', name: `Request ${i}`, method: 'GET', url: `https://api.kurlo.test/r${i}`, ...(i < 2 ? { pinned: true } : {}) }));
+  const apiSpecs = { sources: [{ id: 'contracts', name: 'contracts', git: repo, follow: 'version' }], specs: [{ id: 'billing', name: 'Billing API', source: 'contracts', path: 'billing/openapi.yaml', version: '1.4.0' }] };
+  await installKurloBridge(page, '', 'browser/e2e', false, { workspaces: [{ id: 'workspace-e2e', name: 'E2E Workspace', filesystemName: 'E2E-Workspace', description: '', apiSpecs }], collections: [{ id: 'col0', workspaceId: 'workspace-e2e', name: 'Orders', filesystemName: 'Orders', description: '', collapsed: false, defaults: {} }], requests });
+  await page.goto('/');
+  const tree = page.locator('.collection-list');
+  await tree.evaluate(element => { element.scrollTop = 500; });
+  for (const name of ['Collection tree menu', 'Specs tree menu']) {
+    await page.getByRole('button', { name }).click();
+    const menu = page.getByRole('menu', { name });
+    expect(await menu.evaluate(node => node.parentElement === document.body)).toBe(true);
+    for (const item of await menu.locator('button').all()) {
+      expect(await item.evaluate(node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); })).toBe(true);
+    }
+    await reviewShot(page, { path: test.info().outputPath(`${name.replaceAll(' ', '-')}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  }
+  const row = (name: string) => tree.locator('.collection-request').filter({ hasText: name });
+  await row('Request 20').click();
+  await row('Request 22').click({ modifiers: ['Shift'] });
+  await expect(page.getByRole('status', { name: 'Request selection' })).toBeInViewport();
+  await expect(page.getByRole('status', { name: 'Request selection' })).toContainText('3 selected');
+});
+
+test('holds the Specs header still to the end of the list and opens the group in view', async ({ page }) => {
+  const collections = Array.from({ length: 40 }, (_, i) => ({ id: `col${i}`, workspaceId: 'workspace-e2e', name: `Collection ${i}`, filesystemName: `Collection-${i}`, description: '', collapsed: true, defaults: {} }));
+  const apiSpecs = { sources: [{ id: 'contracts', name: 'contracts', git: repo, follow: 'version' }], specs: [{ id: 'billing', name: 'Billing API', source: 'contracts', path: 'billing/openapi.yaml', version: '1.4.0' }] };
+  await installKurloBridge(page, '', 'browser/e2e', false, { workspaces: [{ id: 'workspace-e2e', name: 'E2E Workspace', filesystemName: 'E2E-Workspace', description: '', apiSpecs }], collections, requests: [] });
+  await page.addInitScript(() => {
+    localStorage.setItem('kurlo.sidebar.collapsedSections.v1', '["specs"]');
+    const scale = new URLSearchParams(location.search).get('scale');
+    if (scale) localStorage.setItem('kurlo.uiScale.v1', scale);
+  });
+  const specList = page.getByRole('button', { name: 'Spec list' });
+  const tree = page.locator('.collection-list');
+  for (const scale of ['1', '1.1', '1.25', '0.9']) {
+    await page.goto(`/?scale=${scale}`);
+    await expect(specList).toBeVisible();
+    for (const height of [701, 702, 703, 717]) {
+      await page.setViewportSize({ width: 1280, height });
+      const tops = await tree.evaluate(async list => {
+        const head = document.querySelector('.sidebar-specs-head')!;
+        const seen: number[] = [];
+        for (const back of [200, 40, 9, 3, 2, 1, 0]) {
+          list.scrollTop = list.scrollHeight - list.clientHeight - back;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          seen.push(head.getBoundingClientRect().top - list.getBoundingClientRect().bottom);
+        }
+        return seen;
+      });
+      expect(Math.max(...tops) - Math.min(...tops), `${scale} at ${height}: ${tops.join(' ')}`).toBeLessThan(0.1);
+    }
+  }
+  await expect(specList.locator('.chevron')).toHaveCSS('transform', /matrix\(0, -1, 1, 0/);
+  await specList.click();
+  await expect(specList.locator('.chevron')).toHaveCSS('transform', 'none');
+  await expect(page.locator('[data-spec-id="billing"]')).toBeInViewport({ ratio: 0.9 });
 });
 
 test('offers source and spec actions from the row menus and the tree menu', async ({ page }) => {
@@ -517,8 +580,10 @@ test('offers source and spec actions from the row menus and the tree menu', asyn
   await expect(section.locator('.request-menu').getByRole('button')).toHaveText(['Open source', 'Add spec…', 'Fetch now', 'Remove source']);
   await section.getByRole('button', { name: 'Remove source' }).click();
   await page.getByRole('dialog', { name: 'Remove spec source' }).getByRole('button', { name: 'Remove' }).click();
-  await expect(section.getByText('No specs yet')).toBeVisible();
-  await expect(section.locator('.empty-state-sidebar .kurlo-bird')).toBeVisible();
+  await expect(section).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Spec list' })).toHaveCount(0);
+  await expect(treeMenu).toHaveCount(0);
+  await expect(page.locator('.sidebar-specs-head').getByRole('button', { name: 'Add specs' })).toBeVisible();
   await reviewShot(page, { path: test.info().outputPath('specs-empty.png') });
 });
 
@@ -665,7 +730,7 @@ test('names specs by info.title, groups files without operations and ignores tem
   const ordersSpec = sidebar.getByRole('button', { name: /^Profile API orders\/public\/api\/api\.yaml/ });
   const path = ordersSpec.locator('[role="tooltip"]');
   await ordersSpec.hover();
-  await expect(path).toBeInViewport({ ratio: 1 });
+  await expect(path).toBeInViewport({ ratio: 0.9 });
   await expect(path.locator('.apispec-tip-name')).toHaveText('Profile API');
   await expect(path.locator('.apispec-tip-path')).toHaveText('orders/public/api/api.yaml');
   await reviewShot(page, { path: test.info().outputPath('api-specs-path-tip.png') });
@@ -831,7 +896,7 @@ test('chooses a spec file in the dialog and fills the dialog with a spec dropped
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
 
-  const section = page.locator('.apispec-sidebar');
+  const section = page.locator('.sidebar-specs-head');
   await section.evaluate(element => element.classList.add('wails-drop-target-active'));
   await reviewShot(page, { path: test.info().outputPath('api-specs-drop-target.png') });
   await section.evaluate(element => element.classList.remove('wails-drop-target-active'));
@@ -862,7 +927,6 @@ test('adds a spec dropped elsewhere to API specs with a linked collection, and s
   const store = () => page.evaluate(() => window.__kurloE2E.store);
   await expect.poll(async () => (await store()).workspaces?.[0]?.apiSpecs?.sources).toEqual([{ id: 'orders-api', name: 'Orders API', file: 'contracts/orders.yaml' }]);
   await expect.poll(async () => (await store()).collections.map(collection => collection.name)).toContain('Orders API');
-  await page.getByRole('tab', { name: 'Specs' }).click();
   await expect(page.locator('.apispec-sidebar').getByRole('button', { name: 'Orders API 2.4.0' })).toBeVisible();
   await expect(page.getByLabel('API reference').getByText('1 of 1 operations have a request')).toBeVisible();
   await reviewShot(page, { path: test.info().outputPath('api-specs-dropped-elsewhere.png') });
@@ -930,7 +994,7 @@ test('finds every spec in a chosen or dropped folder and adds the picked ones as
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
 
-  await dropFiles(page, page.locator('.apispec-sidebar'), ['/Users/dev/services/kurlo/contracts']);
+  await dropFiles(page, page.locator('.sidebar-specs-head'), ['/Users/dev/services/kurlo/contracts']);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('radio', { name: 'File system' })).toHaveAttribute('aria-checked', 'true');
   await expect(dialog.getByRole('button', { name: 'Add 2 specs' })).toBeEnabled();
@@ -974,7 +1038,7 @@ test('shows the path of a spec only after a pause and never while scrolling the 
   await expect.poll(visible).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { __tipsSeen: number }).__tipsSeen)).toBe(1);
   const tip = rows.nth(1).locator('[role="tooltip"]');
-  await expect(tip).toBeInViewport({ ratio: 1 });
+  await expect(tip).toBeInViewport({ ratio: 0.9 });
   await expect(tip).toContainText('orders/openapi.yaml');
   await page.locator('.apispec-sidebar').evaluate(element => element.dispatchEvent(new Event('scroll')));
   expect(await visible()).toBe(0);

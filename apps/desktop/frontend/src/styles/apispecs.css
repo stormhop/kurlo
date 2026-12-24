@@ -1,20 +1,4 @@
 .apispec-sidebar {
-  position: relative;
-  z-index: 0;
-  flex: 1;
-  min-height: 0;
-  margin-right: calc(var(--space-2) * -1);
-  padding-right: var(--space-3);
-  overflow-y: auto;
-  overscroll-behavior: none;
-  scrollbar-gutter: stable;
-}
-
-.apispec-sidebar:has(.menu, [data-tip-open]) {
-  z-index: auto;
-}
-
-.apispec-sidebar-group {
   display: flex;
   flex-direction: column;
 }
@@ -24,6 +8,7 @@
   display: flex;
   align-items: center;
   min-width: 0;
+  flex-shrink: 0;
   height: 1.75rem;
   padding-left: var(--space-1);
   border-radius: var(--radius-md);
@@ -67,6 +52,10 @@
 .apispec-sidebar-spec {
   margin-left: var(--space-0-5);
   padding-left: var(--space-8);
+}
+
+.apispec-sidebar-line.flat > .apispec-sidebar-spec {
+  padding-left: var(--space-5);
 }
 
 .apispec-sidebar-kind {
@@ -1110,7 +1099,7 @@
   color: var(--warning);
 }
 
-.apispec-sidebar.wails-drop-target-active {
+:is(.apispec-sidebar, .sidebar-specs-head).wails-drop-target-active {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
   background: var(--accent-dim);

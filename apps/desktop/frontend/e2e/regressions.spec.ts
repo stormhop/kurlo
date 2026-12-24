@@ -97,7 +97,7 @@ test.describe('Audit regressions', () => {
     expect(await first.jsonValue()).toBeLessThan(300);
     const list = page.locator('.collection-list');
     await expect(list.getByRole('button', { name: /Request 0000/ })).toBeVisible();
-    const total = 1 + 62 + 491;
+    const total = 1 + 1 + 62 + 491;
     await expect.poll(() => list.locator('.sidebar-vrow').count(), { timeout: 5000 }).toBe(total);
     await expect(list.locator('.sidebar-virtual-spacer').first()).toHaveCSS('height', '0px');
     await expect(list.locator('.sidebar-virtual-spacer').last()).toHaveCSS('height', '0px');

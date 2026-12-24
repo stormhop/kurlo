@@ -67,7 +67,6 @@ async function installSpecs(page: Page) {
 async function openDialog(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Collections', exact: true }).click();
-  await page.getByRole('tab', { name: 'Specs' }).click();
   await page.getByRole('button', { name: 'Add specs', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add specs' });
   await dialog.getByPlaceholder('ssh://git@bitbucket.example.com/team/contracts.git').fill(repo);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebarSections } from '../sidebarSections.svelte';
   import type { UpdateMode } from '../updateMode';
   import type { AgentChatSummary, UpdateInfo } from '../backend';
   import { agentStore, codexAgentStore, claudeAgentStore, agentModeFor, agentNavigation, agentStoreFor } from '../stores/agent.svelte';
@@ -73,12 +74,12 @@
     whatsNewAvailable,
     showSidebarView: (view) => {
       vm.sidebarView = view;
-      if (view === 'collections') vm.sidebarTab = 'collections';
+      if (view === 'collections') sidebarSections.show('collections');
       vm.sidebarHidden = false;
     },
     showSpecs: () => {
       vm.sidebarView = 'collections';
-      vm.sidebarTab = 'specs';
+      sidebarSections.show('specs');
       vm.sidebarHidden = false;
     },
     openGlobals: () => vm.openGlobals(),
