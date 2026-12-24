@@ -13,7 +13,7 @@ const requests = ['One', 'Two', 'Three', 'Four'].map(name => ({
   requestType: 'http', method: 'GET', url: `https://example.test/${name.toLowerCase()}`, auth: { type: 'none' },
 }));
 
-async function start(page: Page, preview = true, autosave = false, protocol = 'http') {
+async function start(page: Page, preview = true, autosave = false, protocol = 'http', runtime = 'browser/e2e') {
   const savedRequests = requests.map(request => request.id !== 'two' ? request : {
     ...request,
     requestType: protocol === 'sse' ? 'http' : protocol,
@@ -21,7 +21,7 @@ async function start(page: Page, preview = true, autosave = false, protocol = 'h
     url: protocol === 'ws' ? 'wss://example.test/two' : protocol === 'grpc' ? 'grpc.kurlo.test:443' : protocol === 'kafka' ? 'localhost:9092' : protocol === 'mqtt' ? 'mqtt://broker.example.test:1883' : request.url,
     ...(protocol === 'grpc' ? { grpcMethod: 'greeter.Greeter/Hello' } : {}),
   });
-  await installKurloBridge(page, '', 'browser/e2e', false, {
+  await installKurloBridge(page, '', runtime, false, {
     collections: [collection], requests: savedRequests, activeId: 'one', openIds: ['one'],
   });
   await page.addInitScript(({ preview, autosave }) => {
@@ -41,7 +41,7 @@ const requestTabs = (page: Page) => page.locator('.saved-request-tabs .saved-req
 
 test('switches preview tabs in General and filters the setting through search', async ({ page }) => {
   if (docsScreenshotDir) await page.setViewportSize(DOCS_VIEWPORT);
-  await start(page, false);
+  await start(page, false, false, 'http', docsScreenshotDir ? 'darwin/e2e' : undefined);
   await openRequest(page, 'Two');
   await expect(requestTabs(page)).toHaveText(['One', 'Two']);
   await page.getByLabel('Settings', { exact: true }).click();
