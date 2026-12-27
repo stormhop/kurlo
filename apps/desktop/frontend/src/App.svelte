@@ -1104,6 +1104,9 @@
         onUseAppStorage={vm.useAppStorage}
         onCreateLocal={vm.createLocalFolderWorkspace}
         onOpen={vm.openGitWorkspace}
+        onOpenPath={vm.openGitWorkspacePath}
+        recentRepos={vm.recentRepos}
+        onRemoveRecentRepo={vm.removeRecentRepo}
         onClone={vm.cloneGitWorkspace}
         onFetch={vm.fetchGitWorkspace}
         onPull={vm.pullGitWorkspace}

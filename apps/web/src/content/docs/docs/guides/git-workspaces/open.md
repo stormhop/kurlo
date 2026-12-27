@@ -23,3 +23,5 @@ On the Git and storage screen, choose **Open existing repo** to pick a local Git
 When the workspace uses secrets this computer does not have yet — after a clone, or on another machine — Kurlo lists them grouped by where they are used: each request by name, method and location, each collection and environment by name, and saved cookies by cookie name. Fill in the values you need now and choose **Later** for the rest; empty ones can be added where they are used.
 
 If the folder is missing or moved, Kurlo enters recovery mode and lets you choose another folder, open an existing repository, or clone again.
+
+Kurlo remembers recently opened folder and Git workspaces on this device (excluding app storage), so you can switch between them in one click from the **Switch workspace** dropdown in the Git toolbar or from the **Switch workspace** list on the local workspace screen. If a remembered folder was moved or deleted, Kurlo keeps the current workspace open, shows the error, and lets you remove that entry from the list.

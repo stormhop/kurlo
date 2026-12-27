@@ -228,6 +228,30 @@ type GitHost = {
   pushGitWorkspace: () => Promise<void>;
 };
 
+async function openWorkspaceFromPath(host: GitHost, path: string, reviewAlreadyDone = false) {
+  const trimmed = path.trim();
+  if (!trimmed) return;
+  if (!reviewAlreadyDone) {
+    host.closeFloatingMenus();
+    await host.persistActiveRequestNow(true);
+  }
+  if (!await host.reviewUnsavedChanges()) return;
+  host.gitLoading = true;
+  host.gitAction = 'open';
+  host.gitError = '';
+  try {
+    const result = await openWorkspaceRoot(trimmed);
+    if (!result.ok && !result.diagnostics?.length) {
+      host.gitError = result.error || 'Workspace operation failed';
+      return;
+    }
+    await host.applyWorkspaceOpenResult(result, `Opened ${result.root || trimmed}`);
+  } finally {
+    host.gitLoading = false;
+    if (host.gitAction === 'open') host.gitAction = '';
+  }
+}
+
 export const gitFeature = {
   scheduleGitStatusRefreshAfterPersist(this: GitHost) {
     if (this.gitPersistRefreshTimer) clearTimeout(this.gitPersistRefreshTimer);
@@ -453,22 +477,15 @@ export const gitFeature = {
     if (refreshStatus) await this.refreshGitStatus();
     return true;
   },
+  async openGitWorkspacePath(this: GitHost, path: string) {
+    await openWorkspaceFromPath(this, path);
+  },
   async openGitWorkspace(this: GitHost) {
     this.closeFloatingMenus();
     await this.persistActiveRequestNow(true);
     const path = await openDirectoryDialog('Open Kurlo workspace repository');
     if (!path) return;
-    if (!await this.reviewUnsavedChanges()) return;
-    this.gitLoading = true;
-    this.gitAction = 'open';
-    this.gitError = '';
-    try {
-      const result = await openWorkspaceRoot(path);
-      await this.applyWorkspaceOpenResult(result, `Opened ${result.root || path}`);
-    } finally {
-      this.gitLoading = false;
-      if (this.gitAction === 'open') this.gitAction = '';
-    }
+    await openWorkspaceFromPath(this, path, true);
   },
   openGitTab(this: GitHost, refresh = true) {
     this.closeFloatingMenus();

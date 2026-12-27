@@ -14,6 +14,14 @@ import {
 import { RequestFiles } from './requestFiles.svelte';
 import { migrateRequestSectionPreferences } from '../requestTabPreferences';
 import { DEFAULT_AUTOSAVE_DELAY_MS } from '../autosaveDelay';
+import {
+  addRecentWorkspace,
+  currentWorkspacePath,
+  isAppStorageWorkspacePath,
+  loadRecentWorkspaces,
+  removeRecentWorkspace,
+  saveRecentWorkspaces,
+} from '../recentWorkspaces';
 import { agentStore, codexAgentStore, claudeAgentStore } from './agent.svelte';
 import type { CookieJarEntry, CookieSyncStatus, GitBranchListResult, GitConflictFileResult, GitDiffResult, GitLogResult, GitWorkspaceStatus, HttpResponse, McpResponse, MockRequestLog, MockServerStatus, OAuth2DevicePrompt, WorkspaceDiagnostic, WorkspaceOpenResult, WorkspaceSecretRef, K6Info, LoadRunResult, LoadRunState, LoadTest } from '../backend';
 import { EMPTY_COOKIE_SYNC_STATUS, EMPTY_MOCK_SERVER_STATUS } from '../wire';
@@ -969,6 +977,7 @@ class AppVM {
   declare beginGitMutation: typeof gitFeature.beginGitMutation;
   declare refreshGitBranches: typeof gitFeature.refreshGitBranches;
   declare openGitWorkspace: typeof gitFeature.openGitWorkspace;
+  declare openGitWorkspacePath: typeof gitFeature.openGitWorkspacePath;
   declare openGitTab: typeof gitFeature.openGitTab;
   declare closeGitTab: typeof gitFeature.closeGitTab;
   declare cloneGitWorkspace: typeof gitFeature.cloneGitWorkspace;
@@ -1751,6 +1760,7 @@ class AppVM {
   environmentToast = $state('');
   environmentToastTimer: ReturnType<typeof setTimeout> | null = null;
   gitStatus = $state<GitWorkspaceStatus>({ ...EMPTY_GIT_STATUS });
+  recentRepos = $state<string[]>(loadRecentWorkspaces());
   gitDiff = $state<GitDiffResult>({ ...EMPTY_GIT_DIFF });
   gitBranches = $state<GitBranchListResult>({ ...EMPTY_GIT_BRANCHES });
   gitConflict = $state<GitConflictFileResult>({ ...EMPTY_GIT_CONFLICT_FILE });
@@ -2151,7 +2161,8 @@ class AppVM {
     void this.refreshGitStatus();
   }
 
-  async applyWorkspaceOpenResult(result: WorkspaceOpenResult, successMessage: string) {
+  async applyWorkspaceOpenResult(result: WorkspaceOpenResult, successMessage: string, recordOpened = true) {
+    const previousRoot = currentWorkspacePath(this.gitStatus);
     agentStore.reset();
     codexAgentStore.reset();
     claudeAgentStore.reset();
@@ -2178,6 +2189,9 @@ class AppVM {
     this.cancelPersistTimersOnly();
     this.requestStoreLoaded = false;
     this.requestFiles.setRoot(result.root);
+    if (previousRoot && !isAppStorageWorkspacePath(previousRoot)) this.recordRecentRepo(previousRoot);
+    const openedRoot = result.root || result.git?.workspaceRoot || '';
+    if (recordOpened && openedRoot && !isAppStorageWorkspacePath(openedRoot)) this.recordRecentRepo(openedRoot);
     await this.loadRequestWorkspace(result.payload, result.diagnostics ?? []);
     if (wasInGitView) this.openGitTab(false);
     this.gitStatus = normalizeGitStatus(result.git ?? await gitStatus());
@@ -2197,6 +2211,18 @@ class AppVM {
     this.showGitToast(successMessage);
     setTimeout(() => { if (this.gitMessage === successMessage) this.gitMessage = ''; }, 3200);
     return true;
+  }
+
+  recordRecentRepo(path: string) {
+    const next = addRecentWorkspace(this.recentRepos, path);
+    this.recentRepos = next;
+    saveRecentWorkspaces(next);
+  }
+
+  removeRecentRepo(path: string) {
+    const next = removeRecentWorkspace(this.recentRepos, path);
+    this.recentRepos = next;
+    saveRecentWorkspaces(next);
   }
 
   openMissingSecretsWizard(secrets: WorkspaceSecretRef[]) {
@@ -2291,7 +2317,7 @@ class AppVM {
     this.gitError = '';
     try {
       const result = await useLocalWorkspaceStore();
-      await this.applyWorkspaceOpenResult(result, 'Repository closed');
+      await this.applyWorkspaceOpenResult(result, 'Repository closed', false);
     } finally {
       this.gitLoading = false;
       if (this.gitAction === 'close-repo') this.gitAction = '';
@@ -2306,7 +2332,7 @@ class AppVM {
     this.gitError = '';
     try {
       const result = await useLocalWorkspaceStore();
-      await this.applyWorkspaceOpenResult(result, 'Using Kurlo app storage');
+      await this.applyWorkspaceOpenResult(result, 'Using Kurlo app storage', false);
     } finally {
       this.gitLoading = false;
       if (this.gitAction === 'use-app-storage') this.gitAction = '';

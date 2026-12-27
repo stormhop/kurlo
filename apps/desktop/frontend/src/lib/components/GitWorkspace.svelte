@@ -6,6 +6,7 @@
   import VirtualList from './VirtualList.svelte';
   import BirdLoader from './BirdLoader.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
+  import Chevron from './Chevron.svelte';
   import { tabListKeyboard, trapFocus } from '../a11y';
   import { gitDiffRows } from '../gitDiffRows';
   import GitDiffView from './GitDiffView.svelte';
@@ -16,6 +17,12 @@
   import type { GitBranchEntry, GitBranchListResult, GitConflictFileResult, GitDiffResult, GitLogResult, GitWorkspaceStatus, WorkspaceDiagnostic } from '../backend';
   import { conflictDraftFor, forgetConflictDraft, gitConflictHunks, parseGitConflictBlocks, rememberConflictDraft, replaceAllGitConflictHunks, replaceGitConflictHunk, type ConflictDrafts, type ConflictSide, type GitConflictBlock } from '../gitConflicts';
   import { gitWorkspaceViews } from '../workspaceViewState';
+  import {
+    currentWorkspacePath,
+    filterSwitchableWorkspaces,
+    isAppStorageWorkspacePath,
+    workspaceFolderName,
+  } from '../recentWorkspaces';
 
   let {
     status,
@@ -41,6 +48,9 @@
     onUseAppStorage = () => {},
     onCreateLocal,
     onOpen,
+    onOpenPath,
+    recentRepos = [],
+    onRemoveRecentRepo,
     onClone,
     onFetch,
     onPull,
@@ -93,6 +103,9 @@
     onUseAppStorage?: () => void | Promise<void>;
     onCreateLocal: () => void | Promise<void>;
     onOpen: () => void | Promise<void>;
+    onOpenPath?: (path: string) => void | Promise<void>;
+    recentRepos?: string[];
+    onRemoveRecentRepo?: (path: string) => void;
     onClone: () => void | Promise<void>;
     onFetch: () => void | Promise<void>;
     onPull: (strategy?: string) => void | Promise<void>;
@@ -166,6 +179,7 @@
   let branchPickerOpen = $state(false);
   let branchPopoverEl = $state<HTMLElement | null>(null);
   let moreMenuOpen = $state(false);
+  let repoPickerOpen = $state(false);
   let branchActionMenuKey = $state('');
   let branchActionMenuTop = $state(0);
   let branchActionMenuRight = $state(0);
@@ -216,10 +230,10 @@
   let showRepositorySetup = $derived(!status.isRepo || (!status.upstream && remoteCount === 0));
   let storagePath = $derived(status.isRepo ? status.root : (status.workspaceRoot || 'Kurlo local app storage'));
   let workspaceMissing = $derived(!status.isRepo && Boolean(status.missingRoot));
-  let isAppStoragePath = $derived(!status.isRepo && (
-    !status.workspaceRoot ||
-    /[\\/](Application Support|AppData[\\/](Roaming|Local)|\.config)[\\/]Kurlo([\\/]|$)/i.test(status.workspaceRoot)
-  ));
+  let isAppStoragePath = $derived(!status.isRepo && isAppStorageWorkspacePath(status.workspaceRoot));
+  let currentWorkspaceRoot = $derived(currentWorkspacePath(status));
+  let currentWorkspaceName = $derived(workspaceFolderName(currentWorkspaceRoot));
+  let switchableRepos = $derived(filterSwitchableWorkspaces(recentRepos, currentWorkspaceRoot));
   let gitUnavailable = $derived(Boolean(status.gitMissing));
   let localEyebrow = $derived(gitUnavailable ? 'Git unavailable' : (workspaceMissing ? 'Folder missing' : (isAppStoragePath ? 'App storage · default location' : 'Folder workspace')));
   let localDescription = $derived(gitUnavailable
@@ -678,6 +692,12 @@
   }
 </script>
 
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && repoPickerOpen) repoPickerOpen = false;
+  }}
+/>
+
 <section class="git-workspace">
   <div class="git-toolbar" class:standalone={!status.isRepo}>
     <div class="git-toolbar-identity">
@@ -687,7 +707,7 @@
             class="git-branch-chip"
             class:open={branchPickerOpen}
             type="button"
-            onclick={() => (branchPickerOpen = !branchPickerOpen)}
+            onclick={() => { repoPickerOpen = false; moreMenuOpen = false; branchPickerOpen = !branchPickerOpen; }}
             aria-haspopup="listbox"
             aria-expanded={branchPickerOpen}
           >
@@ -888,6 +908,61 @@
 
     <div class="git-toolbar-actions">
       {#if status.isRepo}
+        {#if onOpenPath && switchableRepos.length}
+          <div class="git-more-control git-repos-wrap">
+            <button
+              class="btn btn-secondary git-tool-btn"
+              type="button"
+              onclick={() => { closeBranchPicker(); moreMenuOpen = false; repoPickerOpen = !repoPickerOpen; }}
+              disabled={loading}
+              aria-haspopup="menu"
+              aria-expanded={repoPickerOpen}
+              aria-label="Switch workspace ({currentWorkspaceRoot})"
+            >
+              <GitIcon name="folder-open" />
+              <span class="git-repos-current-name">{currentWorkspaceName}</span>
+              <Chevron />
+            </button>
+            {#if repoPickerOpen}
+              <div class="menu git-repos-menu" role="menu" aria-label="Switch workspace">
+                <div class="menu-label">Switch workspace</div>
+                {#each switchableRepos as repoPath (repoPath)}
+                  {@const repoName = workspaceFolderName(repoPath)}
+                  <div class="git-recent-row">
+                    <button
+                      type="button"
+                      class="menu-item git-workspace-menu-item"
+                      aria-label="Switch to {repoName} at {repoPath}"
+                      onclick={() => { repoPickerOpen = false; void onOpenPath(repoPath); }}
+                      disabled={loading}
+                      role="menuitem"
+                    >
+                      <GitIcon name="folder-open" />
+                      <span class="git-workspace-menu-text">
+                        <span class="git-recent-name">{repoName}</span>
+                        <small class="git-recent-path">{repoPath}</small>
+                      </span>
+                    </button>
+                    {#if onRemoveRecentRepo}
+                      <button
+                        type="button"
+                        class="btn btn-ghost git-recent-row-remove"
+                        aria-label="Remove {repoName} at {repoPath} from recent workspaces"
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          if (switchableRepos.length <= 1) repoPickerOpen = false;
+                          onRemoveRecentRepo(repoPath);
+                        }}
+                      >
+                        ×
+                      </button>
+                    {/if}
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
         <button
           class="btn btn-secondary git-tool-btn"
           class:loading={isBusy('fetch')}
@@ -938,7 +1013,7 @@
           <button
             class="btn btn-ghost btn-icon git-tool-btn"
             type="button"
-            onclick={() => (moreMenuOpen = !moreMenuOpen)}
+            onclick={() => { repoPickerOpen = false; moreMenuOpen = !moreMenuOpen; }}
             aria-haspopup="menu"
             aria-expanded={moreMenuOpen}
             aria-label="More Git actions"
@@ -1004,13 +1079,13 @@
     </div>
   </div>
 
-  {#if branchPickerOpen || moreMenuOpen}
+  {#if branchPickerOpen || moreMenuOpen || (repoPickerOpen && switchableRepos.length > 0)}
     <button
       class="git-popover-scrim"
       type="button"
       tabindex="-1"
       aria-label="Close menu"
-      onclick={() => { closeBranchPicker(); closeMoreMenu(); }}
+      onclick={() => { closeBranchPicker(); closeMoreMenu(); repoPickerOpen = false; }}
     ></button>
   {/if}
 
@@ -1208,6 +1283,42 @@
             </button>
           {/if}
         </div>
+        {#if onOpenPath && switchableRepos.length}
+          <div class="git-local-divider git-switch-divider" role="separator"><span>Switch workspace</span></div>
+          <div class="git-recent-list" role="list">
+            {#each switchableRepos as repoPath (repoPath)}
+              {@const repoName = workspaceFolderName(repoPath)}
+              <div class="git-recent-card-wrap" role="listitem">
+                <button
+                  type="button"
+                  class="menu-item git-recent-list-item"
+                  aria-label="Open {repoName} at {repoPath}"
+                  onclick={() => onOpenPath(repoPath)}
+                  disabled={loading}
+                >
+                  <span class="git-recent-icon" aria-hidden="true">
+                    <GitIcon name="folder-open" size={16} />
+                  </span>
+                  <span class="git-workspace-menu-text">
+                    <strong>{repoName}</strong>
+                    <small>{repoPath}</small>
+                  </span>
+                  <span class="git-recent-open-hint">Open</span>
+                </button>
+                {#if onRemoveRecentRepo}
+                  <button
+                    type="button"
+                    class="btn btn-ghost git-recent-remove"
+                    aria-label="Remove {repoName} at {repoPath} from recent workspaces"
+                    onclick={() => onRemoveRecentRepo(repoPath)}
+                  >
+                    ×
+                  </button>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -1643,3 +1754,189 @@
     </div>
   {/if}
 </section>
+
+<style>
+  .git-switch-divider {
+    margin-bottom: var(--space-5);
+  }
+
+  .git-recent-list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .git-recent-card-wrap {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    transition: background-color var(--dur-fast) ease;
+  }
+
+  .git-recent-card-wrap + .git-recent-card-wrap {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .git-recent-card-wrap:hover {
+    background: var(--hover);
+  }
+
+  .git-recent-list-item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2-5) var(--space-3);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .git-recent-list-item:hover:not(:disabled) {
+    background: transparent;
+  }
+
+  .git-recent-list-item:disabled {
+    opacity: var(--opacity-disabled);
+    cursor: default;
+  }
+
+  .git-recent-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--hover);
+    color: var(--text-3);
+  }
+
+  .git-recent-open-hint {
+    font-size: var(--text-label);
+    font-weight: var(--weight-medium);
+    color: var(--text-3);
+    opacity: 0;
+    padding: 0 var(--space-1);
+    transition: opacity var(--dur-fast) ease;
+    white-space: nowrap;
+  }
+
+  .git-recent-card-wrap:hover .git-recent-open-hint,
+  .git-recent-list-item:focus-visible .git-recent-open-hint {
+    opacity: 1;
+  }
+
+  .git-workspace-menu-item {
+    align-items: center;
+    gap: var(--space-2);
+    text-align: left;
+    padding: var(--space-1-5) var(--space-2);
+  }
+
+  .git-workspace-menu-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    gap: var(--space-0-5);
+  }
+
+  .git-workspace-menu-text strong {
+    font-size: var(--text-body);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+  }
+
+  .git-recent-path,
+  .git-recent-card-wrap small {
+    color: var(--text-3);
+    font-size: var(--text-caption);
+    line-height: var(--leading-tight);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .git-recent-remove {
+    flex-shrink: 0;
+    margin-right: var(--space-2-5);
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    padding: var(--space-1) var(--space-1-5);
+    border-radius: var(--radius-md);
+    font-size: var(--text-title);
+    line-height: var(--leading-none);
+  }
+
+  .git-recent-remove:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  .git-recent-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0-5);
+  }
+
+  .git-recent-row > .menu-item {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .git-recent-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .git-recent-row-remove {
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    padding: var(--space-1) var(--space-1-5);
+    border-radius: var(--radius-md);
+    line-height: var(--leading-none);
+  }
+
+  .git-recent-row-remove:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  .git-repos-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .git-repos-current-name {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .git-repos-menu {
+    position: absolute;
+    top: calc(100% + var(--space-1-5));
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 18.75rem;
+    max-width: 26.25rem;
+    max-height: 17.5rem;
+    overflow-y: auto;
+    z-index: 60;
+  }
+</style>

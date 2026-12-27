@@ -5,6 +5,14 @@ All notable changes to Kurlo are documented here. This project follows
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Quick workspace switcher in Git view.** Recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
+
+---
+
 ## [3.4.0] - 2026-12-24
 
 ### Added

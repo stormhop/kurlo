@@ -764,4 +764,147 @@ test.describe("Kurlo desktop browser E2E", () => {
     await create.click();
     await expect(page.getByRole('alert').filter({ hasText: 'GitHub, GitLab and Bitbucket only' })).toBeVisible();
   });
+
+  test('Git toolbar switches between recent workspaces and keeps status on missing folder', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('kurlo.recentWorkspaces.v1', JSON.stringify(['/work/API', '/work/api', '/work/missing', '/home/user/.config/Kurlo']));
+      const e2e = window.__kurloE2E as unknown as Record<string, unknown>;
+      e2e.openedWorkspaces = [];
+      ((window as E2EWindow).go.api.App as Record<string, unknown>).OpenWorkspaceRoot = async (path: string) => {
+        (e2e.openedWorkspaces as string[]).push(path);
+        if (path === '/work/missing') {
+          return {
+            ok: false,
+            root: path,
+            payload: '',
+            error: 'Workspace folder does not exist.',
+            git: { isRepo: false, workspaceRoot: path, root: '', missingRoot: true, branch: '', head: '', upstream: '', remotes: [], clean: true, files: [] },
+            missingSecrets: [],
+            diagnostics: [],
+            output: '',
+          };
+        }
+        const nextGit = { isRepo: true, workspaceRoot: path, root: path, branch: 'main', head: 'b2c3d4e', upstream: 'origin/main', remotes: ['origin'], clean: true, files: [] };
+        (e2e as { gitStatusOverride: Record<string, unknown> | null }).gitStatusOverride = nextGit;
+        return {
+          ok: true,
+          root: path,
+          payload: JSON.stringify(window.__kurloE2E.store),
+          error: '',
+          git: nextGit,
+          missingSecrets: [],
+          diagnostics: [],
+          output: '',
+        };
+      };
+    });
+
+    await page.goto('/');
+    await setGitStatus(page, {
+      isRepo: true,
+      workspaceRoot: '/repo/api',
+      root: '/repo',
+      branch: 'main',
+      head: 'a1b2c3d',
+      upstream: 'origin/main',
+      remotes: ['origin'],
+      clean: true,
+      files: [],
+    });
+
+    await openGitPanel(page);
+    const switcher = page.getByRole('button', { name: 'Switch workspace (/repo/api)' });
+    await expect(switcher).toBeVisible();
+    await expect(switcher).toContainText('api');
+
+    // Recent workspaces must not appear in the overflow menu.
+    await page.getByRole('button', { name: 'More Git actions' }).click();
+    await expect(page.getByRole('menuitem', { name: /Switch to API/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    // Open toolbar dropdown, verify Escape closes it, and confirm case-distinct paths and no app storage entry.
+    await switcher.click();
+    const menu = page.getByRole('menu', { name: 'Switch workspace' });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+
+    await switcher.click();
+    await expect(menu.getByRole('menuitem', { name: 'Switch to API at /work/API', exact: true })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Switch to api at /work/api', exact: true })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Kurlo/ })).toHaveCount(0);
+
+    // Failed switch to a missing folder keeps the current status and lets the user remove it.
+    await menu.getByRole('menuitem', { name: 'Switch to missing at /work/missing', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Workspace folder does not exist.' })).toBeVisible();
+    await expect(switcher).toBeVisible();
+
+    await switcher.click();
+    await menu.getByRole('button', { name: 'Remove missing at /work/missing from recent workspaces', exact: true }).click();
+    await expect(menu.getByRole('menuitem', { name: 'Switch to missing at /work/missing', exact: true })).toHaveCount(0);
+
+    // Successful switch opens the selected workspace root.
+    await menu.getByRole('menuitem', { name: 'Switch to API at /work/API', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window.__kurloE2E as unknown as Record<string, unknown>).openedWorkspaces)).toEqual(['/work/missing', '/work/API']);
+    const apiSwitcher = page.getByRole('button', { name: 'Switch workspace (/work/API)' });
+    await expect(apiSwitcher).toBeVisible();
+
+    // Removing the last switchable entries closes the dropdown without leaving a blocking scrim behind.
+    await apiSwitcher.click();
+    await menu.getByRole('button', { name: 'Remove api at /repo/api from recent workspaces', exact: true }).click();
+    await menu.getByRole('button', { name: 'Remove api at /work/api from recent workspaces', exact: true }).click();
+    await expect(apiSwitcher).toHaveCount(0);
+    await expect(page.locator('.git-popover-scrim')).toHaveCount(0);
+  });
+
+  test('Local workspace screen lists recent workspaces for one-click switching and removal', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('kurlo.recentWorkspaces.v1', JSON.stringify(['/work/alpha', '/work/beta', '/home/user/.config/Kurlo']));
+      const e2e = window.__kurloE2E as unknown as Record<string, unknown>;
+      e2e.openedWorkspaces = [];
+      ((window as E2EWindow).go.api.App as Record<string, unknown>).OpenWorkspaceRoot = async (path: string) => {
+        (e2e.openedWorkspaces as string[]).push(path);
+        const nextGit = { isRepo: true, workspaceRoot: path, root: path, branch: 'main', head: 'b2c3d4e', upstream: 'origin/main', remotes: ['origin'], clean: true, files: [] };
+        (e2e as { gitStatusOverride: Record<string, unknown> | null }).gitStatusOverride = nextGit;
+        return {
+          ok: true,
+          root: path,
+          payload: JSON.stringify(window.__kurloE2E.store),
+          error: '',
+          git: nextGit,
+          missingSecrets: [],
+          diagnostics: [],
+          output: '',
+        };
+      };
+    });
+
+    await page.goto('/');
+    await setGitStatus(page, {
+      isRepo: false,
+      workspaceRoot: '/home/user/.config/Kurlo/workspaces',
+      root: '',
+      branch: '',
+      head: '',
+      upstream: '',
+      remotes: [],
+      clean: true,
+      files: [],
+    });
+
+    await openGitPanel(page);
+    const list = page.locator('.git-recent-list');
+    await expect(list.getByRole('button', { name: 'Open alpha at /work/alpha', exact: true })).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Open beta at /work/beta', exact: true })).toBeVisible();
+    await expect(list.getByRole('button', { name: /Kurlo/ })).toHaveCount(0);
+
+    await list.getByRole('button', { name: 'Remove beta at /work/beta from recent workspaces', exact: true }).click();
+    await expect(list.getByRole('button', { name: 'Open beta at /work/beta', exact: true })).toHaveCount(0);
+
+    await list.getByRole('button', { name: 'Open alpha at /work/alpha', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window.__kurloE2E as unknown as Record<string, unknown>).openedWorkspaces)).toEqual(['/work/alpha']);
+    await expect(page.getByRole('button', { name: 'Switch workspace (/work/alpha)' })).toHaveCount(0);
+  });
 });

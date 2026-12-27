@@ -12,6 +12,12 @@ This page lists the notable changes of every Kurlo release, with every fix and l
 in the app and attached to each tag on the [Kurlo releases page](https://github.com/stormhop/kurlo/releases) can be
 shorter.
 
+## Unreleased
+
+### Added
+
+- [Quick workspace switcher in Git view](/docs/guides/git-workspaces/open/): recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
+
 ## 3.4.0
 
 ### Added
