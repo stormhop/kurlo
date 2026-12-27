@@ -9,6 +9,7 @@
 
 **The fast, free, open-source API client.**<br>
 HTTP, GraphQL, gRPC, Kafka, NATS, RabbitMQ, MQTT and SOAP, saved as YAML in your repo.<br>
+Built-in AI agent, optional. Use your own model, Claude Code or Codex.<br>
 No account, no paid plan, no telemetry.
 
 [![Latest release](https://img.shields.io/github/v/release/stormhop/kurlo)](https://github.com/stormhop/kurlo/releases/latest)
@@ -42,6 +43,7 @@ Compare Kurlo with [Postman](https://kurlo.dev/vs/postman/), [Insomnia](https://
 ## What you get
 
 - **[Git workspaces](https://kurlo.dev/docs/guides/git-workspaces/).** Every request is a readable YAML file, reviewed in the same pull request as the API change.
+- **[Agent mode](https://kurlo.dev/agent/).** Optional. Use your own model, Claude Code or Codex to run requests, explain failures and write tests. Every change waits for your approval, and the model sees `[secret]` instead of your secret values.
 - **[Every protocol](https://kurlo.dev/docs/guides/request-types/).** HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, Kafka, NATS, RabbitMQ, MQTT, SOAP, MCP and AI requests share the same environments.
 - **[Import](https://kurlo.dev/docs/guides/import-export/).** Bring collections from Postman, Insomnia, Bruno, OpenAPI, HAR or cURL. Postman `pm.*` scripts [keep working](https://kurlo.dev/docs/reference/scripting-api/compatibility/).
 - **[Secret managers](https://kurlo.dev/docs/guides/environments/secret-managers/).** Link variables to Vault, 1Password, AWS, Google Cloud, Azure and others. Git keeps only the reference.
@@ -51,7 +53,6 @@ Compare Kurlo with [Postman](https://kurlo.dev/vs/postman/), [Insomnia](https://
 - **[Browser rules](https://kurlo.dev/docs/guides/browser-security/).** Send a request with CORS and CSP checks, the way a browser would.
 - **[Load tests](https://kurlo.dev/docs/guides/load-testing/).** Turn saved requests into a k6 test.
 - **[Code snippets](https://kurlo.dev/docs/guides/code-generation/).** Copy a request as cURL, Python, Go or any of 14 targets.
-- **[Agent mode](https://kurlo.dev/agent/).** Optional. Use your own model, Claude Code or Codex to run requests and write tests. Every change waits for your approval.
 
 ## Install
 
