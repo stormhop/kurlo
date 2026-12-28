@@ -961,9 +961,6 @@ func (a *App) openWorkspaceRootOpts(path string, ensureGitignore bool) Workspace
 	if !hasYAMLWorkspaceStore(root) {
 		return WorkspaceOpenResult{Ok: false, Root: root, Error: "Selected folder does not contain a Kurlo YAML workspace.", Git: gitStatusForWorkspace(root)}
 	}
-	if err := persistActiveWorkspaceRootMode(root, workspaceStorageModeGit); err != nil {
-		return WorkspaceOpenResult{Ok: false, Root: root, Error: err.Error(), Git: gitStatusForWorkspace(root)}
-	}
 	openOutput := ""
 	if status := gitStatusForWorkspace(root); status.IsRepo && ensureGitignore {
 		if err := ensureWorkspaceGitignore(root); err != nil {
@@ -973,7 +970,15 @@ func (a *App) openWorkspaceRootOpts(path string, ensureGitignore bool) Workspace
 	}
 	payload, diagnostics, err := loadKurloStorePayloadLocked(requestStorePath(), root)
 	if err != nil {
+		if len(diagnostics) > 0 {
+			if persistErr := persistActiveWorkspaceRootMode(root, workspaceStorageModeGit); persistErr != nil {
+				return WorkspaceOpenResult{Ok: false, Root: root, Error: persistErr.Error(), Git: gitStatusForWorkspace(root)}
+			}
+		}
 		return WorkspaceOpenResult{Ok: false, Root: root, Error: err.Error(), Git: gitStatusForWorkspace(root), Diagnostics: diagnostics}
+	}
+	if err := persistActiveWorkspaceRootMode(root, workspaceStorageModeGit); err != nil {
+		return WorkspaceOpenResult{Ok: false, Root: root, Error: err.Error(), Git: gitStatusForWorkspace(root)}
 	}
 	gitStatus := gitStatusForWorkspace(root)
 	if gitStatus.IsRepo && gitStatus.Root != "" {

@@ -768,7 +768,7 @@ test.describe("Kurlo desktop browser E2E", () => {
   test('Git toolbar switches between recent workspaces and keeps status on missing folder', async ({ page }) => {
     await installKurloBridge(page);
     await page.addInitScript(() => {
-      localStorage.setItem('kurlo.recentWorkspaces.v1', JSON.stringify(['/work/API', '/work/api', '/work/missing', '/home/user/.config/Kurlo']));
+      localStorage.setItem('kurlo.recentWorkspaces.v1', JSON.stringify(['/work/API', '/work/api', '/work/missing', '/work/organizations/acme-corp/services/very-long-workspace-folder-name', '/home/user/.config/Kurlo']));
       const e2e = window.__kurloE2E as unknown as Record<string, unknown>;
       e2e.openedWorkspaces = [];
       ((window as E2EWindow).go.api.App as Record<string, unknown>).OpenWorkspaceRoot = async (path: string) => {
@@ -818,24 +818,39 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(switcher).toBeVisible();
     await expect(switcher).toContainText('api');
 
-    // Recent workspaces must not appear in the overflow menu.
     await page.getByRole('button', { name: 'More Git actions' }).click();
     await expect(page.getByRole('menuitem', { name: /Switch to API/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // Open toolbar dropdown, verify Escape closes it, and confirm case-distinct paths and no app storage entry.
     await switcher.click();
     const menu = page.getByRole('menu', { name: 'Switch workspace' });
     await expect(menu).toBeVisible();
+    await menu.getByRole('menuitem', { name: 'Switch to API at /work/API', exact: true }).focus();
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
+    await expect(switcher).toBeFocused();
 
     await switcher.click();
     await expect(menu.getByRole('menuitem', { name: 'Switch to API at /work/API', exact: true })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Switch to api at /work/api', exact: true })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /Kurlo/ })).toHaveCount(0);
 
-    // Failed switch to a missing folder keeps the current status and lets the user remove it.
+    for (const width of [1280, 920, 680]) {
+      await page.setViewportSize({ width, height: 780 });
+      await expect.poll(async () => {
+        const switcherBox = await switcher.boundingBox();
+        const menuBox = await menu.boundingBox();
+        const removeBox = await menu.getByRole('button', { name: 'Remove very-long-workspace-folder-name at /work/organizations/acme-corp/services/very-long-workspace-folder-name from recent workspaces', exact: true }).boundingBox();
+        if (!switcherBox || !menuBox || !removeBox) return false;
+        const anchoredBelow = Math.abs(menuBox.y - (switcherBox.y + switcherBox.height)) < 12;
+        const withinViewport = menuBox.x >= 0 && menuBox.x + menuBox.width <= width && removeBox.x + removeBox.width <= width;
+        return anchoredBelow && withinViewport;
+      }).toBe(true);
+    }
+    await page.setViewportSize({ width: 1280, height: 780 });
+
+    await menu.getByRole('button', { name: 'Remove very-long-workspace-folder-name at /work/organizations/acme-corp/services/very-long-workspace-folder-name from recent workspaces', exact: true }).click();
+
     await menu.getByRole('menuitem', { name: 'Switch to missing at /work/missing', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Workspace folder does not exist.' })).toBeVisible();
     await expect(switcher).toBeVisible();
@@ -844,13 +859,11 @@ test.describe("Kurlo desktop browser E2E", () => {
     await menu.getByRole('button', { name: 'Remove missing at /work/missing from recent workspaces', exact: true }).click();
     await expect(menu.getByRole('menuitem', { name: 'Switch to missing at /work/missing', exact: true })).toHaveCount(0);
 
-    // Successful switch opens the selected workspace root.
     await menu.getByRole('menuitem', { name: 'Switch to API at /work/API', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window.__kurloE2E as unknown as Record<string, unknown>).openedWorkspaces)).toEqual(['/work/missing', '/work/API']);
     const apiSwitcher = page.getByRole('button', { name: 'Switch workspace (/work/API)' });
     await expect(apiSwitcher).toBeVisible();
 
-    // Removing the last switchable entries closes the dropdown without leaving a blocking scrim behind.
     await apiSwitcher.click();
     await menu.getByRole('button', { name: 'Remove api at /repo/api from recent workspaces', exact: true }).click();
     await menu.getByRole('button', { name: 'Remove api at /work/api from recent workspaces', exact: true }).click();

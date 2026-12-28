@@ -425,3 +425,51 @@ func TestEmptyKurloWorkspacePayloadUsesRepoName(t *testing.T) {
 		t.Fatalf("expected empty request list, got %#v", requests)
 	}
 }
+
+func TestOpenWorkspaceRootKeepsPreviousRootWhenGitignoreIsSymlink(t *testing.T) {
+	requireGitForTest(t)
+	configDir := t.TempDir()
+	useTempConfigDir(t, configDir)
+
+	dirA := t.TempDir()
+	writeKurloWorkspaceFiles(t, dirA)
+	runGitForTest(t, dirA, "init")
+	configureGitUserForTest(t, dirA)
+	runGitForTest(t, dirA, "add", "kurlo.yml", "workspaces")
+	runGitForTest(t, dirA, "commit", "-m", "Initial workspace A")
+
+	dirB := t.TempDir()
+	writeKurloWorkspaceFiles(t, dirB)
+	runGitForTest(t, dirB, "init")
+	configureGitUserForTest(t, dirB)
+	runGitForTest(t, dirB, "add", "kurlo.yml", "workspaces")
+	runGitForTest(t, dirB, "commit", "-m", "Initial workspace B")
+
+	target := filepath.Join(t.TempDir(), "external-gitignore")
+	if err := os.WriteFile(target, []byte("*.tmp\n"), 0644); err != nil {
+		t.Fatalf("write symlink target: %v", err)
+	}
+	if err := os.Symlink(target, filepath.Join(dirB, ".gitignore")); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+
+	app := NewApp()
+	openedA := app.OpenWorkspaceRoot(dirA)
+	if !openedA.Ok {
+		t.Fatalf("open workspace A failed: %s", openedA.Error)
+	}
+
+	openedB := app.OpenWorkspaceRoot(dirB)
+	if openedB.Ok {
+		t.Fatalf("expected workspace B with symlink .gitignore to fail")
+	}
+	if len(openedB.Diagnostics) != 0 {
+		t.Fatalf("expected no YAML diagnostics, got %#v", openedB.Diagnostics)
+	}
+	if got := fileWorkspaceStorePath(); got != openedA.Root {
+		t.Fatalf("expected active workspace root to stay %q, got %q", openedA.Root, got)
+	}
+	if status := app.GitStatus(); status.WorkspaceRoot != openedA.Root {
+		t.Fatalf("expected GitStatus.WorkspaceRoot to stay %q, got %q", openedA.Root, status.WorkspaceRoot)
+	}
+}

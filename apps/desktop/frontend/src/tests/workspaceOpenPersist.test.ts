@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const backend = vi.hoisted(() => ({
   saveRequestStore: vi.fn(async () => ({ ok: true, error: '' })),
   saveRequestStoreDelta: vi.fn(async () => ({ ok: true, error: '' })),
+  gitListBranches: vi.fn(async () => ({ ok: true, localBranches: [], remoteBranches: [] })),
+  gitCommitLogPage: vi.fn(async () => ({ ok: true, commits: [], hasMore: false })),
 }));
 vi.mock('../lib/backend', async importOriginal => ({ ...(await importOriginal<object>()), ...backend }));
 
@@ -42,7 +44,7 @@ describe('opening a workspace from Git', () => {
     expect(backend.saveRequestStoreDelta).not.toHaveBeenCalled();
   });
 
-  it('records workspaceRoot instead of git root and ignores app storage', async () => {
+  it('records workspaceRoot instead of git root, skips missing previous roots, and persists custom app storage exclusion', async () => {
     const values = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => values.get(key) ?? null,
@@ -52,7 +54,8 @@ describe('opening a workspace from Git', () => {
     });
     vi.spyOn(vm, 'showGitToast').mockImplementation(() => {});
     vi.spyOn(vm, 'loadRequestWorkspace').mockImplementation(async () => { vm.requestStoreLoaded = true; });
-    vm.recentRepos = [];
+    vm.recentRepos = ['/custom/xdg/kurlo-app-storage'];
+    vm.appStorageRoot = '';
     vm.gitStatus = { isRepo: true, root: '/repo', workspaceRoot: '/repo/api' } as never;
 
     await vm.applyWorkspaceOpenResult({
@@ -66,6 +69,33 @@ describe('opening a workspace from Git', () => {
     } as never, 'Using Kurlo app storage', false);
 
     expect(vm.recentRepos).toEqual(['/repo/api']);
+    expect(values.get('kurlo.appStorageRoot.v1')).toBe('/custom/xdg/kurlo-app-storage');
+
+    await vm.applyWorkspaceOpenResult({
+      ok: true,
+      root: '/work/web',
+      payload: '{}',
+      git: { isRepo: true, root: '/work/web', workspaceRoot: '/work/web' } as never,
+      diagnostics: [],
+      output: '',
+      error: '',
+    } as never, 'Opened /work/web');
+
+    expect(vm.recentRepos).toEqual(['/work/web', '/repo/api']);
+
+    vm.gitStatus = { isRepo: false, root: '', workspaceRoot: '/work/deleted', missingRoot: true } as never;
+    await vm.applyWorkspaceOpenResult({
+      ok: true,
+      root: '/work/fresh',
+      payload: '{}',
+      git: { isRepo: true, root: '/work/fresh', workspaceRoot: '/work/fresh' } as never,
+      diagnostics: [],
+      output: '',
+      error: '',
+    } as never, 'Opened /work/fresh');
+
+    expect(vm.recentRepos).toEqual(['/work/fresh', '/work/web', '/repo/api']);
+    vm.appStorageRoot = '';
     vi.unstubAllGlobals();
   });
 });

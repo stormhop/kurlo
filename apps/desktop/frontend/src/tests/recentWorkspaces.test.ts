@@ -11,14 +11,17 @@ vi.mock('../lib/backend', async importOriginal => ({
 }));
 
 import {
+  APP_STORAGE_ROOT_KEY,
   MAX_RECENT_WORKSPACES,
   RECENT_WORKSPACES_KEY,
   addRecentWorkspace,
   currentWorkspacePath,
   filterSwitchableWorkspaces,
   isAppStorageWorkspacePath,
+  loadAppStorageRoot,
   loadRecentWorkspaces,
   removeRecentWorkspace,
+  saveAppStorageRoot,
   saveRecentWorkspaces,
   workspaceFolderName,
 } from '../lib/recentWorkspaces';
@@ -118,7 +121,7 @@ describe('recentWorkspaces helpers', () => {
     expect(list[0]).toBe(`/work/project-${MAX_RECENT_WORKSPACES + 2}`);
 
     const moved = addRecentWorkspace(list, '/work/project-5/');
-    expect(moved[0]).toBe('/work/project-5/');
+    expect(moved[0]).toBe('/work/project-5');
     expect(moved).toHaveLength(MAX_RECENT_WORKSPACES);
   });
 
@@ -130,9 +133,34 @@ describe('recentWorkspaces helpers', () => {
     list = addRecentWorkspace(list, 'C:\\work\\web\\');
     list = addRecentWorkspace(list, 'C:\\work\\api\\');
 
-    expect(list).toEqual(['C:\\work\\api\\', 'C:\\work\\web\\']);
-    expect(filterSwitchableWorkspaces(list, 'C:\\work\\api')).toEqual(['C:\\work\\web\\']);
-    expect(removeRecentWorkspace(list, 'C:\\work\\web')).toEqual(['C:\\work\\api\\']);
+    expect(list).toEqual(['C:\\work\\api', 'C:\\work\\web']);
+    expect(filterSwitchableWorkspaces(list, 'C:\\work\\api')).toEqual(['C:\\work\\web']);
+    expect(removeRecentWorkspace(list, 'C:\\work\\web')).toEqual(['C:\\work\\api']);
+  });
+
+  it('persists custom app storage roots and excludes them across reloads', () => {
+    const customAppStorage = '/custom/xdg/Kurlo/workspaces';
+    saveAppStorageRoot(`${customAppStorage}/`);
+
+    expect(localStorage.getItem(APP_STORAGE_ROOT_KEY)).toBe(customAppStorage);
+    expect(loadAppStorageRoot()).toBe(customAppStorage);
+    expect(isAppStorageWorkspacePath(customAppStorage)).toBe(true);
+    expect(addRecentWorkspace(['/work/api'], customAppStorage)).toEqual(['/work/api']);
+
+    localStorage.setItem(RECENT_WORKSPACES_KEY, JSON.stringify([customAppStorage, '/work/api/', '/work/web']));
+    expect(loadRecentWorkspaces()).toEqual(['/work/api', '/work/web']);
+    expect(filterSwitchableWorkspaces([customAppStorage, '/work/api', '/work/web'], '/work/api')).toEqual(['/work/web']);
+  });
+
+  it('recovers cleanly from malformed localStorage payloads', () => {
+    localStorage.setItem(RECENT_WORKSPACES_KEY, '{not-json');
+    expect(loadRecentWorkspaces()).toEqual([]);
+
+    localStorage.setItem(RECENT_WORKSPACES_KEY, JSON.stringify({ path: '/work/api' }));
+    expect(loadRecentWorkspaces()).toEqual([]);
+
+    localStorage.setItem(RECENT_WORKSPACES_KEY, JSON.stringify([42, null, '', '   ', '/work/api/', '/work/api']));
+    expect(loadRecentWorkspaces()).toEqual(['/work/api']);
   });
 });
 
@@ -200,6 +228,42 @@ describe('opening a workspace from gitFeature', () => {
 
     expect(backend.openWorkspaceRoot).not.toHaveBeenCalled();
     expect(host.applyWorkspaceOpenResult).not.toHaveBeenCalled();
+  });
+
+  it('ignores concurrent open requests while another open is already pending', async () => {
+    let releaseReview: (value: boolean) => void = () => {};
+    const host = makeHost({
+      reviewUnsavedChanges: vi.fn(() => new Promise<boolean>(resolve => { releaseReview = resolve; })),
+    });
+    const result = { ok: true, root: '/work/API', payload: '{}', git: { isRepo: true, root: '/work/API', workspaceRoot: '/work/API' } };
+    backend.openWorkspaceRoot.mockResolvedValue(result);
+
+    const first = gitFeature.openGitWorkspacePath.call(host as never, '/work/API');
+    const second = gitFeature.openGitWorkspacePath.call(host as never, '/work/api');
+    await Promise.resolve();
+    releaseReview(true);
+    await Promise.all([first, second]);
+
+    expect(backend.openWorkspaceRoot).toHaveBeenCalledTimes(1);
+    expect(backend.openWorkspaceRoot).toHaveBeenCalledWith('/work/API');
+    expect(host.gitLoading).toBe(false);
+  });
+
+  it('ignores a second openGitWorkspace while directory selection is pending', async () => {
+    let releaseDialog: (value: string) => void = () => {};
+    backend.openDirectoryDialog.mockImplementation(() => new Promise<string>(resolve => { releaseDialog = resolve; }));
+    const host = makeHost();
+    const result = { ok: true, root: '/work/API', payload: '{}', git: { isRepo: true, root: '/work/API', workspaceRoot: '/work/API' } };
+    backend.openWorkspaceRoot.mockResolvedValue(result);
+
+    const first = gitFeature.openGitWorkspace.call(host as never);
+    const second = gitFeature.openGitWorkspace.call(host as never);
+    await Promise.resolve();
+    releaseDialog('/work/API');
+    await Promise.all([first, second]);
+
+    expect(backend.openDirectoryDialog).toHaveBeenCalledTimes(1);
+    expect(backend.openWorkspaceRoot).toHaveBeenCalledTimes(1);
   });
 
   it('applies the result when opening succeeds', async () => {

@@ -1,4 +1,5 @@
 export const RECENT_WORKSPACES_KEY = 'kurlo.recentWorkspaces.v1';
+export const APP_STORAGE_ROOT_KEY = 'kurlo.appStorageRoot.v1';
 export const MAX_RECENT_WORKSPACES = 12;
 
 const APP_STORAGE_PATH_PATTERN = /[\\/](Application Support|AppData[\\/](Roaming|Local)|\.config)[\\/]Kurlo([\\/]|$)/i;
@@ -10,65 +11,86 @@ export interface WorkspacePathStatus {
 }
 
 export function normalizeWorkspacePath(path: string): string {
-  return path.trim().replace(/[\\/]+$/, '');
+  return (path ?? '').trim().replace(/[\\/]+$/, '');
 }
 
 export function workspaceFolderName(path: string): string {
   const normalized = normalizeWorkspacePath(path);
-  return normalized.split(/[\\/]/).pop() || path.trim() || 'Workspaces';
+  return normalized.split(/[\\/]/).pop() || (path ?? '').trim() || 'Workspaces';
 }
 
-export function isAppStorageWorkspacePath(path: string): boolean {
+export function loadAppStorageRoot(): string {
+  try {
+    return normalizeWorkspacePath(localStorage.getItem(APP_STORAGE_ROOT_KEY) ?? '');
+  } catch {
+    return '';
+  }
+}
+
+export function saveAppStorageRoot(path: string): void {
   const normalized = normalizeWorkspacePath(path);
-  return !normalized || APP_STORAGE_PATH_PATTERN.test(normalized);
+  if (!normalized) return;
+  try {
+    localStorage.setItem(APP_STORAGE_ROOT_KEY, normalized);
+  } catch {
+    return;
+  }
+}
+
+export function isAppStorageWorkspacePath(path: string, knownAppStorageRoot = loadAppStorageRoot()): boolean {
+  const normalized = normalizeWorkspacePath(path);
+  if (!normalized) return true;
+  if (APP_STORAGE_PATH_PATTERN.test(normalized)) return true;
+  const known = normalizeWorkspacePath(knownAppStorageRoot);
+  return known !== '' && normalized === known;
 }
 
 export function currentWorkspacePath(status: WorkspacePathStatus): string {
   return normalizeWorkspacePath(status.workspaceRoot || status.root || '');
 }
 
-export function sanitizeRecentWorkspaces(value: unknown): string[] {
+export function sanitizeRecentWorkspaces(value: unknown, knownAppStorageRoot = loadAppStorageRoot()): string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const result: string[] = [];
   for (const item of value) {
     if (typeof item !== 'string') continue;
-    const trimmed = item.trim();
-    if (isAppStorageWorkspacePath(trimmed)) continue;
-    const normalized = normalizeWorkspacePath(trimmed);
+    const normalized = normalizeWorkspacePath(item);
+    if (isAppStorageWorkspacePath(normalized, knownAppStorageRoot)) continue;
     if (seen.has(normalized)) continue;
     seen.add(normalized);
-    result.push(trimmed);
+    result.push(normalized);
     if (result.length >= MAX_RECENT_WORKSPACES) break;
   }
   return result;
 }
 
-export function loadRecentWorkspaces(): string[] {
+export function loadRecentWorkspaces(knownAppStorageRoot = loadAppStorageRoot()): string[] {
   try {
     const raw = localStorage.getItem(RECENT_WORKSPACES_KEY);
     if (!raw) return [];
-    return sanitizeRecentWorkspaces(JSON.parse(raw));
+    return sanitizeRecentWorkspaces(JSON.parse(raw), knownAppStorageRoot);
   } catch {
     return [];
   }
 }
 
-export function saveRecentWorkspaces(paths: string[]): void {
+export function saveRecentWorkspaces(paths: string[], knownAppStorageRoot = loadAppStorageRoot()): void {
   try {
-    localStorage.setItem(RECENT_WORKSPACES_KEY, JSON.stringify(sanitizeRecentWorkspaces(paths)));
+    localStorage.setItem(RECENT_WORKSPACES_KEY, JSON.stringify(sanitizeRecentWorkspaces(paths, knownAppStorageRoot)));
   } catch {
-    // Ignore storage quota or privacy mode errors.
+    return;
   }
 }
 
-export function addRecentWorkspace(paths: string[], path: string): string[] {
-  const trimmed = path.trim();
-  if (isAppStorageWorkspacePath(trimmed)) return sanitizeRecentWorkspaces(paths);
-  const normalized = normalizeWorkspacePath(trimmed);
+export function addRecentWorkspace(paths: string[], path: string, knownAppStorageRoot = loadAppStorageRoot()): string[] {
+  const normalized = normalizeWorkspacePath(path);
+  if (isAppStorageWorkspacePath(normalized, knownAppStorageRoot)) {
+    return sanitizeRecentWorkspaces(paths, knownAppStorageRoot);
+  }
   return [
-    trimmed,
-    ...sanitizeRecentWorkspaces(paths).filter(item => normalizeWorkspacePath(item) !== normalized),
+    normalized,
+    ...sanitizeRecentWorkspaces(paths, knownAppStorageRoot).filter(item => item !== normalized),
   ].slice(0, MAX_RECENT_WORKSPACES);
 }
 
@@ -77,7 +99,7 @@ export function removeRecentWorkspace(paths: string[], path: string): string[] {
   return paths.filter(item => normalizeWorkspacePath(item) !== normalized);
 }
 
-export function filterSwitchableWorkspaces(paths: string[], currentPath: string): string[] {
+export function filterSwitchableWorkspaces(paths: string[], currentPath: string, knownAppStorageRoot = loadAppStorageRoot()): string[] {
   const normalizedCurrent = normalizeWorkspacePath(currentPath);
-  return sanitizeRecentWorkspaces(paths).filter(item => normalizeWorkspacePath(item) !== normalizedCurrent);
+  return sanitizeRecentWorkspaces(paths, knownAppStorageRoot).filter(item => item !== normalizedCurrent);
 }

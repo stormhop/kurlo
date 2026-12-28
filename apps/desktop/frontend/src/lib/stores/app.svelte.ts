@@ -18,8 +18,11 @@ import {
   addRecentWorkspace,
   currentWorkspacePath,
   isAppStorageWorkspacePath,
+  loadAppStorageRoot,
   loadRecentWorkspaces,
+  normalizeWorkspacePath,
   removeRecentWorkspace,
+  saveAppStorageRoot,
   saveRecentWorkspaces,
 } from '../recentWorkspaces';
 import { agentStore, codexAgentStore, claudeAgentStore } from './agent.svelte';
@@ -1760,7 +1763,8 @@ class AppVM {
   environmentToast = $state('');
   environmentToastTimer: ReturnType<typeof setTimeout> | null = null;
   gitStatus = $state<GitWorkspaceStatus>({ ...EMPTY_GIT_STATUS });
-  recentRepos = $state<string[]>(loadRecentWorkspaces());
+  appStorageRoot = loadAppStorageRoot();
+  recentRepos = $state<string[]>(loadRecentWorkspaces(this.appStorageRoot));
   gitDiff = $state<GitDiffResult>({ ...EMPTY_GIT_DIFF });
   gitBranches = $state<GitBranchListResult>({ ...EMPTY_GIT_BRANCHES });
   gitConflict = $state<GitConflictFileResult>({ ...EMPTY_GIT_CONFLICT_FILE });
@@ -2163,6 +2167,7 @@ class AppVM {
 
   async applyWorkspaceOpenResult(result: WorkspaceOpenResult, successMessage: string, recordOpened = true) {
     const previousRoot = currentWorkspacePath(this.gitStatus);
+    const previousMissing = Boolean(this.gitStatus.missingRoot);
     agentStore.reset();
     codexAgentStore.reset();
     claudeAgentStore.reset();
@@ -2189,9 +2194,22 @@ class AppVM {
     this.cancelPersistTimersOnly();
     this.requestStoreLoaded = false;
     this.requestFiles.setRoot(result.root);
-    if (previousRoot && !isAppStorageWorkspacePath(previousRoot)) this.recordRecentRepo(previousRoot);
     const openedRoot = result.root || result.git?.workspaceRoot || '';
-    if (recordOpened && openedRoot && !isAppStorageWorkspacePath(openedRoot)) this.recordRecentRepo(openedRoot);
+    if (!recordOpened && openedRoot) {
+      this.appStorageRoot = normalizeWorkspacePath(openedRoot);
+      saveAppStorageRoot(this.appStorageRoot);
+      const cleaned = removeRecentWorkspace(this.recentRepos, this.appStorageRoot);
+      if (cleaned.length !== this.recentRepos.length) {
+        this.recentRepos = cleaned;
+        saveRecentWorkspaces(cleaned, this.appStorageRoot);
+      }
+    }
+    if (previousRoot && !previousMissing && !isAppStorageWorkspacePath(previousRoot, this.appStorageRoot)) {
+      this.recordRecentRepo(previousRoot);
+    }
+    if (recordOpened && openedRoot && !isAppStorageWorkspacePath(openedRoot, this.appStorageRoot)) {
+      this.recordRecentRepo(openedRoot);
+    }
     await this.loadRequestWorkspace(result.payload, result.diagnostics ?? []);
     if (wasInGitView) this.openGitTab(false);
     this.gitStatus = normalizeGitStatus(result.git ?? await gitStatus());
@@ -2214,15 +2232,15 @@ class AppVM {
   }
 
   recordRecentRepo(path: string) {
-    const next = addRecentWorkspace(this.recentRepos, path);
+    const next = addRecentWorkspace(this.recentRepos, path, this.appStorageRoot);
     this.recentRepos = next;
-    saveRecentWorkspaces(next);
+    saveRecentWorkspaces(next, this.appStorageRoot);
   }
 
   removeRecentRepo(path: string) {
     const next = removeRecentWorkspace(this.recentRepos, path);
     this.recentRepos = next;
-    saveRecentWorkspaces(next);
+    saveRecentWorkspaces(next, this.appStorageRoot);
   }
 
   openMissingSecretsWizard(secrets: WorkspaceSecretRef[]) {

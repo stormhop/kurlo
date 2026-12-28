@@ -228,13 +228,21 @@ type GitHost = {
   pushGitWorkspace: () => Promise<void>;
 };
 
-async function openWorkspaceFromPath(host: GitHost, path: string, reviewAlreadyDone = false) {
+const pendingWorkspaceOpens = new WeakSet<GitHost>();
+
+async function withPendingWorkspaceOpen(host: GitHost, run: () => Promise<void>) {
+  if (pendingWorkspaceOpens.has(host)) return;
+  pendingWorkspaceOpens.add(host);
+  try {
+    await run();
+  } finally {
+    pendingWorkspaceOpens.delete(host);
+  }
+}
+
+async function openWorkspacePathLocked(host: GitHost, path: string) {
   const trimmed = path.trim();
   if (!trimmed) return;
-  if (!reviewAlreadyDone) {
-    host.closeFloatingMenus();
-    await host.persistActiveRequestNow(true);
-  }
   if (!await host.reviewUnsavedChanges()) return;
   host.gitLoading = true;
   host.gitAction = 'open';
@@ -478,14 +486,22 @@ export const gitFeature = {
     return true;
   },
   async openGitWorkspacePath(this: GitHost, path: string) {
-    await openWorkspaceFromPath(this, path);
+    const trimmed = path.trim();
+    if (!trimmed) return;
+    await withPendingWorkspaceOpen(this, async () => {
+      this.closeFloatingMenus();
+      await this.persistActiveRequestNow(true);
+      await openWorkspacePathLocked(this, trimmed);
+    });
   },
   async openGitWorkspace(this: GitHost) {
-    this.closeFloatingMenus();
-    await this.persistActiveRequestNow(true);
-    const path = await openDirectoryDialog('Open Kurlo workspace repository');
-    if (!path) return;
-    await openWorkspaceFromPath(this, path, true);
+    await withPendingWorkspaceOpen(this, async () => {
+      this.closeFloatingMenus();
+      await this.persistActiveRequestNow(true);
+      const path = await openDirectoryDialog('Open Kurlo workspace repository');
+      if (!path) return;
+      await openWorkspacePathLocked(this, path);
+    });
   },
   openGitTab(this: GitHost, refresh = true) {
     this.closeFloatingMenus();

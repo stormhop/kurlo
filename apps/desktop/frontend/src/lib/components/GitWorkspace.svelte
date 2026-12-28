@@ -8,6 +8,7 @@
   import AddCloseIcon from './AddCloseIcon.svelte';
   import Chevron from './Chevron.svelte';
   import { tabListKeyboard, trapFocus } from '../a11y';
+  import { floatingMenu } from '../floatingMenu';
   import { gitDiffRows } from '../gitDiffRows';
   import GitDiffView from './GitDiffView.svelte';
   import { kurloChangedFiles, otherChangedFileCount } from '../gitFiles';
@@ -180,6 +181,7 @@
   let branchPopoverEl = $state<HTMLElement | null>(null);
   let moreMenuOpen = $state(false);
   let repoPickerOpen = $state(false);
+  let repoPickerButtonEl = $state<HTMLButtonElement | null>(null);
   let branchActionMenuKey = $state('');
   let branchActionMenuTop = $state(0);
   let branchActionMenuRight = $state(0);
@@ -694,7 +696,10 @@
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === 'Escape' && repoPickerOpen) repoPickerOpen = false;
+    if (event.key === 'Escape' && status.isRepo && repoPickerOpen) {
+      repoPickerOpen = false;
+      repoPickerButtonEl?.focus();
+    }
   }}
 />
 
@@ -911,6 +916,7 @@
         {#if onOpenPath && switchableRepos.length}
           <div class="git-more-control git-repos-wrap">
             <button
+              bind:this={repoPickerButtonEl}
               class="btn btn-secondary git-tool-btn"
               type="button"
               onclick={() => { closeBranchPicker(); moreMenuOpen = false; repoPickerOpen = !repoPickerOpen; }}
@@ -924,7 +930,7 @@
               <Chevron />
             </button>
             {#if repoPickerOpen}
-              <div class="menu git-repos-menu" role="menu" aria-label="Switch workspace">
+              <div class="menu git-repos-menu" use:floatingMenu={'end'} role="menu" aria-label="Switch workspace">
                 <div class="menu-label">Switch workspace</div>
                 {#each switchableRepos as repoPath (repoPath)}
                   {@const repoName = workspaceFolderName(repoPath)}
@@ -1079,7 +1085,7 @@
     </div>
   </div>
 
-  {#if branchPickerOpen || moreMenuOpen || (repoPickerOpen && switchableRepos.length > 0)}
+  {#if status.isRepo && (branchPickerOpen || moreMenuOpen || (repoPickerOpen && switchableRepos.length > 0))}
     <button
       class="git-popover-scrim"
       type="button"
@@ -1928,15 +1934,10 @@
   }
 
   .git-repos-menu {
-    position: absolute;
-    top: calc(100% + var(--space-1-5));
-    right: 0;
+    position: fixed;
     display: flex;
     flex-direction: column;
-    min-width: 18.75rem;
-    max-width: 26.25rem;
-    max-height: 17.5rem;
-    overflow-y: auto;
+    width: min(22rem, calc(100vw - var(--space-4)));
     z-index: 60;
   }
 </style>
