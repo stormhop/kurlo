@@ -961,6 +961,9 @@ func (a *App) openWorkspaceRootOpts(path string, ensureGitignore bool) Workspace
 	if !hasYAMLWorkspaceStore(root) {
 		return WorkspaceOpenResult{Ok: false, Root: root, Error: "Selected folder does not contain a Kurlo YAML workspace.", Git: gitStatusForWorkspace(root)}
 	}
+	if _, _, err := loadLocalRequestStore(requestStorePath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return WorkspaceOpenResult{Ok: false, Root: root, Error: err.Error(), Git: gitStatusForWorkspace(root)}
+	}
 	openOutput := ""
 	if status := gitStatusForWorkspace(root); status.IsRepo && ensureGitignore {
 		if err := ensureWorkspaceGitignore(root); err != nil {

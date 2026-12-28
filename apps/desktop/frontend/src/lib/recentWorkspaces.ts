@@ -11,12 +11,19 @@ export interface WorkspacePathStatus {
 }
 
 export function normalizeWorkspacePath(path: string): string {
-  return (path ?? '').trim().replace(/[\\/]+$/, '');
+  const trimmed = (path ?? '').trim();
+  if (/^[A-Za-z]:[\\/]+$/.test(trimmed)) {
+    return trimmed.slice(0, 3);
+  }
+  if (/^\/+$/.test(trimmed)) {
+    return '/';
+  }
+  return trimmed.replace(/[\\/]+$/, '');
 }
 
 export function workspaceFolderName(path: string): string {
   const normalized = normalizeWorkspacePath(path);
-  return normalized.split(/[\\/]/).pop() || (path ?? '').trim() || 'Workspaces';
+  return normalized.split(/[\\/]/).pop() || normalized || 'Workspaces';
 }
 
 export function loadAppStorageRoot(): string {

@@ -1,10 +1,13 @@
 package api
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -471,5 +474,55 @@ func TestOpenWorkspaceRootKeepsPreviousRootWhenGitignoreIsSymlink(t *testing.T) 
 	}
 	if status := app.GitStatus(); status.WorkspaceRoot != openedA.Root {
 		t.Fatalf("expected GitStatus.WorkspaceRoot to stay %q, got %q", openedA.Root, status.WorkspaceRoot)
+	}
+}
+
+func TestOpenWorkspaceRootDoesNotRewriteYAMLWhenLocalStoreCannotDecrypt(t *testing.T) {
+	configDir := t.TempDir()
+	useTempConfigDir(t, configDir)
+
+	root := filepath.Join(t.TempDir(), "workspace")
+	seedLocal := filepath.Join(t.TempDir(), "seed-requests.json")
+	if err := saveKurloStorePayload(seedLocal, root, kurloSaveFlowPayload("/original", "token-a", []string{"req-main"}, "")); err != nil {
+		t.Fatalf("save seed workspace: %v", err)
+	}
+	replaceWorkspaceTextForTest(t, root, "workspaces/Main/workspace.yml", "id: workspace-main", "id: workspace-main2222")
+	before := workspaceTreeForTest(t, root)
+
+	wrongKey := bytes.Repeat([]byte{9}, requestStoreKeySize)
+	gcm, err := requestStoreCipher(wrongKey)
+	if err != nil {
+		t.Fatalf("cipher: %v", err)
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	enc, err := json.MarshalIndent(requestStoreEnvelope{
+		Version:    requestStoreEnvelopeVersion,
+		Algorithm:  requestStoreAlgorithm,
+		Nonce:      base64.StdEncoding.EncodeToString(nonce),
+		Ciphertext: base64.StdEncoding.EncodeToString(gcm.Seal(nil, nonce, []byte(`{"version":2}`), nil)),
+	}, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal encrypted envelope: %v", err)
+	}
+	storePath := requestStorePath()
+	if err := os.MkdirAll(filepath.Dir(storePath), 0o755); err != nil {
+		t.Fatalf("create store dir: %v", err)
+	}
+	if err := os.WriteFile(storePath, enc, 0o600); err != nil {
+		t.Fatalf("write undecryptable store: %v", err)
+	}
+	if _, _, err := loadLocalRequestStore(storePath); !isRequestStoreAuthenticationError(err) {
+		t.Fatalf("expected authentication error from undecryptable local store, got %v", err)
+	}
+
+	result := NewApp().OpenWorkspaceRoot(root)
+	if result.Ok {
+		t.Fatalf("expected open to fail when local store cannot be decrypted")
+	}
+	if !strings.Contains(result.Error, "cipher: message authentication failed") {
+		t.Fatalf("expected authentication error, got %q", result.Error)
+	}
+	if !reflect.DeepEqual(before, workspaceTreeForTest(t, root)) {
+		t.Fatalf("failed open must not rewrite YAML files in target workspace")
 	}
 }

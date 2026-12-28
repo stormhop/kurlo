@@ -20,6 +20,7 @@ import {
   isAppStorageWorkspacePath,
   loadAppStorageRoot,
   loadRecentWorkspaces,
+  normalizeWorkspacePath,
   removeRecentWorkspace,
   saveAppStorageRoot,
   saveRecentWorkspaces,
@@ -136,6 +137,27 @@ describe('recentWorkspaces helpers', () => {
     expect(list).toEqual(['C:\\work\\api', 'C:\\work\\web']);
     expect(filterSwitchableWorkspaces(list, 'C:\\work\\api')).toEqual(['C:\\work\\web']);
     expect(removeRecentWorkspace(list, 'C:\\work\\web')).toEqual(['C:\\work\\api']);
+  });
+
+  it('keeps the separator for Windows drive roots and POSIX root', () => {
+    expect(normalizeWorkspacePath('C:\\')).toBe('C:\\');
+    expect(normalizeWorkspacePath('C:\\\\')).toBe('C:\\');
+    expect(normalizeWorkspacePath('C:/')).toBe('C:/');
+    expect(normalizeWorkspacePath('d:\\')).toBe('d:\\');
+    expect(normalizeWorkspacePath('/')).toBe('/');
+    expect(normalizeWorkspacePath('///')).toBe('/');
+
+    expect(workspaceFolderName('C:\\')).toBe('C:\\');
+    expect(workspaceFolderName('C:\\\\')).toBe('C:\\');
+    expect(workspaceFolderName('/')).toBe('/');
+
+    let list = addRecentWorkspace([], 'C:\\');
+    list = addRecentWorkspace(list, 'C:\\work\\api');
+    list = addRecentWorkspace(list, 'C:\\\\');
+
+    expect(list).toEqual(['C:\\', 'C:\\work\\api']);
+    expect(filterSwitchableWorkspaces(list, 'C:\\')).toEqual(['C:\\work\\api']);
+    expect(removeRecentWorkspace(list, 'C:\\\\')).toEqual(['C:\\work\\api']);
   });
 
   it('persists custom app storage roots and excludes them across reloads', () => {
