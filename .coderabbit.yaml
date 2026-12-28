@@ -1,0 +1,204 @@
+language: en-US
+tone_instructions: >-
+  Be brief and concrete. Report real bugs, regressions and broken project rules with the scenario that fails.
+  Skip praise, style nitpicks and guesses. Be friendly to outside contributors.
+early_access: false
+
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: false
+  high_level_summary: false
+  high_level_summary_in_walkthrough: true
+  collapse_walkthrough: true
+  changed_files_summary: true
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  assess_linked_issues: true
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  auto_apply_labels: false
+  suggested_reviewers: false
+  auto_assign_reviewers: false
+  in_progress_fortune: false
+  poem: false
+  enable_prompt_for_ai_agents: false
+  path_filters:
+    - "!**/package-lock.json"
+    - "!**/go.sum"
+    - "!go.work.sum"
+    - "!apps/web/src/assets/screenshots/**"
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    ignore_title_keywords:
+      - WIP
+    ignore_usernames:
+      - dependabot[bot]
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Kurlo is a local-first desktop API client: Go and Wails v2 backend, Svelte 5 frontend, Astro docs site.
+
+        - The source has no explanatory comments or docstrings in any language, including YAML, CSS and shell.
+          Flag added ones and never ask for them. This overrides the doc comment advice in CONTRIBUTING.md.
+          Shebangs, cgo preambles and functional directives such as //go:build, //go:embed, eslint-disable,
+          @ts-expect-error and svelte-ignore are allowed.
+        - Do not ask for migrations, compatibility shims or deprecated aliases. Breaking changes are acceptable.
+          Data loss is not.
+        - Flag secrets, tokens, personal paths and real workspace data in code, fixtures, logs and screenshots.
+        - Flag unrelated changes. A pull request holds one logical change.
+        - Do not repeat what CI already reports: formatting, lint, types, dead code, stale bindings.
+    - path: "apps/desktop/**/*.go"
+      instructions: |
+        - Look for lost or overwritten workspace data, races, goroutine and file handle leaks, missing cancellation
+          and ignored errors on save paths.
+        - Workspace writes fail closed: if the lock or local metadata cannot be read, the save must stop
+          before any YAML is written.
+        - Git operations that change workspace files go through withWorkspaceGitLock. The *ForRoot helpers do not
+          take the lock because their callers may already hold it.
+        - Secrets must never reach logs, errors, history, MCP output or workspace YAML in plain text.
+        - Agent and MCP tools that write or call out must keep their confirmation step. The permission check
+          and the actual send must resolve the address from the same variables.
+        - Paths must work on macOS, Windows and Linux.
+        - SSE deliberately opens and parses any response, including non-2xx and other content types.
+    - path: "apps/desktop/frontend/src/**/*.{ts,svelte}"
+      instructions: |
+        - Use Svelte 5 runes, not the legacy store API. Feature logic belongs in lib/stores/features.
+        - No `any` in new code. Do not restate a Go struct in TypeScript: wire types derive from the bindings.
+        - An asynchronous result must be applied to the request, tab or workspace that started it,
+          even if the user has switched since.
+        - vm.requests and vm.requestHistory are $state.raw: replace arrays and objects, never mutate in place.
+        - No native title tooltips on HTML elements; use aria-label for icon buttons. An iframe title is allowed.
+        - Buttons use a class from styles/kit.css. Reuse the shared components: ErrorState for a screen that
+          failed to load, Notice for banners, EmptyState for empty screens, BirdLoader for loading content,
+          BirdSpinner inside buttons and rows.
+        - New components that handle arrows or Backspace need an ARIA role, otherwise the global
+          sidebar shortcuts fire. Check keyboard use, focus return and Escape in menus and dialogs.
+        - {#each} keys must be unique. Collections and environments may share a name, so key by id.
+        - Avoid gradients, eyebrow labels and card dashboards in the application.
+    - path: "apps/desktop/frontend/src/**/*.{css,svelte}"
+      instructions: |
+        - Styles use tokens from styles/tokens.css and classes from styles/kit.css. Sizes are in rem so zoom works.
+          Flag raw px sizes, raw colors, raw font weights and raw transition durations.
+        - No underlined text. user-select is always paired with -webkit-user-select of the same value.
+        - Do not suggest overscroll-behavior: contain. The global value is none on purpose.
+        - Check long names, narrow windows and 125% zoom.
+        - The interface runs in WKWebView, WebKitGTK and WebView2.
+    - path: "apps/desktop/frontend/{src/tests,e2e}/**"
+      instructions: |
+        - Tests check the result the user gets: set up, save, apply, reopen. A mock that returns success
+          proves nothing about Go or the disk.
+        - Tests that read project files belong in src/tests/guards.
+        - Flag fixed sleeps, order dependence, and hover() or click() used to prove an element is reachable:
+          Playwright scrolls hidden areas by itself.
+        - Review screenshots go through reviewShot from e2e/support/reviewShot.ts.
+    - path: "apps/desktop/frontend/wailsjs/**"
+      instructions: |
+        Generated by `make bindings`. Do not review style. Only flag edits with no matching Go change.
+    - path: "{CHANGELOG.md,apps/web/src/content/docs/changelog.md}"
+      instructions: |
+        - User-visible product changes appear in both files: `## [Unreleased]` in CHANGELOG.md and a shorter
+          entry under `## Unreleased` in the website changelog.
+        - One entry per feature, written for users. Before a feature ships, its fixes go into the same Added
+          entry. Fixed is only for behaviour that was already released.
+        - No issue or pull request numbers or links, no internal details. Site and docs changes are not listed.
+    - path: "apps/web/src/content/docs/docs/**"
+      instructions: |
+        - Plain English, short sentences, second person, no marketing. Limits and numbers must match the code.
+        - Guides describe normal use, not the history of a fix. Do not ask for a guide for a fix or rare edge case.
+        - A guide opens with one or two sentences on when it is useful, then the main steps, then
+          `## Limits and details` when needed.
+        - Each page has a unique description of up to 160 characters and a link to another page.
+        - No "Unreleased" markers and no issue numbers.
+    - path: ".github/workflows/**"
+      instructions: |
+        Flag excess permissions, untrusted pull request input in shell commands and secrets reachable from forks.
+        Job names are tied to required checks: renaming one needs a ruleset change.
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: >-
+        Conventional Commits in the imperative mood, such as "feat(git): add a workspace switcher".
+        Short, specific, no issue numbers.
+    description:
+      mode: warning
+    issue_assessment:
+      mode: warning
+    custom_checks:
+      - name: Changelogs and guide
+        mode: warning
+        uses_linked_issues: false
+        instructions: |
+          Pass if the pull request does not change released product behaviour or appearance: docs, site,
+          tests, CI, dependencies or refactoring only.
+          Otherwise pass only if both CHANGELOG.md and apps/web/src/content/docs/changelog.md have an entry
+          in their unreleased section, and a guide under apps/web/src/content/docs/docs/ is updated when users
+          need new or corrected instructions. A bug fix does not need a guide.
+      - name: Tests for changed behaviour
+        mode: warning
+        uses_linked_issues: false
+        instructions: |
+          Pass if no runtime or persistence behaviour changes. Otherwise pass only if the pull request adds or
+          updates an automated test that would fail without the change. Manual checks do not count.
+      - name: No code comments
+        mode: warning
+        uses_linked_issues: false
+        instructions: |
+          Fail if added lines in source, style, script or YAML files contain explanatory comments or docstrings.
+          Ignore Markdown, generated files, shebangs, cgo preambles, and functional directives such as
+          //go:build, //go:embed, eslint-disable, @ts-expect-error and svelte-ignore. List each file and line.
+  tools:
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+    biome:
+      enabled: false
+    oxc:
+      enabled: false
+    stylelint:
+      enabled: false
+    htmlhint:
+      enabled: false
+    yamllint:
+      enabled: false
+    checkmake:
+      enabled: false
+    presidio:
+      enabled: false
+
+chat:
+  art: false
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - CONTRIBUTING.md
+  learnings:
+    scope: local
+
+issue_enrichment:
+  auto_enrich:
+    enabled: false
+  planning:
+    enabled: false
+    auto_planning:
+      enabled: false
+  labeling:
+    auto_apply_labels: false
