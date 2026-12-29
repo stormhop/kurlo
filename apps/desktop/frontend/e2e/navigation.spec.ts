@@ -137,6 +137,24 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(palette.locator('.palette-docs')).toHaveCount(0);
   });
 
+  test('keeps the selected command in view when filtering a scrolled palette', async ({ page }) => {
+    await installKurloBridge(page);
+    await page.goto('/');
+    await page.locator('.status-search-btn').click();
+    const palette = page.getByRole('dialog', { name: 'Search requests, chats and commands' });
+    const input = palette.getByRole('combobox');
+    const options = palette.getByRole('option');
+
+    await input.fill('>');
+    await input.press('ArrowUp');
+    await expect(options.last()).toBeInViewport();
+    await expect(options.first()).not.toBeInViewport();
+
+    await input.press('e');
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    await expect(options.first()).toBeInViewport({ ratio: 1 });
+  });
+
   test('runs commands from the command palette', async ({ page }) => {
     await installKurloBridge(page);
     await page.goto('/');

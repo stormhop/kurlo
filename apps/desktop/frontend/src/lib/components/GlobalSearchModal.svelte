@@ -88,6 +88,7 @@
   $effect(() => {
     void query;
     selectedIndex = 0;
+    if (list) list.scrollTop = 0;
   });
 
   onMount(() => {
