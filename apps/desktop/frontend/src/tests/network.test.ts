@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import {
   CA_CERTIFICATES_STORAGE_KEY,
+  GLOBAL_SSL_OFF_NOTE,
   SKIP_TLS_VERIFICATION_STORAGE_KEY,
   certificateFileName,
   loadCertificatePaths,
@@ -9,6 +10,7 @@ import {
   normalizeCertificatePaths,
   saveCertificatePaths,
   saveSkipTLSVerification,
+  sslVerificationNote,
 } from '../lib/network';
 import { DEFAULT_PROXY_CONFIG } from '../lib/constants';
 
@@ -57,5 +59,12 @@ describe('network settings', () => {
   it('names a certificate by its file', () => {
     expect(certificateFileName('/etc/ssl/corp-root.pem')).toBe('corp-root.pem');
     expect(certificateFileName('C:\\certs\\root.cer')).toBe('root.cer');
+  });
+
+  it('shows the global-off note when SSL verification is disabled globally', () => {
+    expect(sslVerificationNote(true)).toBe(GLOBAL_SSL_OFF_NOTE);
+    expect(sslVerificationNote(true, 'Collection default: Off')).toBe(GLOBAL_SSL_OFF_NOTE);
+    expect(sslVerificationNote(false, 'Collection default: Off')).toBe('Collection default: Off');
+    expect(sslVerificationNote(false)).toBe('');
   });
 });

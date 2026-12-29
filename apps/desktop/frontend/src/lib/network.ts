@@ -4,6 +4,11 @@ import type { NetworkSettings } from './wire';
 
 export const CA_CERTIFICATES_STORAGE_KEY = 'kurlo.caCertificates.v1';
 export const SKIP_TLS_VERIFICATION_STORAGE_KEY = 'kurlo.skipTLSVerification.v1';
+export const GLOBAL_SSL_OFF_NOTE = 'Turned off in Settings → Certificates';
+
+export function sslVerificationNote(skipGlobally: boolean, fallback = ''): string {
+  return skipGlobally ? GLOBAL_SSL_OFF_NOTE : fallback;
+}
 
 export function normalizeCertificatePaths(input: unknown): string[] {
   if (!Array.isArray(input)) return [];

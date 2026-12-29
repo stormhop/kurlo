@@ -16,6 +16,7 @@ shorter.
 
 ### Added
 
+- [Global SSL/TLS certificate verification toggle](/docs/guides/settings/certificates/#turn-off-certificate-verification-globally): turn certificate verification on or off globally in **Settings → Certificates** for API requests, API specs fetched from a URL, and OAuth 2.0 token calls. The global switch does not affect update checks, secret managers (which keep their own settings, such as Vault's skip option), AI provider connections, the CLI, the MCP server, or load tests.
 - [Quick workspace switcher in Git view](/docs/guides/git-workspaces/open/): recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
 
 ## 3.4.0

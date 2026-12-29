@@ -4,6 +4,8 @@
   import Switch from './Switch.svelte';
   import CodeEditor from '../CodeEditor.svelte';
   import { editorVm } from '../stores/editorVm';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
   import { kafkaDiscovery } from '../stores/kafka.svelte';
   import StopMatchFields from './StopMatchFields.svelte';
   import Select from './Select.svelte';
@@ -128,7 +130,7 @@
         <Switch bind:checked={vm.kafka.tls} />
       </SettingRow>
       {#if vm.kafka.tls || verifiesRegistry}
-        <SettingRow title="Verify server certificate" description={vm.kafka.tls ? 'Check the broker and Schema Registry certificates against trusted authorities.' : 'Check the Schema Registry certificate against trusted authorities.'} note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+        <SettingRow title="Verify server certificate" description={vm.kafka.tls ? 'Check the broker and Schema Registry certificates against trusted authorities.' : 'Check the Schema Registry certificate against trusted authorities.'} note={sslVerificationNote(networkStore.skipTLSVerification, vm.collectionSettingDefaultNote('enableSSLVerification'))} noteMuted={!networkStore.skipTLSVerification && !vm.collectionSettingIsInherited('enableSSLVerification')}>
           <Switch bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
         </SettingRow>
       {/if}

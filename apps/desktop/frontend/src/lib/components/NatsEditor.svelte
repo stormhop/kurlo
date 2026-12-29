@@ -7,6 +7,8 @@
   import { natsSchemaSelection, savedNatsSchema } from '../nats';
   import { SAVED_MESSAGES_MAX, SAVED_MESSAGES_SEARCH_FROM, savedMessageProblem, uniqueSavedMessageName } from '../savedMessages';
   import { editorVm } from '../stores/editorVm';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
   import { natsDiscovery, natsImport } from '../stores/nats.svelte';
   import { tabListKeyboard } from '../a11y';
   import AddCloseIcon from './AddCloseIcon.svelte';
@@ -146,7 +148,7 @@
           <span>ms</span>
         </span>
       </SettingRow>
-      <SettingRow title="Verify server certificate" description="When the server uses TLS, check its certificate against trusted authorities." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+      <SettingRow title="Verify server certificate" description="When the server uses TLS, check its certificate against trusted authorities." note={sslVerificationNote(networkStore.skipTLSVerification, vm.collectionSettingDefaultNote('enableSSLVerification'))} noteMuted={!networkStore.skipTLSVerification && !vm.collectionSettingIsInherited('enableSSLVerification')}>
         <Switch bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
       </SettingRow>
       <ClientCertSetting description="Present a client certificate when the server requires mutual TLS." />

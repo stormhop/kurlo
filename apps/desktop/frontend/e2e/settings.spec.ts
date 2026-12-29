@@ -847,6 +847,8 @@ test.describe('Restricted networks', () => {
 
     await page.reload();
     await expect.poll(async () => (await lastNetworkSettings())?.skipTLSVerification).toBe(true);
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await expect(page.getByText('Turned off in Settings → Certificates')).toBeVisible();
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'Certificates', exact: true }).click();
     await expect(verifySwitch).not.toBeChecked();

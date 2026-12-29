@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 	"gopkg.in/yaml.v3"
 )
 
@@ -272,7 +273,7 @@ func fetchOpenAPISource(ctx context.Context, root string, source *cliOpenAPISour
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second, Transport: appHTTPTransport}
-		if insecure || source.SkipTLSVerification {
+		if insecure || source.SkipTLSVerification || netcfg.SkipTLSVerification() {
 			client.Transport = appInsecureHTTPTransport
 		}
 	}

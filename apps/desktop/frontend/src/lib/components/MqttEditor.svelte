@@ -5,6 +5,8 @@
   import CodeEditor from '../CodeEditor.svelte';
   import { MQTT_FORMATS, MQTT_QOS_OPTIONS, mqttValidateFilter, type MqttFormat, type MqttQoS, type MqttSavedMessage } from '../mqtt';
   import { editorVm } from '../stores/editorVm';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
   import { mqttSession } from '../stores/mqtt.svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import BeautifyButton from './BeautifyButton.svelte';
@@ -142,7 +144,7 @@
       <SettingRow title="Auto reconnect" description="Reconnect after the connection drops, up to 10 attempts, and subscribe to the same topics again.">
         <Switch aria-label="Auto reconnect" bind:checked={vm.mqtt.autoReconnect} />
       </SettingRow>
-      <SettingRow title="Verify server certificate" description="For mqtts:// and wss:// brokers, check the certificate against trusted authorities." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+      <SettingRow title="Verify server certificate" description="For mqtts:// and wss:// brokers, check the certificate against trusted authorities." note={sslVerificationNote(networkStore.skipTLSVerification, vm.collectionSettingDefaultNote('enableSSLVerification'))} noteMuted={!networkStore.skipTLSVerification && !vm.collectionSettingIsInherited('enableSSLVerification')}>
         <Switch bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
       </SettingRow>
       <ClientCertSetting description="Present a client certificate when the broker requires mutual TLS." />
