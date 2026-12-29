@@ -340,6 +340,7 @@ export const aiFeature = {
         formData: [],
         preRequestScript: '',
         testScript: '',
+        wholeBody: true,
       });
       if (response.error) {
         this.aiModelsError = aiModelsProblem({ kind: 'network', url, error: response.error });

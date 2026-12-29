@@ -151,6 +151,14 @@ describe('importOpenApiFromUrl TLS verification', () => {
     expect(host.linkImportedOpenApiCollection).not.toHaveBeenCalled();
   });
 
+  it('asks for the whole document and refuses one that broke off', async () => {
+    const host = urlImportHost();
+    vi.mocked(sendHttpRequest).mockResolvedValueOnce({ statusCode: 200, body: 'openapi: 3.0.0\npaths: {}\n', error: 'failed to read response body: unexpected EOF', headers: [] } as never);
+    await expect(importExportFeature.importOpenApiFromUrl.call(host as never, 'https://api.example.test/openapi.yaml')).rejects.toThrow('unexpected EOF');
+    expect(lastSentRequest().wholeBody).toBe(true);
+    expect(host.importOpenApiPayload).not.toHaveBeenCalled();
+  });
+
   it('points at the skip option when the certificate is rejected', async () => {
     vi.mocked(sendHttpRequest).mockResolvedValueOnce({ statusCode: 0, error: 'tls: failed to verify certificate: x509: certificate signed by unknown authority', headers: [] } as never);
     await expect(importExportFeature.importOpenApiFromUrl.call(urlImportHost() as never, 'https://self-signed.example.test/openapi.json'))

@@ -749,8 +749,10 @@ func (a *App) SendRequest(req model.HttpRequest) model.HttpResponse {
 	}
 	resp := sendRequest(ctx, req, a.state, a.cookieJars, a.preflightCache)
 	linked.finish(&resp)
-	resp = a.keepLargeBodyOutOfTheWindow(req.RequestID, resp)
-	return resp
+	if req.WholeBody {
+		return a.keepBinaryBodyOutOfTheWindow(req.RequestID, resp)
+	}
+	return a.keepLargeBodyOutOfTheWindow(req.RequestID, resp)
 }
 
 func maskedRecords[T any](linked linkedHTTPSecrets, records []T) []T {

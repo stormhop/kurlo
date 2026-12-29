@@ -20,7 +20,10 @@ shorter.
 
 ### Fixed
 
+- **Large GraphQL schemas.** A schema larger than 4 MB loads completely instead of failing with "Response does not contain a GraphQL schema".
+- **Large specs from a URL.** Importing, syncing and opening an API spec larger than 4 MB reads the whole document. Before, a large YAML spec could be cut without a warning, and OpenAPI sync could report the missing requests as removed. A download that breaks off is now an error.
 - **Redirects with Follow original HTTP method.** The body keeps its `Content-Type` and `Content-Encoding` after a 301, 302 or 303 redirect.
+- **GraphQL schema errors.** Kurlo shows the server's own message, and explains when the address returns a web page or a redirect dropped the query. Importing a schema from the URL of the request itself uses introspection.
 
 ## 3.4.0
 

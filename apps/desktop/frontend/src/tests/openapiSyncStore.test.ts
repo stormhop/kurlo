@@ -56,6 +56,13 @@ beforeEach(() => {
 });
 
 describe('fetchOpenApiSpec', () => {
+  it('asks for the whole spec and refuses one that broke off', async () => {
+    vi.mocked(sendHttpRequest).mockResolvedValueOnce({ statusCode: 200, body: 'openapi: 3.0.0\npaths: {}\n', error: 'failed to read response body: unexpected EOF', headers: [] } as never);
+    const collection = syncedCollection();
+    await expect(openApiSyncFeature.fetchOpenApiSpec.call(host([collection]) as never, collection, false)).rejects.toThrow('unexpected EOF');
+    expect(vi.mocked(sendHttpRequest).mock.calls.at(-1)![0].wholeBody).toBe(true);
+  });
+
   it('resolves variables in the URL and headers and reports the ETag', async () => {
     vi.mocked(sendHttpRequest).mockResolvedValueOnce({ statusCode: 200, body: spec, headers: [{ key: 'ETag', value: '"v1"' }, { key: 'Content-Type', value: 'application/json' }] } as never);
     const collection = syncedCollection();

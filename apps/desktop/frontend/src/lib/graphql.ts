@@ -379,6 +379,30 @@ function graphQLErrorSummary(errors: unknown): string {
   return messages.length ? messages.join('; ') : 'GraphQL returned errors';
 }
 
+function graphQLServerMessage(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    if (!isRecord(parsed)) return '';
+    const summary = graphQLErrorSummary(parsed.errors) || asText(parsed.message) || asText(parsed.error);
+    return summary.length > 500 ? `${summary.slice(0, 500)}…` : summary;
+  } catch {
+    return '';
+  }
+}
+
+export function graphQLSchemaStatusError(response: { statusCode: number; status: string; body: string }): string {
+  if (!(response.statusCode >= 400)) return '';
+  const status = response.status || `HTTP ${response.statusCode}`;
+  const message = graphQLServerMessage(response.body ?? '');
+  return message ? `${status}: ${message}` : status;
+}
+
+export function graphQLRedirectedAddress(sentRequests: { method: string; url: string }[] | null | undefined): string {
+  const last = sentRequests?.at(-1);
+  if (!last || last.method !== 'GET' || !sentRequests?.some(hop => hop.method === 'POST')) return '';
+  return last.url.split(/[?#]/)[0];
+}
+
 export function graphQLSchemaValidationError(source: string): string {
   const clean = source.trim();
   if (!clean) return 'GraphQL schema response is empty';
@@ -389,6 +413,7 @@ export function graphQLSchemaValidationError(source: string): string {
       if (errorSummary) return errorSummary;
     }
   } catch {}
+  if (/^<(!doctype html|html)\b/i.test(clean)) return 'The URL returned a web page instead of a GraphQL schema. Check the address of the GraphQL API.';
   const model = graphQLBuilderSchema(clean);
   if (!model) return 'Response does not contain a GraphQL schema';
   const query = model.types.get(model.roots.query ?? 'Query');

@@ -4107,6 +4107,7 @@ export namespace model {
 	    maxRedirects: number;
 	    compressRequestBody?: boolean;
 	    hostOverrides?: string;
+	    wholeBody?: boolean;
 	    secretEnvironmentKeys: string[];
 	    secretEnvironmentValues: string[];
 	    collectionVariables: Record<string, string>;
@@ -4206,6 +4207,7 @@ export namespace model {
 	        this.maxRedirects = source["maxRedirects"];
 	        this.compressRequestBody = source["compressRequestBody"];
 	        this.hostOverrides = source["hostOverrides"];
+	        this.wholeBody = source["wholeBody"];
 	        this.secretEnvironmentKeys = source["secretEnvironmentKeys"];
 	        this.secretEnvironmentValues = source["secretEnvironmentValues"];
 	        this.collectionVariables = source["collectionVariables"];

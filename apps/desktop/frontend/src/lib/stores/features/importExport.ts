@@ -62,8 +62,9 @@ async function fetchImportDocument(url: string, options: UrlImportOptions = {}, 
     enableSSLVerification: !options.skipTlsVerification,
     encodeUrlAutomatically: true,
     disableCookieJar: true,
+    wholeBody: true,
   });
-  if (response.error && !response.statusCode) {
+  if (response.error && !(response.statusCode >= 400)) {
     if (!options.skipTlsVerification && looksLikeTlsCertificateError(response.error)) {
       throw new Error(`${response.error}. If you trust this server, import again with "Skip TLS certificate check" ticked.`);
     }

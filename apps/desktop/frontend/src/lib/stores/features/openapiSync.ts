@@ -179,8 +179,9 @@ export const openApiSyncFeature = {
       enableSSLVerification: !source.skipTlsVerification,
       encodeUrlAutomatically: true,
       disableCookieJar: true,
+      wholeBody: true,
     });
-    if (response.error && !response.statusCode) throw new Error(response.error);
+    if (response.error && !(response.statusCode >= 400)) throw new Error(response.error);
     if (response.statusCode === 304) return { kind: 'unchanged' };
     if (response.statusCode >= 400) throw new Error(`The spec URL answered ${response.status || response.statusCode}.`);
     const body = response.body ?? '';

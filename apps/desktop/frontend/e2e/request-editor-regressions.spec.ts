@@ -109,6 +109,27 @@ test('ignores a pending introspection response after Clear', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Clear', exact: true })).toBeHidden();
 });
 
+test('explains a refused introspection and loads the schema on the next try', async ({ page }) => {
+  await openRequest(page, { ...graphql, requestTab: 'schema', graphqlSchema: '' });
+  await page.evaluate(() => {
+    const app = (window as unknown as E2EWindow).go.api.App;
+    const send = app.SendRequest;
+    let calls = 0;
+    app.SendRequest = async request => {
+      const response = await send(request);
+      calls += 1;
+      if (calls === 1) return { ...response, statusCode: 400, status: '400 Bad Request', body: JSON.stringify({ errors: [{ message: 'This operation has been blocked as a potential Cross-Site Request Forgery (CSRF).' }] }) };
+      return { ...response, statusCode: 200, status: '200 OK', body: 'type Query { restored: String }' };
+    };
+  });
+  await page.getByRole('button', { name: 'Using GraphQL introspection.' }).click();
+  await expect(page.getByText('400 Bad Request: This operation has been blocked as a potential Cross-Site Request Forgery (CSRF).')).toBeVisible();
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-graphql-schema-error.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Refresh introspection' })).toBeVisible();
+  await expect(page.getByText('Could not load the GraphQL schema')).toBeHidden();
+});
+
 test('resizes the GraphQL explorer with arrow keys', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await openRequest(page, graphql);

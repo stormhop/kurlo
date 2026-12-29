@@ -10,6 +10,8 @@ import {
   graphQLOperationType,
   parseGraphQLConnectionPayload,
   formatGraphQLQuery,
+  graphQLRedirectedAddress,
+  graphQLSchemaStatusError,
   graphQLSchemaValidationError,
   normalizeGraphQLSchemaText,
   parseGraphQLPayload,
@@ -39,6 +41,8 @@ type GraphQLHost = {
   activeSecretEnvironmentValues: () => string[];
   currentGraphQLPayload: () => GraphQLPayload;
   environmentValuesForRequest: (req: Pick<SavedRequest, 'collectionId'>, envValues?: Record<string, string>) => Record<string, string>;
+  fetchGraphQLSchema: () => Promise<void>;
+  graphQLSchemaAddress: (address: string) => string;
   fetchGraphQLSchemaUrl: (schemaUrl: string) => Promise<{ body: string; status: string; statusCode: number }>;
   graphQLBodyForSend: (payload?: GraphQLPayload) => string;
   graphQLPayloadError: (payload?: GraphQLPayload) => string;
@@ -121,10 +125,14 @@ export const graphqlFeature = {
     );
   },
 
+  graphQLSchemaAddress(this: GraphQLHost, address: string) {
+    return this.normalizeRequestUrlForSend(this.resolveTemplate(address.trim(), this.environmentValuesForRequest(this.snapshotActiveRequest())));
+  },
+
   async fetchGraphQLSchemaUrl(this: GraphQLHost, schemaUrl: string): Promise<{ body: string; status: string; statusCode: number }> {
     const target = schemaUrl.trim();
     if (!target) return { body: '', status: '', statusCode: 0 };
-    const resolvedUrl = this.normalizeRequestUrlForSend(this.resolveTemplate(target, this.environmentValuesForRequest(this.snapshotActiveRequest())));
+    const resolvedUrl = this.graphQLSchemaAddress(target);
     if (!window.go?.api?.App?.SendRequest) {
       const resp = await fetch(resolvedUrl, { headers: { Accept: 'application/json, application/graphql, text/plain, */*' } });
       const body = await resp.text();
@@ -163,9 +171,11 @@ export const graphqlFeature = {
       browserEnforceCORS: effectiveSettings.browserEnforceCORS,
       browserEnforceCSP: effectiveSettings.browserEnforceCSP,
       browserCSP: effectiveSettings.browserCSP,
+      wholeBody: true,
     });
-    if (resp.error && !resp.statusCode) throw new Error(resp.error);
-    if (resp.statusCode >= 400) throw new Error(`Failed to load schema: ${resp.status || resp.statusCode}`);
+    if (resp.error && !(resp.statusCode >= 400)) throw new Error(resp.error);
+    const statusError = graphQLSchemaStatusError(resp);
+    if (statusError) throw new Error(`Failed to load schema: ${statusError}`);
     return { body: resp.body, status: resp.status || 'Schema imported', statusCode: resp.statusCode };
   },
 
@@ -185,6 +195,7 @@ export const graphqlFeature = {
     this.graphqlSchemaLoading = true;
     this.graphqlSchemaStatus = '';
     this.graphqlSchemaError = '';
+    let introspect = false;
     try {
       try { await this.syncBackendEnvironment(); } catch {}
       if (!stillOwned()) return;
@@ -194,10 +205,13 @@ export const graphqlFeature = {
       if (validationError) throw new Error(validationError);
       this.importGraphQLSchemaText(resp.body, resp.status || 'Schema imported from URL');
     } catch (error) {
-      if (stillOwned()) this.graphqlSchemaError = error instanceof Error ? error.message : String(error);
+      if (!stillOwned()) return;
+      introspect = Boolean(this.url.trim()) && this.graphQLSchemaAddress(schemaUrl) === this.graphQLSchemaAddress(this.url);
+      if (!introspect) this.graphqlSchemaError = error instanceof Error ? error.message : String(error);
     } finally {
       if (stillOwned()) this.graphqlSchemaLoading = false;
     }
+    if (introspect) await this.fetchGraphQLSchema();
   },
 
   async importGraphQLSchemaFromFile(this: GraphQLHost) {
@@ -254,19 +268,18 @@ export const graphqlFeature = {
     try {
       try { await this.syncBackendEnvironment(); } catch {}
       if (!stillOwned()) return;
-      const resp = await sendHttpRequest(this.savedRequestToRunnableHttpRequest(snapshot, envValues, secretValues, secretKeys, requestId, { deferTemplates: true }));
+      const resp = await sendHttpRequest({ ...this.savedRequestToRunnableHttpRequest(snapshot, envValues, secretValues, secretKeys, requestId, { deferTemplates: true }), wholeBody: true });
       if (!stillOwned()) return;
-      if (resp.error && !resp.statusCode) {
+      if (resp.error && !(resp.statusCode >= 400)) {
         this.graphqlSchemaError = resp.error;
         return;
       }
-      if (resp.statusCode >= 400) {
-        this.graphqlSchemaError = resp.status || `HTTP ${resp.statusCode}`;
-        return;
-      }
-      const validationError = graphQLSchemaValidationError(resp.body);
-      if (validationError) {
-        this.graphqlSchemaError = validationError;
+      const problem = graphQLSchemaStatusError(resp) || graphQLSchemaValidationError(resp.body);
+      if (problem) {
+        const redirected = graphQLRedirectedAddress(resp.sentRequests);
+        this.graphqlSchemaError = redirected
+          ? `The server redirected the request to ${redirected}, where it arrived as GET without the query. Use the final address of the GraphQL API in the request URL.`
+          : problem;
         return;
       }
       this.graphqlSchema = resp.body ? normalizeGraphQLSchemaText(prettyJson(resp.body)) : '';

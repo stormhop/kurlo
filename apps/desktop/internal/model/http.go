@@ -174,6 +174,7 @@ type HttpRequest struct {
 	MaxRedirects                 int               `json:"maxRedirects"`
 	CompressRequestBody          bool              `json:"compressRequestBody,omitempty"`
 	HostOverrides                string            `json:"hostOverrides,omitempty"`
+	WholeBody                    bool              `json:"wholeBody,omitempty"`
 	SecretEnvironmentKeys        []string          `json:"secretEnvironmentKeys"`
 	SecretEnvironmentValues      []string          `json:"secretEnvironmentValues"`
 	CollectionVariables          map[string]string `json:"collectionVariables"`

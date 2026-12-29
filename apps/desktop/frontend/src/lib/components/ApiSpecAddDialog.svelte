@@ -321,7 +321,7 @@
 
   async function urlSpecKind(source: ApiSpecSource) {
     try {
-      const response = await sendHttpRequest({ ...emptyHttpRequest(), requestId: `api-spec-kind-${Date.now()}`, method: 'GET', url: resolvedFileAddress(source.url ?? ''), auth: emptyAuthConfig(), bodyType: 'none', followRedirects: true, maxRedirects: 10, timeoutMs: 30000, enableSSLVerification: true, encodeUrlAutomatically: true, disableCookieJar: true });
+      const response = await sendHttpRequest({ ...emptyHttpRequest(), requestId: `api-spec-kind-${Date.now()}`, wholeBody: true, method: 'GET', url: resolvedFileAddress(source.url ?? ''), auth: emptyAuthConfig(), bodyType: 'none', followRedirects: true, maxRedirects: 10, timeoutMs: 30000, enableSSLVerification: true, encodeUrlAutomatically: true, disableCookieJar: true });
       return detectImportSource(source.url ?? '', response.body ?? '') ?? '';
     } catch {
       return '';

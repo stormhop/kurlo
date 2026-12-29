@@ -572,6 +572,7 @@ class AppVM {
   declare graphQLSubscriptionError: typeof graphqlFeature.graphQLSubscriptionError;
   declare beautifyGraphQLQuery: typeof graphqlFeature.beautifyGraphQLQuery;
   declare graphQLPayloadHasContent: typeof graphqlFeature.graphQLPayloadHasContent;
+  declare graphQLSchemaAddress: typeof graphqlFeature.graphQLSchemaAddress;
   declare fetchGraphQLSchemaUrl: typeof graphqlFeature.fetchGraphQLSchemaUrl;
   declare importGraphQLSchemaText: typeof graphqlFeature.importGraphQLSchemaText;
   declare importGraphQLSchemaFromUrl: typeof graphqlFeature.importGraphQLSchemaFromUrl;

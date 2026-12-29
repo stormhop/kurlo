@@ -469,9 +469,9 @@ export const apiSpecsFeature = {
         }
         const response = await sendHttpRequest({
           ...emptyHttpRequest(), requestId: `api-spec-${specId}-${Date.now()}`, method: 'GET', url, headers, auth: emptyAuthConfig(), bodyType: 'none',
-          followRedirects: true, maxRedirects: 10, timeoutMs: 30000, enableSSLVerification: !source.skipTlsVerification, encodeUrlAutomatically: true, disableCookieJar: true,
+          followRedirects: true, maxRedirects: 10, timeoutMs: 30000, enableSSLVerification: !source.skipTlsVerification, encodeUrlAutomatically: true, disableCookieJar: true, wholeBody: true,
         });
-        if (response.error && !response.statusCode) throw new Error(response.error);
+        if (response.error && !(response.statusCode >= 400)) throw new Error(response.error);
         if (response.statusCode >= 400) throw new Error(`The spec URL answered ${response.status || response.statusCode}.`);
         result = spec.kind === 'proto' ? await readProtoSpecText(url.split(/[?#]/)[0].split('/').pop() || spec.name, response.body ?? '') : { content: response.body ?? '', title: '', version: '', ref: '', commit: '', date: '', files: [], fetchedAt: Date.now() };
       }
