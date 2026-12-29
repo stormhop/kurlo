@@ -228,7 +228,7 @@ func openNats(ctx context.Context, req model.HttpRequest, tolerant bool) (*natsS
 	if err != nil {
 		return nil, err
 	}
-	tlsConfig := netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !req.EnableSSLVerification, Certificates: certs})
+	tlsConfig := netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: netcfg.SkipTLSVerify(req.EnableSSLVerification), Certificates: certs})
 	target := natsTarget{servers: servers, secure: secure || req.Nats.HandshakeFirst, auth: authOption, tls: tlsConfig, tolerant: tolerant}
 	session, err := connectNats(ctx, req, target)
 	if err == nil || target.secure || ctx.Err() != nil {

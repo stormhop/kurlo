@@ -59,6 +59,11 @@ func certificateFileInfos(files []netcfg.CertificateFile) []model.CertificateFil
 
 func (a *App) ApplyNetworkSettings(settings model.NetworkSettings) []model.CertificateFileInfo {
 	netcfg.SetProxy(netcfg.Proxy{Mode: settings.ProxyMode, URL: settings.ProxyURL, Bypass: settings.ProxyBypass})
+	prevSkip := netcfg.SkipTLSVerification()
+	netcfg.SetSkipTLSVerification(settings.SkipTLSVerification)
+	if prevSkip != settings.SkipTLSVerification {
+		httpTransports.closeAll()
+	}
 	return applyCertificateSources(settings.CACertificates)
 }
 

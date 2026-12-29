@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 func baseTransportTestRequest(url string) model.HttpRequest {
@@ -220,5 +221,21 @@ func TestParallelRequestsToOneHostKeepTheirConnections(t *testing.T) {
 	mu.Unlock()
 	if limit := 5 * workers; got > limit {
 		t.Fatalf("%d parallel workers sending %d requests opened %d connections, want at most %d", workers, workers*perWorker, got, limit)
+	}
+}
+
+func TestNewBaseHTTPTransportUsesCacheKeySkipTLSVerify(t *testing.T) {
+	resetNetworkForTest(t)
+	req := baseTransportTestRequest("https://example.com")
+	req.EnableSSLVerification = true
+
+	netcfg.SetSkipTLSVerification(true)
+	if transport := newBaseHTTPTransport(req, false); transport.TLSClientConfig.InsecureSkipVerify {
+		t.Fatal("expected transport to keep verifying when cache key skipTLSVerify is false")
+	}
+
+	netcfg.SetSkipTLSVerification(false)
+	if transport := newBaseHTTPTransport(req, true); !transport.TLSClientConfig.InsecureSkipVerify {
+		t.Fatal("expected transport to skip verification when cache key skipTLSVerify is true")
 	}
 }

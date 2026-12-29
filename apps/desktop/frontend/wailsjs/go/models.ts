@@ -6392,6 +6392,7 @@ export namespace model {
 	    proxyUrl: string;
 	    proxyBypass: string;
 	    caCertificates: string[];
+	    skipTLSVerification?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new NetworkSettings(source);
@@ -6403,6 +6404,7 @@ export namespace model {
 	        this.proxyUrl = source["proxyUrl"];
 	        this.proxyBypass = source["proxyBypass"];
 	        this.caCertificates = source["caCertificates"];
+	        this.skipTLSVerification = source["skipTLSVerification"];
 	    }
 	}
 	export class OAuth2TokenResponse {

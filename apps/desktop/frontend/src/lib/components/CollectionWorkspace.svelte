@@ -8,6 +8,8 @@
   import BulkEditPanel from './BulkEditPanel.svelte';
   import SettingRow from './SettingRow.svelte';
   import Switch from './Switch.svelte';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
   import { environmentColorVar } from '../environmentColors';
   import { DEFAULT_AUTOSAVE_DELAY_MS } from '../autosaveDelay';
   import SaveActions from './SaveActions.svelte';
@@ -991,7 +993,7 @@
               <SettingRow title="HTTP version" description="Used when a request keeps its default HTTP version.">
                 <Select bind:value={settings.httpVersion} options={HTTP_VERSION_OPTIONS} className="setting-select" />
               </SettingRow>
-              <SettingRow title="Enable SSL certificate verification" description="Verify TLS certificates by default for this collection.">
+              <SettingRow title="Enable SSL certificate verification" description="Verify TLS certificates by default for this collection." note={sslVerificationNote(networkStore.skipTLSVerification)}>
                 <Switch bind:checked={settings.enableSSLVerification} />
               </SettingRow>
               <SettingRow title="Automatically follow redirects" description="Follow HTTP 3xx responses unless a request overrides it.">

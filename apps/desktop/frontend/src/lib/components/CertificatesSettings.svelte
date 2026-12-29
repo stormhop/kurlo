@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Switch from './Switch.svelte';
+  import { vm } from '../stores/app.svelte';
   import { networkStore } from '../stores/network.svelte';
   import { certificateFileName } from '../network';
   import type { CertificateFileInfo } from '../backend';
@@ -45,15 +47,49 @@
       adding = false;
     }
   }
+
+  async function toggleVerification(event: Event) {
+    const input = event.currentTarget instanceof HTMLInputElement ? event.currentTarget : null;
+    if (!networkStore.skipTLSVerification) {
+      const confirmed = await vm.openConfirmDialog(
+        'Disable SSL verification',
+        'Disabling SSL verification globally exposes all API requests and OAuth2 token calls to man-in-the-middle attacks. Only use this against trusted hosts in a controlled environment.',
+        'Disable',
+        true,
+      );
+      if (!confirmed) {
+        if (input) input.checked = true;
+        return;
+      }
+      await networkStore.setSkipTLSVerification(true);
+    } else {
+      await networkStore.setSkipTLSVerification(false);
+    }
+  }
 </script>
 
 <div class="settings-body settings-certificates" id="settings-panel-certificates" role="tabpanel">
   <header class="settings-page-head">
     <div class="settings-page-head-text">
       <h3 class="settings-page-title">Certificates</h3>
-      <p class="settings-page-desc">Root certificates Kurlo trusts in addition to your system's, for internal servers signed by a corporate CA.</p>
+      <p class="settings-page-desc">Control TLS certificate verification and root certificates Kurlo trusts in addition to your system's.</p>
     </div>
   </header>
+
+  <section class="settings-block">
+    <h4 class="settings-group-label">Verification</h4>
+    <div class="settings-group" data-testid="tls-verification">
+      <div class="settings-row">
+        <div class="settings-row-text">
+          <span class="settings-row-title">SSL/TLS certificate verification</span>
+          <span class="settings-row-desc">Verify server certificates for API requests and OAuth2 token calls. Turning this off skips verification for every request, regardless of its own setting.</span>
+        </div>
+        <div class="settings-row-control">
+          <Switch standalone aria-label="SSL/TLS certificate verification" checked={!networkStore.skipTLSVerification} onchange={toggleVerification} />
+        </div>
+      </div>
+    </div>
+  </section>
 
   {#if managedFiles.length > 0}
     <section class="settings-block">

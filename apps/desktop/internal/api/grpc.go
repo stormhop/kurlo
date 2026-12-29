@@ -696,7 +696,7 @@ func grpcCredentials(req model.GrpcRequest, useTLS bool) (credentials.TransportC
 		return nil, nil
 	}
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
-	if !req.EnableSSLVerification {
+	if netcfg.SkipTLSVerify(req.EnableSSLVerification) {
 		cfg.InsecureSkipVerify = true
 	}
 	if strings.TrimSpace(req.ServerName) != "" {

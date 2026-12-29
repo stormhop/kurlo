@@ -5,6 +5,8 @@
   import Switch from './Switch.svelte';
   import Select from './Select.svelte';
   import { editorVm } from '../stores/editorVm';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
 
   const vm = editorVm();
@@ -30,7 +32,7 @@
   </div>
 
   <div class="settings-list">
-    <SettingRow title="Enable server certificate verification" description="Verify server certificate when connecting over a secure connection.">
+    <SettingRow title="Enable server certificate verification" description="Verify server certificate when connecting over a secure connection." note={sslVerificationNote(networkStore.skipTLSVerification)}>
       <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
     </SettingRow>
 

@@ -3,6 +3,8 @@
   import Switch from './Switch.svelte';
   import ClientCertSetting from './ClientCertSetting.svelte';
   import { editorVm } from '../stores/editorVm';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
 
   const vm = editorVm();
 </script>
@@ -37,7 +39,7 @@
       <Switch bind:checked={vm.grpcUseTls} onchange={() => vm.markRequestSettingOverride('grpcUseTls')} />
     </SettingRow>
 
-    <SettingRow title="Enable server certificate verification" description="Verify the server certificate when invoking a method over a secure connection." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+    <SettingRow title="Enable server certificate verification" description="Verify the server certificate when invoking a method over a secure connection." note={sslVerificationNote(networkStore.skipTLSVerification, vm.collectionSettingDefaultNote('enableSSLVerification'))} noteMuted={!networkStore.skipTLSVerification && !vm.collectionSettingIsInherited('enableSSLVerification')}>
       <Switch bind:checked={vm.enableSSLVerification} onchange={() => vm.markRequestSettingOverride('enableSSLVerification')} />
     </SettingRow>
 

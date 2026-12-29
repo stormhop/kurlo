@@ -871,7 +871,7 @@ func parseMqttURL(raw string) (mqttTarget, error) {
 }
 
 func mqttTLSConfig(req model.HttpRequest, host string) (*tls.Config, error) {
-	cfg := netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !req.EnableSSLVerification, ServerName: host})
+	cfg := netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: netcfg.SkipTLSVerify(req.EnableSSLVerification), ServerName: host})
 	certs, err := requestClientCertificates(req)
 	if err != nil {
 		return nil, err

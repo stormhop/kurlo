@@ -1,5 +1,17 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { CA_CERTIFICATES_STORAGE_KEY, certificateFileName, loadCertificatePaths, networkSettingsFor, normalizeCertificatePaths, saveCertificatePaths } from '../lib/network';
+import {
+  CA_CERTIFICATES_STORAGE_KEY,
+  GLOBAL_SSL_OFF_NOTE,
+  SKIP_TLS_VERIFICATION_STORAGE_KEY,
+  certificateFileName,
+  loadCertificatePaths,
+  loadSkipTLSVerification,
+  networkSettingsFor,
+  normalizeCertificatePaths,
+  saveCertificatePaths,
+  saveSkipTLSVerification,
+  sslVerificationNote,
+} from '../lib/network';
 import { DEFAULT_PROXY_CONFIG } from '../lib/constants';
 
 const memory = new Map<string, string>();
@@ -15,12 +27,12 @@ describe('network settings', () => {
   beforeEach(() => localStorage.clear());
 
   it('turns the proxy settings into what the backend applies', () => {
-    expect(networkSettingsFor(proxy({ mode: 'system' }), [])).toEqual({ proxyMode: 'system', proxyUrl: '', proxyBypass: '', caCertificates: [] });
-    expect(networkSettingsFor(proxy({ mode: 'off' }), ['/a.pem'])).toEqual({ proxyMode: 'off', proxyUrl: '', proxyBypass: '', caCertificates: ['/a.pem'] });
+    expect(networkSettingsFor(proxy({ mode: 'system' }), [])).toEqual({ proxyMode: 'system', proxyUrl: '', proxyBypass: '', caCertificates: [], skipTLSVerification: false });
+    expect(networkSettingsFor(proxy({ mode: 'off' }), ['/a.pem'], true)).toEqual({ proxyMode: 'off', proxyUrl: '', proxyBypass: '', caCertificates: ['/a.pem'], skipTLSVerification: true });
     expect(networkSettingsFor(proxy({
       mode: 'on', protocol: 'socks5', hostname: 'proxy.corp', port: 0, bypass: ' .internal ',
       auth: { enabled: true, username: 'me@corp', password: 'p:w' },
-    }), [])).toEqual({ proxyMode: 'on', proxyUrl: 'socks5://me%40corp:p%3Aw@proxy.corp:1080', proxyBypass: '.internal', caCertificates: [] });
+    }), [])).toEqual({ proxyMode: 'on', proxyUrl: 'socks5://me%40corp:p%3Aw@proxy.corp:1080', proxyBypass: '.internal', caCertificates: [], skipTLSVerification: false });
   });
 
   it('keeps a clean, unique list of certificate paths', () => {
@@ -33,8 +45,26 @@ describe('network settings', () => {
     expect(loadCertificatePaths()).toEqual([]);
   });
 
+  it('persists the global TLS verification toggle defaulting to verified', () => {
+    expect(loadSkipTLSVerification()).toBe(false);
+    saveSkipTLSVerification(true);
+    expect(localStorage.getItem(SKIP_TLS_VERIFICATION_STORAGE_KEY)).toBe('true');
+    expect(loadSkipTLSVerification()).toBe(true);
+    saveSkipTLSVerification(false);
+    expect(loadSkipTLSVerification()).toBe(false);
+    localStorage.setItem(SKIP_TLS_VERIFICATION_STORAGE_KEY, 'not-a-bool');
+    expect(loadSkipTLSVerification()).toBe(false);
+  });
+
   it('names a certificate by its file', () => {
     expect(certificateFileName('/etc/ssl/corp-root.pem')).toBe('corp-root.pem');
     expect(certificateFileName('C:\\certs\\root.cer')).toBe('root.cer');
+  });
+
+  it('shows the global-off note when SSL verification is disabled globally', () => {
+    expect(sslVerificationNote(true)).toBe(GLOBAL_SSL_OFF_NOTE);
+    expect(sslVerificationNote(true, 'Collection default: Off')).toBe(GLOBAL_SSL_OFF_NOTE);
+    expect(sslVerificationNote(false, 'Collection default: Off')).toBe('Collection default: Off');
+    expect(sslVerificationNote(false)).toBe('');
   });
 });

@@ -94,3 +94,12 @@ func TestOAuth2ClientsUseTheAppProxy(t *testing.T) {
 		}
 	}
 }
+
+func TestOAuth2ClientsFollowGlobalSkipTLSVerification(t *testing.T) {
+	t.Cleanup(netcfg.Reset)
+	netcfg.SetSkipTLSVerification(true)
+	shared := oauth2HTTPClient(model.AuthConfig{OAuth2InsecureSkipVerify: false}).Transport.(*netcfg.Transport)
+	if !shared.Current().TLSClientConfig.InsecureSkipVerify {
+		t.Fatal("expected OAuth2 token client to skip verification when disabled globally")
+	}
+}

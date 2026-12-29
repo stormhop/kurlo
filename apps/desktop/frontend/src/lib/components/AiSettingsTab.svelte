@@ -2,6 +2,8 @@
   import SettingRow from './SettingRow.svelte';
   import Switch from './Switch.svelte';
   import { editorVm } from '../stores/editorVm';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
   import Select from './Select.svelte';
   import { aiSettingErrors } from '../stores/features/ai';
   import { aiConnectionsStore } from '../stores/aiConnections.svelte';
@@ -99,7 +101,7 @@
   </div>
 
   <div class="settings-list">
-    <SettingRow title="Verify SSL certificates" description="Turn off only for a server you trust, such as a gateway on your own machine.">
+    <SettingRow title="Verify SSL certificates" description="Turn off only for a server you trust, such as a gateway on your own machine." note={sslVerificationNote(networkStore.skipTLSVerification)}>
       <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
     </SettingRow>
 

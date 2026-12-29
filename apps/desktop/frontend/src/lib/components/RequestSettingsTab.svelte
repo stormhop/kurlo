@@ -4,6 +4,8 @@
   import ClientCertSetting from './ClientCertSetting.svelte';
   import HostOverridesSetting from './HostOverridesSetting.svelte';
   import { editorVm } from '../stores/editorVm';
+  import { networkStore } from '../stores/network.svelte';
+  import { sslVerificationNote } from '../network';
   import Select from './Select.svelte';
   import BrowserSecuritySettings from './BrowserSecuritySettings.svelte';
 
@@ -58,7 +60,7 @@
     </SettingRow>
     {/if}
 
-    <SettingRow title="Enable SSL certificate verification" description="Verify TLS certificates when sending the request." note={vm.collectionSettingDefaultNote('enableSSLVerification')} noteMuted={!vm.collectionSettingIsInherited('enableSSLVerification')}>
+    <SettingRow title="Enable SSL certificate verification" description="Verify TLS certificates when sending the request." note={sslVerificationNote(networkStore.skipTLSVerification, vm.collectionSettingDefaultNote('enableSSLVerification'))} noteMuted={!networkStore.skipTLSVerification && !vm.collectionSettingIsInherited('enableSSLVerification')}>
       <Switch checked={vm.enableSSLVerification} onchange={vm.toggleSSLVerification} />
     </SettingRow>
 

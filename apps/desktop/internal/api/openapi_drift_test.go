@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 )
 
 func driftSpec(paths map[string]any) map[string]any {
@@ -255,5 +257,25 @@ func TestOpenAPICertificateVerificationIsSourceSpecific(t *testing.T) {
 				t.Fatalf("explicit exception failed: %q, %v", body, err)
 			}
 		})
+	}
+}
+
+func TestOpenAPIFollowsGlobalSkipTLSVerification(t *testing.T) {
+	resetNetworkForTest(t)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("spec"))
+	}))
+	defer srv.Close()
+
+	source := &cliOpenAPISource{Source: srv.URL}
+	netcfg.SetSkipTLSVerification(true)
+	body, _, err := fetchOpenAPISource(t.Context(), "", source, nil, false, nil)
+	if err != nil || body != "spec" {
+		t.Fatalf("expected global skip to allow fetching spec, got %q, %v", body, err)
+	}
+
+	netcfg.SetSkipTLSVerification(false)
+	if body, _, err := fetchOpenAPISource(t.Context(), "", source, nil, false, nil); body != "" || err == nil || !strings.Contains(err.Error(), "certificate") {
+		t.Fatalf("expected certificate error after global verification is re-enabled, got %q, %v", body, err)
 	}
 }
