@@ -11,6 +11,10 @@ All notable changes to Kurlo are documented here. This project follows
 
 - **Quick workspace switcher in Git view.** Recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
 
+### Fixed
+
+- **Redirects with Follow original HTTP method.** The body keeps its `Content-Type` and `Content-Encoding` after a 301, 302 or 303 redirect.
+
 ---
 
 ## [3.4.0] - 2026-12-24

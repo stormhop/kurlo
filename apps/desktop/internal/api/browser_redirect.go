@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
@@ -66,6 +67,8 @@ func (b *browserSecurityContext) followRedirect(req model.HttpRequest, next *htt
 	return nil
 }
 
+var redirectBodyHeaders = []string{"Content-Encoding", "Content-Language", "Content-Location", "Content-Type"}
+
 func restoreBrowserRedirectMethod(next, prev *http.Request) error {
 	if next.Method == prev.Method {
 		return nil
@@ -78,7 +81,7 @@ func restoreBrowserRedirectMethod(next, prev *http.Request) error {
 		next.Method = prev.Method
 		return replayRedirectBody(next, prev)
 	}
-	for _, name := range []string{"Content-Encoding", "Content-Language", "Content-Location", "Content-Type"} {
+	for _, name := range redirectBodyHeaders {
 		next.Header.Del(name)
 	}
 	return nil
@@ -93,6 +96,11 @@ func replayRedirectBody(next, prev *http.Request) error {
 		next.Body = bodyCopy
 		next.GetBody = prev.GetBody
 		next.ContentLength = prev.ContentLength
+		for _, name := range redirectBodyHeaders {
+			if values := prev.Header.Values(name); len(values) > 0 {
+				next.Header[name] = slices.Clone(values)
+			}
+		}
 		return nil
 	}
 	if prev.Body != nil && prev.Body != http.NoBody {
