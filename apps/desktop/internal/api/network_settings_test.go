@@ -224,3 +224,39 @@ func TestRequestTransportsPickUpAddedCertificates(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+func TestGlobalSkipTLSVerificationCoversRequestsAndKeepsInternalStrict(t *testing.T) {
+	resetNetworkForTest(t)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "self-signed")
+	}))
+	defer server.Close()
+
+	app := NewApp()
+	req := model.HttpRequest{URL: server.URL, ProxyMode: "off", EnableSSLVerification: true}
+	if _, err := (&http.Client{Transport: sharedHTTPTransport(req)}).Get(server.URL); err == nil {
+		t.Fatal("expected certificate error before global skip is enabled")
+	}
+
+	app.ApplyNetworkSettings(model.NetworkSettings{ProxyMode: "off", SkipTLSVerification: true})
+
+	resp, err := (&http.Client{Transport: sharedHTTPTransport(req)}).Get(server.URL)
+	if err != nil {
+		t.Fatalf("API request should skip verification when disabled globally: %v", err)
+	}
+	resp.Body.Close()
+
+	if _, err := (&http.Client{Transport: appHTTPTransport}).Get(server.URL); err == nil {
+		t.Fatal("internal app transport must keep verifying TLS certificates")
+	}
+
+	if cfg, err := mqttTLSConfig(req, "localhost"); err != nil || !cfg.InsecureSkipVerify {
+		t.Fatalf("mqttTLSConfig should skip verification globally, got cfg=%v err=%v", cfg, err)
+	}
+
+	app.ApplyNetworkSettings(model.NetworkSettings{ProxyMode: "off", SkipTLSVerification: false})
+
+	if _, err := (&http.Client{Transport: sharedHTTPTransport(req)}).Get(server.URL); err == nil {
+		t.Fatal("expected certificate error after global verification is turned back on")
+	}
+}

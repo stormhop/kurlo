@@ -29,7 +29,7 @@ type transportKey struct {
 func newTransportKey(req model.HttpRequest) transportKey {
 	key := transportKey{
 		httpVersion:   strings.ToLower(strings.TrimSpace(req.HTTPVersion)),
-		skipTLSVerify: !req.EnableSSLVerification,
+		skipTLSVerify: netcfg.SkipTLSVerify(req.EnableSSLVerification),
 		proxyMode:     strings.ToLower(strings.TrimSpace(req.ProxyMode)),
 		clientCert:    clientCertConfigFor(req).cacheKey(),
 		roots:         netcfg.Generation(),
@@ -124,7 +124,7 @@ func newBaseHTTPTransport(req model.HttpRequest) *http.Transport {
 	if req.HTTPVersion == "1.1" {
 		transport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
 	}
-	if !req.EnableSSLVerification {
+	if netcfg.SkipTLSVerify(req.EnableSSLVerification) {
 		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
 	} else if transport.TLSClientConfig == nil {
 		transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}

@@ -99,7 +99,7 @@
     { id: 'general', label: 'General', keywords: 'general on launch startup start screen open request overview restore saving autosave delay interval manual save preview tabs temporary reuse double click keep default location workspace collection folder data export import backup' },
     { id: 'theme', label: 'Appearance', keywords: 'appearance theme dark light system color scheme zoom scale size interface text font bigger smaller code editor monospace typeface app icon dock taskbar launcher classic luna sakura tide ember graphite' },
     { id: 'proxy', label: 'Proxy', keywords: 'proxy http https socks5 system bypass network hostname port credentials' },
-    { id: 'certificates', label: 'Certificates', keywords: 'certificates ca root trust tls ssl pem crt corporate internal authority self-signed' },
+    { id: 'certificates', label: 'Certificates', keywords: 'certificates ca root trust tls ssl pem crt corporate internal authority self-signed verification verify disable skip' },
     { id: 'ai', label: 'AI', keywords: 'ai agent model llm openrouter routerai anthropic claude openai gpt key api byok ollama lm studio local connection' },
     { id: 'shortcuts', label: 'Shortcuts', keywords: 'shortcuts keybindings keyboard hotkeys' },
     { id: 'support', label: 'Help & support', keywords: 'support help report issues bug github questions discussions diagnostics logs star boosty tip donate' },

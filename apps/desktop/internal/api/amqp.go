@@ -176,7 +176,7 @@ func connectAmqp(ctx, connect context.Context, req model.HttpRequest, target amq
 		return nil, err
 	}
 	if target.secure {
-		secured := tls.Client(raw, netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, ServerName: target.host, InsecureSkipVerify: !req.EnableSSLVerification, Certificates: certs}))
+		secured := tls.Client(raw, netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, ServerName: target.host, InsecureSkipVerify: netcfg.SkipTLSVerify(req.EnableSSLVerification), Certificates: certs}))
 		if err := secured.HandshakeContext(connect); err != nil {
 			_ = raw.Close()
 			return nil, err

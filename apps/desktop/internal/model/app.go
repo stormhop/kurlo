@@ -14,10 +14,11 @@ type AppInfo struct {
 }
 
 type NetworkSettings struct {
-	ProxyMode      string   `json:"proxyMode"`
-	ProxyURL       string   `json:"proxyUrl"`
-	ProxyBypass    string   `json:"proxyBypass"`
-	CACertificates []string `json:"caCertificates"`
+	ProxyMode           string   `json:"proxyMode"`
+	ProxyURL            string   `json:"proxyUrl"`
+	ProxyBypass         string   `json:"proxyBypass"`
+	CACertificates      []string `json:"caCertificates"`
+	SkipTLSVerification bool     `json:"skipTLSVerification,omitempty"`
 }
 
 type CertificateInfo struct {

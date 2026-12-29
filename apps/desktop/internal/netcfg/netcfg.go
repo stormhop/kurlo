@@ -54,13 +54,14 @@ type CertificateFile struct {
 }
 
 type state struct {
-	proxy      Proxy
-	proxyURL   *url.URL
-	proxyErr   error
-	bypass     []string
-	roots      *x509.CertPool
-	files      []CertificateFile
-	generation uint64
+	proxy               Proxy
+	proxyURL            *url.URL
+	proxyErr            error
+	bypass              []string
+	roots               *x509.CertPool
+	files               []CertificateFile
+	skipTLSVerification bool
+	generation          uint64
 }
 
 var (
@@ -269,6 +270,28 @@ func Generation() uint64 {
 	mu.RLock()
 	defer mu.RUnlock()
 	return current.generation
+}
+
+func SetSkipTLSVerification(skip bool) {
+	mu.Lock()
+	defer mu.Unlock()
+	if current.skipTLSVerification == skip {
+		return
+	}
+	copied := *current
+	copied.skipTLSVerification = skip
+	copied.generation = gen.Add(1)
+	current = &copied
+}
+
+func SkipTLSVerification() bool {
+	mu.RLock()
+	defer mu.RUnlock()
+	return current.skipTLSVerification
+}
+
+func SkipTLSVerify(enableSSLVerification bool) bool {
+	return !enableSSLVerification || SkipTLSVerification()
 }
 
 func ApplyRoots(cfg *tls.Config) *tls.Config {

@@ -826,11 +826,34 @@ test.describe('Restricted networks', () => {
     };
 
     await page.goto('/');
-    await expect.poll(lastNetworkSettings).toEqual({ proxyMode: 'off', proxyUrl: '', proxyBypass: '', caCertificates: [] });
+    await expect.poll(lastNetworkSettings).toEqual({ proxyMode: 'off', proxyUrl: '', proxyBypass: '', caCertificates: [], skipTLSVerification: false });
 
     await page.getByLabel('Settings', { exact: true }).click();
     await page.getByRole('tab', { name: 'Certificates', exact: true }).click();
     const panel = page.locator('#settings-panel-certificates');
+    const verifySwitch = panel.getByRole('switch', { name: 'SSL/TLS certificate verification' });
+    const verifyToggle = panel.getByTestId('tls-verification').locator('label.switch-control');
+    await expect(verifySwitch).toBeChecked();
+
+    await verifyToggle.click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(verifySwitch).toBeChecked();
+    await expect.poll(async () => (await lastNetworkSettings())?.skipTLSVerification).toBe(false);
+
+    await verifyToggle.click();
+    await page.getByRole('button', { name: 'Disable', exact: true }).click();
+    await expect(verifySwitch).not.toBeChecked();
+    await expect.poll(async () => (await lastNetworkSettings())?.skipTLSVerification).toBe(true);
+
+    await page.reload();
+    await expect.poll(async () => (await lastNetworkSettings())?.skipTLSVerification).toBe(true);
+    await page.getByLabel('Settings', { exact: true }).click();
+    await page.getByRole('tab', { name: 'Certificates', exact: true }).click();
+    await expect(verifySwitch).not.toBeChecked();
+    await verifyToggle.click();
+    await expect(verifySwitch).toBeChecked();
+    await expect.poll(async () => (await lastNetworkSettings())?.skipTLSVerification).toBe(false);
+
     const managed = panel.getByTestId('managed-certificates');
     await expect(managed).toContainText('managed-root.pem');
     await expect(managed).toContainText('Managed Root CA');
@@ -869,6 +892,7 @@ test.describe('Restricted networks', () => {
       proxyUrl: 'http://proxy.corp.test:3128',
       proxyBypass: 'localhost, .internal',
       caCertificates: ['/Users/e2e/certs/corp-root.pem'],
+      skipTLSVerification: false,
     });
   });
 

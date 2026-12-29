@@ -179,3 +179,30 @@ func TestTransportSendsThroughAppProxy(t *testing.T) {
 		t.Fatalf("proxy saw %q", seen)
 	}
 }
+
+func TestSkipTLSVerificationDefaultsOffAndOverrides(t *testing.T) {
+	t.Cleanup(Reset)
+	if SkipTLSVerification() {
+		t.Fatal("expected global TLS verification to be enabled by default")
+	}
+	if SkipTLSVerify(true) || !SkipTLSVerify(false) {
+		t.Fatal("expected per-request setting to govern when global skip is off")
+	}
+
+	before := Generation()
+	SetSkipTLSVerification(true)
+	if !SkipTLSVerification() {
+		t.Fatal("expected global skip to be enabled")
+	}
+	if !SkipTLSVerify(true) || !SkipTLSVerify(false) {
+		t.Fatal("expected global skip to override per-request verification")
+	}
+	if Generation() == before {
+		t.Fatal("expected Generation to advance when global skip changes")
+	}
+
+	Reset()
+	if SkipTLSVerification() {
+		t.Fatal("expected Reset to re-enable global TLS verification")
+	}
+}

@@ -120,7 +120,7 @@ func kafkaClient(req model.HttpRequest, options ...kgo.Opt) (*kgo.Client, error)
 	}
 	options = append(options, kgo.ClientID("kurlo"), kgo.SeedBrokers(brokers...), kgo.FetchMaxBytes(4<<20), kgo.FetchMaxWait(250*time.Millisecond))
 	if req.Kafka.TLS {
-		cfg := netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !req.EnableSSLVerification})
+		cfg := netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: netcfg.SkipTLSVerify(req.EnableSSLVerification)})
 		certs, err := requestClientCertificates(req)
 		if err != nil {
 			return nil, err

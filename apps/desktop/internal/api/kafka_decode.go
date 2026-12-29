@@ -11,6 +11,7 @@ import (
 
 	"github.com/stormhop/kurlo/apps/desktop/internal/kafkaschema"
 	"github.com/stormhop/kurlo/apps/desktop/internal/model"
+	"github.com/stormhop/kurlo/apps/desktop/internal/netcfg"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
@@ -115,11 +116,12 @@ func registrySecrets(r *model.SchemaRegistry) []string {
 
 func schemaRegistryClient(req model.HttpRequest) (*kafkaschema.Registry, error) {
 	r := req.SchemaRegistry
+	skipTLS := netcfg.SkipTLSVerify(req.EnableSSLVerification)
 	transport := appHTTPTransport
-	if !req.EnableSSLVerification {
+	if skipTLS {
 		transport = appInsecureHTTPTransport
 	}
-	return kafkaschema.NewRegistry(kafkaschema.Config{URL: r.URL, Auth: r.Auth, User: r.User, Password: r.Password, Transport: transport, Insecure: !req.EnableSSLVerification})
+	return kafkaschema.NewRegistry(kafkaschema.Config{URL: r.URL, Auth: r.Auth, User: r.User, Password: r.Password, Transport: transport, Insecure: skipTLS})
 }
 
 func newKafkaDecoder(req model.HttpRequest) (*kafkaDecoder, error) {

@@ -280,7 +280,7 @@ var (
 )
 
 func oauth2HTTPClient(cfg model.AuthConfig) *http.Client {
-	if cfg.OAuth2InsecureSkipVerify {
+	if cfg.OAuth2InsecureSkipVerify || netcfg.SkipTLSVerification() {
 		return oauth2InsecureClient()
 	}
 	return oauth2SecureClient()

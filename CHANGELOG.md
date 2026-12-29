@@ -9,6 +9,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **Global SSL/TLS certificate verification toggle.** Turn certificate verification on or off globally in **Settings → Certificates** for API requests and OAuth 2.0 token calls (overrides per-request verification when turned off; update checks, secret managers, and AI provider connections always verify certificates).
 - **Quick workspace switcher in Git view.** Recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
 
 ---

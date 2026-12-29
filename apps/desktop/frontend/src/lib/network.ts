@@ -3,6 +3,7 @@ import type { ProxyConfig } from './types/models';
 import type { NetworkSettings } from './wire';
 
 export const CA_CERTIFICATES_STORAGE_KEY = 'kurlo.caCertificates.v1';
+export const SKIP_TLS_VERIFICATION_STORAGE_KEY = 'kurlo.skipTLSVerification.v1';
 
 export function normalizeCertificatePaths(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
@@ -30,13 +31,28 @@ export function saveCertificatePaths(paths: string[]): void {
   } catch {}
 }
 
-export function networkSettingsFor(config: ProxyConfig, caCertificates: string[]): NetworkSettings {
+export function loadSkipTLSVerification(): boolean {
+  try {
+    return localStorage.getItem(SKIP_TLS_VERIFICATION_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveSkipTLSVerification(skip: boolean): void {
+  try {
+    localStorage.setItem(SKIP_TLS_VERIFICATION_STORAGE_KEY, String(Boolean(skip)));
+  } catch {}
+}
+
+export function networkSettingsFor(config: ProxyConfig, caCertificates: string[], skipTLSVerification = false): NetworkSettings {
   const proxy = resolveProxy(config);
   return {
     proxyMode: proxy.proxyMode || 'system',
     proxyUrl: proxy.proxyUrl,
     proxyBypass: proxy.proxyBypass,
     caCertificates: normalizeCertificatePaths(caCertificates),
+    skipTLSVerification: Boolean(skipTLSVerification),
   };
 }
 
