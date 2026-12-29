@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
   CA_CERTIFICATES_STORAGE_KEY,
   GLOBAL_SSL_OFF_NOTE,
@@ -15,9 +15,10 @@ import {
 import { DEFAULT_PROXY_CONFIG } from '../lib/constants';
 
 const memory = new Map<string, string>();
-(globalThis as { localStorage?: Pick<Storage, 'getItem' | 'setItem' | 'clear'> }).localStorage = {
+(globalThis as { localStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'clear'> }).localStorage = {
   getItem: key => memory.get(key) ?? null,
   setItem: (key, value) => { memory.set(key, String(value)); },
+  removeItem: key => { memory.delete(key); },
   clear: () => memory.clear(),
 };
 
@@ -50,10 +51,20 @@ describe('network settings', () => {
     saveSkipTLSVerification(true);
     expect(localStorage.getItem(SKIP_TLS_VERIFICATION_STORAGE_KEY)).toBe('true');
     expect(loadSkipTLSVerification()).toBe(true);
-    saveSkipTLSVerification(false);
+    expect(saveSkipTLSVerification(false)).toBe(true);
+    expect(localStorage.getItem(SKIP_TLS_VERIFICATION_STORAGE_KEY)).toBeNull();
     expect(loadSkipTLSVerification()).toBe(false);
     localStorage.setItem(SKIP_TLS_VERIFICATION_STORAGE_KEY, 'not-a-bool');
     expect(loadSkipTLSVerification()).toBe(false);
+  });
+
+  it('restores verification when storage is full and reports a failed save', () => {
+    saveSkipTLSVerification(true);
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    expect(saveSkipTLSVerification(false)).toBe(true);
+    expect(loadSkipTLSVerification()).toBe(false);
+    expect(saveSkipTLSVerification(true)).toBe(false);
+    setItem.mockRestore();
   });
 
   it('names a certificate by its file', () => {

@@ -61,10 +61,13 @@
         if (input) input.checked = true;
         return;
       }
-      await networkStore.setSkipTLSVerification(true);
-    } else {
-      await networkStore.setSkipTLSVerification(false);
     }
+    const skip = !networkStore.skipTLSVerification;
+    if (await networkStore.setSkipTLSVerification(skip)) return;
+    await vm.openAlertDialog(
+      'Setting not saved',
+      `SSL/TLS certificate verification is ${skip ? 'off' : 'on'} until you close Kurlo. The choice could not be saved, so check this setting after the next start.`,
+    );
   }
 </script>
 

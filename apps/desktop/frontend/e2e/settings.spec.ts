@@ -856,6 +856,24 @@ test.describe('Restricted networks', () => {
     await expect(verifySwitch).toBeChecked();
     await expect.poll(async () => (await lastNetworkSettings())?.skipTLSVerification).toBe(false);
 
+    await page.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === 'kurlo.skipTLSVerification.v1') throw new Error('QuotaExceededError');
+        setItem.call(this, key, value);
+      };
+    });
+    await verifyToggle.click();
+    await page.getByRole('button', { name: 'Disable', exact: true }).click();
+    const notSaved = page.getByRole('dialog', { name: 'Setting not saved' });
+    await expect(notSaved).toContainText('verification is off until you close Kurlo');
+    await reviewShot(page, { path: join(tmpdir(), 'kurlo-certificates-not-saved.png'), animations: 'disabled' });
+    await notSaved.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(verifySwitch).not.toBeChecked();
+    await verifyToggle.click();
+    await expect(verifySwitch).toBeChecked();
+    await expect.poll(async () => (await lastNetworkSettings())?.skipTLSVerification).toBe(false);
+
     const managed = panel.getByTestId('managed-certificates');
     await expect(managed).toContainText('managed-root.pem');
     await expect(managed).toContainText('Managed Root CA');

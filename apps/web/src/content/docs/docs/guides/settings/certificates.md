@@ -35,7 +35,7 @@ For local development against services with self-signed certificates, you can tu
 
 - It is **On** by default, and each request follows its own verification setting (and any collection default).
 - Turning it **Off** asks for confirmation, skips verification for every request regardless of its own setting, and shows **Turned off in Settings → Certificates** next to each protocol's switch and in collection defaults. Per-request settings are preserved when you turn it back on.
-- The change applies to new connections; existing open connections keep using their established transport.
+- The change applies to new connections; connections that are already open stay open. A running Kafka consume also follows it: the next broker connection and the next Schema Registry request use the new setting.
 - When off, it covers HTTP, GraphQL, gRPC, WebSocket, Socket.IO, SSE, MQTT, NATS, RabbitMQ, Kafka and AI requests, `pm.sendRequest`, OAuth 2.0 token calls, and API specs fetched from a URL (including linked spec sync checks).
 - It does not affect update checks, secret managers (which keep their own settings, such as Vault's skip option), AI provider connections, the CLI, the MCP server, or exported k6 load tests.
 

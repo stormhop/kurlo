@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -33,8 +34,31 @@ type kafkaFilePart struct {
 }
 
 type kafkaDecoder struct {
+	req      model.HttpRequest
+	skipTLS  bool
 	registry *kafkaschema.Registry
 	files    map[kafkaFilePart]kafkaFileSchema
+}
+
+type schemaRegistryTransport struct {
+	verify bool
+}
+
+func (t schemaRegistryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if netcfg.SkipTLSVerify(t.verify) {
+		return appInsecureHTTPTransport.RoundTrip(req)
+	}
+	return appHTTPTransport.RoundTrip(req)
+}
+
+func (d *kafkaDecoder) followTLSVerification() {
+	skipTLS := netcfg.SkipTLSVerify(d.req.EnableSSLVerification)
+	if d.registry == nil || skipTLS == d.skipTLS {
+		return
+	}
+	if registry, err := schemaRegistryClient(d.req, skipTLS); err == nil {
+		d.registry, d.skipTLS = registry, skipTLS
+	}
 }
 
 func (d *kafkaDecoder) link(ctx context.Context, root, path, message string, part kafkaFilePart) kafkaFileSchema {
@@ -114,22 +138,21 @@ func registrySecrets(r *model.SchemaRegistry) []string {
 	return []string{r.Password, base64.StdEncoding.EncodeToString([]byte(r.User + ":" + r.Password))}
 }
 
-func schemaRegistryClient(req model.HttpRequest) (*kafkaschema.Registry, error) {
+func schemaRegistryClient(req model.HttpRequest, skipTLS bool) (*kafkaschema.Registry, error) {
 	r := req.SchemaRegistry
-	skipTLS := netcfg.SkipTLSVerify(req.EnableSSLVerification)
-	transport := appHTTPTransport
+	var transport http.RoundTripper = appHTTPTransport
 	if skipTLS {
-		transport = appInsecureHTTPTransport
+		transport = schemaRegistryTransport{verify: req.EnableSSLVerification}
 	}
 	return kafkaschema.NewRegistry(kafkaschema.Config{URL: r.URL, Auth: r.Auth, User: r.User, Password: r.Password, Transport: transport, Insecure: skipTLS})
 }
 
 func newKafkaDecoder(req model.HttpRequest) (*kafkaDecoder, error) {
-	decoder := &kafkaDecoder{files: map[kafkaFilePart]kafkaFileSchema{}}
+	decoder := &kafkaDecoder{req: req, skipTLS: netcfg.SkipTLSVerify(req.EnableSSLVerification), files: map[kafkaFilePart]kafkaFileSchema{}}
 	if req.SchemaRegistry == nil || req.SchemaRegistry.URL == "" {
 		return decoder, nil
 	}
-	registry, err := schemaRegistryClient(req)
+	registry, err := schemaRegistryClient(req, decoder.skipTLS)
 	decoder.registry = registry
 	return decoder, err
 }
@@ -152,6 +175,7 @@ func (d *kafkaDecoder) part(ctx context.Context, r *kgo.Record, key bool) (kafka
 		return kafkaschema.Result{}, false, nil
 	}
 	linked, hasFile := d.files[kafkaFilePart{r.Topic, key}]
+	d.followTLSVerification()
 	if d.registry != nil {
 		result, framed, err := d.registry.Decode(ctx, data, kafkaSchemaHeader(r, header), r.Topic+suffix)
 		if framed && (err == nil || !hasFile || ctx.Err() != nil) {
@@ -234,7 +258,7 @@ func (a *App) withSchemaRegistry(req model.HttpRequest, use func(context.Context
 	if req.SchemaRegistry == nil || req.SchemaRegistry.URL == "" {
 		return errors.New("enter the Schema Registry URL")
 	}
-	registry, err := schemaRegistryClient(req)
+	registry, err := schemaRegistryClient(req, netcfg.SkipTLSVerify(req.EnableSSLVerification))
 	if err == nil {
 		err = use(ctx, registry, req)
 	}

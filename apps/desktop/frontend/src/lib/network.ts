@@ -44,10 +44,14 @@ export function loadSkipTLSVerification(): boolean {
   }
 }
 
-export function saveSkipTLSVerification(skip: boolean): void {
+export function saveSkipTLSVerification(skip: boolean): boolean {
   try {
-    localStorage.setItem(SKIP_TLS_VERIFICATION_STORAGE_KEY, String(Boolean(skip)));
-  } catch {}
+    if (skip) localStorage.setItem(SKIP_TLS_VERIFICATION_STORAGE_KEY, 'true');
+    else localStorage.removeItem(SKIP_TLS_VERIFICATION_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function networkSettingsFor(config: ProxyConfig, caCertificates: string[], skipTLSVerification = false): NetworkSettings {

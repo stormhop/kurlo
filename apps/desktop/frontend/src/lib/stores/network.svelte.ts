@@ -10,6 +10,7 @@ class NetworkStore {
   loaded = $state(false);
   private proxy: ProxyConfig = { ...DEFAULT_PROXY_CONFIG, auth: { ...DEFAULT_PROXY_CONFIG.auth } };
   private seq = 0;
+  private queue: Promise<void> = Promise.resolve();
 
   load() {
     this.paths = loadCertificatePaths();
@@ -19,16 +20,22 @@ class NetworkStore {
   async apply(proxy?: ProxyConfig) {
     if (proxy) this.proxy = proxy;
     const seq = ++this.seq;
-    const files = await applyNetworkSettings(networkSettingsFor(this.proxy, this.paths, this.skipTLSVerification));
-    if (seq !== this.seq) return;
-    this.files = files;
-    this.loaded = true;
+    const run = this.queue.then(async () => {
+      if (seq !== this.seq) return;
+      const files = await applyNetworkSettings(networkSettingsFor(this.proxy, this.paths, this.skipTLSVerification));
+      if (seq !== this.seq) return;
+      this.files = files;
+      this.loaded = true;
+    });
+    this.queue = run.catch(() => {});
+    await run;
   }
 
-  async setSkipTLSVerification(skip: boolean) {
+  async setSkipTLSVerification(skip: boolean): Promise<boolean> {
     this.skipTLSVerification = Boolean(skip);
-    saveSkipTLSVerification(this.skipTLSVerification);
+    const saved = saveSkipTLSVerification(this.skipTLSVerification);
     await this.apply();
+    return saved;
   }
 
   async setPaths(paths: string[]) {

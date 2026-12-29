@@ -27,6 +27,8 @@ import (
 	"github.com/twmb/franz-go/pkg/sasl/scram"
 )
 
+const kafkaDialTimeout = 10 * time.Second
+
 type kafkaStreamKey struct{}
 
 type kafkaHeader struct {
@@ -107,6 +109,16 @@ func kafkaMechanism(req model.HttpRequest) (sasl.Mechanism, error) {
 	return nil, errors.New("unsupported Kafka authentication or SASL mechanism")
 }
 
+func kafkaTLSDialer(verify bool, certs []tls.Certificate) func(context.Context, string, string) (net.Conn, error) {
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		dialer := &tls.Dialer{
+			NetDialer: &net.Dialer{Timeout: kafkaDialTimeout},
+			Config:    netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: netcfg.SkipTLSVerify(verify), Certificates: certs}),
+		}
+		return dialer.DialContext(ctx, network, address)
+	}
+}
+
 func kafkaClient(req model.HttpRequest, options ...kgo.Opt) (*kgo.Client, error) {
 	brokers := strings.Split(req.URL, ",")
 	for i, b := range brokers {
@@ -120,13 +132,11 @@ func kafkaClient(req model.HttpRequest, options ...kgo.Opt) (*kgo.Client, error)
 	}
 	options = append(options, kgo.ClientID("kurlo"), kgo.SeedBrokers(brokers...), kgo.FetchMaxBytes(4<<20), kgo.FetchMaxWait(250*time.Millisecond))
 	if req.Kafka.TLS {
-		cfg := netcfg.ApplyRoots(&tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: netcfg.SkipTLSVerify(req.EnableSSLVerification)})
 		certs, err := requestClientCertificates(req)
 		if err != nil {
 			return nil, err
 		}
-		cfg.Certificates = certs
-		options = append(options, kgo.DialTLSConfig(cfg))
+		options = append(options, kgo.Dialer(kafkaTLSDialer(req.EnableSSLVerification, certs)))
 	}
 	mechanism, err := kafkaMechanism(req)
 	if err != nil {
