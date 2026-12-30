@@ -58,7 +58,7 @@ Compare Kurlo with [Postman](https://kurlo.dev/vs/postman/), [Insomnia](https://
 
 | Platform               | Get it                                                             |
 |------------------------|--------------------------------------------------------------------|
-| macOS 15 or later      | [`.dmg`](https://kurlo.dev/download/) for Apple Silicon and Intel  |
+| macOS 15 or later      | `brew install --cask kurlo` or [`.dmg`](https://kurlo.dev/download/), Apple Silicon and Intel |
 | Windows 10/11          | [Installer, `.msix` or portable](https://kurlo.dev/download/), x64 and arm64 |
 | Linux                  | [`.AppImage`](https://kurlo.dev/download/), x64                    |
 

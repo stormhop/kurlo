@@ -1,11 +1,23 @@
 ---
 title: "macOS"
-description: "Download the DMG and handle the first-launch prompt."
+description: "Install Kurlo with Homebrew or from the DMG, and handle the first-launch prompt."
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
 **Requirements:** macOS 15 Sequoia or later. Kurlo draws its window with the system WebKit and is tested on the version macOS 15 ships with; it may start on older macOS, but that is not tested. Apple Silicon and Intel are both supported.
+
+## Homebrew
+
+```sh
+brew install --cask kurlo
+```
+
+If Homebrew cannot find the cask, run `brew update` and try again. Kurlo still checks for updates itself, as set in [**Update mode**](/docs/getting-started/installation/updates/). A new release can reach Homebrew later than the releases page.
+
+To remove the app, run `brew uninstall --cask kurlo`. Your workspaces stay on disk.
+
+## Disk image
 
 <Steps>
 
@@ -16,6 +28,8 @@ import { Steps } from '@astrojs/starlight/components';
 3. Launch Kurlo from Spotlight or the Applications folder.
 
 </Steps>
+
+## First launch
 
 macOS may ask you to confirm the first launch. If you see a warning that Apple cannot verify Kurlo, follow the [troubleshooting guide](/docs/troubleshooting/installation/#macos-kurlo-not-opened-or-apple-could-not-verify-kurlo).
 

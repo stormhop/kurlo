@@ -26,6 +26,7 @@ interface Platform {
   builds: Build[];
   installation: string;
   note: string;
+  command?: string;
 }
 
 const platforms: Platform[] = [
@@ -39,6 +40,7 @@ const platforms: Platform[] = [
     ],
     installation: 'macos',
     note: 'Drag Kurlo to Applications. macOS may ask you to confirm the first launch.',
+    command: 'brew install --cask kurlo',
   },
   {
     id: 'windows',
@@ -142,6 +144,7 @@ const installation = `${base}/docs/getting-started/installation/`;
 
         <div class="platform-install">
           <p>{platform.note}</p>
+          {platform.command && <p class="platform-command">Or use Homebrew: <code>{platform.command}</code></p>}
           <a href={`${installation}${platform.installation}/`}>Installation steps <Icon name="right-arrow" size="0.875rem" /></a>
         </div>
       </section>
@@ -413,6 +416,15 @@ const installation = `${base}/docs/getting-started/installation/`;
     margin: 0 0 0.6rem;
     padding-block-start: 0.85rem;
     border-block-start: 1px solid var(--sl-color-hairline);
+  }
+  .platform-install .platform-command {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+  .platform-command code {
+    font-family: var(--sl-font-mono);
+    color: var(--sl-color-white);
+    overflow-wrap: anywhere;
   }
   @media (max-width: 54rem) {
     .kurlo-platforms {

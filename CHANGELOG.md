@@ -9,6 +9,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Added
 
+- **Homebrew.** Install Kurlo on macOS with `brew install --cask kurlo`.
 - **Global SSL/TLS certificate verification toggle.** Turn certificate verification on or off globally in **Settings → Certificates** for API requests, API specs fetched from a URL, and OAuth 2.0 token calls (overrides per-request verification when turned off). The global switch does not affect update checks, secret managers (which keep their own settings, such as Vault's skip option), AI provider connections, the CLI, the MCP server, or load tests.
 - **Quick workspace switcher in Git view.** Recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
 
