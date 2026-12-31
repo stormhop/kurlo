@@ -130,7 +130,7 @@ import { DEFAULT_STARTUP_VIEW, startupNeedsDraftRequest, startupTopView, type St
 import { innerWidth } from 'svelte/reactivity/window';
 import { fromStore } from 'svelte/store';
 import { uiScale } from '../uiScale';
-import { codePanelNeedsSidebarSpace, readResponseLayout, readResponseLayoutChosen, uiShellFeature, type ResponseLayout } from './features/uiShell';
+import { codePanelNeedsSidebarSpace, readResponseLayout, readResponseLayoutChosen, uiShellFeature, type ResponseFolding, type ResponseLayout } from './features/uiShell';
 import { workspaceFeature } from './features/workspace';
 import { workspaceDiagnosticsFeature } from './features/workspaceDiagnostics';
 import { starredRequestIdsFromStore } from '../starredRequests';
@@ -1196,6 +1196,7 @@ class AppVM {
   declare startPanesResize: typeof uiShellFeature.startPanesResize;
   declare onPanesDividerKeydown: typeof uiShellFeature.onPanesDividerKeydown;
   declare setResponseLayout: typeof uiShellFeature.setResponseLayout;
+  declare foldFocusedResponse: typeof uiShellFeature.foldFocusedResponse;
   declare startCodePanelResize: typeof uiShellFeature.startCodePanelResize;
   declare startColResize: typeof uiShellFeature.startColResize;
   declare onWindowMouseMove: typeof uiShellFeature.onWindowMouseMove;
@@ -1394,6 +1395,7 @@ class AppVM {
   selectedExampleId = $state('');
 
   responseSearchOpen = $state(false);
+  responseFolding = $state.raw<ResponseFolding | null>(null);
   responseSearch = $state('');
   responseSearchOptions = $state<ResponseSearchOptions>({});
   responseFilterOpen = $state(false);

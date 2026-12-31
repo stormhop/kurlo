@@ -46,6 +46,7 @@ export type PaletteContext = {
   copyCurl: () => unknown;
   findReplaceInCollection?: () => unknown;
   setResponseLayout: (layout: ResponseLayout) => unknown;
+  setResponseFolded?: (folded: boolean) => unknown;
   setThemeMode: (mode: AppThemeMode) => unknown;
   showWhatsNew: () => unknown;
   showWelcome?: () => unknown;
@@ -144,6 +145,14 @@ export function buildPaletteCommands(ctx: PaletteContext): PaletteCommand[] {
   commands.push(ctx.responseLayout === 'right'
     ? { id: 'view-response-below', group: 'View', label: 'Show response below the request', keywords: 'layout split vertical bottom', shortcut: 'toggle-response-layout', run: () => ctx.setResponseLayout('below') }
     : { id: 'view-response-right', group: 'View', label: 'Show response beside the request', keywords: 'layout split horizontal right side', shortcut: 'toggle-response-layout', run: () => ctx.setResponseLayout('right') });
+
+  const setResponseFolded = ctx.setResponseFolded;
+  if (setResponseFolded) {
+    commands.push(
+      { id: 'view-response-fold', group: 'View', label: 'Fold all in response', keywords: 'collapse body json xml html', shortcut: 'collapse-all', run: () => setResponseFolded(true) },
+      { id: 'view-response-unfold', group: 'View', label: 'Unfold all in response', keywords: 'expand body json xml html', shortcut: 'expand-all', run: () => setResponseFolded(false) },
+    );
+  }
 
   const themes: { mode: AppThemeMode; label: string }[] = [
     { mode: 'light', label: 'Use light theme' },

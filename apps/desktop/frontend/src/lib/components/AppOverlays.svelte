@@ -102,6 +102,7 @@
       ? () => { if (vm.activeRequest) void vm.openFindReplace(vm.activeRequest.collectionId, vm.activeRequest.folderPath ?? []); }
       : undefined,
     setResponseLayout: (layout) => vm.setResponseLayout(layout),
+    setResponseFolded: vm.topView === 'request' && vm.responseFolding ? (folded) => vm.responseFolding?.setAllFolded(folded) : undefined,
     setThemeMode: (mode) => vm.setThemeMode(mode),
     showWhatsNew: onShowWhatsNew,
     showWelcome: onShowWelcome,

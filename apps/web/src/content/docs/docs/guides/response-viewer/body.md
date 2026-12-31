@@ -32,6 +32,8 @@ A folded JSON array also shows how many items it holds, such as `"items": [⋯ 2
 
 **Fold all** in the response's **•••** menu folds every block below the top level, so you can open the structure one level at a time. When anything is folded, the menu shows **Unfold all** instead. Line numbers keep their original values, so you can see how many lines a folded block hides.
 
+From the keyboard, click the response and press `Alt ←` to fold all or `Alt →` to unfold all. Outside the response, the same keys collapse and expand the sidebar. The [command palette](/docs/guides/workspaces/command-palette/) has **Fold all in response** and **Unfold all in response**. You can change the keys in *Settings → Shortcuts*, under **Collapse all** and **Expand all**.
+
 Search also looks inside folded blocks and unfolds the block that holds the current match when you move to it. You can fold that block again while the query is still in the search bar.
 
 ## Scrolling with the middle button

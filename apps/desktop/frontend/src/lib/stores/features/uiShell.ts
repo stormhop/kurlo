@@ -80,6 +80,8 @@ const REQUEST_SCOPED_SHORTCUTS = new Set<ShortcutId>([
   'next-item', 'previous-item', 'expand-item', 'collapse-item', 'expand-all', 'collapse-all',
 ]);
 
+export type ResponseFolding = { area: Element; setAllFolded: (folded: boolean) => void };
+
 const MODAL_SAFE_SHORTCUTS = new Set<ShortcutId>(['zoom-in', 'zoom-out', 'zoom-reset']);
 
 export function shortcutBlockedByModal(id: ShortcutId, root: Pick<Document, 'querySelectorAll' | 'activeElement'> | undefined = typeof document === 'undefined' ? undefined : document) {
@@ -213,6 +215,8 @@ type UiShellHost = {
   focusSidebarSearch: () => void;
   openFocusedResponseSearch: (target: EventTarget | null) => boolean;
   findInFocusedResponse: (e: KeyboardEvent) => boolean;
+  foldFocusedResponse: (target: EventTarget | null, folded: boolean) => boolean;
+  responseFolding: ResponseFolding | null;
   findInResponse: (direction: 'next' | 'previous') => void;
   responseSearch: string;
   responseSearchOpen: boolean;
@@ -704,10 +708,17 @@ export const uiShellFeature = {
       }
       e.preventDefault();
       e.stopPropagation();
+      if ((shortcutId === 'expand-all' || shortcutId === 'collapse-all') && this.foldFocusedResponse(e.target, shortcutId === 'collapse-all')) return;
       await this.runShortcut(shortcutId);
       return;
     }
     if (e.key === 'Escape') dismissOnEscape(this);
+  },
+  foldFocusedResponse(this: UiShellHost, target: EventTarget | null, folded: boolean) {
+    const folding = this.responseFolding;
+    if (!folding || !(target instanceof Node) || !folding.area.contains(target)) return false;
+    folding.setAllFolded(folded);
+    return true;
   },
   findInFocusedResponse(this: UiShellHost, e: KeyboardEvent) {
     const direction = findNextDirection(e);

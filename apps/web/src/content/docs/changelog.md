@@ -20,6 +20,7 @@ shorter.
 - [Global SSL/TLS certificate verification toggle](/docs/guides/settings/certificates/#turn-off-certificate-verification-globally): turn certificate verification on or off globally in **Settings → Certificates** for API requests, API specs fetched from a URL, and OAuth 2.0 token calls. The global switch does not affect update checks, secret managers (which keep their own settings, such as Vault's skip option), AI provider connections, the CLI, the MCP server, or load tests.
 - [Quick workspace switcher in Git view](/docs/guides/git-workspaces/open/): recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
 - [Highlighted variables](/docs/guides/environments/scopes/#check-a-variable-from-a-field): `{{variables}}` in the URL, parameters, headers and auth fields have a colored background, so they stand out from the rest of the value.
+- [Fold the response from the keyboard](/docs/guides/response-viewer/body/#folding): with the response in focus, `Alt ←` folds every block and `Alt →` unfolds them. The command palette has both commands too.
 - [Item count in folded arrays](/docs/guides/response-viewer/body/#folding): a folded JSON array in a response shows how many items it holds, such as `[⋯ 24 items]`.
 
 ### Fixed

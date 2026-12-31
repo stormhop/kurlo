@@ -68,6 +68,18 @@ describe('buildPaletteCommands', () => {
     expect(showWelcome).toHaveBeenCalledOnce();
   });
 
+  it('folds and unfolds the response only when it has blocks to fold', () => {
+    expect(ids(context())).not.toContain('view-response-fold');
+    const setResponseFolded = vi.fn();
+    const commands = buildPaletteCommands(context({ setResponseFolded }));
+    const fold = commands.find(command => command.id === 'view-response-fold')!;
+    const unfold = commands.find(command => command.id === 'view-response-unfold')!;
+    expect([fold.shortcut, unfold.shortcut]).toEqual(['collapse-all', 'expand-all']);
+    fold.run();
+    unfold.run();
+    expect(setResponseFolded.mock.calls).toEqual([[true], [false]]);
+  });
+
   it('offers request commands only with a request open', () => {
     expect(ids(context())).toContain('request-send');
     const without = ids(context({ hasActiveRequest: false }));

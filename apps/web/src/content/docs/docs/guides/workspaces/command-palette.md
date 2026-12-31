@@ -8,7 +8,7 @@ The command palette is the fastest way to open a request or run a command withou
 - **Request** — send, save, edit the URL, duplicate, rename, copy as cURL, close or reopen a tab. Shown while a request is open.
 - **Create** — a new request, collection or environment, or an import.
 - **Go to** — collections, environments, history, globals, the collection runner, the mock server, Git, cookies, settings and proxy settings.
-- **View** — show or hide the sidebar and the code snippet panel, put the response beside or below the request, switch between light, dark and system theme.
+- **View** — show or hide the sidebar and the code snippet panel, put the response beside or below the request, fold or unfold the response body, switch between light, dark and system theme.
 - **Help** — what's new, reporting an issue, about Kurlo.
 
 The response layout also has a button in the status bar, next to the sidebar toggle.

@@ -12,7 +12,7 @@ Default keyboard shortcuts for selecting, renaming, duplicating, and organizing 
 | `Cmd/Ctrl F` | Search sidebar, or the response body when it has focus |
 | `↑` / `↓` | Previous / next sidebar item |
 | `→` / `←` | Expand / collapse selected item |
-| `Alt →` / `Alt ←` | Expand all / collapse all |
+| `Alt →` / `Alt ←` | Expand all / collapse all, or unfold / fold the response body when it has focus |
 | `Cmd/Ctrl E` | Rename selected item |
 | `Cmd/Ctrl D` | Duplicate selected item |
 | `Shift Cmd/Ctrl D` | Duplicate selected item as… |

@@ -911,6 +911,45 @@ test('folds JSON and XML response blocks', async ({ page }) => {
   await expect(viewer.locator('.response-line[data-line-number="1005"]')).toBeVisible();
 });
 
+test('folds the focused response with the sidebar shortcuts and from the command palette', async ({ page }) => {
+  await installKurloBridge(page, '', 'browser/e2e', false);
+  await page.goto('/');
+  const viewer = await sendBody(page, JSON.stringify({ id: 7, customer: { name: 'Ada', address: { city: 'London' } }, items: [{ sku: 'A1' }] }));
+  const lines = viewer.locator('.response-line');
+  const collection = page.locator('.sidebar').getByRole('button', { name: 'Add request' });
+  await expect(lines).toHaveCount(14);
+  await expect(collection).toBeVisible();
+
+  await viewer.click();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(lines).toHaveCount(5);
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(lines).toHaveCount(5);
+  await expect(collection).toBeVisible();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(lines).toHaveCount(14);
+
+  await page.locator('.request-editor').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(collection).toHaveCount(0);
+  await expect(lines).toHaveCount(14);
+
+  const palette = page.getByRole('dialog', { name: 'Search requests, chats and commands' });
+  for (const [command, count] of [['Fold all in response', 5], ['Unfold all in response', 14]] as const) {
+    await page.keyboard.press('Control+k');
+    await palette.getByRole('combobox').fill(`>${command}`);
+    await expect(palette.getByRole('option').first()).toContainText(command);
+    await palette.getByRole('combobox').press('Enter');
+    await expect(lines).toHaveCount(count);
+  }
+
+  await sendBody(page, '7');
+  await page.keyboard.press('Control+k');
+  await palette.getByRole('combobox').fill('>response');
+  await expect(palette.getByRole('option').first()).toBeVisible();
+  await expect(palette.getByRole('option', { name: /fold all in response/i })).toHaveCount(0);
+});
+
 test('explains the status and size, lists cookies and wraps lines on request', async ({ page }) => {
   await installKurloBridge(page);
   await page.goto('/');

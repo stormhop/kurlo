@@ -277,9 +277,20 @@
   let canFold = $derived(foldRegions.size > 0);
   let anyFolded = $derived(foldedLines.size > 0);
 
-  function toggleFoldAll() {
-    foldedLines = anyFolded ? new Set() : foldAllRegions(foldRegions);
+  let responseArea: HTMLElement | undefined = $state();
+
+  function setAllFolded(folded: boolean) {
+    foldedLines = folded ? foldAllRegions(foldRegions) : new Set();
   }
+
+  $effect(() => {
+    if (!canFold || !responseArea) return;
+    const folding = { area: responseArea, setAllFolded };
+    vm.responseFolding = folding;
+    return () => {
+      if (vm.responseFolding === folding) vm.responseFolding = null;
+    };
+  });
   let formatOptions = $derived(RESPONSE_FORMAT_CHOICES.map(choice => ({
     value: choice,
     label: choice === 'auto' ? `Auto · ${RESPONSE_FORMAT_LABELS[resolvedFormat.detected]}` : RESPONSE_FORMAT_LABELS[choice],
@@ -368,7 +379,7 @@
 
 </script>
 
-<div class="response-area" class:loading={loading && Boolean(response)} aria-busy={loading} tabindex="-1" use:scopeSelectAll>
+<div bind:this={responseArea} class="response-area" class:loading={loading && Boolean(response)} aria-busy={loading} tabindex="-1" use:scopeSelectAll>
   {#if loading}
     <div class="response-loading-progress" aria-hidden="true"><span></span></div>
   {/if}
@@ -470,7 +481,7 @@
               {#if showFormatSelect && (canFold || !responseBodyVirtualized)}
                 <div class="menu-separator" role="separator"></div>
                 {#if canFold}
-                  <button class="menu-item" type="button" role="menuitem" onclick={() => { close(); toggleFoldAll(); }}><MenuIcon name={anyFolded ? 'unfold' : 'fold'} />{anyFolded ? 'Unfold all' : 'Fold all'}</button>
+                  <button class="menu-item" type="button" role="menuitem" onclick={() => { close(); setAllFolded(!anyFolded); }}><MenuIcon name={anyFolded ? 'unfold' : 'fold'} />{anyFolded ? 'Unfold all' : 'Fold all'}</button>
                 {/if}
                 {#if !responseBodyVirtualized}
                   <button class="menu-item" type="button" role="menuitemcheckbox" aria-checked={wrapLines} onclick={() => { close(); toggleWrapLines(); }}><MenuIcon name="wrap" /><span class="response-menu-label">Wrap lines</span>{#if wrapLines}<CheckIcon />{/if}</button>
