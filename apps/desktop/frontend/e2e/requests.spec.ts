@@ -982,6 +982,11 @@ test.describe('Variable hover card', () => {
     await page.setViewportSize(DOCS_VIEWPORT);
     await page.goto('/');
 
+    const background = (key: string) => page.locator(`.url-field mark[data-var-key="${key}"]`).evaluate(node => getComputedStyle(node).backgroundColor);
+    expect(await background('host')).not.toBe('rgba(0, 0, 0, 0)');
+    expect(await background('apiVersion')).toBe(await background('host'));
+    expect(await background('userId')).not.toBe(await background('host'));
+
     const host = await hoverVariable(page, 'host');
     await expect(host).toContainText('Environment · Staging');
     const hostValue = host.getByLabel('Value of host');

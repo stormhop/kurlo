@@ -21,6 +21,8 @@ If nothing matches, the literal `{{name}}` is left untouched so the unresolved t
 
 ### Check a variable from a field
 
+Variables in the URL, parameters, headers and auth fields have a colored background, so you can tell them from plain text. A red one is not defined in any scope.
+
 Hover over a `{{variable}}` in the URL, a header, a parameter, the body (including the Raw editor) or an auth field to see its value and the scope it comes from, such as **Environment · Staging** or **Collection · Shop**. A variable an environment inherits shows the environment that sets it.
 
 ![Hover card for the host variable with its value from the Staging environment](../../../../../assets/screenshots/variable-hover.png)
