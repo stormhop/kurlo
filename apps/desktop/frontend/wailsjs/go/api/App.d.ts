@@ -447,6 +447,8 @@ export function SaveAgentWorkspaceNotes(arg1:string,arg2:string,arg3:boolean):Pr
 
 export function SaveAiConnection(arg1:model.AiConnectionInput):Promise<model.AiConnectionsState>;
 
+export function SaveBase64File(arg1:string,arg2:string):Promise<api.SaveResponseBodyResult>;
+
 export function SaveFileDialog(arg1:string,arg2:string):Promise<string>;
 
 export function SaveHistoryResponse(arg1:string,arg2:string):Promise<api.HistoryResponseResult>;

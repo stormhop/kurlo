@@ -886,6 +886,10 @@ export function SaveAiConnection(arg1) {
   return window['go']['api']['App']['SaveAiConnection'](arg1);
 }
 
+export function SaveBase64File(arg1, arg2) {
+  return window['go']['api']['App']['SaveBase64File'](arg1, arg2);
+}
+
 export function SaveFileDialog(arg1, arg2) {
   return window['go']['api']['App']['SaveFileDialog'](arg1, arg2);
 }

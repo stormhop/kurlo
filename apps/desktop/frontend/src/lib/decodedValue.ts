@@ -1,10 +1,12 @@
+import { decodeImage, MAX_IMAGE_TEXT, type DecodedImage } from './decodedImage';
 import { decodeJwt, type JwtObject } from './jwt';
 import { transformText } from './textEditing';
 
 export type DecodedValue =
   | { kind: 'jwt'; header: JwtObject; payload: JwtObject }
   | { kind: 'time'; timestamp: number; unit: 'seconds' | 'milliseconds' }
-  | { kind: 'base64'; text: string };
+  | { kind: 'base64'; text: string }
+  | DecodedImage;
 
 const JWT_RE = /(?:^|[^\w-])(eyJ[\w-]+\.[\w-]+\.[\w-]*)/;
 const BASE64_RE = /^[A-Za-z0-9+/_-]+={0,2}$/;
@@ -48,8 +50,11 @@ function decodeBase64(text: string): DecodedValue | null {
 }
 
 export function decodeValue(source: string): DecodedValue | null {
-  if (source.length > MAX_INPUT) return null;
+  if (source.length > MAX_IMAGE_TEXT) return null;
   const text = unquoted(source);
+  const image = decodeImage(text);
+  if (image) return image;
+  if (source.length > MAX_INPUT) return null;
   const token = JWT_RE.exec(text)?.[1];
   if (token) {
     const decoded = decodeJwt(token);

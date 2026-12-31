@@ -51,6 +51,7 @@ Right-click a field in a JSON response to an HTTP or GraphQL request:
 - **Extract to variable…** asks for a name and adds a [Post Response variable](/docs/guides/environments/request-variables/) such as `res.body.data.id`. If the name is already in the table, its expression is replaced. The variable gets its value on the next send.
 - **Add assertion** adds an [assertion](/docs/guides/scripting/assertions/) that the field equals its current value. For an array it checks the length. For an object, a number with more than 15 digits or text that contains `{{`, it checks that the field exists.
 - **Copy value** copies the field, or the whole object or array.
+- **Save image…** appears when the field holds an image. The suggested file name is the name of the field.
 
 With a JSONPath filter on, the first two actions are available when the filter names a single value, such as `$.data.items[0]`.
 
@@ -63,6 +64,10 @@ Hover a value in the body, the **Headers** tab or the **Cookies** tab to decode 
 - **Base64** that holds readable text, also after `Basic`: the decoded text.
 
 Values are decoded on your computer. This also works in **History** and in captured traffic.
+
+### Preview images
+
+Hover a field that holds a PNG, JPEG, WebP, GIF or SVG image in Base64, or a `data:image/…` value, to see the picture with its size in pixels and bytes. **Save image…** in the card writes it to a file. Kurlo recognizes the format by the content, so the field needs no type or prefix.
 
 ## Limits and details
 

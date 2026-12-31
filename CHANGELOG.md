@@ -12,6 +12,7 @@ All notable changes to Kurlo are documented here. This project follows
 - **Homebrew.** Install Kurlo on macOS with `brew install --cask kurlo`.
 - **Global SSL/TLS certificate verification toggle.** Turn certificate verification on or off globally in **Settings → Certificates** for API requests, API specs fetched from a URL, and OAuth 2.0 token calls (overrides per-request verification when turned off). The global switch does not affect update checks, secret managers (which keep their own settings, such as Vault's skip option), AI provider connections, the CLI, the MCP server, or load tests.
 - **Quick workspace switcher in Git view.** Recently opened workspace folders (excluding app storage) are remembered locally and can be switched in one click from the Git toolbar dropdown or the local workspace view, or removed if a folder is no longer available.
+- **Image previews in JSON responses.** Hover a field with a Base64 image or a `data:image/…` value to see the picture and save it to a file. PNG, JPEG, WebP, GIF and SVG are recognized by their content.
 - **Highlighted variables.** `{{variables}}` in the URL, parameters, headers and auth fields have a colored background, so they stand out from the rest of the value.
 - **Fold the response from the keyboard.** With the response in focus, `Alt+←` folds every block and `Alt+→` unfolds them. The command palette has both commands too.
 - **Item count in folded arrays.** A folded JSON array in a response shows how many items it holds, such as `[⋯ 24 items]`.

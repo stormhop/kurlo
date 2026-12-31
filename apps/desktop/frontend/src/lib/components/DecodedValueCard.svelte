@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { saveBase64File } from '../backend';
   import { useClock } from '../clock.svelte';
   import { decodeValue, jwtLifetime, relativeTime, type DecodedValue } from '../decodedValue';
   import { placeFixedPopover } from '../fixedPopover';
   import { formatJwtClaimValue, formatJwtNumericDate, jwtClaimRows } from '../jwt';
   import { writeClipboard } from '../textEditing';
+  import { formatSize } from '../utils';
 
   const HOSTS = '[data-decode], .response-line-code .js, .response-line-code .jn, .response-line-code';
   const OPEN_DELAY_MS = 300;
@@ -20,13 +22,18 @@
   let left = $state(0);
   let top = $state(0);
   let copied = $state(false);
+  let dimensions = $state('');
+  let brokenImage = $state(false);
+  let saving = $state(false);
+  let saved = $state(false);
+  let saveError = $state('');
   let host: Element | null = null;
   let openTimer: ReturnType<typeof setTimeout> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let pointer = { x: 0, y: 0 };
 
   const copyText = $derived.by(() => {
-    if (!decoded) return '';
+    if (!decoded || decoded.kind === 'image') return '';
     if (decoded.kind === 'jwt') return JSON.stringify(decoded.payload, null, 2);
     return decoded.kind === 'time' ? new Date(decoded.timestamp).toISOString() : decoded.text;
   });
@@ -41,22 +48,31 @@
   }
 
   async function open(next: Element) {
+    if (saving) return;
     const value = next.isConnected ? decodeValue(next.textContent ?? '') : null;
     if (!value) return;
     clearTimeout(closeTimer);
     closeTimer = undefined;
     copied = false;
+    dimensions = '';
+    brokenImage = false;
+    saved = false;
+    saveError = '';
     decoded = value;
+    await place();
+  }
+
+  async function place() {
     await tick();
     if (!card) return;
     const size = { width: card.offsetWidth, height: card.offsetHeight };
-    const place = placeFixedPopover({ left: pointer.x, top: pointer.y - POINTER_PX, bottom: pointer.y + POINTER_PX }, size, { width: window.innerWidth, height: window.innerHeight });
-    left = place.left;
-    top = Math.max(EDGE_PX, Math.min(place.top, window.innerHeight - size.height - EDGE_PX));
+    const position = placeFixedPopover({ left: pointer.x, top: pointer.y - POINTER_PX, bottom: pointer.y + POINTER_PX }, size, { width: window.innerWidth, height: window.innerHeight });
+    left = position.left;
+    top = Math.max(EDGE_PX, Math.min(position.top, window.innerHeight - size.height - EDGE_PX));
   }
 
   function onPointerOver(event: PointerEvent) {
-    if (event.buttons || !(event.target instanceof Element)) return;
+    if (saving || event.buttons || !(event.target instanceof Element)) return;
     if (card?.contains(event.target)) {
       clearTimeout(openTimer);
       clearTimeout(closeTimer);
@@ -80,14 +96,40 @@
     copied = true;
   }
 
+  function onImageLoad(event: Event) {
+    const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
+    dimensions = naturalWidth && naturalHeight ? `${naturalWidth} × ${naturalHeight}` : '';
+    void place();
+  }
+
+  function onImageError() {
+    brokenImage = true;
+    void place();
+  }
+
+  async function save() {
+    if (decoded?.kind !== 'image' || saving) return;
+    saving = true;
+    saveError = '';
+    try {
+      const result = await saveBase64File(`image.${decoded.extension}`, decoded.base64);
+      saved = Boolean(result.savedPath);
+      saveError = result.error ?? '';
+    } catch (error) {
+      saveError = String(error);
+    } finally {
+      saving = false;
+    }
+  }
+
   onMount(() => {
     const move = (event: PointerEvent) => { pointer = { x: event.clientX, y: event.clientY }; };
     const dismiss = (event: Event) => {
-      if (event.target instanceof Node && card?.contains(event.target)) return;
+      if (saving || (event.target instanceof Node && card?.contains(event.target))) return;
       close();
     };
-    const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
-    const leave = () => close();
+    const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !saving) close(); };
+    const leave = () => { if (!saving) close(); };
     document.addEventListener('pointerover', onPointerOver);
     document.addEventListener('pointermove', move, { passive: true });
     document.addEventListener('pointerdown', dismiss, true);
@@ -116,10 +158,17 @@
       {:else if decoded.kind === 'time'}
         <span class="decoded-title">Unix time</span>
         <span class="tag">{relativeTime(decoded.timestamp, clock())}</span>
+      {:else if decoded.kind === 'image'}
+        <span class="decoded-title">{decoded.label} image</span>
+        <span class="decoded-meta">{[dimensions, formatSize(decoded.bytes)].filter(Boolean).join(' · ')}</span>
       {:else}
         <span class="decoded-title">Base64</span>
       {/if}
-      <button class="btn btn-ghost btn-xs decoded-copy" type="button" onclick={copy}>{copied ? 'Copied' : copyLabel}</button>
+      {#if decoded.kind === 'image'}
+        <button class="btn btn-ghost btn-xs decoded-copy" type="button" disabled={saving} onclick={save}>{saved ? 'Saved' : 'Save image…'}</button>
+      {:else}
+        <button class="btn btn-ghost btn-xs decoded-copy" type="button" onclick={copy}>{copied ? 'Copied' : copyLabel}</button>
+      {/if}
     </div>
     <div class="decoded-body">
       {#if decoded.kind === 'jwt'}
@@ -136,6 +185,13 @@
           <dt>Local</dt><dd>{new Date(decoded.timestamp).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'long', hourCycle: 'h23' })}</dd>
           <dt>Unit</dt><dd>{decoded.unit}</dd>
         </dl>
+      {:else if decoded.kind === 'image'}
+        {#if brokenImage}
+          <p class="decoded-note">This image is damaged or cannot be shown here. You can still save it.</p>
+        {:else}
+          <img class="decoded-image" src={decoded.src} alt="Decoded {decoded.label}" onload={onImageLoad} onerror={onImageError} />
+        {/if}
+        {#if saveError}<p class="decoded-error" role="alert">{saveError}</p>{/if}
       {:else}
         <pre>{decoded.text.length > MAX_TEXT ? `${decoded.text.slice(0, MAX_TEXT)}…` : decoded.text}</pre>
       {/if}
@@ -175,6 +231,10 @@
     font-weight: var(--weight-semibold);
   }
 
+  .decoded-meta {
+    color: var(--text-2);
+  }
+
   .decoded-copy {
     margin-left: auto;
   }
@@ -184,6 +244,25 @@
     overflow: auto;
     -webkit-user-select: text;
     user-select: text;
+  }
+
+  .decoded-image {
+    display: block;
+    min-width: 2rem;
+    max-width: 100%;
+    max-height: 16rem;
+    margin: 0 auto;
+    border-radius: var(--radius-sm);
+    background: repeating-conic-gradient(var(--hover) 0 25%, transparent 0 50%) 0 0 / 1rem 1rem;
+    object-fit: contain;
+  }
+
+  .decoded-body .decoded-note {
+    margin: 0;
+  }
+
+  .decoded-body .decoded-error {
+    color: var(--danger);
   }
 
   dl {

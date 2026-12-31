@@ -471,6 +471,12 @@ export async function saveResponseBody(requestId: string, defaultName: string): 
   return app.SaveResponseBody(requestId, defaultName);
 }
 
+export async function saveBase64File(defaultName: string, content: string): Promise<{ savedPath: string; error?: string }> {
+  const app = window.go?.api?.App;
+  if (!app?.SaveBase64File) return { savedPath: '', error: 'Saving images is only available in the desktop app.' };
+  return app.SaveBase64File(defaultName, content);
+}
+
 export async function readResponseBodyPage(requestId: string, page: number, pageSize: number): Promise<{ body: string; page: number; pageCount: number; totalBytes: number; error?: string }> {
   const app = window.go?.api?.App;
   if (!app?.ReadResponseBodyPage) return { body: '', page: 0, pageCount: 1, totalBytes: 0, error: 'Reading paged responses is only available in the desktop app.' };

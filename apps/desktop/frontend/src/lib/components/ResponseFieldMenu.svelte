@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { ASSERTION_OPERATORS } from '../assertions';
+  import { saveBase64File } from '../backend';
+  import { decodeImage } from '../decodedImage';
   import { handleMenuKeydown } from '../menuKeyboard';
   import { portal } from '../portal';
   import { assertionCheck, assertionTarget, fieldText, responseExpression, suggestedVariableName, type ResponseField } from '../responseFields';
@@ -24,11 +26,14 @@
   let name = $state('');
   let left = $state(0);
   let top = $state(0);
+  let saving = $state(false);
+  let saveError = $state('');
 
   const expression = $derived(responseExpression(field.path));
   const target = $derived(assertionTarget(field.path));
   const check = $derived(assertionCheck(field.value));
   const checkLabel = $derived(`${ASSERTION_OPERATORS.find(option => option.value === check.operator)?.label ?? ''} ${check.value}`.trim());
+  const image = $derived(typeof field.value === 'string' ? decodeImage(field.value) : null);
   const validName = $derived(VARIABLE_NAME.test(name.trim()));
 
   async function place() {
@@ -44,6 +49,22 @@
     await place();
     input?.focus();
     input?.select();
+  }
+
+  async function saveImage() {
+    if (!image || saving) return;
+    saving = true;
+    saveError = '';
+    try {
+      const name = suggestedVariableName(field.path).replace(/[\\/:*?"<>|]+/g, '_');
+      saveError = (await saveBase64File(`${name}.${image.extension}`, image.base64)).error ?? '';
+    } catch (error) {
+      saveError = String(error);
+    } finally {
+      saving = false;
+    }
+    if (saveError) await place();
+    else onclose();
   }
 
   function submit(event: SubmitEvent) {
@@ -119,6 +140,12 @@
     <button class="menu-item" role="menuitem" type="button" onclick={() => { void writeClipboard(fieldText(field.value)); onclose(); }}>
       <span>Copy value</span>
     </button>
+    {#if image}
+      <button class="menu-item" role="menuitem" type="button" disabled={saving} onclick={saveImage}>
+        <span>Save image…</span><code>{image.label}</code>
+      </button>
+      {#if saveError}<p class="response-field-note" role="alert">{saveError}</p>{/if}
+    {/if}
   {/if}
 </div>
 

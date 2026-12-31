@@ -76,3 +76,72 @@ test('decodes tokens, dates and Base64 on hover', async ({ page }) => {
   await header.hover();
   await expect(card(page)).toContainText('Expired 2h ago');
 });
+
+test('previews and saves images from Base64 and data URIs', async ({ page }) => {
+  const picture = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 900;
+    canvas.height = 600;
+    const context = canvas.getContext('2d')!;
+    const image = context.createImageData(900, 600);
+    let seed = 7;
+    for (let index = 0; index < image.data.length; index += 1) {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      image.data[index] = index % 4 === 3 ? 255 : (index / 9000) % 200 + seed % 40;
+    }
+    context.putImageData(image, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  expect(picture.length).toBeGreaterThan(256 * 1024);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" rx="12" fill="#5865f2"/></svg>';
+  const broken = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array<number>(60).fill(1)]).toString('base64');
+  await page.evaluate(({ picture, logo, broken }) => {
+    const text = JSON.stringify({ user: { avatar: picture, logo, broken, name: 'Ada' } });
+    const app = (window as unknown as { go: { api: { App: Record<string, unknown> } } }).go.api.App;
+    app.SendRequest = async () => ({ statusCode: 200, status: '200 OK', headers: [{ key: 'Content-Type', value: 'application/json' }], body: text, duration: 4, size: text.length, preRequestResult: { tests: [], logs: [] }, testResult: { tests: [], logs: [] } });
+    const saves: string[][] = [];
+    (window as unknown as { savedImages: string[][] }).savedImages = saves;
+    app.SaveBase64File = async (name: string, content: string) => {
+      saves.push([name, content]);
+      return name.startsWith('broken') ? { savedPath: '', error: 'failed to save the image: disk is full' } : { savedPath: `/tmp/${name}` };
+    };
+  }, { picture, logo: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, broken });
+  const saves = () => page.evaluate(() => (window as unknown as { savedImages: string[][] }).savedImages);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(line(page, '"avatar"')).toBeVisible();
+
+  await line(page, '"avatar"').locator('.js').hover({ position: { x: 240, y: 8 } });
+  await expect(card(page)).toContainText('PNG image');
+  await expect(card(page)).toContainText('900 × 600');
+  await expect.poll(() => card(page).getByRole('img').evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(900);
+  const box = (await card(page).boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(1000);
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-decoded-image.png'), animations: 'disabled' });
+  await card(page).getByRole('button', { name: 'Save image…' }).click();
+  await expect(card(page).getByRole('button', { name: 'Saved' })).toBeVisible();
+  expect(await saves()).toEqual([['image.png', picture]]);
+
+  await page.keyboard.press('Escape');
+  await line(page, '"logo"').locator('.js').hover({ position: { x: 240, y: 8 } });
+  await expect(card(page)).toContainText('SVG image');
+  await expect(card(page)).toContainText('120 × 80');
+  await reviewShot(page, { path: join(tmpdir(), 'kurlo-decoded-svg.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await line(page, '"logo"').locator('.js').click({ button: 'right', position: { x: 240, y: 8 } });
+  await page.getByRole('menuitem', { name: 'Save image…' }).click();
+  await expect(page.getByRole('menu', { name: 'Response field' })).toHaveCount(0);
+  expect((await saves())[1]).toEqual(['logo.svg', Buffer.from(svg).toString('base64')]);
+
+  await line(page, '"broken"').locator('.js').hover({ position: { x: 60, y: 8 } });
+  await expect(card(page)).toContainText('damaged or cannot be shown');
+  await page.keyboard.press('Escape');
+  await line(page, '"broken"').locator('.js').click({ button: 'right', position: { x: 60, y: 8 } });
+  await page.getByRole('menuitem', { name: 'Save image…' }).click();
+  await expect(page.getByRole('menu', { name: 'Response field' }).getByRole('alert')).toContainText('disk is full');
+  await page.keyboard.press('Escape');
+
+  await line(page, '"name"').locator('.js').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Copy value' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Save image…' })).toHaveCount(0);
+});

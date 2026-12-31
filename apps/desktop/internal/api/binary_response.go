@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"sync"
 	"unicode/utf8"
 
@@ -305,6 +306,27 @@ func (a *App) SaveResponseBody(requestID string, defaultName string) SaveRespons
 	}
 	if err := writeResponseBodyFile(path, data); err != nil {
 		return SaveResponseBodyResult{Error: "failed to save response body: " + err.Error()}
+	}
+	return SaveResponseBodyResult{SavedPath: path}
+}
+
+func (a *App) SaveBase64File(defaultName string, content string) SaveResponseBodyResult {
+	data, err := base64.StdEncoding.DecodeString(content)
+	if err != nil {
+		return SaveResponseBodyResult{Error: "failed to decode the image: " + err.Error()}
+	}
+	if a.ctx == nil {
+		return SaveResponseBodyResult{}
+	}
+	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		DefaultFilename: defaultName,
+		Title:           "Save image",
+	})
+	if err != nil || path == "" {
+		return SaveResponseBodyResult{}
+	}
+	if err := writeResponseBodyFile(path, data); err != nil {
+		return SaveResponseBodyResult{Error: "failed to save the image: " + err.Error()}
 	}
 	return SaveResponseBodyResult{SavedPath: path}
 }
