@@ -22,7 +22,6 @@ const FORMATS: Record<string, { label: string; extension: string }> = {
 const ALIASES: Record<string, string> = { 'image/jpg': 'image/jpeg', 'image/vnd.microsoft.icon': 'image/x-icon' };
 const DATA_URI_RE = /^data:(image\/[\w.+-]+)((?:;[^;,]*)*),/i;
 const BASE64_RE = /^[A-Za-z0-9+/]+$/;
-const SVG_RE = /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*|<!DOCTYPE[^>[]*(?:\[[^\]]*\]\s*)?>\s*)*<svg[\s>]/i;
 const SVG_BASE64_RE = /^(?:P[A-P]|C[Q-Za-v]|D[Q-Za-f]|I[A-P]|77u)/;
 const SVG_HEAD_CHARS = 16 * 1024;
 const MIN_BASE64 = 32;
@@ -34,10 +33,32 @@ function normalizeBase64(text: string) {
   return compact.padEnd(Math.ceil(compact.length / 4) * 4, '=');
 }
 
+function startsWithSvg(source: string) {
+  const text = source.replace(/^\u00EF\u00BB\u00BF/, '');
+  let position = 0;
+  while (position < text.length) {
+    if (/\s/.test(text[position])) {
+      position += 1;
+      continue;
+    }
+    let end: number;
+    if (text.startsWith('<!--', position)) end = text.indexOf('-->', position + 4) + 3;
+    else if (text.startsWith('<?', position)) end = text.indexOf('?>', position + 2) + 2;
+    else if (/^<!doctype/i.test(text.slice(position, position + 9))) {
+      const close = text.indexOf('>', position);
+      const subset = text.indexOf('[', position);
+      end = subset !== -1 && subset < close ? text.indexOf('>', text.indexOf(']', subset) + 1) + 1 : close + 1;
+    } else return /^<svg[\s>/]/i.test(text.slice(position, position + 5));
+    if (end <= position + 2) return false;
+    position = end;
+  }
+  return false;
+}
+
 function isSvg(base64: string) {
   if (!SVG_BASE64_RE.test(base64)) return false;
   try {
-    return SVG_RE.test(atob(base64.slice(0, SVG_HEAD_CHARS)).replace(/^\u00EF\u00BB\u00BF/, ''));
+    return startsWithSvg(atob(base64.slice(0, SVG_HEAD_CHARS)));
   } catch {
     return false;
   }

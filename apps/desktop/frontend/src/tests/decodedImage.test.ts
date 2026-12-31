@@ -42,6 +42,22 @@ describe('decoded images', () => {
     expect(decodeValue(base64('<html><body>hello</body></html>'))).toMatchObject({ kind: 'base64' });
   });
 
+  it('skips comments, instructions and a DOCTYPE with a subset before the svg element', () => {
+    const prolog = '<?xml version="1.0"?><?xml-stylesheet href="a.css"?><!-- a > b --><!---->\n<!DOCTYPE svg [ <!ENTITY a "b>c"> ]>\n';
+    expect(decodeImage(base64(prolog + svg))).toMatchObject({ label: 'SVG' });
+    for (const source of ['<!-- <svg> never closed, padded to be long enough', '<!DOCTYPE svg [ <!ENTITY a "b"> never closed <svg>', '<?xml never closed, padded to be long <svg>', '<svgx>not an svg element, padded</svgx>', '<!DOCTYPE html><html>a page with <svg></svg></html>']) expect(decodeImage(base64(source)), source).toBeNull();
+  });
+
+  it('rejects crafted markup without hanging', () => {
+    const started = performance.now();
+    for (const unit of ['--><!--', '<!---->', '<?', '<!DOCTYPE [', '<!DOCTYPE>', ' ', '<!--']) {
+      expect(decodeImage(base64('<!--' + unit.repeat(20_000))), unit).toBeNull();
+      expect(decodeImage(base64(' <' + unit.repeat(20_000))), unit).toBeNull();
+      expect(decodeImage(`data:image/png;base64,${';'.repeat(20_000)}`), unit).toBeNull();
+    }
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it('reads images larger than the text limit, up to its own limit', () => {
     const large = base64([...png, ...new Array<number>(1_500_000).fill(7)]);
     expect(decodeValue(JSON.stringify(large))).toMatchObject({ kind: 'image', bytes: png.length + 1_500_000 });
