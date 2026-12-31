@@ -18,6 +18,7 @@ All notable changes to Kurlo are documented here. This project follows
 
 ### Fixed
 
+- **Very long strings in JSON responses.** On macOS and Linux they keep their color, and hovering them works.
 - **Command palette.** After you scroll down and change the search, the selected result stays in view so you can see what Enter will run.
 - **Large GraphQL schemas.** A schema larger than 4 MB loads completely instead of failing with "Response does not contain a GraphQL schema".
 - **Large specs from a URL.** Importing, syncing and opening an API spec larger than 4 MB reads the whole document. Before, a large YAML spec could be cut without a warning, and OpenAPI sync could report the missing requests as removed. A download that breaks off is now an error.

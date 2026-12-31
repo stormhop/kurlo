@@ -27,7 +27,7 @@ const DEFAULT_MATCH_CHUNK_SIZE = 256 * 1024;
 const RESPONSE_DOM_NODE_BUDGET = 2_500;
 const RESPONSE_LONG_LINE_CHARS = 4_096;
 const RESPONSE_TEXT_CHARS_PER_COST_UNIT = 256;
-const JSON_TOKEN_RE = /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
+const JSON_TOKEN_RE = /("[^\\"]*(?:\\(?:u[a-zA-Z0-9]{4}|[^u])[^\\"]*)*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
 
 function escapeRegExp(text: string) {
   return text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
