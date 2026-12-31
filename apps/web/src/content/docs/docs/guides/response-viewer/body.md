@@ -69,6 +69,8 @@ Values are decoded on your computer. This also works in **History** and in captu
 
 Hover a field that holds a PNG, JPEG, WebP, GIF or SVG image in Base64, or a `data:image/…` value, to see the picture with its size in pixels and bytes. **Save image…** in the card writes it to a file. Kurlo recognizes the format by the content, so the field needs no type or prefix.
 
+![Card over a response field with a picture decoded from Base64, its size and the Save image button](../../../../../assets/screenshots/response-image-preview.png)
+
 ## Limits and details
 
 - **Format menu.** It is not shown for binary bodies or for responses larger than 4 MB, which are [paged](/docs/guides/response-viewer/large-responses/) as text.

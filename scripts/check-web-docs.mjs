@@ -658,6 +658,7 @@ function checkScreenshotInventory() {
     'examples-panel.png',
     'mock-server.png',
     'response-diff-example.png',
+    'response-image-preview.png',
     'git-workspace.png',
     'github-action-summary.png',
     'headers-tab.png',
