@@ -124,8 +124,22 @@ func TestGitStatusMarksMissingWorkspaceRoot(t *testing.T) {
 	if status.IsRepo {
 		t.Fatalf("missing folder should not be reported as a repository")
 	}
-	if status.Error == "" || strings.Contains(status.Error, "stat ") || strings.Contains(status.Error, "no such file") {
+	if !strings.Contains(status.Error, missingRoot+" no longer exists") || strings.Contains(status.Error, "stat ") || strings.Contains(status.Error, "no such file") {
 		t.Fatalf("expected friendly missing folder error, got %q", status.Error)
+	}
+}
+
+func TestOpenWorkspaceRootNamesTheMissingFolder(t *testing.T) {
+	t.Parallel()
+
+	missingRoot := filepath.Join(t.TempDir(), "renamed-workspace")
+
+	result := (&App{}).openWorkspaceRoot(missingRoot)
+	if result.Ok || !result.Git.MissingRoot {
+		t.Fatalf("expected opening a missing folder to fail, got %#v", result)
+	}
+	if !strings.Contains(result.Error, missingRoot+" no longer exists") {
+		t.Fatalf("expected the error to name the missing folder, got %q", result.Error)
 	}
 }
 
@@ -141,7 +155,7 @@ func TestGitInitWorkspaceMissingRootReturnsFriendlyError(t *testing.T) {
 	if !result.Git.MissingRoot {
 		t.Fatalf("expected missing root status, got %#v", result.Git)
 	}
-	if result.Error == "" || strings.Contains(result.Error, "stat ") || strings.Contains(result.Error, "no such file") {
+	if !strings.Contains(result.Error, missingRoot+" no longer exists") || strings.Contains(result.Error, "stat ") || strings.Contains(result.Error, "no such file") {
 		t.Fatalf("expected friendly missing folder error, got %q", result.Error)
 	}
 }

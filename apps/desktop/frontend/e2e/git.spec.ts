@@ -778,7 +778,7 @@ test.describe("Kurlo desktop browser E2E", () => {
             ok: false,
             root: path,
             payload: '',
-            error: 'Workspace folder does not exist.',
+            error: `Workspace folder ${path} no longer exists. Choose another folder, open an existing repository, or clone it again.`,
             git: { isRepo: false, workspaceRoot: path, root: '', missingRoot: true, branch: '', head: '', upstream: '', remotes: [], clean: true, files: [] },
             missingSecrets: [],
             diagnostics: [],
@@ -852,7 +852,7 @@ test.describe("Kurlo desktop browser E2E", () => {
     await menu.getByRole('button', { name: 'Remove very-long-workspace-folder-name at /work/organizations/acme-corp/services/very-long-workspace-folder-name from recent workspaces', exact: true }).click();
 
     await menu.getByRole('menuitem', { name: 'Switch to missing at /work/missing', exact: true }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Workspace folder does not exist.' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Workspace folder /work/missing no longer exists.' })).toBeVisible();
     await expect(switcher).toBeVisible();
 
     await switcher.click();
@@ -912,6 +912,15 @@ test.describe("Kurlo desktop browser E2E", () => {
     await expect(list.getByRole('button', { name: 'Open alpha at /work/alpha', exact: true })).toBeVisible();
     await expect(list.getByRole('button', { name: 'Open beta at /work/beta', exact: true })).toBeVisible();
     await expect(list.getByRole('button', { name: /Kurlo/ })).toHaveCount(0);
+
+    const insets = await list.evaluate(node => {
+      const card = node.closest('.git-local-card')!.getBoundingClientRect();
+      const option = node.parentElement!.querySelector('.git-local-option')!.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      return { left: box.left - card.left, right: card.right - box.right, bottom: card.bottom - box.bottom, option: option.left - card.left };
+    });
+    expect(insets.option).toBeGreaterThan(8);
+    for (const inset of [insets.left, insets.right, insets.bottom]) expect(Math.abs(inset - insets.option)).toBeLessThanOrEqual(1);
 
     await list.getByRole('button', { name: 'Remove beta at /work/beta from recent workspaces', exact: true }).click();
     await expect(list.getByRole('button', { name: 'Open beta at /work/beta', exact: true })).toHaveCount(0);

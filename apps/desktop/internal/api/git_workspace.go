@@ -956,7 +956,7 @@ func (a *App) openWorkspaceRoot(path string) WorkspaceOpenResult {
 func (a *App) openWorkspaceRootOpts(path string, ensureGitignore bool) WorkspaceOpenResult {
 	root, err := normalizeExistingDir(path)
 	if err != nil {
-		return WorkspaceOpenResult{Ok: false, Root: path, Error: friendlyWorkspaceRootError(err), Git: gitStatusForWorkspace(path)}
+		return WorkspaceOpenResult{Ok: false, Root: path, Error: friendlyWorkspaceRootError(path, err), Git: gitStatusForWorkspace(path)}
 	}
 	if !hasYAMLWorkspaceStore(root) {
 		return WorkspaceOpenResult{Ok: false, Root: root, Error: "Selected folder does not contain a Kurlo YAML workspace.", Git: gitStatusForWorkspace(root)}
@@ -1013,7 +1013,7 @@ func (a *App) openWorkspaceRootOpts(path string, ensureGitignore bool) Workspace
 func (a *App) openLocalWorkspaceRoot(path string) WorkspaceOpenResult {
 	root, err := normalizeExistingDir(path)
 	if err != nil {
-		return WorkspaceOpenResult{Ok: false, Root: path, Error: friendlyWorkspaceRootError(err), Git: localWorkspaceGitStatus(path)}
+		return WorkspaceOpenResult{Ok: false, Root: path, Error: friendlyWorkspaceRootError(path, err), Git: localWorkspaceGitStatus(path)}
 	}
 	if !hasYAMLWorkspaceStore(root) {
 		return WorkspaceOpenResult{Ok: false, Root: root, Error: "Selected folder does not contain a Kurlo YAML workspace.", Git: localWorkspaceGitStatus(root)}
@@ -1078,7 +1078,7 @@ func localWorkspaceGitStatus(root string) GitWorkspaceStatus {
 	}
 	if workspaceRootUnavailable(root) {
 		status.MissingRoot = true
-		status.Error = missingWorkspaceRootMessage()
+		status.Error = missingWorkspaceRootMessage(root)
 	}
 	return status
 }
@@ -1090,7 +1090,7 @@ func gitStatusForWorkspace(workspaceRoot string) GitWorkspaceStatus {
 			return status
 		}
 		status.MissingRoot = true
-		status.Error = missingWorkspaceRootMessage()
+		status.Error = missingWorkspaceRootMessage(workspaceRoot)
 		return status
 	}
 	root, err := gitOutput(workspaceRoot, "rev-parse", "--show-toplevel")
@@ -1175,7 +1175,7 @@ func unquoteGitPath(path string) string {
 func gitInitWorkspaceForRoot(root string) GitOperationResult {
 	workspaceRoot, err := normalizeExistingDir(root)
 	if err != nil {
-		return GitOperationResult{Ok: false, Error: friendlyWorkspaceRootError(err), Git: gitStatusForWorkspace(root)}
+		return GitOperationResult{Ok: false, Error: friendlyWorkspaceRootError(root, err), Git: gitStatusForWorkspace(root)}
 	}
 	if !hasYAMLWorkspaceStore(workspaceRoot) {
 		return GitOperationResult{Ok: false, Git: gitStatusForWorkspace(workspaceRoot), Error: "Current folder does not contain a Kurlo YAML workspace."}
@@ -2988,7 +2988,7 @@ func appendGitOutputPart(parts []string, output string) []string {
 func requireGitWorkspace(root string) (GitWorkspaceStatus, GitOperationResult, bool) {
 	status := gitStatusForWorkspace(root)
 	if status.MissingRoot {
-		return status, GitOperationResult{Ok: false, Git: status, Error: missingWorkspaceRootMessage()}, false
+		return status, GitOperationResult{Ok: false, Git: status, Error: missingWorkspaceRootMessage(root)}, false
 	}
 	if !status.IsRepo || status.Root == "" {
 		return status, GitOperationResult{Ok: false, Git: status, Error: "Current workspace is not inside a Git repository."}, false
@@ -3609,13 +3609,13 @@ func workspaceRootUnavailable(path string) bool {
 	return workspaceRootMissing(path) && !isDefaultWorkspaceRoot(path)
 }
 
-func missingWorkspaceRootMessage() string {
-	return "Workspace folder no longer exists. Choose another folder, open an existing repository, or clone it again."
+func missingWorkspaceRootMessage(path string) string {
+	return fmt.Sprintf("Workspace folder %s no longer exists. Choose another folder, open an existing repository, or clone it again.", strings.TrimSpace(path))
 }
 
-func friendlyWorkspaceRootError(err error) string {
+func friendlyWorkspaceRootError(path string, err error) string {
 	if errors.Is(err, os.ErrNotExist) {
-		return missingWorkspaceRootMessage()
+		return missingWorkspaceRootMessage(path)
 	}
 	return err.Error()
 }

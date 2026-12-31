@@ -28,7 +28,7 @@ func TestSaveKurloStorePayloadDoesNotRecreateMissingCustomRoot(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected save to fail for missing custom workspace root")
 	}
-	if !strings.Contains(err.Error(), "no longer exists") {
+	if !strings.Contains(err.Error(), workspaceRoot+" no longer exists") {
 		t.Fatalf("expected friendly missing folder error, got %q", err.Error())
 	}
 	if _, statErr := os.Stat(workspaceRoot); !errors.Is(statErr, os.ErrNotExist) {

@@ -1290,7 +1290,7 @@
           {/if}
         </div>
         {#if onOpenPath && switchableRepos.length}
-          <div class="git-local-divider git-switch-divider" role="separator"><span>Switch workspace</span></div>
+          <div class="git-local-divider" role="separator"><span>Switch workspace</span></div>
           <div class="git-recent-list" role="list">
             {#each switchableRepos as repoPath (repoPath)}
               {@const repoName = workspaceFolderName(repoPath)}
@@ -1762,14 +1762,11 @@
 </section>
 
 <style>
-  .git-switch-divider {
-    margin-bottom: var(--space-5);
-  }
-
   .git-recent-list {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--border);
+    margin: var(--space-3);
+    border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
     background: var(--surface);
     overflow: hidden;

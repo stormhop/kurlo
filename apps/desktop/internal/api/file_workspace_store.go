@@ -252,7 +252,7 @@ func loadKurloStoreDeferring(localStorePath, workspaceRoot string, deferred *def
 	}
 
 	if workspaceRootUnavailable(workspaceRoot) {
-		return nil, nil, fmt.Errorf("%s", missingWorkspaceRootMessage())
+		return nil, nil, fmt.Errorf("%s", missingWorkspaceRootMessage(workspaceRoot))
 	}
 	if !hasYAMLWorkspaceStore(workspaceRoot) && !workspaceChildrenRemain(workspaceRoot, fileStoreWorkspacesDir) {
 		if localStoreAuthFailed {
@@ -352,7 +352,7 @@ func saveKurloStoreWithHints(localStorePath, workspaceRoot string, store map[str
 			store[profileGlobalsRevisionField] = revision
 		}
 		if workspaceRootUnavailable(workspaceRoot) && sameWorkspaceRoot(resolvedStoredWorkspaceRoot(stringValue(localStoreStorage(existingStore), "root")), workspaceRoot) {
-			return fmt.Errorf("%s", missingWorkspaceRootMessage())
+			return fmt.Errorf("%s", missingWorkspaceRootMessage(workspaceRoot))
 		}
 		for key, value := range stringMap(existingStore["secrets"]) {
 			existingSecrets[key] = value
