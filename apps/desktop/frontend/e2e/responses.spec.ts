@@ -889,6 +889,7 @@ test('folds JSON and XML response blocks', async ({ page }) => {
 
   await chooseResponseAction(page, 'Fold all');
   expect(await lineNumbers()).toEqual([1, 2, 3, 9, 17]);
+  await expect(viewer.locator('.response-line[data-line-number="9"]')).toContainText('"items": [⋯ 2 items]');
   await chooseResponseAction(page, 'Unfold all');
   await expect(viewer.locator('.response-line')).toHaveCount(17);
 
@@ -903,6 +904,7 @@ test('folds JSON and XML response blocks', async ({ page }) => {
   await expect(viewer).toHaveAttribute('data-virtualized', 'true');
   await chooseResponseAction(page, 'Fold all');
   expect(await lineNumbers()).toEqual([1, 2, 1604]);
+  await expect(viewer.locator('.rsp-fold-placeholder')).toHaveText('⋯ 400 items');
   await page.getByRole('button', { name: 'Search response' }).click();
   await page.getByLabel('Search response body').fill('needle-250');
   await expect(viewer.locator('.rsp-search-current')).toHaveText('needle-250');

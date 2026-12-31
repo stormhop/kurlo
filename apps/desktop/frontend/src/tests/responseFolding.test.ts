@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldAllRegions, responseFoldRegions, unfoldAround, visibleResponseLines } from '../lib/responseFolding';
+import { foldAllRegions, foldPlaceholderText, responseFoldRegions, unfoldAround, visibleResponseLines } from '../lib/responseFolding';
 import { prettyJson, prettyMarkup } from '../lib/utils';
 
 const json = prettyJson(JSON.stringify({
@@ -17,10 +17,31 @@ describe('response fold regions', () => {
       { start: 0, end: 18, depth: 0 },
       { start: 2, end: 7, depth: 1 },
       { start: 4, end: 6, depth: 2 },
-      { start: 8, end: 15, depth: 1 },
+      { start: 8, end: 15, depth: 1, items: 2 },
       { start: 9, end: 11, depth: 2 },
       { start: 12, end: 14, depth: 2 },
     ]);
+  });
+
+  it('counts the direct items of formatted arrays', () => {
+    const items = (source: string) => [...responseFoldRegions(source, 'json').values()].sort((a, b) => a.start - b.start).map(region => region.items);
+    expect(items(prettyJson(JSON.stringify([1, 'a, "b" [', null, true, -2.5e3, {}, [], { a: [1, 2] }, [[3], { b: 1 }]])))).toEqual([9, undefined, 2, 2, 1, undefined]);
+    expect(items('[\n]')).toEqual([0]);
+    expect(items(prettyJson(JSON.stringify(['x'.repeat(2_000_000), '\\"'.repeat(200_000)])))).toEqual([2]);
+  });
+
+  it('leaves out the count when array items share lines', () => {
+    const items = (source: string) => responseFoldRegions(source, 'json').get(0)?.items;
+    expect(responseFoldRegions('[\n1, 2,\n3\n]', 'json').get(0)).toEqual({ start: 0, end: 3, depth: 0 });
+    expect(items('[\n{\n"a": 1\n}, {\n"a": 2\n}\n]')).toBeUndefined();
+    expect(items('[\n{ "a": 1,\n"b": 2 }\n]')).toBeUndefined();
+    expect(items('[\n{\n"a": 1\n}, 5\n]')).toBeUndefined();
+  });
+
+  it('labels only blocks with a known item count', () => {
+    expect(foldPlaceholderText({ start: 0, end: 3, depth: 0 })).toBe('⋯');
+    expect(foldPlaceholderText({ start: 0, end: 2, depth: 0, items: 1 })).toBe('⋯ 1 item');
+    expect(foldPlaceholderText({ start: 0, end: 9, depth: 0, items: 1200 })).toBe('⋯ 1,200 items');
   });
 
   it('finds markup elements and skips self-closing and inline ones', () => {

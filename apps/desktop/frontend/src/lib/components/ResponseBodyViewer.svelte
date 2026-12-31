@@ -11,7 +11,7 @@
   } from '../response-render';
   import { responseFieldAtLine, type JsonPath, type ResponseField } from '../responseFields';
   import ResponseFieldMenu from './ResponseFieldMenu.svelte';
-  import { responseFoldRegions, unfoldAround, visibleResponseLines } from '../responseFolding';
+  import { foldPlaceholderText, responseFoldRegions, unfoldAround, visibleResponseLines } from '../responseFolding';
   import { scrollIntoViewWithin } from '../scrollWithin';
   import { middleAutoscroll } from '../middleAutoscroll';
 
@@ -123,7 +123,7 @@
         ...rendered,
         region,
         isFolded,
-        html: `${rendered.html}<span class="rsp-fold-placeholder" data-fold-line="${index}">⋯</span>${tail.html}`,
+        html: `${rendered.html}<span class="rsp-fold-placeholder" data-fold-line="${index}">${foldPlaceholderText(region)}</span>${tail.html}`,
       });
     }
     return out;

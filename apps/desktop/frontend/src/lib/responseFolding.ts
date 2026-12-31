@@ -1,27 +1,38 @@
 import type { ResponseRenderMode } from './response-render';
+import { streamCountLabel } from './streamPanel';
 
-export type FoldRegion = { start: number; end: number; depth: number };
+export type FoldRegion = { start: number; end: number; depth: number; items?: number };
 
 const MARKUP_VOID_TAGS = new Set([
   'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
   'param', 'source', 'track', 'wbr',
 ]);
 
+const JSON_ARRAY_ITEM_LINE = /^(?:"[^"\\]*(?:\\.[^"\\]*)*"|[^\s",[\]{}]+|\{\s*\}|\[\s*\])\s*,?$/;
+
 let cache: { source: string; mode: ResponseRenderMode; regions: Map<number, FoldRegion> } | null = null;
 
 function jsonRegions(lines: string[]) {
   const regions: FoldRegion[] = [];
-  const stack: Array<{ line: number; close: string }> = [];
+  const stack: Array<{ line: number; close: string; items: number; countable: boolean }> = [];
   for (let i = 0; i < lines.length; i += 1) {
     const text = lines[i].trim();
     if (!text) continue;
     const first = text[0];
     if ((first === '}' || first === ']') && stack.length && stack[stack.length - 1].close === first) {
       const open = stack.pop()!;
-      if (i > open.line) regions.push({ start: open.line, end: i, depth: stack.length });
+      const region: FoldRegion = { start: open.line, end: i, depth: stack.length };
+      if (open.close === ']' && open.countable) region.items = open.items;
+      if (i > open.line) regions.push(region);
+      const parent = stack[stack.length - 1];
+      if (parent?.close === ']' && !/^[}\]]\s*,?$/.test(text)) parent.countable = false;
+    } else if (stack[stack.length - 1]?.close === ']') {
+      const parent = stack[stack.length - 1];
+      if (text === '{' || text === '[' || JSON_ARRAY_ITEM_LINE.test(text)) parent.items += 1;
+      else parent.countable = false;
     }
     const last = text[text.length - 1];
-    if (last === '{' || last === '[') stack.push({ line: i, close: last === '{' ? '}' : ']' });
+    if (last === '{' || last === '[') stack.push({ line: i, close: last === '{' ? '}' : ']', items: 0, countable: true });
   }
   return regions;
 }
@@ -62,6 +73,10 @@ export function responseFoldRegions(source: string, mode: ResponseRenderMode, pr
   }
   cache = { source, mode, regions };
   return regions;
+}
+
+export function foldPlaceholderText(region: FoldRegion) {
+  return region.items === undefined ? '⋯' : `⋯ ${streamCountLabel(region.items, 'item')}`;
 }
 
 export function visibleResponseLines(lineCount: number, regions: Map<number, FoldRegion>, folded: ReadonlySet<number>) {
