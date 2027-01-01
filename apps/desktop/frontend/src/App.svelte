@@ -18,6 +18,7 @@
   import AppOverlays from './lib/components/AppOverlays.svelte';
   import CollectionDocsModal from './lib/components/CollectionDocsModal.svelte';
   import PostmanReportHost from './lib/components/PostmanReportHost.svelte';
+  import IconTooltip from './lib/components/IconTooltip.svelte';
   import AppToasts from './lib/components/AppToasts.svelte';
   import DecodedValueCard from './lib/components/DecodedValueCard.svelte';
   import TextContextMenu from './lib/components/TextContextMenu.svelte';
@@ -777,6 +778,7 @@
   />
 {/if}
 
+<IconTooltip />
 <AppToasts />
 {#if docsCollection}
   <CollectionDocsModal collection={docsCollection} linkScopes={docsTarget?.linkScopes ?? null}
@@ -1396,6 +1398,7 @@
   </div>
 
   <StatusBar
+    bind:this={vm._statusBarRef}
     sidebarHidden={vm.sidebarHidden}
     {responseOnRight}
     {responseRightTooNarrow}

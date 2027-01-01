@@ -153,6 +153,7 @@ export type ShortcutId =
   | 'save-request' | 'save-all-requests' | 'cancel-request' | 'copy-curl' | 'find-replace' | 'beautify-code'
   | 'close-other-tabs' | 'close-all-tabs'
   | 'go-collections' | 'go-environments' | 'go-history' | 'go-agent' | 'choose-environment'
+  | 'go-mock' | 'go-capture' | 'go-cookies' | 'go-git' | 'choose-theme' | 'open-updates' | 'toggle-chat-details'
   | 'new-collection' | 'import-collection' | 'collection-runner' | 'toggle-response-layout' | 'toggle-performance-dock';
 
 export type ShortcutDefinition = { id: ShortcutId; group: string; label: string; defaultCombo: string };

@@ -5,6 +5,12 @@ All notable changes to Kurlo are documented here. This project follows
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Icon tooltips.** Hover over an icon button or focus it with the keyboard to see its action and current keyboard shortcut, if assigned. Customize the new shortcuts for the mock server, capture proxy, cookies, Git, themes, GitHub releases and chat details in **Settings → Shortcuts**.
+
 ## [3.4.1] - 2026-12-31
 
 ### Added

@@ -23,6 +23,13 @@ Default keyboard shortcuts available from anywhere in the Kurlo window, includin
 | `Alt Cmd/Ctrl 2` | Show environments in the sidebar |
 | `Alt Cmd/Ctrl 3` | Show history in the sidebar |
 | `Alt Cmd/Ctrl 4` | Show the agent |
+| `Alt Cmd/Ctrl 5` | Open mock server |
+| `Alt Cmd/Ctrl 6` | Open capture proxy |
+| `Alt Cmd/Ctrl 7` | Open cookies |
+| `Alt Cmd/Ctrl G` | Open Git and storage status |
+| `Alt Cmd/Ctrl 9` | Choose theme |
+| `Alt Shift Cmd/Ctrl G` | Open Kurlo updates on GitHub |
+| `Alt Cmd/Ctrl 0` | Toggle chat details in the agent |
 | `Alt Cmd/Ctrl E` | Choose the environment |
 | `Shift Cmd/Ctrl N` | New collection |
 | `Cmd/Ctrl O` | Import a collection |

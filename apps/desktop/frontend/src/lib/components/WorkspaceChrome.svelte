@@ -827,7 +827,7 @@
     {#if tabsOverflowing && tabArrowsFit}
       <button class="btn btn-ghost btn-icon tabbar-icon tab-scroll-btn tab-scroll-next" type="button" onclick={() => scrollTabs(1)} aria-label="Scroll tabs right" aria-disabled={!tabsHiddenAfter}><Chevron direction="right" /></button>
     {/if}
-    <button class="btn btn-ghost btn-icon tabbar-icon new-request-tab-btn" type="button" onclick={() => createDraftRequest()} aria-label="New unsaved request" disabled={workspaceBlocked}><AddCloseIcon add /></button>
+    <button class="btn btn-ghost btn-icon tabbar-icon new-request-tab-btn" type="button" onclick={() => createDraftRequest()} data-shortcut="new-request" aria-label="New unsaved request" disabled={workspaceBlocked}><AddCloseIcon add /></button>
     {#if showTabMenu}
       <div class="tab-overflow" onfocusout={closeTabMenuOnFocusOut} onkeydowncapture={onTabMenuKeydown} role="presentation">
         <button class="btn btn-ghost btn-icon tabbar-icon tab-overflow-btn" class:active={tabMenuOpen === 'all'} type="button" onclick={event => toggleTabMenu(event.currentTarget, 'all')} aria-label="All open tabs" aria-haspopup="listbox" aria-expanded={tabMenuOpen === 'all'}>
@@ -914,7 +914,7 @@
   <div class="titlebar-grab" aria-hidden="true"></div>
   <div class="searchbar-right">
     <div class="environment-switcher">
-      <button class="btn btn-ghost select-trigger environment-select" class:env-none={!activeEnvironmentId} class:env-colored={Boolean(activeEnvironmentColor)} style:--env-color={activeEnvironmentColor} type="button" onclick={toggleEnvironmentMenu} aria-label={activeEnvironmentId ? environmentLabel() : 'Select environment'} aria-expanded={environmentMenuOpen} disabled={workspaceBlocked}>
+      <button class="btn btn-ghost select-trigger environment-select" class:env-none={!activeEnvironmentId} class:env-colored={Boolean(activeEnvironmentColor)} style:--env-color={activeEnvironmentColor} type="button" onclick={toggleEnvironmentMenu} data-shortcut="choose-environment" aria-label={activeEnvironmentId ? environmentLabel() : 'Select environment'} aria-expanded={environmentMenuOpen} disabled={workspaceBlocked}>
         <svg class="environment-select-icon" width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
           <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>
         </svg>

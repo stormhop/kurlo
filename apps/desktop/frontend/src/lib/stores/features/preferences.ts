@@ -75,6 +75,7 @@ type PreferencesHost = {
   grpcMaxResponseMessageSizeMb: number;
   settingsSaved: boolean;
   shortcutOverrides: Record<string, string>;
+  assignedShortcutCombos: ReadonlySet<string>;
   shortcutEditingId: ShortcutId | '';
   shortcutCaptureMessage: string;
   shortcutsOpen: boolean;
@@ -409,7 +410,8 @@ export const preferencesFeature = {
     const override = this.shortcutOverrides[id];
     if (override !== undefined) return canonicalShortcutCombo(override);
     const defaultCombo = SHORTCUT_DEFINITIONS.find(definition => definition.id === id)?.defaultCombo ?? '';
-    return platformShortcutCombo(defaultCombo, this.appRuntime);
+    const combo = platformShortcutCombo(defaultCombo, this.appRuntime);
+    return this.assignedShortcutCombos.has(combo) ? '' : combo;
   },
   shortcutGroups() {
     const groups: { name: string; items: typeof SHORTCUT_DEFINITIONS }[] = [];

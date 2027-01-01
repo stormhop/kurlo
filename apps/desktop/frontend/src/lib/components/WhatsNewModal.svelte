@@ -48,7 +48,7 @@
 <div class="dialog-backdrop" role="presentation" onmousedown={(event) => event.target === event.currentTarget && onDismiss()}>
   {#if spotlight}
     <div class="modal whats-new-modal agent-spotlight" role="dialog" aria-modal="true" aria-labelledby="agent-spotlight-title" tabindex="-1" use:trapFocus>
-      <button type="button" class="btn btn-ghost btn-icon dialog-close agent-spotlight-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon dialog-close agent-spotlight-close" onclick={onDismiss} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
       <div class="whats-new-body agent-spotlight-body">
         <div class="agent-spotlight-hero">
           <span class="agent-spotlight-badge">New in Kurlo {section.version}</span>
@@ -87,7 +87,7 @@
             <span class="whats-new-date">{formatDate(section.date)}</span>
           {/if}
         </div>
-        <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
+        <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
       </div>
 
       <div class="whats-new-body">

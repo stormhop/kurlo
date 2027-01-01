@@ -399,7 +399,7 @@
   <div class="modal apispec-add" role="dialog" aria-modal="true" aria-labelledby="apispec-add-title" tabindex="-1" use:trapFocus onkeydown={onKeydown}>
     <div class="modal-head">
       <h2 class="modal-title" id="apispec-add-title">{existingSource ? `Add specs from ${existingSource.name}` : 'Add specs'}</h2>
-      <button type="button" class="btn btn-ghost btn-icon" onclick={close} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon" onclick={close} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     <div class="apispec-add-body">
       <p class="apispec-add-lead">Specs are read only. Kurlo fetches them and never pushes; the list is saved in the workspace, so the whole team sees the same specs.</p>

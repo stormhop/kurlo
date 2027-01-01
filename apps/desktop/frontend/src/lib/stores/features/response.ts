@@ -10,7 +10,8 @@ import { clamp, clipboardCopy, formatSize, unescapeJsonUnicode } from '../../uti
 import { scrollIntoViewWithin } from '../../scrollWithin';
 import { fileExtensionForFormat, formatResponseText, renderModeForFormat, resolveResponseFormat, type ResolvedResponseFormat, type ResponseFormatChoice } from '../../responseFormat';
 
-const RESPONSE_SEARCH_OPTION_KEYS: Record<string, keyof ResponseSearchOptions> = { KeyC: 'caseSensitive', KeyW: 'wholeWord', KeyR: 'regex' };
+export const responseSearchKeys = { caseSensitive: 'C', wholeWord: 'W', regex: 'R' } as const;
+const RESPONSE_SEARCH_OPTION_KEYS = new Map(Object.entries(responseSearchKeys).map(([key, letter]) => ['Key' + letter, key as keyof ResponseSearchOptions]));
 
 export function findNextDirection(e: KeyboardEvent): 'next' | 'previous' | null {
   if (e.altKey) return null;
@@ -624,7 +625,7 @@ export const responseFeature = {
       else this.nextResponseMatch();
     }
     if (e.key === 'Escape') this.responseSearchOpen = false;
-    const option = e.altKey && !e.ctrlKey && !e.metaKey ? RESPONSE_SEARCH_OPTION_KEYS[e.code] : undefined;
+    const option = e.altKey && !e.ctrlKey && !e.metaKey ? RESPONSE_SEARCH_OPTION_KEYS.get(e.code) : undefined;
     if (option) {
       e.preventDefault();
       this.responseSearchOptions = { ...this.responseSearchOptions, [option]: !this.responseSearchOptions[option] };

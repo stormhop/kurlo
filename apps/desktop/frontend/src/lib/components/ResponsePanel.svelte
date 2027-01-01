@@ -10,6 +10,7 @@
   import { untrack } from 'svelte';
   import { editorVm } from '../stores/editorVm';
   import { tabListKeyboard } from '../a11y';
+  import { responseSearchKeys } from '../stores/features/response';
   import { responseSearchError, type ResponseRenderMode, type ResponseSearchOptions } from '../response-render';
   import type { HttpResponse } from '../backend';
   import ResponseBodyViewer from './ResponseBodyViewer.svelte';
@@ -445,7 +446,7 @@
               onChange={value => { if (isResponseFormatChoice(value)) { responseSearchIndex = 0; vm.setResponseFormat(value); } }}
             />
           {/if}
-          <button class="btn btn-icon" aria-label="Search response" aria-pressed={responseSearchOpen} onclick={toggleResponseSearch} type="button">
+          <button class="btn btn-icon" data-shortcut="search-sidebar" aria-label="Search response" aria-pressed={responseSearchOpen} onclick={toggleResponseSearch} type="button">
             <svg width="0.8125rem" height="0.8125rem" viewBox="0 0 13 13" fill="none">
               <circle cx="5.8" cy="5.8" r="3.8" stroke="currentColor" stroke-width="1.3"/>
               <path d="M8.7 8.7l2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
@@ -553,6 +554,7 @@
           <button
             class="btn btn-ghost btn-xs response-search-toggle response-search-toggle-{toggle.key}"
             type="button"
+            data-combo={`Alt+${responseSearchKeys[toggle.key]}`}
             aria-label={toggle.label}
             aria-pressed={Boolean(vm.responseSearchOptions[toggle.key])}
             onmousedown={event => event.preventDefault()}
@@ -560,8 +562,8 @@
           ><span class="search-toggle-glyph">{toggle.text}</span></button>
         {/each}
         <span class="response-search-count">{responseSearchTotal ? Math.min(Math.max(responseSearchIndex, 0), responseSearchTotal - 1) + 1 : 0}/{responseSearchTotal}</span>
-        <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={prevResponseMatch} disabled={!responseSearchTotal} aria-label="Previous match">↑</button>
-        <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={nextResponseMatch} disabled={!responseSearchTotal} aria-label="Next match">↓</button>
+        <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={prevResponseMatch} disabled={!responseSearchTotal} data-combo="Shift+Enter" aria-label="Previous match">↑</button>
+        <button class="btn btn-ghost btn-icon btn-xs response-search-nav" type="button" onclick={nextResponseMatch} disabled={!responseSearchTotal} data-combo="Enter" aria-label="Next match">↓</button>
       </div>
     {/if}
 
@@ -629,7 +631,7 @@
               />
             </div>
             <span id="response-filter-status" class="response-filter-status" class:error={filterResult && !filterResult.ok} role="status">{filterStatus}</span>
-            <button class="btn btn-ghost btn-icon btn-xs" type="button" aria-label="Close filter" onclick={() => vm.toggleResponseFilter()}>
+            <button class="btn btn-ghost btn-icon btn-xs" type="button" data-combo="Escape" aria-label="Close filter" onclick={() => vm.toggleResponseFilter()}>
               <svg width="0.625rem" height="0.625rem" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
             </button>
           </div>

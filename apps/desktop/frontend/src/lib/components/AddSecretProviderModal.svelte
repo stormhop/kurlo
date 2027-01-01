@@ -56,7 +56,7 @@
         <h2 class="modal-title" id="secret-add-title">Add a secret provider</h2>
         <p class="secret-modal-sub">Choose where the values live. You link variables to it in an environment.</p>
       </div>
-      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     <div class="secret-type-grid" class:more-above={moreAbove} class:more-below={moreBelow} role="radiogroup" aria-label="Provider type" bind:this={grid} onscroll={updateScrollHints}>
       {#each SECRET_PROVIDER_TYPES as item (item.type)}

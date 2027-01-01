@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import AddCloseIcon from './AddCloseIcon.svelte';
   import { agentNavigation, toggleAgentDetails } from '../stores/agent.svelte';
   import { kurloChangedFiles } from '../gitFiles';
   import { vm } from '../stores/app.svelte';
-  import { openExternalURL } from '../externalLinks';
+  import { KURLO_UPDATES_URL, openExternalURL } from '../externalLinks';
   import { KURLO_REPO_URL } from '../starPrompt';
   import type { GitWorkspaceStatus } from '../backend';
   import type { TopView } from '../stores/ui';
@@ -50,6 +51,13 @@
   let themeMenuOpen = $state(false);
   let themeButton: HTMLButtonElement | undefined;
 
+  export async function toggleThemeMenu() {
+    themeMenuOpen = !themeMenuOpen;
+    await tick();
+    if (themeMenuOpen) themeButton?.parentElement?.querySelector<HTMLElement>('.theme-menu-mode.active')?.focus();
+    else themeButton?.focus();
+  }
+
   function onDocumentKeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.key !== 'Escape' || !themeMenuOpen) return;
     event.preventDefault();
@@ -62,7 +70,6 @@
     { value: 'dark', label: 'Dark' },
     { value: 'system', label: 'System' },
   ];
-  const KURLO_UPDATES_URL = 'https://github.com/stormhop/kurlo/releases';
   let themeVariantList = $derived(resolvedAppTheme === 'light' ? LIGHT_THEME_VARIANTS : DARK_THEME_VARIANTS);
   let activeVariantId = $derived(resolvedAppTheme === 'light' ? appTheme.light : appTheme.dark);
 
@@ -103,7 +110,7 @@
       class:missing={workspaceMissing}
       type="button"
       onclick={onOpenGit}
-      aria-label="Open Git and storage status"
+      data-shortcut="go-git" aria-label="Open Git and storage status"
     >
       {#if gitStatus.isRepo}
         <svg class="storage-branch-icon" width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -153,7 +160,7 @@
       type="button"
       onclick={() => vm.openGlobalSearch()}
       disabled={vm.workspaceBlocked}
-      aria-label="Search requests, chats and commands"
+      data-shortcut="search" aria-label="Search requests, chats and commands"
     >
       <svg width="0.875rem" height="0.875rem" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="11" cy="11" r="7.5" stroke="currentColor" stroke-width="2"/>
@@ -178,13 +185,13 @@
       class="btn btn-ghost btn-icon btn-xs layout-btn github-link-btn"
       type="button"
       onclick={() => openExternalURL(KURLO_UPDATES_URL)}
-      aria-label="Open Kurlo updates on GitHub"
+      data-shortcut="open-updates" aria-label="Open Kurlo updates on GitHub"
     >
       <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M8 .9a7.1 7.1 0 00-2.25 13.84c.36.07.49-.16.49-.35v-1.25c-2 .43-2.42-.86-2.42-.86-.33-.82-.79-1.04-.79-1.04-.64-.44.05-.43.05-.43.71.05 1.09.73 1.09.73.63 1.08 1.65.77 2.05.59.06-.46.25-.77.45-.95-1.6-.18-3.28-.8-3.28-3.55 0-.78.28-1.42.73-1.92-.07-.18-.32-.91.07-1.9 0 0 .6-.19 1.96.73A6.8 6.8 0 018 4.3c.61 0 1.22.08 1.79.24 1.36-.92 1.95-.73 1.95-.73.39.99.14 1.72.07 1.9.46.5.73 1.14.73 1.92 0 2.76-1.68 3.36-3.28 3.54.26.22.49.66.49 1.34v1.88c0 .19.13.42.5.35A7.1 7.1 0 008 .9z"/>
       </svg>
     </button>
-    <button class="btn btn-ghost btn-icon btn-xs layout-btn" class:active={vm.perfDockOpen} type="button" aria-label="Toggle performance dock" aria-pressed={vm.perfDockOpen} onclick={() => void vm.togglePerformanceDock()}>
+    <button class="btn btn-ghost btn-icon btn-xs layout-btn" class:active={vm.perfDockOpen} type="button" data-shortcut="toggle-performance-dock" aria-label="Toggle performance dock" aria-pressed={vm.perfDockOpen} onclick={() => void vm.togglePerformanceDock()}>
       <svg width="0.875rem" height="0.875rem" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 12a6 6 0 1112 0M8 9l3-4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/></svg>
     </button>
     <div class="theme-switcher">
@@ -233,7 +240,7 @@
         class:active={themeMenuOpen}
         type="button"
         onclick={() => (themeMenuOpen = !themeMenuOpen)}
-        aria-label="Switch theme"
+        data-shortcut="choose-theme" aria-label="Switch theme"
         aria-haspopup="menu"
         aria-expanded={themeMenuOpen}
       >
@@ -260,7 +267,7 @@
       class:active={!sidebarHidden}
       type="button"
       onclick={onToggleSidebar}
-      aria-label="Toggle sidebar"
+      data-shortcut="toggle-left-sidebar" aria-label="Toggle sidebar"
     >
       <svg width="0.875rem" height="0.875rem" viewBox="0 0 14 14" fill="none" aria-hidden="true">
         <rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.2"/>
@@ -273,7 +280,7 @@
         type="button"
         onclick={() => vm.setResponseLayout(responseOnRight ? 'below' : 'right')}
         disabled={responseRightTooNarrow}
-        aria-label={responseOnRight ? 'Show the response below the request' : 'Show the response beside the request'}
+        data-shortcut="toggle-response-layout" aria-label={responseOnRight ? 'Show the response below the request' : 'Show the response beside the request'}
       >
         <svg width="0.875rem" height="0.875rem" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.2"/>
@@ -291,7 +298,7 @@
         class:active={agentNavigation.detailsOpen}
         type="button"
         onclick={toggleAgentDetails}
-        aria-label="Toggle chat details"
+        data-shortcut="toggle-chat-details" aria-label="Toggle chat details"
         aria-pressed={agentNavigation.detailsOpen}
       >
         <svg width="0.875rem" height="0.875rem" viewBox="0 0 14 14" fill="none" aria-hidden="true">

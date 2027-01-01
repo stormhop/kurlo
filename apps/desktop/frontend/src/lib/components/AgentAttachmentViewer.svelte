@@ -63,7 +63,7 @@
           <span class="attachment-scale">{Math.round(scale * 100)}%</span>
           <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Zoom in" disabled={scale >= maxZoom} onclick={() => (zoom = Math.min(maxZoom, scale * 1.25))}>+</button>
         {/if}
-        <button class="btn btn-ghost btn-icon dialog-close" type="button" aria-label="Close attachment" data-autofocus onclick={onClose}><AddCloseIcon /></button>
+        <button class="btn btn-ghost btn-icon dialog-close" type="button" data-combo="Escape" aria-label="Close attachment" data-autofocus onclick={onClose}><AddCloseIcon /></button>
       </div>
     </div>
     {#if error}<ErrorState title="Could not open the attachment" message={error} />{/if}

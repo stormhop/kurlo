@@ -25,7 +25,7 @@ import {
   saveAppStorageRoot,
   saveRecentWorkspaces,
 } from '../recentWorkspaces';
-import { agentStore, codexAgentStore, claudeAgentStore } from './agent.svelte';
+import { agentStore, codexAgentStore, claudeAgentStore, toggleAgentDetails } from './agent.svelte';
 import type { CookieJarEntry, CookieSyncStatus, GitBranchListResult, GitConflictFileResult, GitDiffResult, GitLogResult, GitWorkspaceStatus, HttpResponse, McpResponse, MockRequestLog, MockServerStatus, OAuth2DevicePrompt, WorkspaceDiagnostic, WorkspaceOpenResult, WorkspaceSecretRef, K6Info, LoadRunResult, LoadRunState, LoadTest } from '../backend';
 import { EMPTY_COOKIE_SYNC_STATUS, EMPTY_MOCK_SERVER_STATUS } from '../wire';
 import { DEFAULT_MOCK_PORT } from '../mockRoutes';
@@ -125,7 +125,7 @@ import { loadTestFeature, type LoadTestTab } from './features/loadTests';
 import { performanceFeature, type PerformanceView } from './features/performance';
 import type { PerformanceSample } from '../wire';
 import { loadRunFeature } from './features/loadRuns';
-import { preferencesFeature } from './features/preferences';
+import { canonicalShortcutCombo, preferencesFeature } from './features/preferences';
 import { DEFAULT_STARTUP_VIEW, startupNeedsDraftRequest, startupTopView, type StartupView } from '../startupView';
 import { innerWidth } from 'svelte/reactivity/window';
 import { fromStore } from 'svelte/store';
@@ -1656,6 +1656,7 @@ class AppVM {
   dialogInputValue = $state('');
   dialogSelectOpen = $state(false);
   shortcutOverrides = $state<Record<string, string>>({});
+  assignedShortcutCombos = $derived(new Set(Object.values(this.shortcutOverrides).map(canonicalShortcutCombo)));
   shortcutsOpen = $state(false);
   shortcutEditingId = $state<ShortcutId | ''>('');
   shortcutCaptureMessage = $state('');
@@ -1876,6 +1877,8 @@ class AppVM {
 
   _postmanImportInput: HTMLInputElement | undefined = undefined;
   _sidebarSearchInput: HTMLInputElement | undefined = undefined;
+  _statusBarRef = $state.raw<{ toggleThemeMenu: () => Promise<void> }>();
+  toggleAgentDetails = toggleAgentDetails;
   _collectionWorkspaceRef: { save: () => Promise<void> } | undefined;
   _urlInputRef: HTMLInputElement | undefined = undefined;
 

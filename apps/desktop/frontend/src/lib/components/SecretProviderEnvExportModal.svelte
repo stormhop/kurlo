@@ -61,7 +61,7 @@
   <div class="modal secret-trust-modal" role="dialog" aria-modal="true" aria-labelledby="secret-env-title" aria-describedby="secret-env-intro" tabindex="-1" use:trapFocus>
     <div class="modal-head dialog-head">
       <h2 class="modal-title" id="secret-env-title">{passwork ? 'Set up Passwork for CI' : 'Export credentials for CI'}</h2>
-      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     <div class="secret-trust-body">
       {#if passwork}

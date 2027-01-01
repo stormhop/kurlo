@@ -63,7 +63,7 @@
         <button class="segmented-item" class:active={!notes.preview} type="button" role="radio" aria-checked={!notes.preview} onclick={() => (notes.preview = false)}>Edit</button>
         <button class="segmented-item" class:active={notes.preview} type="button" role="radio" aria-checked={notes.preview} onclick={() => (notes.preview = true)}>Preview</button>
       </div>
-      <button class="btn btn-ghost btn-icon modal-close" type="button" onclick={() => void close()} aria-label="Close"><AddCloseIcon /></button>
+      <button class="btn btn-ghost btn-icon modal-close" type="button" onclick={() => void close()} data-combo="Escape" aria-label="Close"><AddCloseIcon /></button>
     </div>
     {#if !notes.exists && !notes.loading}
       <p class="agent-notes-intro">There is no {AGENT_NOTES_FILE} in this workspace yet. Start from this example: the agent reads the file before every turn, and the entries under <strong>## Templates</strong> show up in the Templates menu. Keep the file in Git so the team shares it.</p>

@@ -1128,6 +1128,21 @@ test('keeps the first response match visible below the search field in both layo
   await expectUnobstructed(page.locator('.response-line-code').first());
 });
 
+test('response icon tooltips include local search keys', async ({ page }) => {
+  await sendMockedResponse(page, '{"order":42}');
+  const tip = page.locator('.icon-tooltip');
+  const search = page.getByRole('button', { name: 'Search response', exact: true });
+  await search.hover();
+  await expect(tip.locator('.keycaps')).toHaveAttribute('aria-label', /F$/);
+  await search.click();
+  await page.getByLabel('Search response body').fill('order');
+  await page.getByRole('button', { name: 'Match case', exact: true }).hover();
+  await expect(tip.locator('.keycaps')).toHaveAttribute('aria-label', /C$/);
+  await page.getByRole('button', { name: 'Previous match', exact: true }).hover();
+  await expect(tip).toContainText('Previous match');
+  await expect(tip.locator('kbd')).toHaveCount(2);
+});
+
 test('searches a long response by case, whole word and regex without moving the app', async ({ page }, testInfo) => {
   const people = Array.from({ length: 900 }, (_, index) => ({ id: index, name: index % 3 ? `Ivan ${index}` : `иван_${index}`, title: index === 777 ? 'IVAN the Great' : 'member' }));
   await page.addInitScript(() => {

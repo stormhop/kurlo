@@ -6,6 +6,8 @@ export function openExternalURL(url: string) {
   }
 }
 
+export const KURLO_UPDATES_URL = 'https://github.com/stormhop/kurlo/releases';
+
 export const KURLO_DOCS_URL = 'https://kurlo.dev/docs/';
 
 export const KURLO_BOOSTY_URL = 'https://boosty.to/kurlo';

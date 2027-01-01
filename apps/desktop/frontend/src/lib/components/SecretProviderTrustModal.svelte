@@ -67,7 +67,7 @@
   <div class="modal secret-trust-modal" role="dialog" aria-modal="true" aria-labelledby="secret-trust-title" aria-describedby="secret-trust-intro" tabindex="-1" use:trapFocus>
     <div class="modal-head dialog-head">
       <h2 class="modal-title" id="secret-trust-title">Trust “{provider.name || provider.id}” on this device?</h2>
-      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     <div class="secret-trust-body">
       <p id="secret-trust-intro">

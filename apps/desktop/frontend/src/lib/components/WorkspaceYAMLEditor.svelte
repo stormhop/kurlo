@@ -42,7 +42,7 @@
         <span class="modal-title" id="yaml-editor-title">{fileName || 'Edit YAML'}</span>
         {#if folder}<small>{folder}</small>{/if}
       </div>
-      <button class="btn btn-ghost btn-icon modal-close" type="button" onclick={vm.closeWorkspaceYAMLEditor} aria-label="Close"><AddCloseIcon /></button>
+      <button class="btn btn-ghost btn-icon modal-close" type="button" onclick={vm.closeWorkspaceYAMLEditor} data-combo="Escape" aria-label="Close"><AddCloseIcon /></button>
     </div>
     <div class="yaml-editor-body">
       {#if vm.yamlEditorLoading}

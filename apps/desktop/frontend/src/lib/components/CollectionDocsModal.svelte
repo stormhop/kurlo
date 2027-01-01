@@ -79,7 +79,7 @@
         <h2 class="modal-title" id="docs-dialog-title">Generate documentation</h2>
         <span class="stats"><span class="collection-name">{collection.name}</span> · {requests.length} {requests.length === 1 ? 'request' : 'requests'} · {folders.length} {folders.length === 1 ? 'folder' : 'folders'}{#if collection.environmentIds?.length}{' · '}{collection.environmentIds.length} pinned {collection.environmentIds.length === 1 ? 'environment' : 'environments'}{/if}</span>
       </div>
-      <button class="btn btn-ghost btn-icon" aria-label="Close dialog" onclick={onClose}><AddCloseIcon /></button>
+      <button class="btn btn-ghost btn-icon" data-combo="Escape" aria-label="Close dialog" onclick={onClose}><AddCloseIcon /></button>
     </div>
     <div class="docs-body">
       <fieldset class="scope">

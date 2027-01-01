@@ -15,6 +15,7 @@ function shortcutHost(appRuntime: string, shortcutOverrides: Record<string, stri
   return {
     appRuntime,
     shortcutOverrides,
+    get assignedShortcutCombos() { return new Set(Object.values(this.shortcutOverrides).map(canonicalShortcutCombo)); },
     shortcutCombo: preferencesFeature.shortcutCombo,
     shortcutKeyLabel: preferencesFeature.shortcutKeyLabel,
     normalizeShortcutKey: preferencesFeature.normalizeShortcutKey,
@@ -160,6 +161,14 @@ describe('default shortcut set', () => {
       expect(combos.filter(combo => systemCombos.includes(combo))).toEqual([]);
     });
   }
+
+  it('keeps an existing custom binding ahead of a newly added default', () => {
+    const host = shortcutHost('linux/amd64', { search: 'Ctrl+Alt+5' });
+    expect(host.shortcutCombo('go-mock')).toBe('');
+    expect(host.shortcutCombo('search')).toBe('Ctrl+Alt+5');
+    preferencesFeature.resetShortcut.call(host, 'search');
+    expect(host.shortcutCombo('go-mock')).toBe('Ctrl+Alt+5');
+  });
 
   it('matches the new defaults from real key events, including Option and Shift on a Mac', () => {
     const host = { ...shortcutHost('darwin/arm64'), shortcutForEvent: preferencesFeature.shortcutForEvent };

@@ -536,7 +536,7 @@
     {/if}
 
     {#if codePanelAvailable}
-      <button class="btn btn-secondary btn-icon btn-xl request-code-btn" class:active={codePanelOpen} type="button" onclick={() => (codePanelOpen = !codePanelOpen)} aria-label="Code snippet" aria-pressed={codePanelOpen}>
+      <button class="btn btn-secondary btn-icon btn-xl request-code-btn" class:active={codePanelOpen} type="button" onclick={() => (codePanelOpen = !codePanelOpen)} data-shortcut="toggle-right-sidebar" aria-label="Code snippet" aria-pressed={codePanelOpen}>
         &lt;/&gt;
       </button>
     {/if}

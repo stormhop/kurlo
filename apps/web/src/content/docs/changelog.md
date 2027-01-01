@@ -12,6 +12,12 @@ This page lists the notable changes of every Kurlo release, with every fix and l
 in the app and attached to each tag on the [Kurlo releases page](https://github.com/stormhop/kurlo/releases) can be
 shorter.
 
+## Unreleased
+
+### Added
+
+- **Icon tooltips.** Hover over an icon button or focus it with the keyboard to see its action and current keyboard shortcut, if assigned. Customize the new shortcuts for the mock server, capture proxy, cookies, Git, themes, GitHub releases and chat details in **Settings → Shortcuts**.
+
 ## 3.4.1
 
 ### Added

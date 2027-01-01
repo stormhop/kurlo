@@ -42,7 +42,7 @@
         <h2 class="modal-title" id={id}>{title}</h2>
         {#if subtitle}<p class="capture-dialog-sub">{subtitle}</p>{/if}
       </div>
-      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     <div class="capture-dialog-body">
       {@render children()}

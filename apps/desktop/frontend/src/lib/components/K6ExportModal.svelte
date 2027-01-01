@@ -94,7 +94,7 @@
         <h2 class="modal-title" id="k6-export-title">Export to k6</h2>
         <span class="loadtest-hint">{loadTest.name} · {stepCount} step{stepCount === 1 ? '' : 's'}</span>
       </div>
-      <button type="button" class="btn btn-ghost btn-icon" onclick={onClose} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon" onclick={onClose} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
 
     <div class="k6-export-body">

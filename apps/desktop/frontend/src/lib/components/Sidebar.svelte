@@ -1222,7 +1222,7 @@
                 <div class="collections-head-actions">
                   <CollectionTreeMenu {requestSortMode} {setRequestSortMode} {openPostmanImport} {openPostmanReport} {workspaceBlocked} anyOpen={anyCollectionOpen} canFold={collectionGroups.length > 0 && !filtering} toggleAll={() => void (anyCollectionOpen ? appVm.collapseAllCollections() : appVm.expandAllCollections())} deletedCount={recentlyDeleted} openRecentlyDeleted={() => (recentlyDeletedOpen = true)} bind:trigger={treeMenuButton} />
                   <RecentlyDeleted kinds={['request', 'folder', 'collection']} disabled={workspaceBlocked} anchor={treeMenuButton} bind:open={recentlyDeletedOpen} />
-                  <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={createCollection} aria-label="New collection" disabled={workspaceBlocked}><AddCloseIcon add /></button>
+                  <button class="btn btn-ghost btn-icon btn-sm collection-add" type="button" onclick={createCollection} data-shortcut="new-collection" aria-label="New collection" disabled={workspaceBlocked}><AddCloseIcon add /></button>
                 </div>
               </div>
             {/if}

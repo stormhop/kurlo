@@ -103,7 +103,7 @@
   <div class="modal openapi-review" role="dialog" aria-modal="true" aria-labelledby="openapi-review-title" tabindex="-1" use:trapFocus onkeydown={onKeydown}>
     <div class="modal-head">
       <h2 class="modal-title" id="openapi-review-title">Spec changes · {collectionName}</h2>
-      <button type="button" class="btn btn-ghost btn-icon" onclick={onClose} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon" onclick={onClose} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     <div class="openapi-review-body">
       {#if review.firstSync}

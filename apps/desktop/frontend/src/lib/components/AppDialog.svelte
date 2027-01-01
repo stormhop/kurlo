@@ -88,7 +88,7 @@
     <div class="modal-head dialog-head">
       <h2 class="modal-title" id="app-dialog-title">{dialog.title}</h2>
       {#if dialog.direction && format}<TransferIcon {format} direction={dialog.direction} />{/if}
-      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onDismiss} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
     {#if dialog.message}
       <p>{dialog.message}</p>

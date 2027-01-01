@@ -168,6 +168,7 @@ describe('zoom shortcuts', () => {
     return {
       appRuntime,
       shortcutOverrides: {},
+      assignedShortcutCombos: new Set<string>(),
       shortcutCombo: preferencesFeature.shortcutCombo,
       shortcutKeyLabel: preferencesFeature.shortcutKeyLabel,
       normalizeShortcutKey: preferencesFeature.normalizeShortcutKey,

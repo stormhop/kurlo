@@ -1,3 +1,4 @@
+import { KURLO_UPDATES_URL, openExternalURL } from '../../externalLinks';
 import { sidebarSections } from '../../sidebarSections.svelte';
 import type { HttpResponse } from '../../backend';
 import type { AppDialogState } from '../../types/dialog';
@@ -233,6 +234,12 @@ type UiShellHost = {
   runShortcut: (id: ShortcutId) => Promise<unknown>;
   showSidebarView: (view: SidebarView) => void;
   openAgentTab: () => void;
+  openMockServerTab: () => void;
+  openProxyTab: () => void;
+  openCookieJar: () => Promise<void>;
+  openGitTab: () => void;
+  toggleAgentDetails: () => void;
+  _statusBarRef?: { toggleThemeMenu: () => Promise<void> };
   openEnvironmentPicker: () => void;
   copyActiveRequestCurl: () => Promise<unknown>;
   saveActiveRequest: () => Promise<unknown>;
@@ -533,11 +540,11 @@ export const uiShellFeature = {
   },
 
   isShortcutAllowedInEditable(this: UiShellHost, id: ShortcutId) {
-    return ['close-tab', 'force-close-tab', 'send-request', 'save-request', 'save-all-requests', 'request-url', 'search', 'settings', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'cancel-request', 'copy-curl', 'find-replace', 'beautify-code', 'toggle-performance-dock'].includes(id);
+    return ['close-tab', 'force-close-tab', 'send-request', 'save-request', 'save-all-requests', 'request-url', 'search', 'settings', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'cancel-request', 'copy-curl', 'find-replace', 'beautify-code', 'toggle-performance-dock', 'go-mock', 'go-capture', 'go-cookies', 'go-git', 'choose-theme', 'open-updates', 'toggle-chat-details'].includes(id);
   },
 
   async runShortcut(this: UiShellHost, id: ShortcutId) {
-    if (this.workspaceBlocked && !['close-tab', 'force-close-tab', 'settings', 'shortcut-help', 'toggle-left-sidebar', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'toggle-response-layout', 'toggle-performance-dock'].includes(id)) {
+    if (this.workspaceBlocked && !['close-tab', 'force-close-tab', 'settings', 'shortcut-help', 'toggle-left-sidebar', 'toggle-right-sidebar', 'zoom-in', 'zoom-out', 'zoom-reset', 'toggle-response-layout', 'toggle-performance-dock', 'go-git', 'choose-theme', 'open-updates'].includes(id)) {
       this.showWorkspaceBlockedToast('Workspace shortcuts');
       return;
     }
@@ -609,6 +616,13 @@ export const uiShellFeature = {
     else if (id === 'go-environments') this.showSidebarView('environments');
     else if (id === 'go-history') this.showSidebarView('history');
     else if (id === 'go-agent') this.showSidebarView('agent');
+    else if (id === 'go-mock') this.openMockServerTab();
+    else if (id === 'go-capture') this.openProxyTab();
+    else if (id === 'go-cookies') await this.openCookieJar();
+    else if (id === 'go-git') this.openGitTab();
+    else if (id === 'choose-theme') await this._statusBarRef?.toggleThemeMenu();
+    else if (id === 'open-updates') openExternalURL(KURLO_UPDATES_URL);
+    else if (id === 'toggle-chat-details' && this.topView === 'agent') this.toggleAgentDetails();
     else if (id === 'choose-environment') this.openEnvironmentPicker();
     else if (id === 'new-collection') await this.createCollection();
     else if (id === 'import-collection') await this.openPostmanImport();
@@ -679,6 +693,7 @@ export const uiShellFeature = {
     }
     if (!e.defaultPrevented && this.findInFocusedResponse(e)) return;
     const shortcutId = this.shortcutForEvent(e);
+    if (shortcutId === 'toggle-chat-details' && this.topView !== 'agent') return;
     if (shortcutId && shortcutBlockedByModal(shortcutId)) return;
     if (shortcutId && this.topView === 'agent' && REQUEST_SCOPED_SHORTCUTS.has(shortcutId)) {
       if (e.key === 'Escape') dismissOnEscape(this);

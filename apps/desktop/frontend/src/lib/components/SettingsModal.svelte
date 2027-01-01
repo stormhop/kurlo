@@ -441,7 +441,7 @@
 
 <div class="settings-backdrop" role="presentation" onmousedown={(event) => event.target === event.currentTarget && onClose()}>
   <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" tabindex="-1" use:trapFocus>
-    <button class="btn btn-ghost btn-icon settings-close" type="button" onclick={onClose} aria-label="Close settings">
+    <button class="btn btn-ghost btn-icon settings-close" type="button" onclick={onClose} data-combo="Escape" aria-label="Close settings">
       <AddCloseIcon />
     </button>
 
@@ -616,11 +616,11 @@
                 </div>
                 <div class="settings-row-control">
                   <div class="zoom-stepper" role="group" aria-label="Zoom">
-                    <button class="btn btn-secondary btn-icon btn-sm" type="button" aria-label="Zoom out" disabled={$uiScale <= UI_SCALE_STEPS[0]} onclick={() => vm.zoomOut()}>
+                    <button class="btn btn-secondary btn-icon btn-sm" type="button" data-shortcut="zoom-out" aria-label="Zoom out" disabled={$uiScale <= UI_SCALE_STEPS[0]} onclick={() => vm.zoomOut()}>
                       <svg width="0.75rem" height="0.75rem" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
                     </button>
                     <output class="zoom-value" aria-live="polite">{Math.round($uiScale * 100)}%</output>
-                    <button class="btn btn-secondary btn-icon btn-sm" type="button" aria-label="Zoom in" disabled={$uiScale >= UI_SCALE_STEPS[UI_SCALE_STEPS.length - 1]} onclick={() => vm.zoomIn()}>
+                    <button class="btn btn-secondary btn-icon btn-sm" type="button" data-shortcut="zoom-in" aria-label="Zoom in" disabled={$uiScale >= UI_SCALE_STEPS[UI_SCALE_STEPS.length - 1]} onclick={() => vm.zoomIn()}>
                       <svg width="0.75rem" height="0.75rem" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7M6 2.5v7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
                     </button>
                   </div>

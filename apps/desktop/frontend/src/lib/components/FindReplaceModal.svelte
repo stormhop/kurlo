@@ -109,7 +109,7 @@
         <h2 class="modal-title" id="find-replace-title">Find and replace</h2>
         <span class="find-replace-scope">{scopeLabel}</span>
       </div>
-      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onClose} aria-label="Close dialog"><AddCloseIcon /></button>
+      <button type="button" class="btn btn-ghost btn-icon dialog-close" onclick={onClose} data-combo="Escape" aria-label="Close dialog"><AddCloseIcon /></button>
     </div>
 
     <div class="find-replace-form">
